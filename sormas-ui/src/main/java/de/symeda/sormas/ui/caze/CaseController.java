@@ -1014,10 +1014,10 @@ public class CaseController {
 			CaseDataDto oldCase = findCase(caseUuid);
 			CaseDataDto cazeDto = caseEditForm.getValue();
 
-			if(cazeDto.getDisease() != null && cazeDto.getDisease() == Disease.MONKEYPOX){
+			if (cazeDto.getDisease() == Disease.MONKEYPOX) {
 				transferDataToPersonFromCaseData(caseEditForm, person);
+				FacadeProvider.getPersonFacade().save(person);
 			}
-			FacadeProvider.getPersonFacade().save(person);
 
 			saveCaseWithFacilityChangedPrompt(cazeDto, oldCase);
 		});
