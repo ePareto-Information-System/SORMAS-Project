@@ -135,6 +135,8 @@ import de.symeda.sormas.app.backend.ebs.triaging.Triaging;
 import de.symeda.sormas.app.backend.ebs.triaging.TriagingDao;
 import de.symeda.sormas.app.backend.environment.Environment;
 import de.symeda.sormas.app.backend.environment.EnvironmentDao;
+import de.symeda.sormas.app.backend.environment.environmentsample.EnvironmentSample;
+import de.symeda.sormas.app.backend.environment.environmentsample.EnvironmentSampleDao;
 import de.symeda.sormas.app.backend.epidata.EpiData;
 import de.symeda.sormas.app.backend.epidata.EpiDataDao;
 import de.symeda.sormas.app.backend.event.Event;
@@ -251,7 +253,7 @@ public class DatabaseHelper extends OrmLiteSqliteOpenHelper {
 	public static final String DATABASE_NAME = "sormas.db";
 	// any time you make changes to your database objects, you may have to increase the database version
 
-	public static final int DATABASE_VERSION = 411;
+	public static final int DATABASE_VERSION = 414;
 
 	private static DatabaseHelper instance = null;
 	private final Context context;
@@ -342,6 +344,7 @@ public class DatabaseHelper extends OrmLiteSqliteOpenHelper {
 			TableUtils.clearTable(connectionSource, PatientSymptomsPrecedence.class);
 			TableUtils.clearTable(connectionSource, PatientTravelDetailsDuring.class);
 			TableUtils.clearTable(connectionSource, PatientTravelDetailsPrior.class);
+			TableUtils.clearTable(connectionSource, EnvironmentSample.class);
 
 			if (clearInfrastructure) {
 				TableUtils.clearTable(connectionSource, UserUserRole.class);
@@ -718,6 +721,10 @@ public class DatabaseHelper extends OrmLiteSqliteOpenHelper {
 		return (EnvironmentDao) getAdoDao(Environment.class);
 	}
 
+	public static EnvironmentSampleDao getEnvironmentSampleDao() {
+		return (EnvironmentSampleDao) getAdoDao(EnvironmentSample.class);
+	}
+
 	public static PersonTravelHistoryDao getPersonTravelHistoryDao() {
 		return (PersonTravelHistoryDao) getAdoDao(PersonTravelHistory.class);
 	}
@@ -835,7 +842,7 @@ public class DatabaseHelper extends OrmLiteSqliteOpenHelper {
 			TableUtils.createTable(connectionSource, PatientTravelDetailsPrior.class);
 			TableUtils.createTable(connectionSource, PatientTravelDetailsDuring.class);
 			TableUtils.createTable(connectionSource, DiseaseFacility.class);
-
+			TableUtils.createTable(connectionSource, EnvironmentSample.class);
 		} catch (SQLException e) {
 			Log.e(DatabaseHelper.class.getName(), "Can't build database", e);
 			throw new RuntimeException(e);
@@ -4896,14 +4903,59 @@ public class DatabaseHelper extends OrmLiteSqliteOpenHelper {
 				migrateLegacyAhfDisease(db);
 				break;
 
+			// Upstream 1.88 case 347 is equivalent to Ghana case 351 and is not repeated.
+			// Port original upstream 348 above Ghana 411 without changing deployed upgrade cases.
+			case 411:
+				currentVersion = 411;
+				addEnvironmentPseudonymizedColumn(db);
+			// Port original upstream 349; use the existing environments table name.
+			case 412:
+				currentVersion = 412;
+				addTaskEnvironmentColumn(db);
+			// Port original upstream 350: environmental samples.
+			case 413:
+				currentVersion = 413;
+				createEnvironmentSamplesTable(db);
+				break;
+
 			default:
 				throw new IllegalStateException("onUpgrade() with unknown oldVersion " + oldVersion);
+			}
+			// Preserve Ghana case 410 exactly; continue its completed upgrade with new versions.
+			if (oldVersion <= 410) {
+				currentVersion = 411;
+				addEnvironmentPseudonymizedColumn(db);
+				currentVersion = 412;
+				addTaskEnvironmentColumn(db);
+				currentVersion = 413;
+				createEnvironmentSamplesTable(db);
 			}
 		} catch (
 
 		Exception ex) {
 			throw new RuntimeException("Database upgrade failed for version " + currentVersion + ": " + ex.getMessage(), ex);
 		}
+	}
+
+	private void addEnvironmentPseudonymizedColumn(SQLiteDatabase db) {
+		db.execSQL("ALTER TABLE environments ADD COLUMN pseudonymized boolean;");
+	}
+
+	private void addTaskEnvironmentColumn(SQLiteDatabase db) {
+		db.execSQL("ALTER TABLE tasks ADD COLUMN environment_id BIGINT REFERENCES environments(id);");
+	}
+
+	private void createEnvironmentSamplesTable(SQLiteDatabase db) {
+		db.execSQL(
+			"CREATE TABLE environmentSamples(id integer primary key autoincrement, uuid VARCHAR(36) NOT NULL, changeDate TIMESTAMP NOT NULL, "
+				+ "creationDate TIMESTAMP NOT NULL, lastOpenedDate TIMESTAMP, localChangeDate TIMESTAMP NOT NULL, modified INTEGER, snapshot INTEGER, "
+				+ "environment_id BIGINT NOT NULL, reportingUser_id BIGINT NOT NULL, sampleDateTime TIMESTAMP NOT NULL, sampleMaterial varchar(255) NOT NULL, otherSampleMaterial text, "
+				+ "sampleVolume float, fieldSampleId varchar(255), turbidity int, phValue int, sampleTemperature int, chlorineResiduals float, "
+				+ "laboratory_id BIGINT, laboratoryDetails text, requestedPathogenTests text, otherRequestedPathogenTests text, "
+				+ "weatherConditions text, heavyRain varchar(255), dispatched boolean, dispatchDate TIMESTAMP, dispatchDetails text, "
+				+ "received boolean, receivalDate TIMESTAMP, labSampleId text, specimenCondition varchar(255), location_id BIGINT NOT NULL, generalComment text, "
+				+ "pseudonymized boolean, "
+				+ "UNIQUE(snapshot, uuid));");
 	}
 
 	/**
@@ -6488,6 +6540,7 @@ public class DatabaseHelper extends OrmLiteSqliteOpenHelper {
 			TableUtils.dropTable(connectionSource, PatientTravelDetailsPrior.class, true);
 			TableUtils.dropTable(connectionSource, SixtyDay.class, true);
 			TableUtils.dropTable(connectionSource, PatientSymptomsPrecedence.class, true);
+			TableUtils.dropTable(connectionSource, EnvironmentSample.class, true);
 
 			if (oldVersion < 30) {
 				TableUtils.dropTable(connectionSource, Config.class, true);
@@ -6659,6 +6712,8 @@ public class DatabaseHelper extends OrmLiteSqliteOpenHelper {
 					dao = (AbstractAdoDao<ADO>) new PatientTravelDetailsDuringDao((Dao<PatientTravelDetailsDuring, Long>) innerDao);
 				} else if (type.equals(PatientTravelDetailsPrior.class)) {
 					dao = (AbstractAdoDao<ADO>) new PatientTravelDetailsPriorDao((Dao<PatientTravelDetailsPrior, Long>) innerDao);
+				} else if (type.equals(EnvironmentSample.class)) {
+					dao = (AbstractAdoDao<ADO>) new EnvironmentSampleDao((Dao<EnvironmentSample, Long>) innerDao);
 				} else {
 					throw new UnsupportedOperationException(type.toString());
 				}

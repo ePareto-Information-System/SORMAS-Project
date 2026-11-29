@@ -14,7 +14,7 @@
  *
  * You should have received a copy of the GNU General Public License
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
-<<<<<<<< HEAD:sormas-api/src/main/java/de/symeda/sormas/api/dashboard/NewDateFilterType.java
+ * Historical Ghana merge annotation; enum definition follows.
  *******************************************************************************/
 
 package de.symeda.sormas.api.dashboard;
@@ -39,5 +39,5 @@ public enum NewDateFilterType {
 //	 * other.
 //	 */
 //	String getUuid();
-//>>>>>>>> origin/1.87.0:sormas-api/src/main/java/de/symeda/sormas/api/uuid/HasUuid.java
+// Historical Ghana HasUuid fragment end.
 //}

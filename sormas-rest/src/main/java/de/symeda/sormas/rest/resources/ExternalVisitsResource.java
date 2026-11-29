@@ -107,8 +107,7 @@ public class ExternalVisitsResource extends EntityDtoResource<ExternalVisitDto> 
 
 	@POST
 	@Operation(summary = "Save visits", description = "Upload visits with all symptom and disease related data to SORMAS.")
-	@Override
-	public Response postEntityDtos(List<ExternalVisitDto> dtos) {
+	public Response postExternalVisits(List<ExternalVisitDto> dtos) {
 		return super.postEntityDtos(dtos);
 	}
 

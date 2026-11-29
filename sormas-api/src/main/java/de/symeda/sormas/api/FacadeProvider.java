@@ -57,6 +57,7 @@ import de.symeda.sormas.api.ebs.EbsFacade;
 import de.symeda.sormas.api.ebs.EbsGroupFacade;
 import de.symeda.sormas.api.ebs.RiskAssessmentFacade;
 import de.symeda.sormas.api.environment.EnvironmentFacade;
+import de.symeda.sormas.api.environment.environmentsample.EnvironmentSampleFacade;
 import de.symeda.sormas.api.epidata.EpiDataFacade;
 import de.symeda.sormas.api.event.EventFacade;
 import de.symeda.sormas.api.event.EventGroupFacade;
@@ -586,8 +587,9 @@ public class FacadeProvider {
 	public static EbsEventFacade getEbsEventFacade() {
 		return get().lookupEjbRemote(EbsEventFacade.class);
 	}
-
-
+	public static EnvironmentSampleFacade getEnvironmentSampleFacade() {
+		return get().lookupEjbRemote(EnvironmentSampleFacade.class);
+	}
 	@SuppressWarnings("unchecked")
 	public <P> P lookupEjbRemote(Class<P> clazz) {
 		try {

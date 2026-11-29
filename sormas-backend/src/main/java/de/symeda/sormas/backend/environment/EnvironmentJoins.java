@@ -16,6 +16,7 @@ public class EnvironmentJoins extends QueryJoins<SignalVerification> {
 
 	private Join<SignalVerification, Location> location;
 	private Join<SignalVerification, User> responsibleUser;
+	private Join<SignalVerification, User> reportingUser;
 	private LocationJoins locationJoins;
 
 	public EnvironmentJoins(From<?, SignalVerification> root) {
@@ -48,6 +49,14 @@ public class EnvironmentJoins extends QueryJoins<SignalVerification> {
 
 	public Join<Location, Community> getCommunity() {
 		return getLocationJoins().getCommunity();
+	}
+
+	public Join<SignalVerification, User> getReportingUser() {
+		return getOrCreate(reportingUser, SignalVerification.REPORTING_USER, JoinType.LEFT, this::setReportingUser);
+	}
+
+	public void setReportingUser(Join<SignalVerification, User> reportingUser) {
+		this.reportingUser = reportingUser;
 	}
 
 	public Join<SignalVerification, User> getResponsibleUser() {

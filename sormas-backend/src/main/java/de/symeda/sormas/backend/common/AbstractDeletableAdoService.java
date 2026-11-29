@@ -9,7 +9,7 @@ import de.symeda.sormas.api.common.DeletionDetails;
 
 public abstract class AbstractDeletableAdoService<ADO extends DeletableAdo> extends AdoServiceWithUserFilterAndJurisdiction<ADO> {
 
-	protected AbstractDeletableAdoService(Class<ADO> elementClass) {
+	public AbstractDeletableAdoService(Class<ADO> elementClass) {
 		super(elementClass);
 	}
 
@@ -46,6 +46,17 @@ public abstract class AbstractDeletableAdoService<ADO extends DeletableAdo> exte
 		ado.setDeleted(false);
 		em.persist(ado);
 		em.flush();
+	}
+
+	public boolean isDeleted(String uuid) {
+		CriteriaBuilder cb = em.getCriteriaBuilder();
+		CriteriaQuery<Long> cq = cb.createQuery(Long.class);
+		Root<ADO> from = cq.from(getElementClass());
+
+		cq.where(cb.and(cb.isTrue(from.get(DeletableAdo.DELETED)), cb.equal(from.get(AbstractDomainObject.UUID), uuid)));
+		cq.select(cb.count(from));
+		long count = em.createQuery(cq).getSingleResult();
+		return count > 0;
 	}
 
 	protected <C> Predicate changeDateFilter(CriteriaBuilder cb, Timestamp date, From<?, C> path, String... joinFields) {

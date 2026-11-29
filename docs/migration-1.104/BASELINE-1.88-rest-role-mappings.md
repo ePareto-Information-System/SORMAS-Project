@@ -1,0 +1,9 @@
+# Ghana REST role mappings at the 1.88 milestone
+
+The protected Ghana 1.87.1 `sormas-rest/src/main/webapp/WEB-INF/web.xml` and `glassfish-web.xml` already differ from the exact `UserRight` enum list. The upstream 1.88 merge added only the eight `ENVIRONMENT_SAMPLE_*` mappings to these descriptors; it removed no Ghana mapping. Changing the descriptors to make the preexisting exact-enum test pass could change deployed access, including NHIE authentication. The descriptors remain unchanged except for those eight additions.
+
+Both descriptors omit these existing Ghana rights: `USER_AUTHENTICATE`, `CASE_MANAGEMENT_ACCESS`, `SAMPLE_EDIT_PATHOGEN_TEST_REFRERRED_TO`, `DASHBOARD_SURVEILLANCE_ACCESS`, `DASHBOARD_CONTACT_ACCESS`, and `DASHBOARD_CAMPAIGNS_ACCESS`. These omissions existed in the Ghana starting commit. `USER_AUTHENTICATE` is used by the Ghana NHIE authentication flow, so no role grant was inferred here.
+
+The Ghana `web.xml` also maps `HOSPITAL_SUPERVISOR`, `CASE_OFFICER`, `BAG_USER`, `LAB_USER`, and `EXTERNAL_LAB_USER`. Its `glassfish-web.xml` maps additional role names `USER`, `HOSPITAL_SUPERVISOR`, `COMMUNITY_INFORMANT`, `LAB_USER`, and `EXTERNAL_LAB_USER`; its additional group names are `SURVEILLANCE_OFFICER`, `HOSPITAL_SUPERVISOR`, `COMMUNITY_INFORMANT`, `LAB_USER`, and `EXTERNAL_LAB_USER`.
+
+`UserRightMappingTest` now checks the complete expected Ghana baseline mapping sets plus every currently mapped `UserRight`, including all eight new environmental-sample rights. It fails if an existing mapping disappears, a new right is omitted, or an unexpected mapping is added. Both tests pass. The six preexisting unmapped rights remain a deployment policy question for a later review; this milestone makes no security-behavior change for them. Live REST authentication and authorization still require an application test environment and credentials.

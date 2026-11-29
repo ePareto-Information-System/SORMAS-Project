@@ -95,6 +95,47 @@ public class DatabaseHelperMigrationTest {
 	}
 
 	@Test
+	public void shouldUpgradeGhana411EnvironmentDataThrough414() {
+		Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+		String databaseName = "environment-migration-" + System.nanoTime() + ".db";
+		context.deleteDatabase(databaseName);
+		SQLiteDatabase baseline = context.openOrCreateDatabase(databaseName, Context.MODE_PRIVATE, null);
+		try {
+			baseline.execSQL("CREATE TABLE environments (id INTEGER PRIMARY KEY, uuid TEXT UNIQUE)");
+			baseline.execSQL("CREATE TABLE tasks (id INTEGER PRIMARY KEY, uuid TEXT UNIQUE)");
+			baseline.execSQL("INSERT INTO environments (id, uuid) VALUES (7, 'ghana-environment')");
+			baseline.execSQL("INSERT INTO tasks (id, uuid) VALUES (8, 'ghana-task')");
+			baseline.setVersion(411);
+		} finally {
+			baseline.close();
+		}
+
+		DatabaseHelper helper = new DatabaseHelper(context, databaseName);
+		try {
+			SQLiteDatabase upgraded = helper.getWritableDatabase();
+			assertEquals(414, upgraded.getVersion());
+			assertEquals(1, countRows(upgraded, "environments", "id = 7 AND uuid = 'ghana-environment'"));
+			assertEquals(1, countRows(upgraded, "tasks", "id = 8 AND uuid = 'ghana-task'"));
+			assertEquals(true, columnExists(upgraded, "environments", "pseudonymized"));
+			assertEquals(true, columnExists(upgraded, "tasks", "environment_id"));
+			assertEquals(true, tableExists(upgraded, "environmentSamples"));
+		} finally {
+			helper.close();
+		}
+
+		DatabaseHelper restarted = new DatabaseHelper(context, databaseName);
+		try {
+			SQLiteDatabase reopened = restarted.getWritableDatabase();
+			assertEquals(414, reopened.getVersion());
+			assertEquals(1, countRows(reopened, "environments", "id = 7 AND uuid = 'ghana-environment'"));
+			assertEquals(true, tableExists(reopened, "environmentSamples"));
+		} finally {
+			restarted.close();
+			context.deleteDatabase(databaseName);
+		}
+	}
+
+	@Test
 	public void shouldRenameLegacyDiseaseConfigurationWhenReplacementIsMissing() {
 		SQLiteDatabase db = SQLiteDatabase.create(null);
 		try {
@@ -127,6 +168,9 @@ public class DatabaseHelperMigrationTest {
 			db.execSQL("INSERT INTO facility_diseaseConfiguration (facility_id, diseaseConfiguration_id) VALUES (10, 1), (20, 1)");
 		}
 
+		db.execSQL("CREATE TABLE environments (id INTEGER PRIMARY KEY, uuid TEXT UNIQUE)");
+		db.execSQL("CREATE TABLE tasks (id INTEGER PRIMARY KEY, uuid TEXT UNIQUE)");
+
 		for (String[] diseaseColumn : DISEASE_COLUMNS) {
 			if (!tableExists(db, diseaseColumn[0])) {
 				if ("forms".equals(diseaseColumn[0])) {
@@ -153,6 +197,18 @@ public class DatabaseHelperMigrationTest {
 
 	private boolean tableExists(SQLiteDatabase db, String tableName) {
 		return countRows(db, "sqlite_master", "type = 'table' AND name = '" + tableName + "'") > 0;
+	}
+
+	private boolean columnExists(SQLiteDatabase db, String tableName, String columnName) {
+		try (Cursor cursor = db.rawQuery("PRAGMA table_info(" + tableName + ")", null)) {
+			int nameIndex = cursor.getColumnIndex("name");
+			while (cursor.moveToNext()) {
+				if (columnName.equals(cursor.getString(nameIndex))) {
+					return true;
+				}
+			}
+			return false;
+		}
 	}
 
 	private int count(SQLiteDatabase db, String tableName, String columnName, String value) {

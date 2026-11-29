@@ -176,6 +176,13 @@ public class UserRoleFacadeEjb implements UserRoleFacade {
 		Map<UserRight, Set<UserRight>> missingDependencies = new HashMap<>();
 		for (UserRight missingRight : missingRights) {
 			Set<UserRight> requiredRights = UserRight.requiredRightFromUserRights(missingRight, userRights);
+			// Ghana Hospital Supervisors can bulk-archive events without gaining event-edit rights.
+			if (source.getLinkedDefaultUserRole() == DefaultUserRole.HOSPITAL_SUPERVISOR
+				&& missingRight == UserRight.EVENT_EDIT
+				&& userRights.contains(UserRight.EVENT_ARCHIVE)
+				&& requiredRights.equals(Collections.singleton(UserRight.PERFORM_BULK_OPERATIONS_EVENT))) {
+				continue;
+			}
 			missingDependencies.put(missingRight, requiredRights);
 		}
 

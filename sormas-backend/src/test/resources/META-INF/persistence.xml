@@ -7,6 +7,27 @@
 		<!-- <provider>org.eclipse.persistence.jpa.PersistenceProvider</provider> -->
 		<provider>org.hibernate.jpa.HibernatePersistenceProvider</provider>
         
+		<class>de.symeda.sormas.backend.riskfactor.RiskFactor</class>
+		<class>de.symeda.sormas.backend.sixtyday.SixtyDay</class>
+		<class>de.symeda.sormas.backend.investigationnotes.InvestigationNotes</class>
+		<class>de.symeda.sormas.backend.afpimmunization.AfpImmunization</class>
+		<class>de.symeda.sormas.backend.ebs.Ebs</class>
+		<class>de.symeda.sormas.backend.ebs.Triaging</class>
+		<class>de.symeda.sormas.backend.ebs.SignalVerification</class>
+		<class>de.symeda.sormas.backend.ebs.RiskAssessment</class>
+		<class>de.symeda.sormas.backend.ebs.EbsAlert</class>
+		<class>de.symeda.sormas.backend.foodhistory.FoodHistory</class>
+		<class>de.symeda.sormas.backend.affectedperson.AffectedPerson</class>
+		<class>de.symeda.sormas.backend.patientsymptomsprecedence.PatientSymptomsPrecedence</class>
+		<class>de.symeda.sormas.backend.patienttraveldetailsprior.PatientTravelDetailsPrior</class>
+		<class>de.symeda.sormas.backend.patienttraveldetailsduring.PatientTravelDetailsDuring</class>
+		<class>de.symeda.sormas.backend.cadre.Cadre</class>
+		<class>de.symeda.sormas.backend.persontravelhistory.PersonTravelHistory</class>
+		<class>de.symeda.sormas.backend.contaminationsource.ContaminationSource</class>
+		<class>de.symeda.sormas.backend.containmentmeasure.ContainmentMeasure</class>
+		<class>de.symeda.sormas.backend.infrastructure.formbuilder.FormBuilder</class>
+		<class>de.symeda.sormas.backend.infrastructure.formfiield.FormField</class>
+		<class>de.symeda.sormas.backend.auditlog.AuditLogEntry</class>
 		<class>de.symeda.sormas.backend.action.Action</class>
 		<class>de.symeda.sormas.backend.caze.Case</class>
 		<class>de.symeda.sormas.backend.caze.samplesexport.CaseSamplesDetailedExport</class>
@@ -17,6 +38,7 @@
 		<class>de.symeda.sormas.backend.contact.Contact</class>
 		<class>de.symeda.sormas.backend.epidata.EpiData</class>
 		<class>de.symeda.sormas.backend.environment.SignalVerification</class>
+		<class>de.symeda.sormas.backend.environment.environmentsample.EnvironmentSample</class>
 		<class>de.symeda.sormas.backend.event.Event</class>
 		<class>de.symeda.sormas.backend.event.EventParticipant</class>
 		<class>de.symeda.sormas.backend.event.EventGroup</class>

@@ -15713,3 +15713,276 @@ WHERE userright = 'USER_AUTHENTICATE'
     );
 
 INSERT INTO schema_version (version_number, comment) VALUES (674, 'Add NHIE Login Service role for the NHIE app login handoff');
+
+-- Ghana schema 675; upstream v1.88.1 commit 1c7fe47b0cce2a26d166a19c67a7435272c05b3d, original migration 520.
+-- 2023-08-08 Add a new customizable enum called Pathogen #11840
+INSERT INTO customizableenumvalue(id, uuid, changedate, creationdate, datatype, value, caption, defaultvalue, properties)
+VALUES (nextval('entity_seq'), generate_base32_uuid(), now(), now(), 'PATHOGEN', 'CAMPYLOBACTER_JEJUNI', 'Campylobacter jejuni', true, jsonb_build_object('hasDetails', false)),
+       (nextval('entity_seq'), generate_base32_uuid(), now(), now(), 'PATHOGEN', 'ESCHERICHIA_COLI', 'Escherichia coli', true, jsonb_build_object('hasDetails', false)),
+       (nextval('entity_seq'), generate_base32_uuid(), now(), now(), 'PATHOGEN', 'SALMONELLA_SPP', 'Salmonella spp.', true, jsonb_build_object('hasDetails', false)),
+       (nextval('entity_seq'), generate_base32_uuid(), now(), now(), 'PATHOGEN', 'SHIGELLA_SPP', 'Shigella spp.', true, jsonb_build_object('hasDetails', false)),
+       (nextval('entity_seq'), generate_base32_uuid(), now(), now(), 'PATHOGEN', 'VIBRIO_CHOLERAE', 'Vibrio cholerae', true, jsonb_build_object('hasDetails', false)),
+       (nextval('entity_seq'), generate_base32_uuid(), now(), now(), 'PATHOGEN', 'YERSINIA_SPP', 'Yersinia spp.', true, jsonb_build_object('hasDetails', false)),
+       (nextval('entity_seq'), generate_base32_uuid(), now(), now(), 'PATHOGEN', 'SARS_COV_2', 'SARS-CoV-2', true, jsonb_build_object('hasDetails', false)),
+       (nextval('entity_seq'), generate_base32_uuid(), now(), now(), 'PATHOGEN', 'ADENOVIRUS', 'Adenovirus', true, jsonb_build_object('hasDetails', false)),
+       (nextval('entity_seq'), generate_base32_uuid(), now(), now(), 'PATHOGEN', 'ASTROVIRUS', 'Astrovirus', true, jsonb_build_object('hasDetails', false)),
+       (nextval('entity_seq'), generate_base32_uuid(), now(), now(), 'PATHOGEN', 'COXSACKIE_VIRUS', 'Coxsackie virus', true, jsonb_build_object('hasDetails', false)),
+       (nextval('entity_seq'), generate_base32_uuid(), now(), now(), 'PATHOGEN', 'ECHOVIRUS', 'Echovirus', true, jsonb_build_object('hasDetails', false)),
+       (nextval('entity_seq'), generate_base32_uuid(), now(), now(), 'PATHOGEN', 'HEPATITIS_A_VIRUS', 'Hepatitis A virus', true, jsonb_build_object('hasDetails', false)),
+       (nextval('entity_seq'), generate_base32_uuid(), now(), now(), 'PATHOGEN', 'HEPATITIS_E_VIRUS', 'Hepatitis E virus', true, jsonb_build_object('hasDetails', false)),
+       (nextval('entity_seq'), generate_base32_uuid(), now(), now(), 'PATHOGEN', 'HUMAN_CALICIVIRUS', 'Human calicivirus', true, jsonb_build_object('hasDetails', false)),
+       (nextval('entity_seq'), generate_base32_uuid(), now(), now(), 'PATHOGEN', 'POLIO_VIRUS', 'Polio virus', true, jsonb_build_object('hasDetails', false)),
+       (nextval('entity_seq'), generate_base32_uuid(), now(), now(), 'PATHOGEN', 'REOVIRUS', 'Reovirus', true, jsonb_build_object('hasDetails', false)),
+       (nextval('entity_seq'), generate_base32_uuid(), now(), now(), 'PATHOGEN', 'ROTAVIRUS', 'Rotavirus', true, jsonb_build_object('hasDetails', false)),
+       (nextval('entity_seq'), generate_base32_uuid(), now(), now(), 'PATHOGEN', 'TT_HEPATITIS', 'TT hepatitis', true, jsonb_build_object('hasDetails', false)),
+       (nextval('entity_seq'), generate_base32_uuid(), now(), now(), 'PATHOGEN', 'OTHER', 'Other', true, jsonb_build_object('hasDetails', true));
+INSERT INTO schema_version (version_number, comment) VALUES (675, 'Port upstream 1.88 pathogen customizable enum (520)');
+
+
+-- Ghana schema 676; upstream v1.88.1 commit 1c7fe47b0cce2a26d166a19c67a7435272c05b3d, original migration 521.
+-- 2023-08-08 Add missing fields to external message entity #12390
+ALTER TABLE externalmessage ADD COLUMN IF NOT EXISTS casereportdate timestamp;
+ALTER TABLE externalmessage ADD COLUMN IF NOT EXISTS personexternalid text;
+ALTER TABLE externalmessage ADD COLUMN IF NOT EXISTS personnationalhealthid text;
+ALTER TABLE externalmessage ADD COLUMN IF NOT EXISTS personphonenumbertype varchar(255);
+ALTER TABLE externalmessage ADD COLUMN IF NOT EXISTS personcountry_id bigint;
+ALTER TABLE externalmessage_history ADD COLUMN IF NOT EXISTS casereportdate timestamp;
+ALTER TABLE externalmessage_history ADD COLUMN IF NOT EXISTS personexternalid text;
+ALTER TABLE externalmessage_history ADD COLUMN IF NOT EXISTS personnationalhealthid text;
+ALTER TABLE externalmessage_history ADD COLUMN IF NOT EXISTS personphonenumbertype varchar(255);
+ALTER TABLE externalmessage_history ADD COLUMN IF NOT EXISTS personcountry_id bigint;
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'fk_externalmessage_personcountry_id'
+          AND conrelid = 'externalmessage'::regclass
+    ) THEN
+        ALTER TABLE externalmessage ADD CONSTRAINT fk_externalmessage_personcountry_id
+            FOREIGN KEY (personcountry_id) REFERENCES country(id);
+    END IF;
+END $$ LANGUAGE plpgsql;
+INSERT INTO schema_version (version_number, comment) VALUES (676, 'Port upstream 1.88 external-message fields (521)');
+
+
+-- Ghana schema 677; upstream v1.88.1 commit 1c7fe47b0cce2a26d166a19c67a7435272c05b3d, original migration 522.
+ALTER TABLE task ADD COLUMN IF NOT EXISTS environment_id bigint;
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'fk_task_environment_id'
+          AND conrelid = 'task'::regclass
+    ) THEN
+        ALTER TABLE task ADD CONSTRAINT fk_task_environment_id
+            FOREIGN KEY (environment_id) REFERENCES environments(id);
+    END IF;
+END $$ LANGUAGE plpgsql;
+ALTER TABLE task_history ADD COLUMN IF NOT EXISTS environment_id bigint;
+INSERT INTO schema_version (version_number, comment) VALUES (677, 'Port upstream 1.88 environment tasks (522)');
+
+
+-- Ghana schema 678; upstream v1.88.1 commit 1c7fe47b0cce2a26d166a19c67a7435272c05b3d, original migration 523.
+-- 2023-08-09 Create a new Environment Sample entity [web + mobile] #11721
+CREATE TABLE IF NOT EXISTS environmentsamples
+(
+    id                          bigint       not null,
+    uuid                        varchar(36)  not null unique,
+    changedate                  timestamp    not null,
+    creationdate                timestamp    not null,
+    change_user_id              bigint,
+    environment_id              bigint       not null,
+    reportinguser_id            bigint       not null,
+    sampledatetime              timestamp    not null,
+    samplematerial              varchar(255) not null,
+    othersamplematerial         text,
+    samplevolume                float,
+    fieldsampleid               varchar(255),
+    turbidity                   int,
+    phvalue                     int,
+    sampletemperature           int,
+    chlorineresiduals           float,
+    laboratory_id               bigint       not null,
+    laboratorydetails           text,
+    requestedpathogentests      text,
+    otherrequestedpathogentests text,
+    weatherconditions           jsonb,
+    heavyrain                   varchar(255),
+    dispatched                  boolean default false,
+    dispatchdate                timestamp,
+    dispatchdetails             text,
+    received                    boolean default false,
+    receivaldate                timestamp,
+    labsampleid                 text,
+    specimencondition           varchar(255),
+    location_id                 bigint       not null,
+    generalcomment              text,
+    deleted                     boolean default false,
+    deletionreason              varchar(255),
+    otherdeletionreason         text,
+    sys_period                  tstzrange    not null,
+    primary key (id)
+);
+
+ALTER TABLE environmentsamples OWNER TO sormas_user;
+ALTER TABLE environmentsamples ADD CONSTRAINT fk_change_user_id FOREIGN KEY (change_user_id) REFERENCES users (id);
+ALTER TABLE environmentsamples ADD CONSTRAINT fk_environment_id FOREIGN KEY (environment_id) REFERENCES environments (id);
+ALTER TABLE environmentsamples ADD CONSTRAINT fk_reportinguser_id FOREIGN KEY (reportinguser_id) REFERENCES users (id);
+ALTER TABLE environmentsamples ADD CONSTRAINT fk_laboratory_id FOREIGN KEY (laboratory_id) REFERENCES facility (id);
+ALTER TABLE environmentsamples ADD CONSTRAINT fk_location_id FOREIGN KEY (location_id) REFERENCES location (id);
+
+CREATE TABLE IF NOT EXISTS environmentsamples_history (LIKE environmentsamples);
+CREATE TRIGGER versioning_trigger BEFORE INSERT OR UPDATE ON environmentsamples
+    FOR EACH ROW EXECUTE PROCEDURE versioning('sys_period', 'environmentsamples_history', true);
+CREATE TRIGGER delete_history_trigger
+    AFTER DELETE ON environmentsamples
+    FOR EACH ROW EXECUTE PROCEDURE delete_history_trigger('environmentsamples_history', 'id');
+ALTER TABLE environmentsamples_history OWNER TO sormas_user;
+
+INSERT INTO userroles_userrights (userrole_id, userright)
+SELECT id, 'ENVIRONMENT_SAMPLE_VIEW'
+FROM public.userroles
+WHERE userroles.linkeddefaultuserrole in (
+                                          'ADMIN',
+                                          'LAB_USER',
+                                          'NATIONAL_OBSERVER',
+                                          'NATIONAL_USER',
+                                          'ENVIRONMENTAL_SURVEILLANCE_USER'
+    )
+    AND NOT EXISTS (
+          SELECT 1 FROM userroles_userrights existing
+          WHERE existing.userrole_id = userroles.id
+            AND existing.userright = 'ENVIRONMENT_SAMPLE_VIEW'
+    );
+
+INSERT INTO userroles_userrights (userrole_id, userright)
+SELECT id, 'ENVIRONMENT_SAMPLE_CREATE'
+FROM public.userroles
+WHERE userroles.linkeddefaultuserrole in (
+                                          'ADMIN',
+                                          'NATIONAL_USER',
+                                          'ENVIRONMENTAL_SURVEILLANCE_USER'
+    )
+    AND NOT EXISTS (
+          SELECT 1 FROM userroles_userrights existing
+          WHERE existing.userrole_id = userroles.id
+            AND existing.userright = 'ENVIRONMENT_SAMPLE_CREATE'
+    );
+
+INSERT INTO userroles_userrights (userrole_id, userright)
+SELECT id, 'ENVIRONMENT_SAMPLE_EDIT'
+FROM public.userroles
+WHERE userroles.linkeddefaultuserrole in (
+                                          'ADMIN',
+                                          'LAB_USER',
+                                          'NATIONAL_USER',
+                                          'ENVIRONMENTAL_SURVEILLANCE_USER'
+    )
+    AND NOT EXISTS (
+          SELECT 1 FROM userroles_userrights existing
+          WHERE existing.userrole_id = userroles.id
+            AND existing.userright = 'ENVIRONMENT_SAMPLE_EDIT'
+    );
+
+INSERT INTO userroles_userrights (userrole_id, userright)
+SELECT id, 'ENVIRONMENT_SAMPLE_EDIT_DISPATCH'
+FROM public.userroles
+WHERE userroles.linkeddefaultuserrole in (
+                                          'ADMIN',
+                                          'LAB_USER',
+                                          'NATIONAL_USER',
+                                          'ENVIRONMENTAL_SURVEILLANCE_USER'
+    )
+    AND NOT EXISTS (
+          SELECT 1 FROM userroles_userrights existing
+          WHERE existing.userrole_id = userroles.id
+            AND existing.userright = 'ENVIRONMENT_SAMPLE_EDIT_DISPATCH'
+    );
+
+INSERT INTO userroles_userrights (userrole_id, userright)
+SELECT id, 'ENVIRONMENT_SAMPLE_EDIT_RECEIVAL'
+FROM public.userroles
+WHERE userroles.linkeddefaultuserrole in (
+                                          'ADMIN',
+                                          'LAB_USER',
+                                          'NATIONAL_USER',
+                                          'ENVIRONMENTAL_SURVEILLANCE_USER'
+    )
+    AND NOT EXISTS (
+          SELECT 1 FROM userroles_userrights existing
+          WHERE existing.userrole_id = userroles.id
+            AND existing.userright = 'ENVIRONMENT_SAMPLE_EDIT_RECEIVAL'
+    );
+
+INSERT INTO userroles_userrights (userrole_id, userright)
+SELECT id, 'ENVIRONMENT_SAMPLE_DELETE'
+FROM public.userroles
+WHERE userroles.linkeddefaultuserrole in (
+                                          'ADMIN',
+                                          'NATIONAL_USER',
+                                          'ENVIRONMENTAL_SURVEILLANCE_USER'
+    )
+    AND NOT EXISTS (
+          SELECT 1 FROM userroles_userrights existing
+          WHERE existing.userrole_id = userroles.id
+            AND existing.userright = 'ENVIRONMENT_SAMPLE_DELETE'
+    );
+
+INSERT INTO userroles_userrights (userrole_id, userright)
+SELECT id, 'ENVIRONMENT_SAMPLE_IMPORT'
+FROM public.userroles
+WHERE userroles.linkeddefaultuserrole in (
+                                          'ADMIN',
+                                          'NATIONAL_USER',
+                                          'ENVIRONMENTAL_SURVEILLANCE_USER'
+    )
+    AND NOT EXISTS (
+          SELECT 1 FROM userroles_userrights existing
+          WHERE existing.userrole_id = userroles.id
+            AND existing.userright = 'ENVIRONMENT_SAMPLE_IMPORT'
+    );
+
+INSERT INTO userroles_userrights (userrole_id, userright)
+SELECT id, 'ENVIRONMENT_SAMPLE_EXPORT'
+FROM public.userroles
+WHERE userroles.linkeddefaultuserrole in (
+                                          'ADMIN',
+                                          'LAB_USER',
+                                          'NATIONAL_USER',
+                                          'ENVIRONMENTAL_SURVEILLANCE_USER'
+    )
+    AND NOT EXISTS (
+          SELECT 1 FROM userroles_userrights existing
+          WHERE existing.userrole_id = userroles.id
+            AND existing.userright = 'ENVIRONMENT_SAMPLE_EXPORT'
+    );
+INSERT INTO schema_version (version_number, comment) VALUES (678, 'Port upstream 1.88 environmental samples (523), final text type');
+
+
+-- Ghana schema 679; upstream v1.88.1 commit 1c7fe47b0cce2a26d166a19c67a7435272c05b3d, original migration 524.
+DO $$
+BEGIN
+    IF (
+        SELECT COUNT(*)
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name IN ('environmentsamples', 'environmentsamples_history')
+          AND column_name = 'requestedpathogentests'
+          AND data_type = 'text'
+    ) <> 2 THEN
+        RAISE EXCEPTION 'Environmental sample requestedpathogentests must be text in main and history tables';
+    END IF;
+END $$ LANGUAGE plpgsql;
+INSERT INTO schema_version (version_number, comment) VALUES (679, 'Verify upstream 1.88 environmental sample text type (524)');
+
+
+-- Ghana schema 680; approved 1.88 reconciliation of the existing ADMIN EBS dashboard grant.
+INSERT INTO userroles_userrights (userrole_id, userright)
+SELECT id, 'EBS_VIEW'
+FROM userroles
+WHERE linkeddefaultuserrole = 'ADMIN'
+  AND NOT EXISTS (
+      SELECT 1 FROM userroles_userrights existing
+      WHERE existing.userrole_id = userroles.id AND existing.userright = 'EBS_VIEW'
+  );
+INSERT INTO schema_version (version_number, comment) VALUES (680, 'Grant EBS_VIEW to existing default admins');

@@ -114,7 +114,7 @@ public final class CSVUtils {
 				}
 // 				if (formulaPattern.matcher(nextElement).matches()) {
 // 					appendable.append(FORMULA_PREFIX);
-// >>>>>>> origin/1.87.0
+// Historical parent-code fragment retained for review.
 // 				}
 				// end
 

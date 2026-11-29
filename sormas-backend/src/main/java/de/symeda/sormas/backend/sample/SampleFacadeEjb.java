@@ -1668,7 +1668,6 @@ public class SampleFacadeEjb implements SampleFacade {
 
 	@Override
 	public boolean isDeleted(String sampleUuid) {
-
 		CriteriaBuilder cb = em.getCriteriaBuilder();
 		CriteriaQuery<Long> cq = cb.createQuery(Long.class);
 		Root<Sample> from = cq.from(Sample.class);

@@ -1,5 +1,8 @@
 package de.symeda.sormas.backend.environment;
 
+import java.sql.Timestamp;
+
+import javax.ejb.EJB;
 import javax.ejb.LocalBean;
 import javax.ejb.Stateless;
 import javax.persistence.criteria.CriteriaBuilder;
@@ -9,6 +12,7 @@ import javax.persistence.criteria.Predicate;
 
 import org.apache.commons.lang3.StringUtils;
 
+import de.symeda.sormas.api.EditPermissionType;
 import de.symeda.sormas.api.EntityRelevanceStatus;
 import de.symeda.sormas.api.RequestContextHolder;
 import de.symeda.sormas.api.environment.EnvironmentCriteria;
@@ -16,6 +20,8 @@ import de.symeda.sormas.api.event.EventCriteria;
 import de.symeda.sormas.api.user.JurisdictionLevel;
 import de.symeda.sormas.api.utils.DataHelper;
 import de.symeda.sormas.backend.common.AbstractCoreAdoService;
+import de.symeda.sormas.backend.common.ChangeDateBuilder;
+import de.symeda.sormas.backend.common.ChangeDateFilterBuilder;
 import de.symeda.sormas.backend.common.CriteriaBuilderHelper;
 import de.symeda.sormas.backend.common.DeletableAdo;
 import de.symeda.sormas.backend.infrastructure.community.Community;
@@ -23,10 +29,14 @@ import de.symeda.sormas.backend.infrastructure.district.District;
 import de.symeda.sormas.backend.infrastructure.region.Region;
 import de.symeda.sormas.backend.location.Location;
 import de.symeda.sormas.backend.user.User;
+import de.symeda.sormas.backend.user.UserService;
 
 @Stateless
 @LocalBean
 public class EnvironmentService extends AbstractCoreAdoService<SignalVerification, EnvironmentJoins> {
+
+	@EJB
+	private UserService userService;
 
 	public EnvironmentService() {
 		super(SignalVerification.class);
@@ -47,7 +57,6 @@ public class EnvironmentService extends AbstractCoreAdoService<SignalVerificatio
 		Predicate filter = null;
 
 		@SuppressWarnings("rawtypes")
-		final CriteriaQuery cq = queryContext.getQuery();
 		final CriteriaBuilder cb = queryContext.getCriteriaBuilder();
 		final EnvironmentJoins environmentJoins = queryContext.getJoins();
 		final From<?, SignalVerification> environmentJoin = queryContext.getRoot();
@@ -222,5 +231,14 @@ public class EnvironmentService extends AbstractCoreAdoService<SignalVerificatio
 		}
 
 		return filter;
+	}
+
+	@Override
+	public EditPermissionType getEditPermissionType(SignalVerification environment) {
+		if (!inJurisdictionOrOwned(environment)) {
+			return EditPermissionType.OUTSIDE_JURISDICTION;
+		}
+
+		return super.getEditPermissionType(environment);
 	}
 }

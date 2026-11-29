@@ -34,7 +34,11 @@ public class RiskAssessmentResource extends EntityDtoResource<RiskAssessmentDto>
 
 	@GET
 	@Path("/all/{since}/{size}/{lastSynchronizedUuid}")
-	public List<RiskAssessmentDto> getAllRisks(@PathParam("since") long since) {
+	public List<RiskAssessmentDto> getAllRisks(
+		@PathParam("since") long since,
+		@PathParam("size") int size,
+		@PathParam("lastSynchronizedUuid") String lastSynchronizedUuid) {
+		// Keep Ghana's existing unpaged response while retaining its published sync path.
 		return FacadeProvider.getRiskAssessmentFacade().getAllAfter(new Date(since));
 	}
 
