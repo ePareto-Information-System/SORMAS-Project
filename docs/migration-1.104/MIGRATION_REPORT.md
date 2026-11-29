@@ -1,6 +1,6 @@
 # Ghana SORMAS migration to 1.104
 
-Status: the 1.88.1 no-commit merge remains open. All 35 textual conflicts are resolved. Feasible targeted backend and REST tests, Android source compilation and migration instrumentation, E2E test compilation, a clean PostgreSQL installation, and an exact Ghana schema-674-to-680 upgrade passed. The staged-diff review found no whole-file deletion, credential, generated local artifact, or unresolved conflict marker. No milestone merge commit, push, or PR has been made.
+Status: 1.88.1 was merged and committed as `586a409a5ce6e3a5645b6013abe87a63e90fe2ce`. Its feasible targeted backend and REST tests, Android source compilation and migration instrumentation, E2E test compilation, controlled PostgreSQL installation and Ghana schema-674-to-680 upgrade passed. The staged-diff review found no whole-file deletion, credential, generated local artifact, or unresolved conflict marker. Live application checks remain for the final gate. Later milestones have not yet been merged; no PR has been made.
 
 - Protected Ghana baseline: `origin/gh-release-1.87.1` at `fc33c0652de9d8fe19585c53dfe54b10d68ea3f9`.
 - Migration branch: `gh-release-1.104`, created from that commit in a separate worktree.
@@ -50,7 +50,7 @@ Ghana SQL through schema 674 is byte-for-byte identical to the protected baselin
 
 | Release | Upstream commit | Merge commit | Conflicts | Proposed whole-file deletions | Gate |
 | --- | --- | --- | --- | --- | --- |
-| 1.88.1 | `1c7fe47b0cce2a26d166a19c67a7435272c05b3d` | Pending | 35 resolved | 0 | Feasible targeted checks and staged review passed; live verification deferred to final gate |
+| 1.88.1 | `1c7fe47b0cce2a26d166a19c67a7435272c05b3d` | `586a409a5ce6e3a5645b6013abe87a63e90fe2ce` | 35 resolved | 0 | Feasible targeted checks and staged review passed; live verification deferred to final gate |
 
 ## Deployment and rollback
 
