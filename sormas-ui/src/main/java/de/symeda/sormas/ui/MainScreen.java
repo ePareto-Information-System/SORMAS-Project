@@ -279,7 +279,8 @@ public class MainScreen extends HorizontalLayout {
 			ControllerProvider.getEbsController().registerViews(navigator);
 			menu.addView(EBSView.class, EBSView.VIEW_NAME, I18nProperties.getCaption(Captions.mainMenuEvents), VaadinIcons.PHONE);
 
-		if (permitted(FeatureType.SAMPLES_LAB, UserRight.SAMPLE_VIEW)) {
+		if (permitted(FeatureType.SAMPLES_LAB, UserRight.SAMPLE_VIEW)
+			|| permitted(FeatureType.ENVIRONMENT_MANAGEMENT, UserRight.ENVIRONMENT_SAMPLE_VIEW)) {
 			ControllerProvider.getSampleController().registerViews(navigator);
 			menu.addView(SamplesView.class, SamplesView.VIEW_NAME, I18nProperties.getCaption(Captions.mainMenuSamples), VaadinIcons.DATABASE);
 		}

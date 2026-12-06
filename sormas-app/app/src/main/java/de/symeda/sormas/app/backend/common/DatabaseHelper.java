@@ -253,7 +253,7 @@ public class DatabaseHelper extends OrmLiteSqliteOpenHelper {
 	public static final String DATABASE_NAME = "sormas.db";
 	// any time you make changes to your database objects, you may have to increase the database version
 
-	public static final int DATABASE_VERSION = 414;
+	public static final int DATABASE_VERSION = 416;
 
 	private static DatabaseHelper instance = null;
 	private final Context context;
@@ -4918,6 +4918,16 @@ public class DatabaseHelper extends OrmLiteSqliteOpenHelper {
 				createEnvironmentSamplesTable(db);
 				break;
 
+			// Port upstream 1.89 case 351 above Ghana 414.
+			case 414:
+				currentVersion = 414;
+				addEnvironmentSampleReportDateColumn(db);
+			// Port upstream 1.89 case 352 above Ghana 415.
+			case 415:
+				currentVersion = 415;
+				addPathogenTestEnvironmentSampleColumn(db);
+				break;
+
 			default:
 				throw new IllegalStateException("onUpgrade() with unknown oldVersion " + oldVersion);
 			}
@@ -4929,6 +4939,13 @@ public class DatabaseHelper extends OrmLiteSqliteOpenHelper {
 				addTaskEnvironmentColumn(db);
 				currentVersion = 413;
 				createEnvironmentSamplesTable(db);
+			}
+			// Preserve all deployed Ghana switch cases and continue with the 1.89 additions.
+			if (oldVersion <= 413) {
+				currentVersion = 414;
+				addEnvironmentSampleReportDateColumn(db);
+				currentVersion = 415;
+				addPathogenTestEnvironmentSampleColumn(db);
 			}
 		} catch (
 
@@ -4956,6 +4973,15 @@ public class DatabaseHelper extends OrmLiteSqliteOpenHelper {
 				+ "received boolean, receivalDate TIMESTAMP, labSampleId text, specimenCondition varchar(255), location_id BIGINT NOT NULL, generalComment text, "
 				+ "pseudonymized boolean, "
 				+ "UNIQUE(snapshot, uuid));");
+	}
+
+
+	private void addEnvironmentSampleReportDateColumn(SQLiteDatabase db) {
+		db.execSQL("ALTER TABLE environmentSamples ADD COLUMN reportDate TIMESTAMP;");
+	}
+
+	private void addPathogenTestEnvironmentSampleColumn(SQLiteDatabase db) {
+		db.execSQL("ALTER TABLE pathogentest ADD COLUMN environmentSample_id BIGINT REFERENCES environmentSamples(id);");
 	}
 
 	/**
@@ -6728,6 +6754,7 @@ public class DatabaseHelper extends OrmLiteSqliteOpenHelper {
 
 		return (AbstractAdoDao<ADO>) adoDaos.get(type);
 	}
+
 
 	/**
 	 * Close the database connections and clear any cached DAOs.

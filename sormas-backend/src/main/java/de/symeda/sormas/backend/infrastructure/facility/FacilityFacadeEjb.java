@@ -330,7 +330,22 @@ public class FacilityFacadeEjb
 
 	@Override
 	public List<FacilityReferenceDto> getByNameAndType(String name, DistrictReferenceDto districtRef, CommunityReferenceDto communityRef, FacilityType type, boolean includeArchivedEntities) {
-		return null;
+		return service
+			.getFacilitiesByNameAndType(
+				name,
+				districtService.getByReferenceDto(districtRef),
+				communityService.getByReferenceDto(communityRef),
+				type,
+				includeArchivedEntities)
+			.stream()
+			.map(FacilityFacadeEjb::toReferenceDto)
+			.collect(Collectors.toList());
+	}
+
+	@Override
+	public FacilityReferenceDto getByAddress(String street, String postalCode, String city) {
+
+		return toReferenceDto(service.getByAddress(street, postalCode, city));
 	}
 
 	@Override

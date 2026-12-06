@@ -10,7 +10,7 @@ info:
     name: GPL v3
     url: https://www.gnu.org/licenses/gpl-3.0.html
   title: SORMAS REST API
-  version: 1.88.1
+  version: 1.89.0
 servers:
 - url: /sormas-rest
 paths:
@@ -16189,6 +16189,17 @@ components:
         creationDate:
           type: string
           format: date-time
+        deleted:
+          type: boolean
+        deletionReason:
+          type: string
+          enum:
+          - GDPR
+          - DELETION_REQUEST
+          - CREATED_WITH_NO_LEGAL_REASON
+          - TRANSFERRED_RESPONSIBILITY
+          - DUPLICATE_ENTRIES
+          - OTHER_REASON
         dispatchDate:
           type: string
           format: date-time
@@ -16228,6 +16239,10 @@ components:
           minLength: 0
         location:
           $ref: '#/components/schemas/LocationDto'
+        otherDeletionReason:
+          type: string
+          maxLength: 1000000
+          minLength: 0
         otherRequestedPathogenTests:
           type: string
           maxLength: 1000000
@@ -16248,6 +16263,9 @@ components:
           format: date-time
         received:
           type: boolean
+        reportDate:
+          type: string
+          format: date-time
         reportingUser:
           $ref: '#/components/schemas/UserReferenceDto'
         requestedPathogenTests:
@@ -16295,9 +16313,20 @@ components:
       required:
       - environment
       - laboratory
+      - reportDate
       - reportingUser
       - sampleDateTime
       - sampleMaterial
+    EnvironmentSampleReferenceDto:
+      type: object
+      properties:
+        caption:
+          type: string
+        uuid:
+          type: string
+          pattern: "^[0-9a-zA-Z-]*$"
+      required:
+      - uuid
     EpiDataDto:
       type: object
       properties:
@@ -18818,6 +18847,8 @@ components:
           type: string
           maxLength: 512
           minLength: 0
+        personFacility:
+          $ref: '#/components/schemas/FacilityReferenceDto'
         personFirstName:
           type: string
           maxLength: 255
@@ -23259,6 +23290,8 @@ components:
           type: string
         drugsSensitiveToVibrioStrain:
           type: string
+        environmentSample:
+          $ref: '#/components/schemas/EnvironmentSampleReferenceDto'
         externalId:
           type: string
           maxLength: 512
@@ -23863,7 +23896,6 @@ components:
           type: string
       required:
       - lab
-      - sample
       - testResultVerified
     PatientSymptomsPrecedenceDto:
       type: object

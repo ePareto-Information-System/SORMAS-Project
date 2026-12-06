@@ -105,7 +105,9 @@ public class CaseImporter extends DataImporter {
         caseFacade = FacadeProvider.getCaseFacade();
         mergeImportedCasesGrid = new MergeImportedCasesGrid();
         detailedExportConfiguration = buildDetailedExportConfiguration();
-        viewConfiguration = ViewModelProviders.of(CasesView.class).get(CasesViewConfiguration.class);
+        viewConfiguration = UI.getCurrent() instanceof ViewModelProviders.HasViewModelProviders
+                ? ViewModelProviders.of(CasesView.class).get(CasesViewConfiguration.class)
+                : new CasesViewConfiguration();
     }
 
     @Override
@@ -264,7 +266,7 @@ public class CaseImporter extends DataImporter {
     }
 
     private ExportConfigurationDto buildDetailedExportConfiguration() {
-        ExportConfigurationDto config = ExportConfigurationDto.build(UserProvider.getCurrent().getUserReference(), ExportType.CASE);
+        ExportConfigurationDto config = ExportConfigurationDto.build(currentUser.toReference(), ExportType.CASE);
 
         config.setProperties(
                 ImportExportUtils.getCaseExportProperties(CaseDownloadUtil::getPropertyCaption, true, true)

@@ -66,8 +66,11 @@ import org.slf4j.LoggerFactory;
 import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.caze.CaseDataDto;
 import de.symeda.sormas.api.common.CoreEntityType;
+import de.symeda.sormas.api.common.DeletableEntityType;
 import de.symeda.sormas.api.common.DeletionDetails;
 import de.symeda.sormas.api.common.Page;
+import de.symeda.sormas.api.common.progress.ProcessedEntity;
+import de.symeda.sormas.api.common.progress.ProcessedEntityStatus;
 import de.symeda.sormas.api.deletionconfiguration.DeletionReference;
 import de.symeda.sormas.api.ebs.EbsCriteria;
 import de.symeda.sormas.api.ebs.EbsDetailedReferenceDto;
@@ -334,22 +337,41 @@ public class EbsFacadeEjb extends AbstractCoreFacadeEjb<Ebs, EbsDto, EbsIndexDto
 
 	@Override
 	@RightsAllowed(UserRight._EVENT_DELETE)
-	public List<String> delete(List<String> uuids, DeletionDetails deletionDetails) {
-		List<String> deletedEbsUuids = new ArrayList<>();
+	public List<String> deleteEbsUuids(List<String> uuids, DeletionDetails deletionDetails) {
+		return deleteEbsWithStatuses(uuids, deletionDetails).stream()
+			.filter(result -> result.getProcessedEntityStatus() == ProcessedEntityStatus.SUCCESS)
+			.map(ProcessedEntity::getEntityUuid)
+			.collect(Collectors.toList());
+	}
+
+	@Override
+	@RightsAllowed(UserRight._EVENT_DELETE)
+	public List<ProcessedEntity> delete(List<String> uuids, DeletionDetails deletionDetails) {
+		return deleteEbsWithStatuses(uuids, deletionDetails);
+	}
+
+	private List<ProcessedEntity> deleteEbsWithStatuses(List<String> uuids, DeletionDetails deletionDetails) {
+		List<ProcessedEntity> processedEbs = new ArrayList<>();
 		List<Ebs> ebsToBeDeleted = service.getByUuids(uuids);
 		if (ebsToBeDeleted != null) {
 			ebsToBeDeleted.forEach(ebstoBeDeleted -> {
 				if (!ebstoBeDeleted.isDeleted()) {
 					try {
 						deleteEbs(ebstoBeDeleted, deletionDetails);
-						deletedEbsUuids.add(ebstoBeDeleted.getUuid());
-					} catch (ExternalSurveillanceToolRuntimeException | AccessDeniedException e) {
-						logger.error("The event with uuid:" + ebstoBeDeleted.getUuid() + "could not be deleted");
+						processedEbs.add(new ProcessedEntity(ebstoBeDeleted.getUuid(), ProcessedEntityStatus.SUCCESS));
+					} catch (ExternalSurveillanceToolRuntimeException e) {
+						processedEbs.add(new ProcessedEntity(ebstoBeDeleted.getUuid(), ProcessedEntityStatus.EXTERNAL_SURVEILLANCE_FAILURE));
+						logger.error("The EBS event with uuid {} could not be deleted", ebstoBeDeleted.getUuid(), e);
+					} catch (AccessDeniedException e) {
+						processedEbs.add(new ProcessedEntity(ebstoBeDeleted.getUuid(), ProcessedEntityStatus.ACCESS_DENIED_FAILURE));
+						logger.error("The EBS event with uuid {} could not be deleted", ebstoBeDeleted.getUuid(), e);
 					}
+				} else {
+					processedEbs.add(new ProcessedEntity(ebstoBeDeleted.getUuid(), ProcessedEntityStatus.NOT_ELIGIBLE));
 				}
 			});
 		}
-		return deletedEbsUuids;
+		return processedEbs;
 	}
 	@Override
 	@RightsAllowed(UserRight._EVENT_DELETE)
@@ -358,7 +380,12 @@ public class EbsFacadeEjb extends AbstractCoreFacadeEjb<Ebs, EbsDto, EbsIndexDto
 	}
 
 	@Override
-	public List<String> restore(List<String> uuids) {
+	public List<ProcessedEntity> restore(List<String> uuids) {
+		return List.of();
+	}
+
+	@Override
+	public List<String> restoreEbsUuids(List<String> uuids) {
 		return List.of();
 	}
 
@@ -947,20 +974,20 @@ public class EbsFacadeEjb extends AbstractCoreFacadeEjb<Ebs, EbsDto, EbsIndexDto
 
 	@Override
 	@RightsAllowed(UserRight._EVENT_ARCHIVE)
-	public void archive(String eventUuid, Date endOfProcessingDate) {
-		super.archive(eventUuid, endOfProcessingDate);
+	public ProcessedEntity archive(String eventUuid, Date endOfProcessingDate) {
+		return super.archive(eventUuid, endOfProcessingDate);
 	}
 
 	@Override
 	@RightsAllowed(UserRight._EVENT_ARCHIVE)
-	public void archive(List<String> eventUuids) {
-		super.archive(eventUuids);
+	public List<ProcessedEntity> archive(List<String> eventUuids) {
+		return super.archive(eventUuids);
 	}
 
 	@Override
 	@RightsAllowed(UserRight._EVENT_ARCHIVE)
-	public void dearchive(List<String> eventUuids, String dearchiveReason) {
-		super.dearchive(eventUuids, dearchiveReason);
+	public List<ProcessedEntity> dearchive(List<String> eventUuids, String dearchiveReason) {
+		return super.dearchive(eventUuids, dearchiveReason);
 	}
 
 	@Override
@@ -1069,6 +1096,10 @@ public class EbsFacadeEjb extends AbstractCoreFacadeEjb<Ebs, EbsDto, EbsIndexDto
 	}
 
 	@Override
+	protected DeletableEntityType getDeletableEntityType() {
+		return DeletableEntityType.EBS;
+	}
+
 	protected CoreEntityType getCoreEntityType() {
 		return CoreEntityType.EBS;
 	}

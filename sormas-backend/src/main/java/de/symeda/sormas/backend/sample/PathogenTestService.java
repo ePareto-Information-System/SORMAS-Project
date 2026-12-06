@@ -41,6 +41,7 @@ import javax.persistence.criteria.Order;
 import javax.persistence.criteria.Predicate;
 import javax.persistence.criteria.Root;
 
+import de.symeda.sormas.api.common.DeletableEntityType;
 import de.symeda.sormas.api.common.DeletionDetails;
 import de.symeda.sormas.api.person.PersonNameDto;
 import de.symeda.sormas.api.sample.PathogenTestCriteria;
@@ -54,6 +55,10 @@ import de.symeda.sormas.backend.common.AbstractDomainObject;
 import de.symeda.sormas.backend.common.CriteriaBuilderHelper;
 import de.symeda.sormas.backend.common.DeletableAdo;
 import de.symeda.sormas.backend.contact.Contact;
+import de.symeda.sormas.backend.environment.environmentsample.EnvironmentSample;
+import de.symeda.sormas.backend.environment.environmentsample.EnvironmentSampleJoins;
+import de.symeda.sormas.backend.environment.environmentsample.EnvironmentSampleQueryContext;
+import de.symeda.sormas.backend.environment.environmentsample.EnvironmentSampleService;
 import de.symeda.sormas.backend.event.EventParticipant;
 import de.symeda.sormas.backend.infrastructure.region.Region;
 import de.symeda.sormas.backend.person.Person;
@@ -68,9 +73,11 @@ public class PathogenTestService extends AbstractDeletableAdoService<PathogenTes
 
 	@EJB
 	private SampleService sampleService;
+	@EJB
+	private EnvironmentSampleService environmentSampleService;
 
 	public PathogenTestService() {
-		super(PathogenTest.class);
+		super(PathogenTest.class, DeletableEntityType.PATHOGEN_TEST);
 	}
 
 	@Override
@@ -102,7 +109,8 @@ public class PathogenTestService extends AbstractDeletableAdoService<PathogenTes
 		cq.where(filter);
 		cq.select(from.get(PathogenTest.UUID));
 
-		return em.createQuery(cq).getResultList();
+		final List<String> resultList = em.createQuery(cq).getResultList();
+		return resultList;
 	}
 
 	public List<PathogenTest> getIndexList(PathogenTestCriteria pathogenTestCriteria, Integer first, Integer max, List<SortProperty> sortProperties) {
@@ -318,7 +326,8 @@ public class PathogenTestService extends AbstractDeletableAdoService<PathogenTes
 		cq.where(filter);
 		cq.select(pathogenTest.get(PathogenTest.UUID));
 
-		return em.createQuery(cq).getResultList();
+		final List<String> resultList = em.createQuery(cq).getResultList();
+		return resultList;
 	}
 
 	public List<PathogenTestResultType> getPathogenTestResultsForCase(long caseId) {
@@ -341,10 +350,13 @@ public class PathogenTestService extends AbstractDeletableAdoService<PathogenTes
 
 		// whoever created the sample the sample test is associated with is allowed to
 		// access it
-		Join<Sample, Sample> samplePath = sampleTestPath.join(PathogenTest.SAMPLE);
-		Predicate filter = sampleService.createUserFilter(new SampleQueryContext(cb, cq, samplePath), null);
+		Join<PathogenTest, Sample> samplePath = sampleTestPath.join(PathogenTest.SAMPLE, JoinType.LEFT);
+		Predicate sampleUserfilter = sampleService.createUserFilter(new SampleQueryContext(cb, cq, samplePath), null);
 
-		return filter;
+		Join<PathogenTest, EnvironmentSample> environmentSampleJoin = sampleTestPath.join(PathogenTest.ENVIRONMENT_SAMPLE, JoinType.LEFT);
+		Predicate environmentSampleUserFilter = environmentSampleService.createUserFilter(cb, cq, environmentSampleJoin);
+
+		return CriteriaBuilderHelper.or(cb, sampleUserfilter, environmentSampleUserFilter);
 	}
 
 	@Override
@@ -361,7 +373,14 @@ public class PathogenTestService extends AbstractDeletableAdoService<PathogenTes
 	private Predicate createActiveTestsFilter(CriteriaBuilder cb, CriteriaQuery cq, From<?, PathogenTest> root) {
 
 		Join<PathogenTest, Sample> sample = root.join(PathogenTest.SAMPLE, JoinType.LEFT);
-		return sampleService.createActiveSamplesFilter(new SampleQueryContext(cb, cq, sample));
+		Join<PathogenTest, EnvironmentSample> environmentSample = root.join(PathogenTest.ENVIRONMENT_SAMPLE, JoinType.LEFT);
+
+		Predicate activeEnvironmentSamplesFilter = environmentSampleService.createActiveEnvironmentSamplesFilter(
+			new EnvironmentSampleQueryContext(cb, cq, environmentSample, new EnvironmentSampleJoins(environmentSample)));
+
+		final Predicate activeSamplesFilter = sampleService.createActiveSamplesFilter(new SampleQueryContext(cb, cq, sample));
+
+		return cb.or(activeEnvironmentSamplesFilter, activeSamplesFilter);
 	}
 
 	/**
@@ -441,8 +460,12 @@ public class PathogenTestService extends AbstractDeletableAdoService<PathogenTes
 	}
 
 	private Predicate inJurisdictionOrOwned(CriteriaBuilder cb, CriteriaQuery<?> query, From<?, PathogenTest> from) {
+		final Predicate samplePredicate = sampleService.inJurisdictionOrOwned(new SampleQueryContext(cb, query, from.join(PathogenTest.SAMPLE, JoinType.LEFT)));
+		final Join<PathogenTest, EnvironmentSample> environmentSampleJoin = from.join(PathogenTest.ENVIRONMENT_SAMPLE, JoinType.LEFT);
+		final Predicate environmentSamplePredicate = environmentSampleService.inJurisdictionOrOwned(
+			new EnvironmentSampleQueryContext(cb, query, environmentSampleJoin, new EnvironmentSampleJoins(environmentSampleJoin)));
 
-		return sampleService.inJurisdictionOrOwned(new SampleQueryContext(cb, query, from.join(PathogenTest.SAMPLE)));
+		return CriteriaBuilderHelper.or(cb, samplePredicate, environmentSamplePredicate);
 	}
 
 	public PathogenTest getFirstPathogenTestBySample(String sampleUUid) {

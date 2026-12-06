@@ -128,7 +128,9 @@ public class SurveillanceReportFacadeEjb
 		DtoHelper.fillDto(target, source);
 
 		target.setReportingType(source.getReportingType());
-		target.setCreatingUser(source.getCreatingUser().toReference());
+		target.setExternalId(source.getExternalId());
+		target.setReportingUser(source.getReportingUser() != null ? source.getReportingUser().toReference() : null);
+		target.setCreatingUser(source.getCreatingUser() != null ? source.getCreatingUser().toReference() : null);
 		target.setReportDate(source.getReportDate());
 		target.setDateOfDiagnosis(source.getDateOfDiagnosis());
 		target.setFacilityRegion(RegionFacadeEjb.toReferenceDto(source.getFacilityRegion()));
@@ -197,6 +199,7 @@ public class SurveillanceReportFacadeEjb
 		target.setReportingType(source.getReportingType());
 		target.setExternalId(source.getExternalId());
 		target.setReportingUser(userService.getByReferenceDto(source.getReportingUser()));
+		target.setCreatingUser(resolveCreatingUser(source, target));
 		target.setReportDate(source.getReportDate());
 		target.setDateOfDiagnosis(source.getDateOfDiagnosis());
 		target.setFacilityRegion(regionService.getByReferenceDto(source.getFacilityRegion()));
@@ -286,7 +289,7 @@ public class SurveillanceReportFacadeEjb
 				DtoHelper.fillOrBuildEntity(source, service.getByUuid(source.getUuid()), SurveillanceReport::new, checkChangeDate);
 
 		target.setReportingType(source.getReportingType());
-		target.setCreatingUser(userService.getByReferenceDto(source.getCreatingUser()));
+		target.setCreatingUser(resolveCreatingUser(source, target));
 		target.setReportDate(source.getReportDate());
 		target.setDateOfDiagnosis(source.getDateOfDiagnosis());
 		target.setFacilityRegion(regionService.getByReferenceDto(source.getFacilityRegion()));
@@ -299,6 +302,17 @@ public class SurveillanceReportFacadeEjb
 
 		return target;
 
+	}
+
+	private User resolveCreatingUser(SurveillanceReportDto source, SurveillanceReport target) {
+		if (source.getCreatingUser() != null) {
+			return userService.getByReferenceDto(source.getCreatingUser());
+		}
+		if (target.getCreatingUser() != null) {
+			return target.getCreatingUser();
+		}
+		User currentUser = userService.getCurrentUser();
+		return currentUser != null ? currentUser : userService.getByReferenceDto(source.getReportingUser());
 	}
 
 	@RightsAllowed(UserRight._CASE_EDIT)

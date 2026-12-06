@@ -100,7 +100,7 @@ public class SampleDataView extends AbstractSampleView {
 		disease = null;
 		AbstractInfoLayout<EntityDto> dependentComponent = getDependentSideComponent(sampleDto);
 
-		SampleController sampleController = ControllerProvider.getSampleController();
+		SampleController sampleController = new SampleController();
 		editComponent = sampleController
 			.getSampleEditComponent(getSampleRef().getUuid(), sampleDto.isPseudonymized(), sampleDto.isInJurisdiction(), disease, true);
 

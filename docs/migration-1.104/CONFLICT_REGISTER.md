@@ -1,0 +1,33 @@
+# Ghana SORMAS migration conflict register
+
+This is the review index for conflicts encountered while merging SORMAS Foundation upstream into the Ghana baseline on `gh-release-1.104`. Release tags are internal progress checkpoints on this single branch. Keep every conflict in the release CSV, including resolved conflicts, and link this index from the final pull request. A source resolution remains provisional until its release verification gate passes. The [management decision summary](MANAGEMENT_DECISIONS.md) describes operational effects and later reversal work.
+
+| Release | Complete conflict sheet | State |
+| --- | --- | --- |
+| 1.88 | [1.88 conflict sheet](release-1.88-conflicts.csv) | Merged and committed; see the [migration report](MIGRATION_REPORT.md) for verification. |
+| 1.89 | [1.89 conflict sheet](release-1.89-conflicts.csv) | 64 conflict paths at merge start, seventeen nontextual conflicts found by compilation and testing, and one separately tracked case-merge behavior conflict; verification in progress. |
+
+Each CSV row records the module, path, feature, Ghana customization, conflict class, database and Android impact, proposed deletion, and resolution status. The row remains in the sheet after resolution so the final review includes the complete conflict history. Proposed deletions are also reviewed separately for each release: [1.88](release-1.88-proposed-deletions.txt) and [1.89](release-1.89-proposed-deletions.md).
+
+## 1.89 conflicts requiring focused review
+
+| Area | Ghana behavior to preserve | Upstream addition or conflict | Current resolution or decision |
+| --- | --- | --- | --- |
+| Pathogen test DTO | Ghana laboratory fields and its existing disease validation behavior | Environmental sample parent and upstream disease validation | Added the environmental parent to the DTO; retained Ghana's validation behavior. Tests pending. |
+| Pathogen test form and controller | Ghana ILI, Cholera, Mpox, and other disease-specific laboratory fields; received-date check; ILI save rule | General environmental sample form, create, and edit paths | Kept Ghana's human-sample form and save path; added a separate environmental field path and parent-aware edit. Tests pending. |
+| Pathogen test backend | Ghana final laboratory result calculation and optional automatic case update | Environmental tests have no human sample parent | Added environmental query and guards for human-sample-only result and case handling. Database and tests pending. |
+| EBS bulk delete and archive | Ghana returns successful UUID strings, catches external-surveillance and access failures, and forwards archive changes | Upstream inherited `DeletableFacade` returns per-entity status objects for delete and archive | Approved delete adapter and archive return adapter implemented locally; backend tests pending. See the [EBS bulk-delete decision](DECISION-1.89-ebs-bulk-delete.md). |
+| Sample grid | Ghana bulk test results, referrals, and admin delete/restore actions | Upstream split the sample grid into human and environmental components | Preserved the Ghana class and actions; added an abstract grid for the upstream components. Build and workflow tests pending. |
+| Case bulk edit | Ghana returns a count and propagates save failures | Upstream returns a status for each case and catches individual failures | Approved per-case result adapter implemented locally while retaining Ghana failure propagation; tests pending. See the [case bulk and clinical-visit decision](DECISION-1.89-case-bulk-and-clinical-merge.md). |
+| Clinical-visit case merge | Ghana copies the DTO through `DtoHelper` and calls `saveClinicalVisit` | Upstream copies through `DtoCopyHelper` and calls `saveClinicalVisitForMergedCases`, which has a different rights annotation | Approved Ghana path retained locally; permission tests pending. See the [decision report](DECISION-1.89-case-bulk-and-clinical-merge.md). |
+| Surveillance reports during case merge | Ghana comments out report transfer and later deletes the duplicate case | Upstream moves report ownership to the lead case; the existing merge test expects it | User decision on 2026-12-06: preserve Ghana's commented transfer. The existing lead-case test expectation remains inconsistent with this behavior. See the [report-ownership decision](DECISION-1.89-case-merge-reports.md). |
+| Import progress | Ghana merge/pick counters and manual import controls | Upstream changed the progress component API | Preserved the Ghana controls and added upstream-compatible adapters. Tests pending. |
+| Case import user context | Ghana importer receives an acting user but its detailed export configuration uses the request-bound UI provider | Headless sample-import regression has no request-bound UI | Export configuration now uses the same acting user passed to the importer; case/sample import with Ghana laboratory assertions passed 1/1. |
+| Facility lookup for import | Ghana `getByNameAndType` returned null since Ghana commit `01f4ca2bb5db` | Upstream 1.89 resolves matching facilities through the existing service | Adapted upstream lookup while retaining Ghana facility data and other facade behavior; case/sample import passed 1/1. |
+| Backend schema | Ghana migrations through 674, then forward-only reconciliation migrations | Upstream 1.89 migration 527 relaxes `pathogentest.sample_id` | Approved guarded change applied locally as forward-only 683; isolated PostgreSQL upgrade and repeat checks passed. See [pathogen test parent decision](DECISION-1.89-pathogen-test-parent.md). |
+| Role templates | Ghana EBS and merge rights | Upstream environmental rights and wider Survnet rights | All Ghana rights retained; 15 environmental rights added per template. Runtime API assertions and Survnet's other 45 rights remain under [role-rights review](REVIEW-1.89-role-rights-templates.md). |
+| REST specification | Ghana REST endpoints | Upstream generated Swagger changes | Regenerated after REST source resolution; all 377 baseline paths and 379 operations retained. Live API behavior pending. |
+
+## Review rule
+
+The CSV status says whether a source conflict is resolved, unresolved, or blocked. It does not by itself mean the feature is tested or safe to release. The [backend migration ledger](backend-migration-ledger.csv), [Android migration ledger](android-migration-ledger.csv), and [migration report](MIGRATION_REPORT.md) provide the corresponding database and test evidence.

@@ -755,6 +755,10 @@ public class CaseDataDto extends SormasToSormasShareableDto implements Serializa
 	}
 
 	public static CaseDataDto build(PersonReferenceDto person, Disease disease, HealthConditionsDto healthConditions) {
+		return build(person, disease, healthConditions, FacadeProvider.getUserFacade().getCurrentUser());
+	}
+
+	public static CaseDataDto build(PersonReferenceDto person, Disease disease, HealthConditionsDto healthConditions, UserDto currentUser) {
 		CaseDataDto caze = new CaseDataDto();
 		caze.setUuid(DataHelper.createUuid());
 		caze.setPerson(person);
@@ -779,7 +783,6 @@ public class CaseDataDto extends SormasToSormasShareableDto implements Serializa
 		// TODO This is a workaround for transferring the followup comment while converting a contact to a case. This can be removed if the followup for cases is implemented in the mobile app
 		caze.setFollowUpStatus(FollowUpStatus.NO_FOLLOW_UP);
 
-		UserDto currentUser = FacadeProvider.getUserFacade().getCurrentUser();
 		if (currentUser != null) {
 			caze.setHealthFacility(currentUser.getHealthFacility());
 		}
@@ -794,6 +797,10 @@ public class CaseDataDto extends SormasToSormasShareableDto implements Serializa
 	 *         environment.
 	 */
 	public static CaseDataDto buildFromContact(ContactDto contact) {
+		return buildFromContact(contact, FacadeProvider.getUserFacade().getCurrentUser());
+	}
+
+	public static CaseDataDto buildFromContact(ContactDto contact, UserDto currentUser) {
 
 		HealthConditionsDto healthConditionsClone = null;
 		try {
@@ -802,7 +809,7 @@ public class CaseDataDto extends SormasToSormasShareableDto implements Serializa
 		} catch (CloneNotSupportedException e) {
 			throw new RuntimeException(e);
 		}
-		CaseDataDto cazeData = CaseDataDto.build(contact.getPerson(), contact.getDisease(), healthConditionsClone);
+		CaseDataDto cazeData = CaseDataDto.build(contact.getPerson(), contact.getDisease(), healthConditionsClone, currentUser);
 		copyEpiData(contact, cazeData);
 		List<ExposureDto> exposures = cazeData.getEpiData().getExposures();
 		if (exposures.size() == 1) {

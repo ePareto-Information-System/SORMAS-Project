@@ -36,6 +36,7 @@ import de.symeda.sormas.api.event.EventParticipantDto;
 import de.symeda.sormas.api.event.EventParticipantReferenceDto;
 import de.symeda.sormas.api.event.EventReferenceDto;
 import de.symeda.sormas.api.i18n.Descriptions;
+import de.symeda.sormas.api.environment.environmentsample.EnvironmentSampleDto;
 import de.symeda.sormas.api.i18n.Captions;
 import de.symeda.sormas.api.i18n.I18nProperties;
 import de.symeda.sormas.api.i18n.Strings;
@@ -174,6 +175,7 @@ public class  PathogenTestForm extends AbstractEditForm<PathogenTestDto> {
 
 	private SampleDto sample;
 	private Disease selectedDisease;
+	private EnvironmentSampleDto environmentSample;
 	private AbstractSampleForm sampleForm;
 	private final int caseSampleCount;
 	private final boolean create;
@@ -277,6 +279,16 @@ public class  PathogenTestForm extends AbstractEditForm<PathogenTestDto> {
 		}
 	}
 
+	public PathogenTestForm(EnvironmentSampleDto sample, boolean create, boolean isPseudonymized, boolean inJurisdiction) {
+
+		this(create, 0, isPseudonymized, inJurisdiction);
+		this.environmentSample = sample;
+		addFields();
+		if (create) {
+			hideValidationUntilNextCommit();
+		}
+	}
+
 	public PathogenTestForm(boolean create, int caseSampleCount, boolean isPseudonymized, boolean inJurisdiction) {
 		super(
 			PathogenTestDto.class,
@@ -322,6 +334,9 @@ public class  PathogenTestForm extends AbstractEditForm<PathogenTestDto> {
 	@Override
 	protected void addFields() {
 		if (sample == null) {
+			if (environmentSample != null) {
+				addEnvironmentSampleFields();
+			}
 			return;
 		}
 
@@ -1159,11 +1174,26 @@ public class  PathogenTestForm extends AbstractEditForm<PathogenTestDto> {
 	}
 
 	private Date getSampleDate() {
-		return sample != null ? sample.getSampleDateTime() : (Date) sampleForm.getField(SampleDto.SAMPLE_DATE_TIME).getValue();
+		if (sample != null) {
+			return sample.getSampleDateTime();
+		}
+		if (sampleForm != null) {
+			return (Date) sampleForm.getField(SampleDto.SAMPLE_DATE_TIME).getValue();
+		}
+		if (environmentSample != null) {
+			return environmentSample.getSampleDateTime();
+		}
+		return null;
 	}
 
 	private SamplePurpose getSamplePurpose() {
-		return sample != null ? sample.getSamplePurpose() : (SamplePurpose) sampleForm.getField(SampleDto.SAMPLE_PURPOSE).getValue();
+		if (sample != null) {
+			return sample.getSamplePurpose();
+		}
+		if (sampleForm != null) {
+			return (SamplePurpose) sampleForm.getField(SampleDto.SAMPLE_PURPOSE).getValue();
+		}
+		return null;
 	}
 
 	@Override
@@ -1205,6 +1235,201 @@ public class  PathogenTestForm extends AbstractEditForm<PathogenTestDto> {
 		testTypeTextField.setValue(newFieldValue.getTestTypeText());
 		typingIdField.setValue(newFieldValue.getTypingId());
 		diseaseField.setValue(disease);
+	}
+
+	private void addEnvironmentSampleFields() {
+
+		pathogenTestHeadingLabel = new Label();
+		pathogenTestHeadingLabel.addStyleName(H3);
+		getContent().addComponent(pathogenTestHeadingLabel, PATHOGEN_TEST_HEADING_LOC);
+
+		addDateField(PathogenTestDto.REPORT_DATE, DateField.class, 0);
+		addField(PathogenTestDto.VIA_LIMS);
+		addField(PathogenTestDto.EXTERNAL_ID);
+		addField(PathogenTestDto.EXTERNAL_ORDER_ID);
+		ComboBox testTypeField = addField(PathogenTestDto.TEST_TYPE, ComboBox.class);
+		testTypeField.setItemCaptionMode(ItemCaptionMode.ID_TOSTRING);
+		testTypeField.setImmediate(true);
+		pcrTestSpecification = addField(PathogenTestDto.PCR_TEST_SPECIFICATION, ComboBox.class);
+		testTypeTextField = addField(PathogenTestDto.TEST_TYPE_TEXT, TextField.class);
+		FieldHelper.addSoftRequiredStyle(testTypeTextField);
+		DateTimeField sampleTestDateField = addField(PathogenTestDto.TEST_DATE_TIME, DateTimeField.class);
+		sampleTestDateField.addValidator(
+			new DateComparisonValidator(
+				sampleTestDateField,
+				this::getSampleDate,
+				false,
+				false,
+				I18nProperties.getValidationError(
+					Validations.afterDateWithDate,
+					sampleTestDateField.getCaption(),
+					I18nProperties.getPrefixCaption(SampleDto.I18N_PREFIX, SampleDto.SAMPLE_DATE_TIME),
+					DateFormatHelper.formatDate(getSampleDate()))));
+		ComboBox lab = addInfrastructureField(PathogenTestDto.LAB);
+		lab.addItems(FacadeProvider.getFacilityFacade().getAllActiveLaboratories(true));
+		TextField labDetails = addField(PathogenTestDto.LAB_DETAILS, TextField.class);
+		labDetails.setVisible(false);
+		typingIdField = addField(PathogenTestDto.TYPING_ID, TextField.class);
+		typingIdField.setVisible(false);
+		ComboBox diseaseField = addDiseaseField(PathogenTestDto.TESTED_DISEASE, true, create);
+		ComboBox diseaseVariantField = addField(PathogenTestDto.TESTED_DISEASE_VARIANT, ComboBox.class);
+		diseaseVariantField.setNullSelectionAllowed(true);
+		addField(PathogenTestDto.TESTED_DISEASE_DETAILS, TextField.class);
+		TextField diseaseVariantDetailsField = addField(PathogenTestDto.TESTED_DISEASE_VARIANT_DETAILS, TextField.class);
+		diseaseVariantDetailsField.setVisible(false);
+
+		ComboBox testResultField = addField(PathogenTestDto.TEST_RESULT, ComboBox.class);
+		testResultField.removeItem(PathogenTestResultType.NOT_DONE);
+		addField(PathogenTestDto.SEROTYPE, TextField.class);
+
+		TextField cqValueField = addField(FieldConfiguration.withConversionError(PathogenTestDto.CQ_VALUE, Validations.onlyNumbersAllowed));
+		if (!FacadeProvider.getConfigFacade().isConfiguredCountry(CountryHelper.COUNTRY_CODE_LUXEMBOURG)) {
+			cqValueField.setVisible(false);
+		}
+
+		addFields(
+			FieldConfiguration.withConversionError(PathogenTestDto.CT_VALUE_E, Validations.onlyNumbersAllowed),
+			FieldConfiguration.withConversionError(PathogenTestDto.CT_VALUE_N, Validations.onlyNumbersAllowed),
+			FieldConfiguration.withConversionError(PathogenTestDto.CT_VALUE_RDRP, Validations.onlyNumbersAllowed),
+			FieldConfiguration.withConversionError(PathogenTestDto.CT_VALUE_S, Validations.onlyNumbersAllowed),
+			FieldConfiguration.withConversionError(PathogenTestDto.CT_VALUE_ORF_1, Validations.onlyNumbersAllowed),
+			FieldConfiguration.withConversionError(PathogenTestDto.CT_VALUE_RDRP_S, Validations.onlyNumbersAllowed));
+
+		NullableOptionGroup testResultVerifiedField = addField(PathogenTestDto.TEST_RESULT_VERIFIED, NullableOptionGroup.class);
+		testResultVerifiedField.setRequired(true);
+		addField(PathogenTestDto.PRELIMINARY).addStyleName(CssStyles.VSPACE_4);
+		CheckBox fourFoldIncrease = addField(PathogenTestDto.FOUR_FOLD_INCREASE_ANTIBODY_TITER, CheckBox.class);
+		CssStyles.style(fourFoldIncrease, VSPACE_3, VSPACE_TOP_4);
+		fourFoldIncrease.setVisible(false);
+		fourFoldIncrease.setEnabled(false);
+
+		addField(PathogenTestDto.TEST_RESULT_TEXT, TextArea.class).setRows(6);
+
+		addFields(PathogenTestDto.PRESCRIBER_PHYSICIAN_CODE, PathogenTestDto.PRESCRIBER_FIRST_NAME, PathogenTestDto.PRESCRIBER_LAST_NAME);
+		TextField proscriberPhoneField = addField(PathogenTestDto.PRESCRIBER_PHONE_NUMBER, TextField.class);
+		proscriberPhoneField.addValidator(
+			new PhoneNumberValidator(I18nProperties.getValidationError(Validations.validPhoneNumber, proscriberPhoneField.getCaption())));
+
+		addFields(PathogenTestDto.PRESCRIBER_ADDRESS, PathogenTestDto.PRESCRIBER_POSTAL_CODE, PathogenTestDto.PRESCRIBER_CITY);
+		ComboBox prescriberCountrField = addInfrastructureField(PathogenTestDto.PRESCRIBER_COUNTRY);
+		FieldHelper.updateItems(prescriberCountrField, FacadeProvider.getCountryFacade().getAllActiveAsReference());
+
+		addField(PathogenTestDto.DELETION_REASON);
+		addField(PathogenTestDto.OTHER_DELETION_REASON, TextArea.class).setRows(3);
+		setVisible(false, PathogenTestDto.DELETION_REASON, PathogenTestDto.OTHER_DELETION_REASON);
+
+		initializeAccessAndAllowedAccesses();
+		initializeVisibilitiesAndAllowedVisibilities();
+
+		pcrTestSpecification.setVisible(false);
+
+		if (isVisibleAllowed(PathogenTestDto.PRESCRIBER_PHYSICIAN_CODE)) {
+			Label prescriberHeadingLabel = new Label(I18nProperties.getCaption(Captions.PathogenTest_prescriber));
+			prescriberHeadingLabel.addStyleName(H3);
+			getContent().addComponent(prescriberHeadingLabel, PRESCRIBER_HEADING_LOC);
+		}
+
+		Map<Object, List<Object>> pcrTestSpecificationVisibilityDependencies = new HashMap<Object, List<Object>>() {
+
+			{
+				put(PathogenTestDto.TESTED_DISEASE, Arrays.asList(Disease.CORONAVIRUS));
+				put(PathogenTestDto.TEST_TYPE, Arrays.asList(PathogenTestType.PCR_RT_PCR));
+			}
+		};
+		FieldHelper.setVisibleWhen(getFieldGroup(), PathogenTestDto.PCR_TEST_SPECIFICATION, pcrTestSpecificationVisibilityDependencies, true);
+		FieldHelper.setVisibleWhen(
+			getFieldGroup(),
+			PathogenTestDto.TEST_TYPE_TEXT,
+			PathogenTestDto.TEST_TYPE,
+			Arrays.asList(PathogenTestType.PCR_RT_PCR, PathogenTestType.OTHER),
+			true);
+		FieldHelper.setVisibleWhen(
+			getFieldGroup(),
+			PathogenTestDto.TESTED_DISEASE_DETAILS,
+			PathogenTestDto.TESTED_DISEASE,
+			Arrays.asList(Disease.OTHER),
+			true);
+		FieldHelper.setVisibleWhen(
+			getFieldGroup(),
+			PathogenTestDto.TYPING_ID,
+			PathogenTestDto.TEST_TYPE,
+			Arrays.asList(PathogenTestType.PCR_RT_PCR, PathogenTestType.DNA_MICROARRAY, PathogenTestType.SEQUENCING),
+			true);
+		Map<Object, List<Object>> serotypeVisibilityDependencies = new HashMap<Object, List<Object>>() {
+
+			private static final long serialVersionUID = 1967952323596082247L;
+
+			{
+				put(PathogenTestDto.TESTED_DISEASE, Arrays.asList(Disease.CSM));
+				put(PathogenTestDto.TEST_RESULT, Arrays.asList(PathogenTestResultType.POSITIVE));
+			}
+		};
+		FieldHelper.setVisibleWhen(getFieldGroup(), PathogenTestDto.SEROTYPE, serotypeVisibilityDependencies, true);
+
+		Consumer<Disease> updateDiseaseVariantField = disease -> {
+			List<DiseaseVariant> diseaseVariants =
+				FacadeProvider.getCustomizableEnumFacade().getEnumValues(CustomizableEnumType.DISEASE_VARIANT, disease);
+			FieldHelper.updateItems(diseaseVariantField, diseaseVariants);
+			diseaseVariantField.setVisible(
+				disease != null && isVisibleAllowed(PathogenTestDto.TESTED_DISEASE_VARIANT) && CollectionUtils.isNotEmpty(diseaseVariants));
+		};
+
+		// trigger the update, as the disease may already be set
+		updateDiseaseVariantField.accept((Disease) diseaseField.getValue());
+
+		diseaseField.addValueChangeListener((ValueChangeListener) valueChangeEvent -> {
+			Disease disease = (Disease) valueChangeEvent.getProperty().getValue();
+			updateDiseaseVariantField.accept(disease);
+
+			FieldHelper.updateItems(
+				testTypeField,
+				Arrays.asList(PathogenTestType.values()),
+				FieldVisibilityCheckers.withDisease(disease),
+				PathogenTestType.class);
+		});
+		diseaseVariantField.addValueChangeListener(e -> {
+			DiseaseVariant diseaseVariant = (DiseaseVariant) e.getProperty().getValue();
+			diseaseVariantDetailsField.setVisible(diseaseVariant != null && diseaseVariant.matchPropertyValue(DiseaseVariant.HAS_DETAILS, true));
+		});
+
+		testTypeField.addValueChangeListener(e -> {
+			PathogenTestType testType = (PathogenTestType) e.getProperty().getValue();
+			if (testType == PathogenTestType.IGM_SERUM_ANTIBODY || testType == PathogenTestType.IGG_SERUM_ANTIBODY) {
+				fourFoldIncrease.setVisible(true);
+				fourFoldIncrease.setEnabled(caseSampleCount >= 2);
+			} else {
+				fourFoldIncrease.setVisible(false);
+				fourFoldIncrease.setEnabled(false);
+			}
+		});
+
+		lab.addValueChangeListener(event -> {
+			if (event.getProperty().getValue() != null
+				&& ((FacilityReferenceDto) event.getProperty().getValue()).getUuid().equals(FacilityDto.OTHER_FACILITY_UUID)) {
+				labDetails.setVisible(true);
+				labDetails.setRequired(isEditableAllowed(labDetails));
+			} else {
+				labDetails.setVisible(false);
+				labDetails.setRequired(false);
+				labDetails.clear();
+			}
+		});
+
+		testTypeField.addValueChangeListener(e -> {
+			PathogenTestType testType = (PathogenTestType) e.getProperty().getValue();
+			setCqValueVisibility(cqValueField, testType, (PathogenTestResultType) testResultField.getValue());
+		});
+
+		testResultField.addValueChangeListener(e -> {
+			PathogenTestResultType testResult = (PathogenTestResultType) e.getProperty().getValue();
+			setCqValueVisibility(cqValueField, (PathogenTestType) testTypeField.getValue(), testResult);
+		});
+
+		if (SamplePurpose.INTERNAL.equals(getSamplePurpose())) { // this only works for already saved samples
+			setRequired(true, PathogenTestDto.LAB);
+		}
+		setRequired(true, PathogenTestDto.TEST_TYPE, PathogenTestDto.TESTED_DISEASE, PathogenTestDto.TEST_RESULT);
+
 	}
 
 	private Disease getDiseaseFromCase(String caseUuid) {

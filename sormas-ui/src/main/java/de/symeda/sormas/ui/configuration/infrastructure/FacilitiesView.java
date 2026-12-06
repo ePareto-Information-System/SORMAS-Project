@@ -389,6 +389,7 @@ public class FacilitiesView extends AbstractConfigurationView {
 														InfrastructureType.FACILITY,
 														new Runnable() {
 
+
 															public void run() {
 																navigateTo(criteria);
 															}

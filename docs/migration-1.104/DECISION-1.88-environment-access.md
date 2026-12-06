@@ -1,6 +1,6 @@
 # Decision needed: environment access during upstream 1.88
 
-Status: approved by the user on 2026-11-29. The user agreed to the recommended responsible-user access rule. The 1.88 merge remains open without a commit. No Ghana code or database object has been deleted or replaced.
+Status: recommended responsible-user access rule approved on 2026-11-29 and included in the committed, pushed 1.88 merge. No Ghana code or database object was deleted or replaced.
 
 ## Feature and history
 
@@ -46,4 +46,4 @@ Add regression tests for national, regional, district, community, reporting, and
 
 ## Approved decision
 
-The user approved the recommendation on 2026-11-29: a Ghana user responsible for an environment may view and edit its attached new environmental samples outside geographic jurisdiction, subject to existing rights. The responsible-user sample predicate and regression test are staged. Test assertions remain unrun because default-role validation currently fails during setup; see [role rights decision](DECISION-1.88-role-rights.md).
+Approved on 2026-11-29: a Ghana staff member responsible for an environment may view and edit its attached new environmental samples outside geographic jurisdiction, subject to existing rights. The responsible-user sample predicate and regression test are committed. Targeted environmental-sample tests passed after the [role rights decision](DECISION-1.88-role-rights.md) was implemented; full browser verification remains pending.

@@ -131,7 +131,7 @@ public class EbsResource extends EntityDtoResource<EbsDto> {
 	@POST
 	@Path("/delete")
 	public List<String> delete(List<String> uuids) {
-		return FacadeProvider.getEbsFacade().delete(uuids, new DeletionDetails(DeletionReason.OTHER_REASON, "Deleted via ReST call"));
+		return FacadeProvider.getEbsFacade().deleteEbsUuids(uuids, new DeletionDetails(DeletionReason.OTHER_REASON, "Deleted via ReST call"));
 	}
 
 	@Override

@@ -23,7 +23,9 @@ import de.symeda.sormas.api.RequestContextHolder;
 import de.symeda.sormas.api.caze.MapCaseDto;
 import de.symeda.sormas.api.caze.NewCaseDateType;
 import de.symeda.sormas.api.common.DeletionDetails;
+import de.symeda.sormas.api.common.DeletableEntityType;
 import de.symeda.sormas.api.common.DeletionReason;
+import de.symeda.sormas.api.common.progress.ProcessedEntity;
 import de.symeda.sormas.api.document.DocumentRelatedEntityType;
 import de.symeda.sormas.api.ebs.*;
 import de.symeda.sormas.api.event.EventSourceType;
@@ -98,7 +100,7 @@ public class EbsService extends AbstractCoreAdoService<Ebs, EbsJoins> {
 	private ExternalSurveillanceToolGatewayFacadeEjb.ExternalSurveillanceToolGatewayFacadeEjbLocal externalSurveillanceToolGatewayFacade;
 
 	public EbsService() {
-		super(Ebs.class);
+		super(Ebs.class, DeletableEntityType.EBS);
 	}
 
 	@Override
@@ -178,21 +180,24 @@ public class EbsService extends AbstractCoreAdoService<Ebs, EbsJoins> {
 
 
 	@Override
-	public void archive(String entityUuid, Date endOfProcessingDate) {
-		super.archive(entityUuid, endOfProcessingDate);
+	public ProcessedEntity archive(String entityUuid, Date endOfProcessingDate) {
+		ProcessedEntity result = super.archive(entityUuid, endOfProcessingDate);
 		setArchiveInExternalSurveillanceToolForEntity(entityUuid, true);
+		return result;
 	}
 
 	@Override
-	public void archive(List<String> entityUuids) {
-		super.archive(entityUuids);
+	public List<ProcessedEntity> archive(List<String> entityUuids) {
+		List<ProcessedEntity> results = super.archive(entityUuids);
 		setArchiveInExternalSurveillanceToolForEntities(entityUuids, true);
+		return results;
 	}
 
 	@Override
-	public void dearchive(List<String> entityUuids, String dearchiveReason) {
-		super.dearchive(entityUuids, dearchiveReason);
+	public List<ProcessedEntity> dearchive(List<String> entityUuids, String dearchiveReason) {
+		List<ProcessedEntity> results = super.dearchive(entityUuids, dearchiveReason);
 		setArchiveInExternalSurveillanceToolForEntities(entityUuids, false);
+		return results;
 	}
 
 	public void setArchiveInExternalSurveillanceToolForEntities(List<String> entityUuids, boolean archived) {

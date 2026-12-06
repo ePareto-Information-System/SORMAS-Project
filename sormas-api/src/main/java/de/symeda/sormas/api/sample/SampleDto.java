@@ -946,6 +946,17 @@ public class SampleDto extends SormasToSormasShareableDto {
 		return sampleDto;
 	}
 
+	/**
+	 * Builds a case sample when the laboratory is already known, without a facade lookup.
+	 */
+	public static SampleDto build(UserReferenceDto userRef, CaseReferenceDto caseRef, FacilityReferenceDto lab) {
+		SampleDto sampleDto = getSampleDto(userRef);
+		sampleDto.setAssociatedCase(caseRef);
+		sampleDto.setSamplePurpose(SamplePurpose.EXTERNAL);
+		sampleDto.setLab(lab);
+		return sampleDto;
+	}
+
 	public static SampleDto build(UserReferenceDto userRef, EventParticipantReferenceDto eventParticipantRef) {
 
 		final SampleDto sampleDto = getSampleDto(userRef);

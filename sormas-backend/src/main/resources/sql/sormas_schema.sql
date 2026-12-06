@@ -15986,3 +15986,81 @@ WHERE linkeddefaultuserrole = 'ADMIN'
       WHERE existing.userrole_id = userroles.id AND existing.userright = 'EBS_VIEW'
   );
 INSERT INTO schema_version (version_number, comment) VALUES (680, 'Grant EBS_VIEW to existing default admins');
+
+-- Ghana schema 681; upstream v1.89.0 commit 71625a685b1d1ac3e681d33dbd34464a154e751a, original migration 525.
+-- Keep the default to protect inserts that do not yet supply the new report date.
+ALTER TABLE environmentsamples ADD COLUMN IF NOT EXISTS reportdate timestamp NOT NULL DEFAULT now();
+ALTER TABLE environmentsamples_history ADD COLUMN IF NOT EXISTS reportdate timestamp;
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'environmentsamples'
+          AND column_name = 'reportdate' AND is_nullable = 'YES'
+    ) THEN
+        RAISE EXCEPTION 'environmentsamples.reportdate must be NOT NULL after Ghana schema 681';
+    END IF;
+END $$ LANGUAGE plpgsql;
+INSERT INTO schema_version (version_number, comment)
+SELECT 681, 'Port upstream 1.89 environmental sample report date (525)'
+WHERE NOT EXISTS (SELECT 1 FROM schema_version WHERE version_number = 681);
+
+-- Ghana schema 682; upstream v1.89.0 commit 71625a685b1d1ac3e681d33dbd34464a154e751a, original migration 526.
+ALTER TABLE externalmessage ADD COLUMN IF NOT EXISTS personfacility_id bigint;
+ALTER TABLE externalmessage_history ADD COLUMN IF NOT EXISTS personfacility_id bigint;
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conrelid = 'externalmessage'::regclass
+          AND conname = 'fk_externalmessage_personfacility_id'
+    ) THEN
+        ALTER TABLE externalmessage ADD CONSTRAINT fk_externalmessage_personfacility_id
+            FOREIGN KEY (personfacility_id) REFERENCES facility(id);
+    END IF;
+END $$ LANGUAGE plpgsql;
+INSERT INTO schema_version (version_number, comment)
+SELECT 682, 'Port upstream 1.89 external message person facility (526)'
+WHERE NOT EXISTS (SELECT 1 FROM schema_version WHERE version_number = 682);
+
+-- Ghana schema 683; upstream v1.89.0 commit 71625a685b1d1ac3e681d33dbd34464a154e751a, original migration 527.
+-- Approved 2026-11-30: allow exactly one human or environmental sample parent.
+ALTER TABLE pathogentest ADD COLUMN IF NOT EXISTS environmentsample_id bigint;
+ALTER TABLE pathogentest_history ADD COLUMN IF NOT EXISTS environmentsample_id bigint;
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conrelid = 'pathogentest'::regclass
+          AND conname = 'fk_pathogentest_environmentsample_id'
+    ) THEN
+        ALTER TABLE pathogentest ADD CONSTRAINT fk_pathogentest_environmentsample_id
+            FOREIGN KEY (environmentsample_id) REFERENCES environmentsamples(id);
+    END IF;
+END $$ LANGUAGE plpgsql;
+ALTER TABLE pathogentest ALTER COLUMN sample_id DROP NOT NULL;
+ALTER TABLE pathogentest_history ALTER COLUMN sample_id DROP NOT NULL;
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conrelid = 'pathogentest'::regclass
+          AND conname = 'ck_pathogentest_exactly_one_sample_parent'
+    ) THEN
+        ALTER TABLE pathogentest ADD CONSTRAINT ck_pathogentest_exactly_one_sample_parent
+            CHECK ((sample_id IS NOT NULL) <> (environmentsample_id IS NOT NULL));
+    END IF;
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conrelid = 'pathogentest_history'::regclass
+          AND conname = 'ck_pathogentest_history_exactly_one_sample_parent'
+    ) THEN
+        ALTER TABLE pathogentest_history ADD CONSTRAINT ck_pathogentest_history_exactly_one_sample_parent
+            CHECK ((sample_id IS NOT NULL) <> (environmentsample_id IS NOT NULL));
+    END IF;
+END $$ LANGUAGE plpgsql;
+INSERT INTO schema_version (version_number, comment)
+SELECT 683, 'Port upstream 1.89 environmental pathogen-test parent with Ghana parent check (527)'
+WHERE NOT EXISTS (SELECT 1 FROM schema_version WHERE version_number = 683);
+
+-- *** Insert new sql commands BEFORE this line. Remember to always consider _history tables. ***

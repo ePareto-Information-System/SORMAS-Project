@@ -83,7 +83,11 @@ public interface EbsFacade extends CoreFacade<EbsDto, EbsIndexDto, EbsReferenceD
 
 	public List<EbsIndexDto> getEventIndexList(EbsCriteria ebsCriteria, Integer first, Integer max, List<SortProperty> sortProperties);
 
-	List<String> delete(List<String> uuids, DeletionDetails deletionDetails);
+	/** Returns the successful EBS UUIDs using Ghana's original bulk-delete result format. */
+	List<String> deleteEbsUuids(List<String> uuids, DeletionDetails deletionDetails);
+
+	/** Preserves Ghana's empty bulk-restore result for callers that use the original format. */
+	List<String> restoreEbsUuids(List<String> uuids);
 
 
 	public long eventCount(EbsCriteria ebsCriteria);

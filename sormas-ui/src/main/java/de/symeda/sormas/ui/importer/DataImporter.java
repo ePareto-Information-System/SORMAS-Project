@@ -1,6 +1,5 @@
 package de.symeda.sormas.ui.importer;
 
-import de.symeda.sormas.api.Language;
 import de.symeda.sormas.api.caze.CaseMDDataDto;
 import de.symeda.sormas.api.caze.caseimport.CaseDMImportEntities;
 import de.symeda.sormas.api.caze.caseimport.CaseImportFacade;
@@ -31,6 +30,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import javax.ejb.EJBException;
 import javax.validation.ConstraintViolation;
 import javax.validation.Validation;
 import javax.validation.Validator;
@@ -52,6 +52,7 @@ import com.vaadin.ui.Window;
 
 import de.symeda.sormas.api.FacadeProvider;
 import de.symeda.sormas.api.caze.CaseDataDto;
+import de.symeda.sormas.api.customizableenum.CustomizableEnumType;
 import de.symeda.sormas.api.i18n.Captions;
 import de.symeda.sormas.api.i18n.I18nProperties;
 import de.symeda.sormas.api.i18n.Strings;
@@ -67,6 +68,7 @@ import de.symeda.sormas.api.infrastructure.facility.FacilityType;
 import de.symeda.sormas.api.infrastructure.region.RegionDto;
 import de.symeda.sormas.api.infrastructure.region.RegionReferenceDto;
 import de.symeda.sormas.api.infrastructure.subcontinent.SubcontinentReferenceDto;
+import de.symeda.sormas.api.person.OccupationType;
 import de.symeda.sormas.api.person.PersonDto;
 import de.symeda.sormas.api.person.SimilarPersonDto;
 import de.symeda.sormas.api.user.UserDto;
@@ -631,10 +633,24 @@ public abstract class DataImporter {
 
             return true;
         }
+        if (OccupationType.class.isAssignableFrom(propertyType)) {
+            OccupationType occupationType = null;
+            try {
+                occupationType = FacadeProvider.getCustomizableEnumFacade().getEnumValue(CustomizableEnumType.OCCUPATION_TYPE, entry);
+            } catch (EJBException e) {
+                // Keep the existing invalid-entry path when the value cannot be resolved.
+            }
+
+            if (occupationType == null) {
+                throw new IllegalArgumentException();
+            }
+            pd.getWriteMethod().invoke(element, occupationType);
+            return true;
+        }
         if (propertyType.isAssignableFrom(Date.class)) {
             String dateFormat = I18nProperties.getUserLanguage().getDateFormat();
             try {
-                pd.getWriteMethod().invoke(element, DateHelper.parseDateWithException(entry, Language.valueOf(dateFormat)));
+                pd.getWriteMethod().invoke(element, DateHelper.parseDateWithException(entry, I18nProperties.getUserLanguage()));
                 return true;
             } catch (ParseException e) {
                 throw new ImportErrorException(

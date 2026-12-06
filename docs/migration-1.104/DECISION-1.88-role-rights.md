@@ -1,6 +1,6 @@
 # 1.88 decision: Ghana default role dependencies
 
-Status: option 1 approved by the user on 2026-11-29 and implemented in the open 1.88 merge. Verification is in progress; no role change has been committed or pushed.
+Status: option 1 approved on 2026-11-29, implemented, verified by targeted tests, committed, and pushed with the 1.88 merge.
 
 ## Evidence and history
 
@@ -31,4 +31,4 @@ Removing `DASHBOARD_EBS_VIEW` or `PERFORM_BULK_OPERATIONS_EVENT` would delete Gh
 
 Add role validation tests for both combinations; assert admin EBS dashboard and data access, Hospital Supervisor bulk archive access, and absence of single-event and bulk edit under option 1. Re-run targeted environment-sample service and facade tests, then Ghana workflow tests. Verify rights on a controlled copy of deployed roles and exercise visible success and denied states in the browser. Re-run Android and API tests for affected access paths. Record any needed forward-only database right grants above Ghana schema 674; do not mutate production data for testing.
 
-The validator exception applies only to the linked `HOSPITAL_SUPERVISOR` role when `EVENT_EDIT` is missing solely because of `PERFORM_BULK_OPERATIONS_EVENT` and `EVENT_ARCHIVE` is present. Every other missing dependency is still rejected. Regression tests cover the admin EBS grant, the Hospital Supervisor archive-only grant, and rejection of the same rights in a custom role. Test execution results remain to be recorded.
+The validator exception applies only to the linked `HOSPITAL_SUPERVISOR` role when `EVENT_EDIT` is missing solely because of `PERFORM_BULK_OPERATIONS_EVENT` and `EVENT_ARCHIVE` is present. Every other missing dependency is still rejected. Targeted regression tests passed for the admin EBS grant, the Hospital Supervisor archive-only grant, and rejection of the same rights in a custom role. Browser permission checks remain pending.

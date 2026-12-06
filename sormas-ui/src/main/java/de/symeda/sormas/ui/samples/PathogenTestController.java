@@ -59,6 +59,8 @@ import de.symeda.sormas.api.contact.ContactDto;
 import de.symeda.sormas.api.contact.ContactReferenceDto;
 import de.symeda.sormas.api.contact.ContactStatus;
 import de.symeda.sormas.api.disease.DiseaseVariant;
+import de.symeda.sormas.api.environment.environmentsample.EnvironmentSampleDto;
+import de.symeda.sormas.api.environment.environmentsample.EnvironmentSampleReferenceDto;
 import de.symeda.sormas.api.event.EventDto;
 import de.symeda.sormas.api.event.EventParticipantDto;
 import de.symeda.sormas.api.event.EventParticipantReferenceDto;
@@ -91,6 +93,10 @@ public class PathogenTestController {
 		return facade.getAllBySample(sampleRef);
 	}
 
+	public List<PathogenTestDto> getPathogenTestsByEnvironmentSample(EnvironmentSampleReferenceDto sampleRef) {
+		return facade.getAllByEnvironmentSample(sampleRef);
+	}
+
 	public void create(SampleReferenceDto sampleRef, int caseSampleCount) {
 		SampleDto sampleDto = FacadeProvider.getSampleFacade().getSampleByUuid(sampleRef.getUuid());
 		if (!Boolean.TRUE.equals(sampleDto.isReceived()) || sampleDto.getReceivedDate() == null) {
@@ -105,6 +111,13 @@ public class PathogenTestController {
 		VaadinUiUtil.showModalPopupWindow(editView, I18nProperties.getString(Strings.headingCreatePathogenTestResult));
 	}
 
+	public void create(EnvironmentSampleReferenceDto sampleRef) {
+		EnvironmentSampleDto sampleDto = FacadeProvider.getEnvironmentSampleFacade().getByUuid(sampleRef.getUuid());
+
+		final CommitDiscardWrapperComponent<PathogenTestForm> editView = getPathogenTestCreateComponent(sampleDto);
+
+		VaadinUiUtil.showModalPopupWindow(editView, I18nProperties.getString(Strings.headingCreatePathogenTestResult));
+	}
 
 	public CommitDiscardWrapperComponent<PathogenTestForm> getPathogenTestCreateComponent(
 			SampleDto sampleDto,
@@ -121,7 +134,7 @@ public class PathogenTestController {
 		editView.addCommitListener(() -> {
 			if (!createForm.getFieldGroup().isModified()) {
 				PathogenTestDto pathogenTest = createForm.getValue();
-				savePathogenTest(pathogenTest, suppressNavigateToCase);
+				savePathogenTestForSample(pathogenTest, suppressNavigateToCase);
 
 				if (onSavedPathogenTest != null) {
 					onSavedPathogenTest.accept(pathogenTest);
@@ -151,6 +164,44 @@ public class PathogenTestController {
 		SampleDto sample = FacadeProvider.getSampleFacade().getSampleByUuid(dto.getSample().getUuid());
 		return sample.getAssociatedCase() != null
 			&& FacadeProvider.getCaseFacade().getCaseDataByUuid(sample.getAssociatedCase().getUuid()).getDisease() == Disease.NEW_INFLUENZA;
+	}
+
+	public CommitDiscardWrapperComponent<PathogenTestForm> getPathogenTestCreateComponent(EnvironmentSampleDto sampleDto) {
+
+		PathogenTestForm createForm = new PathogenTestForm(sampleDto, true, false, true); // Valid because jurisdiction doesn't matter for entities that are about to be created
+		createForm.setValue(PathogenTestDto.build(sampleDto, UserProvider.getCurrent().getUser()));
+
+		final CommitDiscardWrapperComponent<PathogenTestForm> editView = new CommitDiscardWrapperComponent<>(
+			createForm,
+			UserProvider.getCurrent().hasUserRight(UserRight.PATHOGEN_TEST_CREATE),
+			createForm.getFieldGroup());
+
+		editView.addCommitListener(() -> {
+			if (!createForm.getFieldGroup().isModified()) {
+				PathogenTestDto pathogenTest = createForm.getValue();
+				savePathogenTestForEnvironmentSample(pathogenTest);
+
+				SormasUI.refreshView();
+			}
+		});
+		return editView;
+	}
+
+	public void savePathogenTestForSample(PathogenTestDto dto, boolean suppressNavigateToCase) {
+		savePathogenTests(Collections.singletonList(dto), dto.getSample(), suppressNavigateToCase);
+	}
+
+	public void savePathogenTestForEnvironmentSample(PathogenTestDto dto) {
+		savePathogenTestsForEnvironmentSample(Collections.singletonList(dto), dto.getEnvironmentSample());
+	}
+
+	public void savePathogenTestsForEnvironmentSample(List<PathogenTestDto> pathogenTests, EnvironmentSampleReferenceDto sampleRef) {
+		pathogenTests.forEach(p -> {
+			p.setEnvironmentSample(sampleRef);
+			facade.savePathogenTest(p);
+		});
+		Notification.show(I18nProperties.getString(Strings.messagePathogenTestsSavedShort), TRAY_NOTIFICATION);
+
 	}
 
 	public void savePathogenTests(List<PathogenTestDto> pathogenTests, SampleReferenceDto sampleRef, boolean suppressNavigateToCase) {
@@ -455,8 +506,15 @@ public class PathogenTestController {
 
 		// get fresh data
 		PathogenTestDto pathogenTest = facade.getByUuid(pathogenTestUuid);
-		SampleDto sample = FacadeProvider.getSampleFacade().getSampleByUuid(pathogenTest.getSample().getUuid());
-		PathogenTestForm form = new PathogenTestForm(sample, false, 0, pathogenTest.isPseudonymized(), pathogenTest.isInJurisdiction());
+		PathogenTestForm form;
+		if (pathogenTest.getSample() != null) {
+			SampleDto sample = FacadeProvider.getSampleFacade().getSampleByUuid(pathogenTest.getSample().getUuid());
+			form = new PathogenTestForm(sample, false, 0, pathogenTest.isPseudonymized(), pathogenTest.isInJurisdiction());
+		} else {
+			EnvironmentSampleDto environmentSample = FacadeProvider.getEnvironmentSampleFacade()
+				.getByUuid(pathogenTest.getEnvironmentSample().getUuid());
+			form = new PathogenTestForm(environmentSample, false, pathogenTest.isPseudonymized(), pathogenTest.isInJurisdiction());
+		}
 		form.setValue(pathogenTest);
 
 		boolean isEditOrDeleteAllowed = isEditAllowed || isDeleteAllowed;
@@ -466,7 +524,11 @@ public class PathogenTestController {
 		if (isEditOrDeleteAllowed) {
 			editView.addCommitListener(() -> {
 				if (!form.getFieldGroup().isModified()) {
-					savePathogenTest(form.getValue(), false);
+					if (pathogenTest.getSample() != null) {
+						savePathogenTest(form.getValue(), false);
+					} else {
+						savePathogenTestForEnvironmentSample(form.getValue());
+					}
 					doneCallback.run();
 					SormasUI.refreshView();
 				}

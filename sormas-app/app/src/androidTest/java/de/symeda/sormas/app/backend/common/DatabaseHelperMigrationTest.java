@@ -95,7 +95,7 @@ public class DatabaseHelperMigrationTest {
 	}
 
 	@Test
-	public void shouldUpgradeGhana411EnvironmentDataThrough414() {
+	public void shouldUpgradeGhana411EnvironmentDataThrough416() {
 		Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
 		String databaseName = "environment-migration-" + System.nanoTime() + ".db";
 		context.deleteDatabase(databaseName);
@@ -103,6 +103,7 @@ public class DatabaseHelperMigrationTest {
 		try {
 			baseline.execSQL("CREATE TABLE environments (id INTEGER PRIMARY KEY, uuid TEXT UNIQUE)");
 			baseline.execSQL("CREATE TABLE tasks (id INTEGER PRIMARY KEY, uuid TEXT UNIQUE)");
+			baseline.execSQL("CREATE TABLE pathogentest (id INTEGER PRIMARY KEY, sample_id INTEGER)");
 			baseline.execSQL("INSERT INTO environments (id, uuid) VALUES (7, 'ghana-environment')");
 			baseline.execSQL("INSERT INTO tasks (id, uuid) VALUES (8, 'ghana-task')");
 			baseline.setVersion(411);
@@ -113,12 +114,14 @@ public class DatabaseHelperMigrationTest {
 		DatabaseHelper helper = new DatabaseHelper(context, databaseName);
 		try {
 			SQLiteDatabase upgraded = helper.getWritableDatabase();
-			assertEquals(414, upgraded.getVersion());
+			assertEquals(416, upgraded.getVersion());
 			assertEquals(1, countRows(upgraded, "environments", "id = 7 AND uuid = 'ghana-environment'"));
 			assertEquals(1, countRows(upgraded, "tasks", "id = 8 AND uuid = 'ghana-task'"));
 			assertEquals(true, columnExists(upgraded, "environments", "pseudonymized"));
 			assertEquals(true, columnExists(upgraded, "tasks", "environment_id"));
 			assertEquals(true, tableExists(upgraded, "environmentSamples"));
+			assertEquals(true, columnExists(upgraded, "environmentSamples", "reportDate"));
+			assertEquals(true, columnExists(upgraded, "pathogentest", "environmentSample_id"));
 		} finally {
 			helper.close();
 		}
@@ -126,9 +129,51 @@ public class DatabaseHelperMigrationTest {
 		DatabaseHelper restarted = new DatabaseHelper(context, databaseName);
 		try {
 			SQLiteDatabase reopened = restarted.getWritableDatabase();
-			assertEquals(414, reopened.getVersion());
+			assertEquals(416, reopened.getVersion());
 			assertEquals(1, countRows(reopened, "environments", "id = 7 AND uuid = 'ghana-environment'"));
 			assertEquals(true, tableExists(reopened, "environmentSamples"));
+			assertEquals(true, columnExists(reopened, "pathogentest", "environmentSample_id"));
+		} finally {
+			restarted.close();
+			context.deleteDatabase(databaseName);
+		}
+	}
+
+	@Test
+	public void shouldUpgradeGhana414PathogenTestsAndPreserveOfflineRows() {
+		Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+		String databaseName = "pathogen-test-migration-" + System.nanoTime() + ".db";
+		context.deleteDatabase(databaseName);
+		SQLiteDatabase baseline = context.openOrCreateDatabase(databaseName, Context.MODE_PRIVATE, null);
+		try {
+			baseline.execSQL("CREATE TABLE environmentSamples (id INTEGER PRIMARY KEY)");
+			baseline.execSQL("CREATE TABLE pathogentest (id INTEGER PRIMARY KEY, sample_id INTEGER)");
+			baseline.execSQL("INSERT INTO pathogentest (id, sample_id) VALUES (11, 7)");
+			baseline.setVersion(414);
+		} finally {
+			baseline.close();
+		}
+
+		DatabaseHelper helper = new DatabaseHelper(context, databaseName);
+		try {
+			SQLiteDatabase upgraded = helper.getWritableDatabase();
+			assertEquals(416, upgraded.getVersion());
+			assertEquals(true, columnExists(upgraded, "environmentSamples", "reportDate"));
+			assertEquals(true, columnExists(upgraded, "pathogentest", "environmentSample_id"));
+			assertEquals(1, countRows(upgraded, "pathogentest", "id = 11 AND sample_id = 7 AND environmentSample_id IS NULL"));
+			upgraded.execSQL("INSERT INTO environmentSamples (id) VALUES (21)");
+			upgraded.execSQL("INSERT INTO pathogentest (id, environmentSample_id) VALUES (22, 21)");
+			assertEquals(1, countRows(upgraded, "pathogentest", "id = 22 AND sample_id IS NULL AND environmentSample_id = 21"));
+		} finally {
+			helper.close();
+		}
+
+		DatabaseHelper restarted = new DatabaseHelper(context, databaseName);
+		try {
+			SQLiteDatabase reopened = restarted.getWritableDatabase();
+			assertEquals(416, reopened.getVersion());
+			assertEquals(1, countRows(reopened, "pathogentest", "id = 11 AND sample_id = 7 AND environmentSample_id IS NULL"));
+			assertEquals(1, countRows(reopened, "pathogentest", "id = 22 AND sample_id IS NULL AND environmentSample_id = 21"));
 		} finally {
 			restarted.close();
 			context.deleteDatabase(databaseName);

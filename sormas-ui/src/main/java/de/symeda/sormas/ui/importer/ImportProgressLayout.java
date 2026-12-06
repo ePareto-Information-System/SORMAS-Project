@@ -27,6 +27,7 @@ import de.symeda.sormas.api.i18n.I18nProperties;
 import de.symeda.sormas.api.i18n.Strings;
 import de.symeda.sormas.ui.utils.ButtonHelper;
 import de.symeda.sormas.ui.utils.CssStyles;
+import de.symeda.sormas.ui.utils.components.progress.ProgressResult;
 
 @SuppressWarnings("serial")
 public class ImportProgressLayout extends VerticalLayout {
@@ -73,6 +74,14 @@ public class ImportProgressLayout extends VerticalLayout {
 
 	public ImportProgressLayout(int totalCount, UI currentUI, Runnable cancelCallback, boolean duplicatesPossible) {
 		this(totalCount, currentUI, cancelCallback, duplicatesPossible, true);
+	}
+
+	public ImportProgressLayout(UI currentUI, int totalCount, Runnable cancelCallback, boolean showDuplicates) {
+		this(totalCount, currentUI, cancelCallback, showDuplicates);
+	}
+
+	public ImportProgressLayout(UI currentUI, int totalCount, Runnable cancelCallback, boolean showDuplicates, boolean showSkips) {
+		this(totalCount, currentUI, cancelCallback, showDuplicates, showSkips);
 	}
 
 	public ImportProgressLayout(int totalCount, UI currentUI, Runnable cancelCallback, boolean duplicatesPossible, boolean skipPossible) {
@@ -292,6 +301,36 @@ public class ImportProgressLayout extends VerticalLayout {
 			processedImportsLabel.setValue(String.format(I18nProperties.getCaption(Captions.importProcessed), processedImportsCount, totalCount));
 			progressBar.setValue((float) processedImportsCount / (float) (totalCount));
 		});
+	}
+
+	public void updateProgress(ImportProgressUpdateInfo progressUpdateInfo) {
+		for (int i = 0; i < progressUpdateInfo.getProcessedEntryCount(); i++) {
+			updateProgress(progressUpdateInfo.getImportLineResult());
+		}
+	}
+
+	public void finishProgress(ProgressResult result, String newInfoText, String descriptionText, Runnable closeCallback) {
+		switch (result) {
+		case SUCCESS:
+			displaySuccessIcon();
+			break;
+		case SUCCESS_WITH_WARNING:
+			displayWarningIcon();
+			break;
+		case FAILURE:
+			displayErrorIcon();
+			break;
+		default:
+			throw new IllegalArgumentException("Unsupported import progress result: " + result);
+		}
+		if (newInfoText != null) {
+			setInfoLabelText(newInfoText);
+		}
+		if (descriptionText != null) {
+			Label descriptionLabel = new Label(descriptionText, ContentMode.HTML);
+			addComponent(descriptionLabel);
+		}
+		makeClosable(closeCallback);
 	}
 
 	public void makeClosable(Runnable closeCallback) {
