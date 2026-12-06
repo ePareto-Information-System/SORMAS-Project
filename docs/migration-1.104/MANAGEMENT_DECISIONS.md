@@ -7,7 +7,7 @@ Updated 2026-12-06. This is one upstream-into-Ghana integration on `gh-release-1
 | Checkpoint | Complete itemized decisions | Current state |
 | --- | --- | --- |
 | 1.88.1 | [35 conflict rows](release-1.88-conflicts.csv) | Conflict resolution, verification, merge commit and push completed. |
-| 1.89.0 | [82 conflict and behavior rows](release-1.89-conflicts.csv) | Source merge resolved locally; release gate and merge commit pending. The sheet includes 64 initial conflict paths, 17 nontextual conflicts found during integration, and one separately tracked case-merge behavior decision. |
+| 1.89.0 | [82 conflict and behavior rows](release-1.89-conflicts.csv) | Upstream-into-Ghana merge committed as `a032f1a1e11`; the full release gate remains open. The sheet includes 64 initial conflict paths, 17 nontextual conflicts found during integration, and one separately tracked case-merge behavior decision. |
 
 Each CSV row identifies the affected path, Ghana customization, conflict type, database or Android impact, and exact resolution. The [technical conflict register](CONFLICT_REGISTER.md) groups the highest impact areas. [Proposed whole-file deletions at 1.88](release-1.88-proposed-deletions.txt) and [at 1.89](release-1.89-proposed-deletions.md) were reviewed separately. No Ghana whole-file deletion was found in the 1.89 path review. The [migration report](MIGRATION_REPORT.md) records verification and remaining gates. The [backend](backend-migration-ledger.csv) and [Android](android-migration-ledger.csv) ledgers track each numbered schema change.
 

@@ -1,6 +1,6 @@
 # 1.89 decision: surveillance reports during case merge
 
-Status: **Ghana behavior approved on 2026-12-06.** Keep the surveillance-report transfer commented out. The local 1.89 merge remains uncommitted.
+Status: **Ghana behavior approved on 2026-12-06.** Keep the surveillance-report transfer commented out. The 1.89 checkpoint was committed as `a032f1a1e11`; the known case-merge test mismatch remains recorded.
 
 ## Workflow and history
 
