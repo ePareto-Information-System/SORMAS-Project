@@ -51,6 +51,7 @@
     <string name="action_create">Create</string>
     <string name="action_create_case_from_contact">Create a case for this contact person</string>
     <string name="action_create_case_from_event_person">Create a case for this event person</string>
+    <string name="action_create_case_from_event_participant">Create a case for this event participant</string>
     <string name="action_create_treatment">Create treatment</string>
     <string name="action_edit_data">Edit data</string>
     <string name="action_continue_synchronize_data">Continue</string>
@@ -100,7 +101,7 @@
     <string name="action_new_task">New Task</string>
     <string name="action_not_executable">Not Executable</string>
     <string name="action_ok">OK</string>
-    <string name="action_open_event_person_case">Open Case of Event Person</string>
+    <string name="action_open_event_participant_case">Open Case of Event Participant</string>
     <string name="action_open_prescription">Open Prescription</string>
     <string name="action_open_resulting_case">Open Resulting Case</string>
     <string name="action_open_source_case">Open Source Case</string>
@@ -205,13 +206,12 @@
     <string name="caption_dropped">Dropped</string>
     <string name="caption_epi_week">Epi Week</string>
     <string name="caption_report">Report</string>
+    <string name="caption_email">E-mail:</string>
     <string name="caption_environment_information">Environment Information</string>
     <string name="caption_environment_samples">Environment Samples</string>
     <string name="caption_environment_tasks">Environment Tasks</string>
     <string name="caption_environment_sample_information">Environment Sample Information</string>
     <string name="caption_event_description">Description</string>
-    <string name="caption_event_location">Location</string>
-    <string name="caption_event_period">Date of event</string>
     <string name="caption_event_information">Event Information</string>
     <string name="caption_ebs_information">Signal Information</string>
     <string name="caption_triaging_information">Triaging</string>
@@ -219,8 +219,12 @@
     <string name="caption_risk_assessment">Risk Assessment</string>
     <string name="caption_ebs_alert">Ebs Alert</string>
     <string name="caption_event_participants">Persons Involved</string>
+    <string name="caption_event_location">Location</string>
+    <string name="caption_event_participant">Event Participant</string>
     <string name="caption_event_participant_immunizations">Event participant Immunizations</string>
     <string name="caption_event_participant_vaccinations">Event participant Vaccinations</string>
+
+    <string name="caption_event_period">Date of event</string>
     <string name="caption_event_tasks">Event Tasks</string>
     <string name="caption_executed_by">Executed by</string>
     <string name="caption_facility_or_home">Place of detection (Facility/Home)</string>
@@ -239,7 +243,7 @@
     <string name="caption_negative">Negative</string>
     <string name="caption_new_case">New Case</string>
     <string name="caption_new_contact">New Contact</string>
-    <string name="caption_new_event_participant">New Person Involved</string>
+    <string name="caption_new_event_participant">New Event Participant</string>
     <string name="caption_new_sample">New Sample</string>
     <string name="caption_new_pathogen_test">New Pathogen Test</string>
     <string name="caption_new_task">New Task</string>
@@ -256,6 +260,7 @@
     <string name="caption_patient_client">Patient/Client</string>
     <string name="caption_demographic_details">Demographic Details</string>
     <string name="caption_person_involved">Person Involved</string>
+    <string name="caption_phone_number">Phone number:</string>
     <string name="caption_positive">Positive</string>
     <string name="caption_possible_events">Possible Events</string>
     <string name="caption_prescribed_by">Prescribed by</string>
@@ -385,6 +390,7 @@
     <string name="heading_confirm_pin">Confirm PIN</string>
     <string name="heading_confirmation_dialog">Confirmation</string>
     <string name="heading_contact_edit">Edit Contact</string>
+    <string name="heading_contact_information">Contact information</string>
     <string name="heading_contact_new">New Contact</string>
     <string name="heading_contact_read">Read Contact</string>
     <string name="heading_contact_summary">Contact Summary</string>
@@ -416,6 +422,8 @@
      <string name="heading_foodsample_edit">Edit Food Sample Testing</string>-->
     <!--<string name="heading_sixtyday">Sixty Day</string>
     <string name="heading_sixtyday_edit">Edit Sixty Day</string>-->
+    <string name="heading_event_participant">Event Participant</string>
+    <string name="heading_event_participant_new">New Event Participant</string>
     <string name="heading_event_read">Read Event</string>
     <string name="heading_event_summary">Event Summary</string>
     <string name="heading_events_list">Event Listing</string>
@@ -443,8 +451,6 @@
     <string name="heading_most_recent_test">Most Recent Pathogen Test</string>
     <string name="heading_new_sormas_version">New SORMAS version</string>
     <string name="heading_outbreak_response">Outbreak Response</string>
-    <string name="heading_person_involved">Person Involved</string>
-    <string name="heading_person_involved_new">New Person Involved</string>
     <string name="heading_person_contact_detail">Person contact details</string>
     <string name="heading_person_seekHelpChild">Where has the child been seeking help for this problem before presenting at present place (in sequence of visits)?</string>
     <string name="heading_pick_or_create_person">Pick or Create Person</string>
@@ -681,6 +687,8 @@
     <string name="message_no_connection">You are not connected to the internet.</string>
     <string name="message_no_matching_persons">No matching persons found.</string>
     <string name="message_no_more_entries">There are no more entries to display.</string>
+    <string name="message_no_user_selected">No user has been selected</string>
+    <string name="message_not_specified">Not specified</string>
     <string name="message_pin_changed">PIN has been successfully changed.</string>
     <string name="message_password_changed">Password has been successfully changed.</string>
     <string name="message_pin_correct_loading">PIN correct. Starting SORMAS ...</string>
@@ -856,4 +864,7 @@
     <!-- TODO: Remove or change this placeholder text -->
     <string name="hello_blank_fragment">Hello blank fragment</string>
     <string name="value_environment_name_unknown">Environment Name N/A</string>
+    <string name="action_open_event_person_case">Open Case of Event Person</string>
+    <string name="heading_person_involved">Person Involved</string>
+    <string name="heading_person_involved_new">New Person Involved</string>
 </resources>

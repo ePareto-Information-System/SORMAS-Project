@@ -162,8 +162,6 @@ import de.symeda.sormas.app.backend.hospitalization.PreviousHospitalization;
 import de.symeda.sormas.app.backend.hospitalization.PreviousHospitalizationDao;
 import de.symeda.sormas.app.backend.immunization.Immunization;
 import de.symeda.sormas.app.backend.immunization.ImmunizationDao;
-import de.symeda.sormas.app.backend.infrastructure.PointOfEntry;
-import de.symeda.sormas.app.backend.infrastructure.PointOfEntryDao;
 import de.symeda.sormas.app.backend.investigationnotes.InvestigationNotes;
 import de.symeda.sormas.app.backend.investigationnotes.InvestigationNotesDao;
 import de.symeda.sormas.app.backend.lbds.LbdsSync;
@@ -184,6 +182,8 @@ import de.symeda.sormas.app.backend.person.PersonContactDetailDao;
 import de.symeda.sormas.app.backend.person.PersonDao;
 import de.symeda.sormas.app.backend.persontravelhistory.PersonTravelHistory;
 import de.symeda.sormas.app.backend.persontravelhistory.PersonTravelHistoryDao;
+import de.symeda.sormas.app.backend.pointofentry.PointOfEntry;
+import de.symeda.sormas.app.backend.pointofentry.PointOfEntryDao;
 import de.symeda.sormas.app.backend.region.Area;
 import de.symeda.sormas.app.backend.region.AreaDao;
 import de.symeda.sormas.app.backend.region.Community;
@@ -253,7 +253,7 @@ public class DatabaseHelper extends OrmLiteSqliteOpenHelper {
 	public static final String DATABASE_NAME = "sormas.db";
 	// any time you make changes to your database objects, you may have to increase the database version
 
-	public static final int DATABASE_VERSION = 417;
+	public static final int DATABASE_VERSION = 418;
 
 	private static DatabaseHelper instance = null;
 	private final Context context;
@@ -4932,6 +4932,11 @@ public class DatabaseHelper extends OrmLiteSqliteOpenHelper {
 				currentVersion = 416;
 				addPathogenTestTestedPathogenColumn(db);
 				break;
+			// Port upstream 1.91 case 354 after Ghana version 417.
+			case 417:
+				currentVersion = 417;
+				addDefaultInfrastructureColumns(db);
+				break;
 
 			default:
 				throw new IllegalStateException("onUpgrade() with unknown oldVersion " + oldVersion);
@@ -4955,6 +4960,10 @@ public class DatabaseHelper extends OrmLiteSqliteOpenHelper {
 			if (oldVersion <= 415) {
 				currentVersion = 416;
 				addPathogenTestTestedPathogenColumn(db);
+			}
+			if (oldVersion <= 416) {
+				currentVersion = 417;
+				addDefaultInfrastructureColumns(db);
 			}
 		} catch (
 
@@ -4995,6 +5004,12 @@ public class DatabaseHelper extends OrmLiteSqliteOpenHelper {
 
 	private void addPathogenTestTestedPathogenColumn(SQLiteDatabase db) {
 		db.execSQL("ALTER TABLE pathogentest ADD COLUMN testedPathogen varchar(255);");
+	}
+
+	private void addDefaultInfrastructureColumns(SQLiteDatabase db) {
+		db.execSQL("ALTER TABLE region ADD COLUMN defaultInfrastructure boolean default false;");
+		db.execSQL("ALTER TABLE district ADD COLUMN defaultInfrastructure boolean default false;");
+		db.execSQL("ALTER TABLE community ADD COLUMN defaultInfrastructure boolean default false;");
 	}
 
 	/**

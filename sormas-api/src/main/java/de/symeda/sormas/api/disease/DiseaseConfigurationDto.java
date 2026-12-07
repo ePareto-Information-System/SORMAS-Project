@@ -25,6 +25,7 @@ public class DiseaseConfigurationDto extends EntityDto {
 	private Boolean extendedClassification;
 	private Boolean extendedClassificationMulti;
 	private List<String> ageGroups;
+	private Integer automaticSampleAssignmentThreshold;
 
 	private List<FacilityReferenceDto> facilities;
 
@@ -127,7 +128,16 @@ public class DiseaseConfigurationDto extends EntityDto {
 	public List<FacilityReferenceDto> getFacilities() {
 		return facilities;
 	}
+
 	public void setFacilities(List<FacilityReferenceDto> diseaseFacilities) {
 		this.facilities = diseaseFacilities;
+	}
+
+	public Integer getAutomaticSampleAssignmentThreshold() {
+		return automaticSampleAssignmentThreshold;
+	}
+
+	public void setAutomaticSampleAssignmentThreshold(Integer automaticSampleAssignmentThreshold) {
+		this.automaticSampleAssignmentThreshold = automaticSampleAssignmentThreshold;
 	}
 }

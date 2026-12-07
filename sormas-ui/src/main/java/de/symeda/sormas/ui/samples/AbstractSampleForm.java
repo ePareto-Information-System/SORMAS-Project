@@ -31,6 +31,7 @@ import de.symeda.sormas.api.utils.fieldvisibility.FieldVisibilityCheckers;
 import de.symeda.sormas.api.utils.pseudonymization.SampleDispatchMode;
 import de.symeda.sormas.ui.ControllerProvider;
 import de.symeda.sormas.ui.UserProvider;
+import de.symeda.sormas.ui.utils.UserField;
 import de.symeda.sormas.ui.utils.*;
 
 import java.util.*;
@@ -104,7 +105,7 @@ public abstract class AbstractSampleForm extends AbstractEditForm<SampleDto> {
 	//@formatter:off
     protected static final String SAMPLE_COMMON_HTML_LAYOUT =
 			fluidRowLocs(SampleDto.SAMPLE_PURPOSE) +
-            fluidRowLocs(SampleDto.UUID, REPORT_INFO_LABEL_LOC) +
+            fluidRowLocs(SampleDto.UUID, REPORT_INFO_LABEL_LOC, SampleDto.REPORTING_USER) +
                     fluidRowLocs(SampleDto.CSF_SAMPLE_COLLECTED) +
                     fluidRowLocs(6, SampleDto.CSF_REASON) +
 					fluidRowLocs(6, SampleDto.HAS_SAMPLE_BEEN_COLLECTED) +
@@ -236,7 +237,7 @@ public abstract class AbstractSampleForm extends AbstractEditForm<SampleDto> {
 
 
     protected static final String GUINEA_WORM_LAYOUT =
-				fluidRowLocs(SampleDto.UUID, REPORT_INFO_LABEL_LOC) +
+				fluidRowLocs(SampleDto.UUID, REPORT_INFO_LABEL_LOC, SampleDto.REPORTING_USER) +
                 fluidRowLocs(SampleDto.SAMPLE_DATE_TIME) +
 				fluidRowLocs(SampleDto.LAB_LOCAL) +
 				fluidRowLocs(6, SampleDto.LAB_LOCAL_DETAILS) +
@@ -260,7 +261,7 @@ public abstract class AbstractSampleForm extends AbstractEditForm<SampleDto> {
 				fluidRowLocs(SampleDto.PATHOGEN_TEST_RESULT);
 				
 	protected static final String MEASLES_LAYOUT =
-			fluidRowLocs(SampleDto.UUID, REPORT_INFO_LABEL_LOC) +
+			fluidRowLocs(SampleDto.UUID, REPORT_INFO_LABEL_LOC, SampleDto.REPORTING_USER) +
 			fluidRowLocs(SampleDto.SAMPLE_DATE_TIME) +
 			fluidRowLocs(SampleDto.LAB, SampleDto.LAB_DETAILS) +
 			fluidRowLocs(4, SampleDto.FIELD_SAMPLE_ID) +
@@ -273,7 +274,7 @@ public abstract class AbstractSampleForm extends AbstractEditForm<SampleDto> {
 			fluidRowLocs(SampleDto.NO_TEST_POSSIBLE_REASON, SampleDto.PATHOGEN_TEST_RESULT);
 			
 	protected static final String CHOLERA_HTML_LAYOUT =
-					fluidRowLocs(SampleDto.UUID, REPORT_INFO_LABEL_LOC) +
+					fluidRowLocs(SampleDto.UUID, REPORT_INFO_LABEL_LOC, SampleDto.REPORTING_USER) +
 					fluidRowLocs(SampleDto.SAMPLE_DATE_TIME) +
 					fluidRowLocs(SampleDto.LAB, SampleDto.LAB_DETAILS) +
 							fluidRowLocs(6, SampleDto.SAMPLE_MATERIAL, 6, SampleDto.SAMPLE_MATERIAL_TEXT) +
@@ -288,7 +289,7 @@ public abstract class AbstractSampleForm extends AbstractEditForm<SampleDto> {
 					fluidRowLocs("", SampleDto.PATHOGEN_TEST_RESULT);
 
 	protected static final String AHF_LAYOUT =
-			fluidRowLocs(SampleDto.UUID, REPORT_INFO_LABEL_LOC) +
+			fluidRowLocs(SampleDto.UUID, REPORT_INFO_LABEL_LOC, SampleDto.REPORTING_USER) +
 					fluidRowLocs(SampleDto.HAS_SAMPLE_BEEN_COLLECTED, SampleDto.SAMPLE_DATE_TIME) +
 					fluidRowLocs(SampleDto.LAB, SampleDto.LAB_DETAILS) +
 					fluidRowLocs(SampleDto.SAMPLE_MATERIAL, SampleDto.SAMPLE_MATERIAL_TEXT) +
@@ -329,7 +330,7 @@ public abstract class AbstractSampleForm extends AbstractEditForm<SampleDto> {
 
 		final NullableOptionGroup samplePurpose = addField(SampleDto.SAMPLE_PURPOSE, NullableOptionGroup.class);
 		addField(SampleDto.UUID).setReadOnly(true);
-		addField(SampleDto.REPORTING_USER).setReadOnly(true);
+		
 		samplePurpose.addValueChangeListener(e -> updateRequestedTestFields());
 		labSampleId = addField(SampleDto.LAB_SAMPLE_ID, TextField.class);
 		labSampleId.setVisible(false);
@@ -541,11 +542,12 @@ public abstract class AbstractSampleForm extends AbstractEditForm<SampleDto> {
                 .append(" ")
                 .append(DateFormatHelper.formatLocalDateTime(getValue().getReportDateTime()));
         if (reportingUser != null) {
-            reportInfoText.append(" ").append(I18nProperties.getString(Strings.by)).append(" ").append(reportingUser.toString());
+            reportInfoText.append(" ").append(I18nProperties.getString(Strings.by)).append(" ");
         }
         Label reportInfoLabel = new Label(reportInfoText.toString());
         reportInfoLabel.setEnabled(false);
         getContent().addComponent(reportInfoLabel, REPORT_INFO_LABEL_LOC);
+        addField(SampleDto.REPORTING_USER, UserField.class).setReadOnly(true);
 
         SampleReferenceDto referredFromRef = FacadeProvider.getSampleFacade().getReferredFrom(getValue().getUuid());
         if (referredFromRef != null) {

@@ -3,7 +3,7 @@ package de.symeda.sormas.backend.disease;
 import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.audit.AuditIgnore;
 import de.symeda.sormas.backend.common.AbstractDomainObject;
-import de.symeda.sormas.backend.common.InfrastructureAdo;
+import de.symeda.sormas.backend.infrastructure.InfrastructureAdo;
 import de.symeda.sormas.backend.infrastructure.facility.Facility;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 
@@ -55,6 +55,8 @@ public class DiseaseConfiguration extends InfrastructureAdo {
 	private Boolean extendedClassification;
 	private Boolean extendedClassificationMulti;
 	private List<String> ageGroups;
+
+	private Integer automaticSampleAssignmentThreshold;
 
 	public static DiseaseConfiguration build(Disease disease) {
 		DiseaseConfiguration configuration = new DiseaseConfiguration();
@@ -194,5 +196,14 @@ public class DiseaseConfiguration extends InfrastructureAdo {
 	}
 	public void setFacilities(Set<Facility> facilities) {
 		this.facilities = facilities;
+	}
+
+	@Column
+	public Integer getAutomaticSampleAssignmentThreshold() {
+		return automaticSampleAssignmentThreshold;
+	}
+
+	public void setAutomaticSampleAssignmentThreshold(Integer automaticSampleAssignmentThreshold) {
+		this.automaticSampleAssignmentThreshold = automaticSampleAssignmentThreshold;
 	}
 }

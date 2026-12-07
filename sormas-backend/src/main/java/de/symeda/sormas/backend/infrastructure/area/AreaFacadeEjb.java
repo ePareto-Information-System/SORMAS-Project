@@ -130,8 +130,8 @@ public class AreaFacadeEjb extends AbstractInfrastructureFacadeEjb<Area, AreaDto
 		target = DtoHelper.fillOrBuildEntity(source, target, Area::new, checkChangeDate, allowUuidOverwrite);
 		target.setName(source.getName());
 		target.setExternalId(source.getExternalId());
-		target.setArchived(source.isArchived());
-		target.setCentrallyManaged(source.isCentrallyManaged());
+		applyFillOrBuildEntityInheritance(target, source);
+
 		return target;
 	}
 

@@ -7,8 +7,20 @@ This is the review index for conflicts encountered while merging SORMAS Foundati
 | 1.88 | [1.88 conflict sheet](release-1.88-conflicts.csv) | Merged and committed; see the [migration report](MIGRATION_REPORT.md) for verification. |
 | 1.89 | [1.89 conflict sheet](release-1.89-conflicts.csv) | 64 conflict paths at merge start, seventeen nontextual conflicts found by compilation and testing, and one separately tracked case-merge behavior conflict; checkpoint committed as `a032f1a1e11`; remaining verification is tracked in the migration report. |
 | 1.90 | [1.90 conflict sheet](release-1.90-conflicts.csv) | 24 textual, three compiler-discovered and five integration-discovered decisions resolved; focused verification complete, merge committed as 09f9f4ab0ab; live workflow checks remain open. |
+| 1.91 | [1.91 conflict sheet](release-1.91-conflicts.csv) | 38 textual and eight integration-discovered decisions resolved; source compiles and isolated backend/mobile schema checks pass. Checkpoint commit and live workflow checks pending. |
 
 Each CSV row records the module, path, feature, Ghana customization, conflict class, database and Android impact, proposed deletion, and resolution status. The row remains in the sheet after resolution so the final review includes the complete conflict history. Proposed deletions are also reviewed separately for each release: [1.88](release-1.88-proposed-deletions.txt) and [1.89](release-1.89-proposed-deletions.md).
+
+## 1.91 high-impact resolutions
+
+| Area | Ghana behavior retained | Upstream change integrated | Verification and remaining work |
+| --- | --- | --- | --- |
+| Database history | Ghana deployed migration numbers and rows through 684 | Upstream 529/530 ported as Ghana 685/686 | Both operations applied twice on isolated PostgreSQL; realistic Ghana snapshot pending. |
+| Android offline storage | Ghana upgrade cases through 416 | Upstream default-infrastructure case 354 ported as Ghana 417; target 418 | Android Java compile and SQLite fixture passed; on-device upgrade and sync pending. |
+| Case and sample forms | Ghana disease-specific controls, laboratory selection and facility workflow | Upstream UserField and default-jurisdiction feature behavior | UI reactor compiles; browser workflow checks pending. |
+| Synchronization | Ghana EBS, risk, alert and dynamic form entities | Upstream feature-gated sync helpers | Android Java compiles; real offline sync pending. |
+| Pathogen-test prompts | Ghana positive-result selection, including unverified results | Upstream case-surveillance feature gate and DTO overload | UI compiles; human workflow check pending. |
+| Mobile officer editor | Ghana editable case officer spinner | Upstream read control kept only on read view | Android Java compilation passed after the Ghana edit control was retained. |
 
 ## 1.89 conflicts requiring focused review
 

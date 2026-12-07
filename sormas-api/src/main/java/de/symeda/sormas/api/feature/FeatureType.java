@@ -42,7 +42,12 @@ public enum FeatureType {
 	CAMPAIGNS(true, false, null, null, null),
 	DISEASE_DETAILS(true, true, null, null, null),
 	EBS(true, true, null, null, null),
-	CASE_SURVEILANCE(true, true, null, null, ImmutableMap.of(FeatureTypeProperty.AUTOMATIC_RESPONSIBILITY_ASSIGNMENT, Boolean.TRUE)),
+	CASE_SURVEILANCE(true,
+		true,
+		null,
+		null,
+		ImmutableMap
+			.of(FeatureTypeProperty.AUTOMATIC_RESPONSIBILITY_ASSIGNMENT, Boolean.TRUE, FeatureTypeProperty.HIDE_JURISDICTION_FIELDS, Boolean.FALSE)),
 	CLINICAL_MANAGEMENT(true, true, null, null, null),
 	CONTACT_TRACING(true,
 		true,

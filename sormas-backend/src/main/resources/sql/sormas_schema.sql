@@ -15958,7 +15958,6 @@ WHERE userroles.linkeddefaultuserrole in (
     );
 INSERT INTO schema_version (version_number, comment) VALUES (678, 'Port upstream 1.88 environmental samples (523), final text type');
 
-
 -- Ghana schema 679; upstream v1.88.1 commit 1c7fe47b0cce2a26d166a19c67a7435272c05b3d, original migration 524.
 DO $$
 BEGIN
@@ -16078,5 +16077,23 @@ END $$ LANGUAGE plpgsql;
 INSERT INTO schema_version (version_number, comment)
 SELECT 684, 'Port upstream 1.90 pathogen-test tested pathogen (528)'
 WHERE NOT EXISTS (SELECT 1 FROM schema_version WHERE version_number = 684);
+
+-- Ghana schema 685; port upstream v1.91.0 migration 529 without reusing deployed Ghana numbers.
+ALTER TABLE region ADD COLUMN IF NOT EXISTS defaultinfrastructure boolean DEFAULT false;
+ALTER TABLE district ADD COLUMN IF NOT EXISTS defaultinfrastructure boolean DEFAULT false;
+ALTER TABLE community ADD COLUMN IF NOT EXISTS defaultinfrastructure boolean DEFAULT false;
+ALTER TABLE region_history ADD COLUMN IF NOT EXISTS defaultinfrastructure boolean;
+ALTER TABLE district_history ADD COLUMN IF NOT EXISTS defaultinfrastructure boolean;
+ALTER TABLE community_history ADD COLUMN IF NOT EXISTS defaultinfrastructure boolean;
+INSERT INTO schema_version (version_number, comment)
+SELECT 685, 'Port upstream 1.91 default infrastructure fields (529)'
+WHERE NOT EXISTS (SELECT 1 FROM schema_version WHERE version_number = 685);
+
+-- Ghana schema 686; port upstream v1.91.0 migration 530.
+ALTER TABLE diseaseconfiguration ADD COLUMN IF NOT EXISTS automaticsampleassignmentthreshold integer;
+ALTER TABLE diseaseconfiguration_history ADD COLUMN IF NOT EXISTS automaticsampleassignmentthreshold integer;
+INSERT INTO schema_version (version_number, comment)
+SELECT 686, 'Port upstream 1.91 automatic sample assignment threshold (530)'
+WHERE NOT EXISTS (SELECT 1 FROM schema_version WHERE version_number = 686);
 
 -- *** Insert new sql commands BEFORE this line. Remember to always consider _history tables. ***

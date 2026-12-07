@@ -1,7 +1,7 @@
 package de.symeda.sormas.backend.infrastructure.formfiield;
 
 import de.symeda.sormas.api.infrastructure.fields.FormFieldsCriteria;
-import de.symeda.sormas.backend.common.AbstractInfrastructureAdoService;
+import de.symeda.sormas.backend.infrastructure.AbstractInfrastructureAdoService;
 import de.symeda.sormas.backend.common.CriteriaBuilderHelper;
 
 import javax.ejb.LocalBean;

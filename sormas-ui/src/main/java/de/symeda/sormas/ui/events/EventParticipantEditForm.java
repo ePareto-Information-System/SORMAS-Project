@@ -41,6 +41,7 @@ import de.symeda.sormas.api.utils.fieldvisibility.FieldVisibilityCheckers;
 import de.symeda.sormas.ui.person.PersonEditForm;
 import de.symeda.sormas.ui.utils.FieldHelper;
 import de.symeda.sormas.ui.utils.PersonDependentEditForm;
+import de.symeda.sormas.ui.utils.UserField;
 
 public class EventParticipantEditForm extends PersonDependentEditForm<EventParticipantDto> {
 
@@ -123,8 +124,9 @@ public class EventParticipantEditForm extends PersonDependentEditForm<EventParti
 		region.setRequired(shouldBeRequired);
 		district.setRequired(shouldBeRequired);
 
-		addField(EventParticipantDto.REPORTING_USER, ComboBox.class);
-		setReadOnly(true, EventParticipantDto.REPORTING_USER);
+		addField(EventParticipantDto.UUID, TextField.class);
+		addField(EventParticipantDto.REPORTING_USER, UserField.class);
+		setReadOnly(true, EventParticipantDto.UUID, EventParticipantDto.REPORTING_USER);
 
 		initializeVisibilitiesAndAllowedVisibilities();
 		initializeAccessAndAllowedAccesses();

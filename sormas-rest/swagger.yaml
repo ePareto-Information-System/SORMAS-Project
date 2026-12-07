@@ -10,7 +10,7 @@ info:
     name: GPL v3
     url: https://www.gnu.org/licenses/gpl-3.0.html
   title: SORMAS REST API
-  version: 1.90.0
+  version: 1.91.0
 servers:
 - url: /sormas-rest
 paths:
@@ -12117,6 +12117,7 @@ components:
               - PCR
               - IMMUNO
               - RDT
+              - TMA
               - OTHER
     ClassificationPathogenTestNegativeResultCriteriaDto:
       type: object
@@ -12163,6 +12164,7 @@ components:
               - PCR
               - IMMUNO
               - RDT
+              - TMA
               - OTHER
           sampleTestTypes:
             type: array
@@ -12195,6 +12197,7 @@ components:
               - PCR
               - IMMUNO
               - RDT
+              - TMA
               - OTHER
             writeOnly: true
     ClassificationPersonAgeBetweenYearsCriteriaDto:
@@ -12435,6 +12438,8 @@ components:
         creationDate:
           type: string
           format: date-time
+        defaultInfrastructure:
+          type: boolean
         district:
           $ref: '#/components/schemas/DistrictReferenceDto'
         externalID:
@@ -15202,6 +15207,9 @@ components:
             type: string
         aggregateReportingEnabled:
           type: boolean
+        automaticSampleAssignmentThreshold:
+          type: integer
+          format: int32
         caseFollowUpDuration:
           type: integer
           format: int32
@@ -15349,6 +15357,8 @@ components:
         creationDate:
           type: string
           format: date-time
+        defaultInfrastructure:
+          type: boolean
         districtLatitude:
           type: number
           format: double
@@ -15386,6 +15396,8 @@ components:
         creationDate:
           type: string
           format: date-time
+        defaultInfrastructure:
+          type: boolean
         districtLatitude:
           type: number
           format: double
@@ -23639,6 +23651,7 @@ components:
             - PCR
             - IMMUNO
             - RDT
+            - TMA
             - OTHER
           uniqueItems: true
         secondTestedDisease:
@@ -23790,6 +23803,7 @@ components:
           - PCR
           - IMMUNO
           - RDT
+          - TMA
           - OTHER
         testTypeText:
           type: string
@@ -25377,6 +25391,8 @@ components:
         creationDate:
           type: string
           format: date-time
+        defaultInfrastructure:
+          type: boolean
         epidCode:
           type: string
           maxLength: 255
@@ -25410,6 +25426,8 @@ components:
         creationDate:
           type: string
           format: date-time
+        defaultInfrastructure:
+          type: boolean
         epidCode:
           type: string
         externalID:
@@ -25892,6 +25910,7 @@ components:
           - PCR
           - IMMUNO
           - RDT
+          - TMA
           - OTHER
         received:
           type: boolean
@@ -26634,6 +26653,7 @@ components:
             - PCR
             - IMMUNO
             - RDT
+            - TMA
             - OTHER
           uniqueItems: true
         requestedSampleMaterials:
@@ -27286,6 +27306,7 @@ components:
           - PCR
           - IMMUNO
           - RDT
+          - TMA
           - OTHER
         samplingReason:
           type: string
@@ -27346,6 +27367,7 @@ components:
           - PCR
           - IMMUNO
           - RDT
+          - TMA
           - OTHER
         uuid:
           type: string
@@ -30875,6 +30897,7 @@ components:
           - PCR
           - IMMUNO
           - RDT
+          - TMA
           - OTHER
         testedDiseaseVariant:
           type: string

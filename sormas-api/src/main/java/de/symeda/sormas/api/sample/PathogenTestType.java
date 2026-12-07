@@ -68,6 +68,7 @@ public enum PathogenTestType {
 	PCR,
 	IMMUNO,
 	RDT,
+	TMA,
 	OTHER;
 
 	public static final List<PathogenTestType> DISEASE_TESTS = Arrays.asList(

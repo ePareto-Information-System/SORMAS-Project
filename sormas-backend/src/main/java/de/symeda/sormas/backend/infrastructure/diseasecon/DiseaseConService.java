@@ -1,7 +1,7 @@
 package de.symeda.sormas.backend.infrastructure.diseasecon;
 
 import de.symeda.sormas.api.infrastructure.diseasecon.DiseaseConCriteria;
-import de.symeda.sormas.backend.common.AbstractInfrastructureAdoService;
+import de.symeda.sormas.backend.infrastructure.AbstractInfrastructureAdoService;
 import de.symeda.sormas.backend.common.CriteriaBuilderHelper;
 import de.symeda.sormas.backend.disease.DiseaseConfiguration;
 import de.symeda.sormas.backend.infrastructure.facility.Facility;

@@ -779,3 +779,31 @@ WHERE NOT EXISTS (SELECT 1 FROM schema_version WHERE version_number = 684);
 ALTER TABLE pathogentest_history ADD COLUMN testedpathogen varchar(255);
 
 UPDATE pathogentest SET testedpathogen = 'OTHER', testeddisease = NULL WHERE environmentsample_id IS NOT NULL;",pathogentest.testedpathogen; pathogentest_history.testedpathogen; existing environmental test rows,No at schema 683,Yes,No,No for human pathogen-test rows; environmental backfill changes disease/pathogen values,No row deletion; environmental testedDisease is cleared when testedPathogen is initially backfilled to OTHER,"Backend, REST, UI and Android environmental pathogen mappings require review",Add nullable testedpathogen to main/history; backfill existing environmental rows once; retain Ghana human values,684,Controlled PostgreSQL upgrade and repeat check pending,Source resolved; database and application verification pending,Upstream-into-Ghana source merge authorized; not applied to production,16066-16081,29bcf047d03f9442f99d08633188b4c70037818ca41f9a3042bf9857f2c12ec9
+Upstream 1.91,685,Port upstream 1.91 default infrastructure fields (529),"-- Ghana schema 685; port upstream v1.91.0 migration 529 without reusing deployed Ghana numbers.
+ALTER TABLE region ADD COLUMN IF NOT EXISTS defaultinfrastructure boolean DEFAULT false;
+ALTER TABLE district ADD COLUMN IF NOT EXISTS defaultinfrastructure boolean DEFAULT false;
+ALTER TABLE community ADD COLUMN IF NOT EXISTS defaultinfrastructure boolean DEFAULT false;
+ALTER TABLE region_history ADD COLUMN IF NOT EXISTS defaultinfrastructure boolean;
+ALTER TABLE district_history ADD COLUMN IF NOT EXISTS defaultinfrastructure boolean;
+ALTER TABLE community_history ADD COLUMN IF NOT EXISTS defaultinfrastructure boolean;
+INSERT INTO schema_version (version_number, comment)
+SELECT 685, 'Port upstream 1.91 default infrastructure fields (529)'
+WHERE NOT EXISTS (SELECT 1 FROM schema_version WHERE version_number = 685);",v1.91.0,8bfc4c31778637626a1623d88ded351e2046f621,529,2023-10-05 Add defaultInfrastructure field to infrastructure entities #12550,"-- 2023-10-05 Add defaultInfrastructure field to infrastructure entities #12550
+ALTER TABLE region ADD COLUMN defaultinfrastructure boolean default false;
+ALTER TABLE district ADD COLUMN defaultinfrastructure boolean default false;
+ALTER TABLE community ADD COLUMN defaultinfrastructure boolean default false;
+ALTER TABLE region_history ADD COLUMN defaultinfrastructure boolean;
+ALTER TABLE district_history ADD COLUMN defaultinfrastructure boolean;
+ALTER TABLE community_history ADD COLUMN defaultinfrastructure boolean;
+
+INSERT INTO schema_version (version_number, comment) VALUES (529, 'Add defaultInfrastructure field to infrastructure entities #12550');","region,district,community and three history tables",No; Ghana schema through 684 has no such columns,Yes,No,No; Ghana custom fields retained,Additive nullable/default columns; existing rows retained,defaultInfrastructure fields and default jurisdiction mapping must align with UI and Android synchronization,Port upstream operation to forward Ghana schema 685; do not reuse deployed 529/530,685,"Applied twice on isolated PostgreSQL 15 fixture; columns, old rows and version rows verified. Realistic Ghana snapshot pending.",Source resolved; isolated schema check passed; realistic snapshot and deployment gate pending,Upstream-into-Ghana source merge authorized; no production application,16081-16090,d0d6d0119eb023b7616f7de8ae0cae4dca9338443256d4e0df932fb4432ef865
+Upstream 1.91,686,Port upstream 1.91 automatic sample assignment threshold (530),"-- Ghana schema 686; port upstream v1.91.0 migration 530.
+ALTER TABLE diseaseconfiguration ADD COLUMN IF NOT EXISTS automaticsampleassignmentthreshold integer;
+ALTER TABLE diseaseconfiguration_history ADD COLUMN IF NOT EXISTS automaticsampleassignmentthreshold integer;
+INSERT INTO schema_version (version_number, comment)
+SELECT 686, 'Port upstream 1.91 automatic sample assignment threshold (530)'
+WHERE NOT EXISTS (SELECT 1 FROM schema_version WHERE version_number = 686);",v1.91.0,8bfc4c31778637626a1623d88ded351e2046f621,530,2023-10-10 Add an automatic processing logic to external messages #12573,"-- 2023-10-10 Add an automatic processing logic to external messages #12573
+ALTER TABLE diseaseconfiguration ADD COLUMN automaticsampleassignmentthreshold integer;
+ALTER TABLE diseaseconfiguration_history ADD COLUMN automaticsampleassignmentthreshold integer;
+
+INSERT INTO schema_version (version_number, comment) VALUES (530, 'Add an automatic processing logic to external messages #12573');",diseaseconfiguration and history,No; Ghana schema through 684 has no such columns,Yes,No,No; Ghana custom fields retained,Additive nullable/default columns; existing rows retained,automaticSampleAssignmentThreshold field and case sample assignment must align with UI and Android synchronization,Port upstream operation to forward Ghana schema 686; do not reuse deployed 529/530,686,"Applied twice on isolated PostgreSQL 15 fixture; columns, old rows and version rows verified. Realistic Ghana snapshot pending.",Source resolved; isolated schema check passed; realistic snapshot and deployment gate pending,Upstream-into-Ghana source merge authorized; no production application,16092-16097,4b4573b0893ac20231322fe0630336453f192b7994d385c52c3149c6c8aebe6b

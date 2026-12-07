@@ -54,8 +54,8 @@ import de.symeda.sormas.api.utils.PasswordHelper;
 import de.symeda.sormas.backend.common.AbstractDomainObject;
 import de.symeda.sormas.backend.common.AdoServiceWithUserFilterAndJurisdiction;
 import de.symeda.sormas.backend.common.CriteriaBuilderHelper;
-import de.symeda.sormas.backend.common.InfrastructureAdo;
 import de.symeda.sormas.backend.event.Event;
+import de.symeda.sormas.backend.infrastructure.InfrastructureAdo;
 import de.symeda.sormas.backend.infrastructure.community.Community;
 import de.symeda.sormas.backend.infrastructure.community.CommunityService;
 import de.symeda.sormas.backend.infrastructure.district.District;
@@ -192,43 +192,28 @@ public class UserService extends AdoServiceWithUserFilterAndJurisdiction<User> {
 	 * @param activeOnly
 	 * @param userRights
 	 */
-	public List<UserReference> getUserReferences(
-		List<String> regionUuids,
-		List<String> districtUuids,
-		boolean filterByCurrentUserJurisdiction,
-		boolean activeOnly,
-		UserRight... userRights) {
+	public List<UserReference> getUserReferences(List<String> regionUuids, List<String> districtUuids, boolean activeOnly, UserRight... userRights) {
 
-		return getUserReferences(regionUuids, districtUuids, null, filterByCurrentUserJurisdiction, activeOnly, userRights);
+		return getUserReferences(regionUuids, districtUuids, null, activeOnly, userRights);
 	}
 
 	public List<UserReference> getUserReferences(
 		List<String> regionUuids,
 		List<String> districtUuids,
 		List<String> communityUuids,
-		boolean filterByJurisdiction,
 		boolean activeOnly,
 		UserRight... userRights) {
-		return getUserReferences(regionUuids, districtUuids, communityUuids, filterByJurisdiction, activeOnly, null, userRights);
+		return getUserReferences(regionUuids, districtUuids, communityUuids, activeOnly, null, userRights);
 	}
 
 	public List<UserReference> getUserReferences(
 		List<String> regionUuids,
 		List<String> districtUuids,
 		List<String> communityUuids,
-		boolean filterByJurisdiction,
 		boolean activeOnly,
 		Disease limitedDisease,
 		UserRight... userRights) {
-		return getUserReferences(
-			regionUuids,
-			districtUuids,
-			communityUuids,
-			filterByJurisdiction,
-			activeOnly,
-			limitedDisease,
-			false,
-			Arrays.asList(userRights));
+		return getUserReferences(regionUuids, districtUuids, communityUuids, activeOnly, limitedDisease, false, Arrays.asList(userRights));
 	}
 
 	/**
@@ -248,7 +233,6 @@ public class UserService extends AdoServiceWithUserFilterAndJurisdiction<User> {
 		List<String> regionUuids,
 		List<String> districtUuids,
 		List<String> communityUuids,
-		boolean filterByJurisdiction,
 		boolean activeOnly,
 		Disease limitedDisease,
 		boolean excludeLimitedDiseaseUsers,
@@ -283,7 +267,7 @@ public class UserService extends AdoServiceWithUserFilterAndJurisdiction<User> {
 			filter = CriteriaBuilderHelper.and(cb, filter, districtFilter);
 			userEntityJoinUsed = true;
 		}
-		if (filterByJurisdiction) {
+		if (!hasRight(UserRight.SEE_PERSONAL_DATA_OUTSIDE_JURISDICTION)) {
 			filter = CriteriaBuilderHelper.and(cb, filter, createCurrentUserJurisdictionFilter(cb, userRoot));
 			userEntityJoinUsed = true;
 		}
@@ -722,10 +706,6 @@ public class UserService extends AdoServiceWithUserFilterAndJurisdiction<User> {
 	}
 
 	public Predicate createCurrentUserJurisdictionFilter(CriteriaBuilder cb, From<?, User> from) {
-		if (hasRight(UserRight.SEE_PERSONAL_DATA_OUTSIDE_JURISDICTION)) {
-			return cb.conjunction();
-		}
-
 		User currentUser = getCurrentUser();
 
 		if (currentUser.getHealthFacility() != null) {
