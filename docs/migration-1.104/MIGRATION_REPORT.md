@@ -186,9 +186,9 @@ The upstream external-email feature and role grants are included where compatibl
 
 Existing backend test sources compiled. UserFacadeEjbTest passed 14/14. The first ExternalEmailFacadeEjbTest run errored twice during common person setup because upstream's spaced German phone failed Ghana validation. A fixture-only rerun then exposed the upstream case builder's dummy person without a birth year, a golden email still containing the old phone, and Windows line endings. The existing upstream fixture now uses a Ghana-valid phone and the already saved person; its two expected email files use the same phone, and its existing assertions normalize generated line endings. ExternalEmailFacadeEjbTest then passed 2/2. No new test methods or files were authored by this merge resolution; Ghana production validation remains intact.
 
-## 1.93 merge in progress (2026-12-07)
+## 1.93 merge checkpoint (2026-12-07)
 
-Upstream tag v1.93.0 (commit `3aa26a4daf0dad8c8759c36008f61a050fdae405`) is merging into the same Ghana upgrade branch after pushed 1.92. Git reported 28 textual conflicts. All are resolved in source, with three additional integration decisions in the [1.93 conflict sheet](release-1.93-conflicts.csv); the merge has not been committed or pushed. No new test methods were authored.
+Upstream tag v1.93.0 (commit `3aa26a4daf0dad8c8759c36008f61a050fdae405`) is merging into the same Ghana upgrade branch after pushed 1.92. Git reported 28 textual conflicts. All are resolved in source, with three additional integration decisions in the [1.93 conflict sheet](release-1.93-conflicts.csv); the merge was committed as `db6698d1671d` and pushed. No new test methods were authored.
 
 The API, backend and UI reactor compiles; the REST package builds; Android Java compilation passes. Generated Swagger JSON and YAML are semantically equal and retain all 379 Ghana and 347 upstream operations, including POST `/visits-external`. A key-by-key audit found no default, en-GH or Android key removed from the committed Ghana checkpoint; missing upstream default keys were already absent in upstream 1.92, with no newly introduced 1.93 key omitted.
 

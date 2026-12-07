@@ -6,7 +6,7 @@ This is the review index for conflicts encountered while merging SORMAS Foundati
 | --- | --- | --- |
 | 1.88 | [1.88 conflict sheet](release-1.88-conflicts.csv) | Merged and committed; see the [migration report](MIGRATION_REPORT.md) for verification. |
 | 1.89 | [1.89 conflict sheet](release-1.89-conflicts.csv) | 64 conflict paths at merge start, seventeen nontextual conflicts found by compilation and testing, and one separately tracked case-merge behavior conflict; checkpoint committed as `a032f1a1e11`; remaining verification is tracked in the migration report. |
-| 1.93 | [1.93 conflict sheet](release-1.93-conflicts.csv) | 28 textual conflicts and three integration-discovered decisions resolved in source; verification and commit pending. |
+| 1.93 | [1.93 conflict sheet](release-1.93-conflicts.csv) | 28 textual conflicts and three integration-discovered decisions resolved; focused verification passed; merge committed and pushed as `db6698d1671d`; live checks remain open. |
 | 1.90 | [1.90 conflict sheet](release-1.90-conflicts.csv) | 24 textual, three compiler-discovered and five integration-discovered decisions resolved; focused verification complete, merge committed as 09f9f4ab0ab; live workflow checks remain open. |
 | 1.91 | [1.91 conflict sheet](release-1.91-conflicts.csv) | 38 textual and eight integration-discovered decisions resolved; source compiles and isolated backend/mobile schema checks pass. Checkpoint commit and live workflow checks pending. |
 
