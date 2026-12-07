@@ -1,5 +1,8 @@
 package de.symeda.sormas.ui.samples.pathogentestlink;
 
+import org.apache.commons.lang3.StringUtils;
+import org.jetbrains.annotations.Nullable;
+
 import com.vaadin.icons.VaadinIcons;
 import com.vaadin.shared.ui.ContentMode;
 import com.vaadin.ui.Alignment;
@@ -68,8 +71,7 @@ public class PathogenTestListEntry extends SideComponentField {
 		middleLabelLayout.setWidth(100, Unit.PERCENTAGE);
 		addComponentToField(middleLabelLayout);
 
-		Label labelMiddleLeft =
-				new Label(DataHelper.toStringNullable(DiseaseHelper.toString(pathogenTest.getTestedDisease(), pathogenTest.getTestedDiseaseDetails())));
+		Label labelMiddleLeft = new Label(getDiseaseOrPathogenCaption(pathogenTest));
 		middleLabelLayout.addComponent(labelMiddleLeft);
 
 		Label labelMiddleRight = new Label(DateFormatHelper.formatLocalDateTime(pathogenTest.getTestDateTime()));
@@ -262,5 +264,22 @@ public class PathogenTestListEntry extends SideComponentField {
 				CssStyles.style(subType, CssStyles.LABEL_BOLD, CssStyles.LABEL_UPPERCASE);
 			}
 		}
+	}
+
+	@Nullable
+	private static String getDiseaseOrPathogenCaption(PathogenTestDto pathogenTest) {
+		final String diseaseOrPathogen;
+		if (pathogenTest.getTestedDisease() != null) {
+			diseaseOrPathogen = DiseaseHelper.toString(pathogenTest.getTestedDisease(), pathogenTest.getTestedDiseaseDetails());
+		} else if (pathogenTest.getTestedPathogen() != null) {
+			diseaseOrPathogen = pathogenTest.getTestedPathogen().getCaption();
+		} else {
+			diseaseOrPathogen = null;
+		}
+		return diseaseOrPathogen;
+	}
+
+	public PathogenTestDto getPathogenTest() {
+		return pathogenTest;
 	}
 }

@@ -7,7 +7,7 @@
       "url" : "https://www.gnu.org/licenses/gpl-3.0.html"
     },
     "title" : "SORMAS REST API",
-    "version" : "1.89.0"
+    "version" : "1.90.0"
   },
   "servers" : [ {
     "url" : "/sormas-rest"
@@ -20392,6 +20392,9 @@
           "assignee" : {
             "$ref" : "#/components/schemas/UserReferenceDto"
           },
+          "automaticProcessingPossible" : {
+            "type" : "boolean"
+          },
           "caseReportDate" : {
             "type" : "string",
             "format" : "date-time"
@@ -24342,6 +24345,9 @@
             "type" : "string",
             "maxLength" : 512,
             "minLength" : 0
+          },
+          "testedPathogen" : {
+            "$ref" : "#/components/schemas/Pathogen"
           },
           "thirdPathogenTested" : {
             "type" : "string"

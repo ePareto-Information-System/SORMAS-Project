@@ -261,199 +261,14 @@ public class PathogenTestFacadeEjb implements PathogenTestFacade {
 		return savePathogenTest(dto, true, true, applyAutomaticResultHandling);
 	}
 
-	public PathogenTestDto savePathogenTest(@Valid PathogenTestDto dto, boolean checkChangeDate, boolean syncShares) {
-		return savePathogenTest(dto, checkChangeDate, syncShares, true);
-	}
-
-	private PathogenTestDto savePathogenTest(
-		@Valid PathogenTestDto dto,
-		boolean checkChangeDate,
-		boolean syncShares,
-		boolean applyAutomaticResultHandling) {
-		PathogenTest existingSampleTest = pathogenTestService.getByUuid(dto.getUuid());
-		FacadeHelper.checkCreateAndEditRights(existingSampleTest, userService, UserRight.PATHOGEN_TEST_CREATE, UserRight.PATHOGEN_TEST_EDIT);
-
-		PathogenTestDto existingSampleTestDto = toDto(existingSampleTest);
-
-		restorePseudonymizedDto(dto, existingSampleTest, existingSampleTestDto);
-
-		PathogenTest pathogenTest = fillOrBuildEntity(dto, existingSampleTest, checkChangeDate);
-		pathogenTestService.ensurePersisted(pathogenTest);
-		if (applyAutomaticResultHandling) {
-			updateFinalLaboratoryResult(pathogenTest);
-		}
-
-		onPathogenTestChanged(existingSampleTestDto, pathogenTest);
-
-		handleAssociatedEntityChanges(pathogenTest, syncShares, applyAutomaticResultHandling);
-
-		return convertToDto(pathogenTest, Pseudonymizer.getDefault(userService::hasRight));
-	}
-
-	private void updateFinalLaboratoryResult(PathogenTest pathogenTest) {
-		if (pathogenTest.getSample() == null || !Boolean.TRUE.equals(pathogenTest.getTestResultVerified())) {
-			return;
-		}
-
-		PathogenTestResultType finalResult = null;
-		if (pathogenTest.getTestedDisease() == Disease.NEW_INFLUENZA) {
-			finalResult = PathogenTestResultHelper.resolveFinalResult(
-				pathogenTest.getTestResult(),
-				pathogenTest.getTestResultForSecondDisease(),
-				pathogenTest.getTestResultForThirdPathogen());
-		} else if (usesVhfSpecificTestResults(pathogenTest.getTestedDisease())) {
-			finalResult = PathogenTestResultHelper.resolveFinalVhfResult(
-				pathogenTest.getSampleTestResultPCR(),
-				pathogenTest.getSampleTestResultAntigen(),
-				pathogenTest.getSampleTestResultIGM(),
-				pathogenTest.getSampleTestResultIGG(),
-				pathogenTest.getSampleTestResultImmuno());
-			if (finalResult == null) {
-				finalResult = pathogenTest.getTestResult();
-			}
-		}
-
-		Sample sample = pathogenTest.getSample();
-		if (finalResult != null && finalResult != sample.getPathogenTestResult()) {
-			Date changeDate = pathogenTest.getTestDateTime() != null ? pathogenTest.getTestDateTime() : new Date();
-			sample.setPathogenTestResult(finalResult);
-			sample.setPathogenTestResultChangeDate(changeDate);
-			sample.setChangeDate(new Timestamp(System.currentTimeMillis()));
-			sampleService.ensurePersisted(sample);
-		}
-	}
-
-	private void handleAssociatedEntityChanges(PathogenTest pathogenTest, boolean syncShares, boolean applyAutomaticResultHandling) {
-
-		if (pathogenTest.getSample() == null) {
-			return;
-		}
-
-		// Update case classification if necessary
-		final Case associatedCase = pathogenTest.getSample().getAssociatedCase();
-		if (associatedCase != null && userService.hasRight(UserRight.CASE_EDIT) && applyAutomaticResultHandling) {
-			caseFacade.onCaseChanged(caseFacade.toDto(associatedCase), associatedCase, syncShares);
-		}
-
-		// update contact if necessary
-		Contact associatedContact = pathogenTest.getSample().getAssociatedContact();
-		if (associatedContact != null && userService.hasRight(UserRight.CONTACT_EDIT)) {
-			contactFacade.onContactChanged(contactFacade.toDto(associatedContact), syncShares);
-		}
-
-		// update event participant if necessary
-		EventParticipant associatedEventParticipant = pathogenTest.getSample().getAssociatedEventParticipant();
-		if (associatedEventParticipant != null && userService.hasRight(UserRight.EVENTPARTICIPANT_EDIT)) {
-			eventParticipantFacade.onEventParticipantChanged(
-				eventFacade.toDto(associatedEventParticipant.getEvent()),
-				eventParticipantFacade.toDto(associatedEventParticipant),
-				associatedEventParticipant,
-				syncShares);
-		}
-	}
-
-	@Override
-	@RightsAllowed(UserRight._PATHOGEN_TEST_DELETE)
-	public void deletePathogenTest(String pathogenTestUuid, DeletionDetails deletionDetails) {
-
-		PathogenTest pathogenTest = pathogenTestService.getByUuid(pathogenTestUuid);
-		pathogenTestService.delete(pathogenTest, deletionDetails);
-
-		handleAssociatedEntityChanges(pathogenTest, true, true);
-	}
-
-	@Override
-	public boolean hasPathogenTest(SampleReferenceDto sample) {
-		Sample sampleEntity = sampleService.getByReferenceDto(sample);
-		return pathogenTestService.hasPathogenTest(sampleEntity);
-	}
-
-	@Override
-	public void validate(PathogenTestDto pathogenTest) throws ValidationRuntimeException {
-		if ((pathogenTest.getSample() == null) == (pathogenTest.getEnvironmentSample() == null)) {
-			throw new ValidationRuntimeException(I18nProperties.getValidationError(Validations.validSample));
-		}
-		if (pathogenTest.getTestType() == null && !usesVhfSpecificTestResults(pathogenTest.getTestedDisease())) {
-			throw new ValidationRuntimeException(
-				I18nProperties.getValidationError(
-					Validations.required,
-					I18nProperties.getPrefixCaption(PathogenTestDto.I18N_PREFIX, PathogenTestDto.TEST_TYPE)));
-		}
-		if (pathogenTest.getTestedDisease() == null) {
-			throw new ValidationRuntimeException(
-				I18nProperties.getValidationError(
-					Validations.required,
-					I18nProperties.getPrefixCaption(PathogenTestDto.I18N_PREFIX, PathogenTestDto.TESTED_DISEASE)));
-		}
-		if (pathogenTest.getLab() == null) {
-			throw new ValidationRuntimeException(
-				I18nProperties
-					.getValidationError(Validations.required, I18nProperties.getPrefixCaption(PathogenTestDto.I18N_PREFIX, PathogenTestDto.LAB)));
-		}
-		if (pathogenTest.getTestResult() == null && !usesVhfSpecificTestResults(pathogenTest.getTestedDisease())) {
-			throw new ValidationRuntimeException(
-				I18nProperties.getValidationError(
-					Validations.required,
-					I18nProperties.getPrefixCaption(PathogenTestDto.I18N_PREFIX, PathogenTestDto.TEST_RESULT)));
-		}
-		if (pathogenTest.getTestResultVerified() == null) {
-			throw new ValidationRuntimeException(
-				I18nProperties.getValidationError(
-					Validations.required,
-					I18nProperties.getPrefixCaption(PathogenTestDto.I18N_PREFIX, PathogenTestDto.TEST_RESULT_VERIFIED)));
-		}
-	}
-
-	static boolean usesVhfSpecificTestResults(Disease disease) {
-		return disease == Disease.UNSPECIFIED_VHF || Disease.AHF_DISEASES.contains(disease);
-	}
-
-	@Override
-	public Date getLatestPathogenTestDate(String sampleUuid) {
-		CriteriaBuilder cb = em.getCriteriaBuilder();
-		CriteriaQuery<Date> cq = cb.createQuery(Date.class);
-		Root<PathogenTest> pathogenTestRoot = cq.from(PathogenTest.class);
-		Join<PathogenTest, Sample> sampleJoin = pathogenTestRoot.join(PathogenTest.SAMPLE);
-
-		Predicate filter = cb.equal(sampleJoin.get(Sample.UUID), sampleUuid);
-		cq.where(filter);
-		cq.orderBy(cb.desc(pathogenTestRoot.get(PathogenTest.TEST_DATE_TIME)));
-		cq.select(pathogenTestRoot.get(PathogenTest.TEST_DATE_TIME));
-
-		return QueryHelper.getFirstResult(em, cq);
-	}
-
-	public List<PathogenTestDto> getPositiveOrLatest(List<String> sampleUuids) {
-
-		Collection<PathogenTestDto> dtos = toPseudonymizedDtos(pathogenTestService.getBySampleUuids(sampleUuids, true)).stream()
-			.collect(
-				Collectors.toMap(
-					s -> s.getSample().getUuid(),
-					s -> s,
-					(s1, s2) -> {
-
-						// keep the positive one
-						if (s1.getTestResult() == PathogenTestResultType.POSITIVE) {
-							return s1;
-						} else if (s2.getTestResult() == PathogenTestResultType.POSITIVE) {
-							return s2;
-						}
-
-						// ordered by creation date by default, so always keep the first one
-						return s1;
-					}))
-			.values();
-		return new ArrayList<>(dtos);
-	}
-
-	private static YesNo yesNoUnknownToYesNo(YesNoUnknown value) {
+		private static YesNo yesNoUnknownToYesNo(YesNoUnknown value) {
 		if (value == null || value == YesNoUnknown.UNKNOWN) {
 			return null;
 		}
 		return YesNo.valueOf(value.name());
 	}
 
-	private static YesNoUnknown yesNoToYesNoUnknown(YesNo value) {
+		private static YesNoUnknown yesNoToYesNoUnknown(YesNo value) {
 		if (value == null) {
 			return null;
 		}
@@ -474,6 +289,7 @@ public class PathogenTestFacadeEjb implements PathogenTestFacade {
 		target.setTestedDiseaseVariant(source.getTestedDiseaseVariant());
 		target.setTestedDiseaseDetails(source.getTestedDiseaseDetails());
 		target.setTestedDiseaseVariantDetails(source.getTestedDiseaseVariantDetails());
+		target.setTestedPathogen(source.getTestedPathogen());
 		target.setTypingId(source.getTypingId());
 		target.setTestType(source.getTestType());
 		target.setPcrTestSpecification(source.getPcrTestSpecification());
@@ -587,6 +403,196 @@ public class PathogenTestFacadeEjb implements PathogenTestFacade {
 		return target;
 	}
 
+	private void updateFinalLaboratoryResult(PathogenTest pathogenTest) {
+		if (pathogenTest.getSample() == null || !Boolean.TRUE.equals(pathogenTest.getTestResultVerified())) {
+			return;
+		}
+
+		PathogenTestResultType finalResult = null;
+		if (pathogenTest.getTestedDisease() == Disease.NEW_INFLUENZA) {
+			finalResult = PathogenTestResultHelper.resolveFinalResult(
+				pathogenTest.getTestResult(),
+				pathogenTest.getTestResultForSecondDisease(),
+				pathogenTest.getTestResultForThirdPathogen());
+		} else if (usesVhfSpecificTestResults(pathogenTest.getTestedDisease())) {
+			finalResult = PathogenTestResultHelper.resolveFinalVhfResult(
+				pathogenTest.getSampleTestResultPCR(),
+				pathogenTest.getSampleTestResultAntigen(),
+				pathogenTest.getSampleTestResultIGM(),
+				pathogenTest.getSampleTestResultIGG(),
+				pathogenTest.getSampleTestResultImmuno());
+			if (finalResult == null) {
+				finalResult = pathogenTest.getTestResult();
+			}
+		}
+
+		Sample sample = pathogenTest.getSample();
+		if (finalResult != null && finalResult != sample.getPathogenTestResult()) {
+			Date changeDate = pathogenTest.getTestDateTime() != null ? pathogenTest.getTestDateTime() : new Date();
+			sample.setPathogenTestResult(finalResult);
+			sample.setPathogenTestResultChangeDate(changeDate);
+			sample.setChangeDate(new Timestamp(System.currentTimeMillis()));
+			sampleService.ensurePersisted(sample);
+		}
+	}
+
+	private void handleAssociatedEntityChanges(PathogenTest pathogenTest, boolean syncShares, boolean applyAutomaticResultHandling) {
+
+		if (pathogenTest.getSample() == null) {
+			return;
+		}
+
+		// Update case classification if necessary
+		final Case associatedCase = pathogenTest.getSample().getAssociatedCase();
+		if (associatedCase != null && userService.hasRight(UserRight.CASE_EDIT) && applyAutomaticResultHandling) {
+			caseFacade.onCaseChanged(caseFacade.toDto(associatedCase), associatedCase, syncShares);
+		}
+
+		// update contact if necessary
+		Contact associatedContact = pathogenTest.getSample().getAssociatedContact();
+		if (associatedContact != null && userService.hasRight(UserRight.CONTACT_EDIT)) {
+			contactFacade.onContactChanged(contactFacade.toDto(associatedContact), syncShares);
+		}
+
+		// update event participant if necessary
+		EventParticipant associatedEventParticipant = pathogenTest.getSample().getAssociatedEventParticipant();
+		if (associatedEventParticipant != null && userService.hasRight(UserRight.EVENTPARTICIPANT_EDIT)) {
+			eventParticipantFacade.onEventParticipantChanged(
+				eventFacade.toDto(associatedEventParticipant.getEvent()),
+				eventParticipantFacade.toDto(associatedEventParticipant),
+				associatedEventParticipant,
+				syncShares);
+		}
+	}
+
+	@Override
+	@RightsAllowed(UserRight._PATHOGEN_TEST_DELETE)
+	public void deletePathogenTest(String pathogenTestUuid, DeletionDetails deletionDetails) {
+
+		PathogenTest pathogenTest = pathogenTestService.getByUuid(pathogenTestUuid);
+		pathogenTestService.delete(pathogenTest, deletionDetails);
+
+		handleAssociatedEntityChanges(pathogenTest, true, true);
+	}
+
+	@Override
+	public boolean hasPathogenTest(SampleReferenceDto sample) {
+		Sample sampleEntity = sampleService.getByReferenceDto(sample);
+		return pathogenTestService.hasPathogenTest(sampleEntity);
+	}
+
+	public PathogenTestDto savePathogenTest(@Valid PathogenTestDto dto, boolean checkChangeDate, boolean syncShares) {
+		return savePathogenTest(dto, checkChangeDate, syncShares, true);
+	}
+
+		private PathogenTestDto savePathogenTest(
+		@Valid PathogenTestDto dto,
+		boolean checkChangeDate,
+		boolean syncShares,
+		boolean applyAutomaticResultHandling) {
+		PathogenTest existingSampleTest = pathogenTestService.getByUuid(dto.getUuid());
+		FacadeHelper.checkCreateAndEditRights(existingSampleTest, userService, UserRight.PATHOGEN_TEST_CREATE, UserRight.PATHOGEN_TEST_EDIT);
+
+		PathogenTestDto existingSampleTestDto = toDto(existingSampleTest);
+
+		restorePseudonymizedDto(dto, existingSampleTest, existingSampleTestDto);
+
+		validate(dto);
+
+		PathogenTest pathogenTest = fillOrBuildEntity(dto, existingSampleTest, checkChangeDate);
+		pathogenTestService.ensurePersisted(pathogenTest);
+		if (applyAutomaticResultHandling) {
+			updateFinalLaboratoryResult(pathogenTest);
+		}
+
+		onPathogenTestChanged(existingSampleTestDto, pathogenTest);
+
+		handleAssociatedEntityChanges(pathogenTest, syncShares, applyAutomaticResultHandling);
+
+		return convertToDto(pathogenTest, Pseudonymizer.getDefault(userService::hasRight));
+	}
+
+	static boolean usesVhfSpecificTestResults(Disease disease) {
+		return disease == Disease.UNSPECIFIED_VHF || Disease.AHF_DISEASES.contains(disease);
+	}
+
+	@Override
+	public Date getLatestPathogenTestDate(String sampleUuid) {
+		CriteriaBuilder cb = em.getCriteriaBuilder();
+		CriteriaQuery<Date> cq = cb.createQuery(Date.class);
+		Root<PathogenTest> pathogenTestRoot = cq.from(PathogenTest.class);
+		Join<PathogenTest, Sample> sampleJoin = pathogenTestRoot.join(PathogenTest.SAMPLE);
+
+		Predicate filter = cb.equal(sampleJoin.get(Sample.UUID), sampleUuid);
+		cq.where(filter);
+		cq.orderBy(cb.desc(pathogenTestRoot.get(PathogenTest.TEST_DATE_TIME)));
+		cq.select(pathogenTestRoot.get(PathogenTest.TEST_DATE_TIME));
+
+		return QueryHelper.getFirstResult(em, cq);
+	}
+
+	public List<PathogenTestDto> getPositiveOrLatest(List<String> sampleUuids) {
+
+		Collection<PathogenTestDto> dtos = toPseudonymizedDtos(pathogenTestService.getBySampleUuids(sampleUuids, true)).stream()
+			.collect(
+				Collectors.toMap(
+					s -> s.getSample().getUuid(),
+					s -> s,
+					(s1, s2) -> {
+
+						// keep the positive one
+						if (s1.getTestResult() == PathogenTestResultType.POSITIVE) {
+							return s1;
+						} else if (s2.getTestResult() == PathogenTestResultType.POSITIVE) {
+							return s2;
+						}
+
+						// ordered by creation date by default, so always keep the first one
+						return s1;
+					}))
+			.values();
+		return new ArrayList<>(dtos);
+	}
+
+	@Override
+	public void validate(PathogenTestDto pathogenTest) throws ValidationRuntimeException {
+		if ((pathogenTest.getSample() == null) == (pathogenTest.getEnvironmentSample() == null)) {
+			throw new ValidationRuntimeException(I18nProperties.getValidationError(Validations.pathogenTestValidSampleOrEnvironment));
+		}
+		if (pathogenTest.getTestType() == null && !usesVhfSpecificTestResults(pathogenTest.getTestedDisease())) {
+			throw new ValidationRuntimeException(
+				I18nProperties.getValidationError(
+					Validations.required,
+					I18nProperties.getPrefixCaption(PathogenTestDto.I18N_PREFIX, PathogenTestDto.TEST_TYPE)));
+		}
+		if (pathogenTest.getSample() != null && pathogenTest.getTestedDisease() == null) {
+			throw new ValidationRuntimeException(
+				I18nProperties.getValidationError(
+					Validations.required,
+					I18nProperties.getPrefixCaption(PathogenTestDto.I18N_PREFIX, PathogenTestDto.TESTED_DISEASE)));
+		}
+		if (pathogenTest.getEnvironmentSample() != null && pathogenTest.getTestedPathogen() == null) {
+			throw new ValidationRuntimeException(I18nProperties.getValidationError(Validations.pathogenTestValidPathogen));
+		}
+		if (pathogenTest.getLab() == null) {
+			throw new ValidationRuntimeException(
+				I18nProperties
+					.getValidationError(Validations.required, I18nProperties.getPrefixCaption(PathogenTestDto.I18N_PREFIX, PathogenTestDto.LAB)));
+		}
+		if (pathogenTest.getTestResult() == null && !usesVhfSpecificTestResults(pathogenTest.getTestedDisease())) {
+			throw new ValidationRuntimeException(
+				I18nProperties.getValidationError(
+					Validations.required,
+					I18nProperties.getPrefixCaption(PathogenTestDto.I18N_PREFIX, PathogenTestDto.TEST_RESULT)));
+		}
+		if (pathogenTest.getTestResultVerified() == null) {
+			throw new ValidationRuntimeException(
+				I18nProperties.getValidationError(
+					Validations.required,
+					I18nProperties.getPrefixCaption(PathogenTestDto.I18N_PREFIX, PathogenTestDto.TEST_RESULT_VERIFIED)));
+		}
+	}
+
 	public PathogenTestDto convertToDto(PathogenTest source, Pseudonymizer pseudonymizer) {
 
 		if (source == null) {
@@ -630,6 +636,7 @@ public class PathogenTestFacadeEjb implements PathogenTestFacade {
 		target.setTestedDiseaseVariant(source.getTestedDiseaseVariant());
 		target.setTestedDiseaseDetails(source.getTestedDiseaseDetails());
 		target.setTestedDiseaseVariantDetails(source.getTestedDiseaseVariantDetails());
+		target.setTestedPathogen(source.getTestedPathogen());
 		target.setTypingId(source.getTypingId());
 		target.setTestType(source.getTestType());
 		target.setPcrTestSpecification(source.getPcrTestSpecification());

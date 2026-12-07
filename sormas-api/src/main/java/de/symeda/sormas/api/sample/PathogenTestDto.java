@@ -34,6 +34,7 @@ import de.symeda.sormas.api.common.DeletionReason;
 import de.symeda.sormas.api.disease.DiseaseVariant;
 import de.symeda.sormas.api.environment.environmentsample.EnvironmentSampleDto;
 import de.symeda.sormas.api.environment.environmentsample.EnvironmentSampleReferenceDto;
+import de.symeda.sormas.api.environment.environmentsample.Pathogen;
 import de.symeda.sormas.api.feature.FeatureType;
 import de.symeda.sormas.api.i18n.I18nProperties;
 import de.symeda.sormas.api.i18n.Validations;
@@ -71,6 +72,7 @@ public class PathogenTestDto extends PseudonymizableDto {
 	public static final String POSITIVE_SUBTYPES = "positiveSubtypes";
 	public static final String TESTED_DISEASE_VARIANT = "testedDiseaseVariant";
 	public static final String TESTED_DISEASE_VARIANT_DETAILS = "testedDiseaseVariantDetails";
+	public static final String TESTED_PATHOGEN = "testedPathogen";
 	public static final String TYPING_ID = "typingId";
 	public static final String TEST_TYPE = "testType";
 	public static final String PCR_TEST_SPECIFICATION = "pcrTestSpecification";
@@ -171,6 +173,8 @@ public class PathogenTestDto extends PseudonymizableDto {
 	public static final String OTHER_NOTES_AND_OBSERVATIONS = "otherNotesAndObservations";
 	public static final String DATE_SURVEILLANCE_SENT_RESULTS_TO_DISTRICT = "dateSurveillanceSentResultsToDistrict";
 
+	public static final String ENVIRONMENT_SAMPLE = "environmentSample";
+
 	private SampleReferenceDto sample;
 	private EnvironmentSampleReferenceDto environmentSample;
 //	@NotNull(message = Validations.validDisease)
@@ -181,6 +185,7 @@ public class PathogenTestDto extends PseudonymizableDto {
 	private String testedDiseaseDetails;
 	@Size(max = FieldConstraints.CHARACTER_LIMIT_DEFAULT, message = Validations.textTooLong)
 	private String testedDiseaseVariantDetails;
+	private Pathogen testedPathogen;
 	@Size(max = FieldConstraints.CHARACTER_LIMIT_TEXT, message = Validations.textTooLong)
 	private String typingId;
 //	@NotNull(message = Validations.requiredField)
@@ -450,6 +455,14 @@ public class PathogenTestDto extends PseudonymizableDto {
 
 	public void setTestedDiseaseVariantDetails(String testedDiseaseVariantDetails) {
 		this.testedDiseaseVariantDetails = testedDiseaseVariantDetails;
+	}
+
+	public Pathogen getTestedPathogen() {
+		return testedPathogen;
+	}
+
+	public void setTestedPathogen(Pathogen testedPathogen) {
+		this.testedPathogen = testedPathogen;
 	}
 
 	public String getTypingId() {

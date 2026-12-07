@@ -253,7 +253,7 @@ public class DatabaseHelper extends OrmLiteSqliteOpenHelper {
 	public static final String DATABASE_NAME = "sormas.db";
 	// any time you make changes to your database objects, you may have to increase the database version
 
-	public static final int DATABASE_VERSION = 416;
+	public static final int DATABASE_VERSION = 417;
 
 	private static DatabaseHelper instance = null;
 	private final Context context;
@@ -4927,6 +4927,11 @@ public class DatabaseHelper extends OrmLiteSqliteOpenHelper {
 				currentVersion = 415;
 				addPathogenTestEnvironmentSampleColumn(db);
 				break;
+			// Port upstream 1.90 case 353 after Ghana version 416.
+			case 416:
+				currentVersion = 416;
+				addPathogenTestTestedPathogenColumn(db);
+				break;
 
 			default:
 				throw new IllegalStateException("onUpgrade() with unknown oldVersion " + oldVersion);
@@ -4946,6 +4951,10 @@ public class DatabaseHelper extends OrmLiteSqliteOpenHelper {
 				addEnvironmentSampleReportDateColumn(db);
 				currentVersion = 415;
 				addPathogenTestEnvironmentSampleColumn(db);
+			}
+			if (oldVersion <= 415) {
+				currentVersion = 416;
+				addPathogenTestTestedPathogenColumn(db);
 			}
 		} catch (
 
@@ -4982,6 +4991,10 @@ public class DatabaseHelper extends OrmLiteSqliteOpenHelper {
 
 	private void addPathogenTestEnvironmentSampleColumn(SQLiteDatabase db) {
 		db.execSQL("ALTER TABLE pathogentest ADD COLUMN environmentSample_id BIGINT REFERENCES environmentSamples(id);");
+	}
+
+	private void addPathogenTestTestedPathogenColumn(SQLiteDatabase db) {
+		db.execSQL("ALTER TABLE pathogentest ADD COLUMN testedPathogen varchar(255);");
 	}
 
 	/**

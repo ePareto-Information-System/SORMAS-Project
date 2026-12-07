@@ -77,7 +77,7 @@ public class InfoProvider {
 	 * @return
 	 */
 	public String getMinimumRequiredVersion() {
-		return "1.87.1";
+		return "1.90.0";
 	}
 
 	/**

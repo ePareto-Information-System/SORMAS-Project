@@ -16063,4 +16063,20 @@ INSERT INTO schema_version (version_number, comment)
 SELECT 683, 'Port upstream 1.89 environmental pathogen-test parent with Ghana parent check (527)'
 WHERE NOT EXISTS (SELECT 1 FROM schema_version WHERE version_number = 683);
 
+-- Ghana schema 684; port upstream v1.90.0 migration 528 without reusing upstream or deployed Ghana numbers.
+-- Add the environmental pathogen classification while preserving every Ghana human laboratory row.
+ALTER TABLE pathogentest ADD COLUMN IF NOT EXISTS testedpathogen varchar(255);
+ALTER TABLE pathogentest_history ADD COLUMN IF NOT EXISTS testedpathogen varchar(255);
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM schema_version WHERE version_number = 684) THEN
+        UPDATE pathogentest
+        SET testedpathogen = 'OTHER', testeddisease = NULL
+        WHERE environmentsample_id IS NOT NULL AND testedpathogen IS NULL;
+    END IF;
+END $$ LANGUAGE plpgsql;
+INSERT INTO schema_version (version_number, comment)
+SELECT 684, 'Port upstream 1.90 pathogen-test tested pathogen (528)'
+WHERE NOT EXISTS (SELECT 1 FROM schema_version WHERE version_number = 684);
+
 -- *** Insert new sql commands BEFORE this line. Remember to always consider _history tables. ***

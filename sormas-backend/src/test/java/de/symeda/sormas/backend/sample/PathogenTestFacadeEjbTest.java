@@ -39,7 +39,7 @@ public class PathogenTestFacadeEjbTest extends AbstractBeanTest {
 
 		RDCF rdcf = creator.createRDCF("Region", "District", "Community", "Facility");
 		UserDto user = creator.createSurveillanceSupervisor(rdcf);
-		PersonDto person = creator.createPerson();
+		PersonDto person = creator.createPerson("FirstName", "LastName", personDto -> personDto.setBirthdateYYYY(1990));
 		CaseDataDto caze = creator.createCase(user.toReference(), person.toReference(), rdcf);
 
 		SampleDto sample = creator.createSample(caze.toReference(), user.toReference(), rdcf.facility);
@@ -62,7 +62,7 @@ public class PathogenTestFacadeEjbTest extends AbstractBeanTest {
 
 		final RDCF rdcf = creator.createRDCF("Region", "District", "Community", "Facility");
 		final UserDto user = creator.createSurveillanceSupervisor(rdcf);
-		final PersonDto person = creator.createPerson();
+		final PersonDto person = creator.createPerson("FirstName", "LastName", personDto -> personDto.setBirthdateYYYY(1990));
 		final CaseDataDto caze = creator.createCase(user.toReference(), person.toReference(), rdcf);
 		final SampleDto sample = creator.createSample(caze.toReference(), user.toReference(), rdcf.facility);
 
@@ -76,7 +76,7 @@ public class PathogenTestFacadeEjbTest extends AbstractBeanTest {
 
 		final RDCF rdcf = creator.createRDCF("Region", "District", "Community", "Facility");
 		final UserDto user = creator.createSurveillanceSupervisor(rdcf);
-		final PersonDto person = creator.createPerson();
+		final PersonDto person = creator.createPerson("FirstName", "LastName", personDto -> personDto.setBirthdateYYYY(1990));
 		final CaseDataDto caze = creator.createCase(user.toReference(), person.toReference(), rdcf);
 		final ContactDto contact = creator.createContact(user.toReference(), person.toReference(), caze);
 		final SampleDto sample =
@@ -92,13 +92,13 @@ public class PathogenTestFacadeEjbTest extends AbstractBeanTest {
 
 		final RDCF rdcf = creator.createRDCF("Region", "District", "Community", "Facility");
 		final UserDto user = creator.createSurveillanceSupervisor(rdcf);
-		final PersonDto person = creator.createPerson();
+		final PersonDto person = creator.createPerson("FirstName", "LastName", personDto -> personDto.setBirthdateYYYY(1990));
 		final CaseDataDto caze = creator.createCase(user.toReference(), person.toReference(), rdcf);
 		final ContactDto contact = creator.createContact(user.toReference(), person.toReference(), caze);
 		final SampleDto sample =
 			creator.createSample(contact.toReference(), new Date(), new Date(), user.toReference(), SampleMaterial.BLOOD, rdcf.facility);
 
-		final CaseDataDto caseDataDto = CaseDataDto.buildFromContact(contact);
+		final CaseDataDto caseDataDto = CaseDataDto.buildFromContact(contact, user);
 		caseDataDto.setResponsibleRegion(new RegionReferenceDto(rdcf.region.getUuid(), null, null));
 		caseDataDto.setResponsibleDistrict(new DistrictReferenceDto(rdcf.district.getUuid(), null, null));
 		caseDataDto.setFacilityType(getFacilityFacade().getByUuid(rdcf.facility.getUuid()).getType());

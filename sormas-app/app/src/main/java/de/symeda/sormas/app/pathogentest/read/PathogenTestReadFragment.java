@@ -90,8 +90,16 @@ public class PathogenTestReadFragment extends BaseReadFragment<FragmentPathogenT
 			contentBinding.pathogenTestTestedDiseaseVariant.setVisibility(record.getTestedDiseaseVariant() != null ? VISIBLE : GONE);
 		}
 
-		if(record.getSample().getAssociatedCase().getDisease() != null){
-			super.hideFieldsForDisease(record.getSample().getAssociatedCase().getDisease(), contentBinding.mainContent, FormType.PATHOGEN_TEST_EDIT);
+		if (record.getSample() != null) {
+			contentBinding.pathogenTestTestedDiseaseLayout.setVisibility(VISIBLE);
+			contentBinding.pathogenTestTestedPathogen.setVisibility(GONE);
+			if (record.getSample().getAssociatedCase() != null
+				&& record.getSample().getAssociatedCase().getDisease() != null) {
+				super.hideFieldsForDisease(record.getSample().getAssociatedCase().getDisease(), contentBinding.mainContent, FormType.PATHOGEN_TEST_EDIT);
+			}
+		} else {
+			contentBinding.pathogenTestTestedDiseaseLayout.setVisibility(GONE);
+			contentBinding.pathogenTestTestedPathogen.setVisibility(VISIBLE);
 		}
 	}
 

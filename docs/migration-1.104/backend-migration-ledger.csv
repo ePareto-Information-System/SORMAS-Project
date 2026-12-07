@@ -760,3 +760,22 @@ ALTER TABLE pathogentest_history ADD COLUMN environmentsample_id bigint;
 ALTER TABLE pathogentest ADD CONSTRAINT fk_pathogentest_environmentsample_id FOREIGN KEY (environmentsample_id) REFERENCES environmentsamples(id);
 ALTER TABLE pathogentest ALTER sample_id DROP NOT NULL;
 ALTER TABLE pathogentest_history ALTER sample_id DROP NOT NULL;",pathogentest.sample_id; pathogentest_history.sample_id; pathogentest.environmentsample_id; pathogentest_history.environmentsample_id; fk_pathogentest_environmentsample_id; environmentsamples.id,No at Ghana schema 680,Yes,No,Yes: Ghana sample_id NOT NULL,No existing row is deleted or rewritten; new environmental rows make later reversal data-dependent,"Ghana human-sample callers, REST and Android synchronization require parent-aware guards and integration tests",Add optional environmental parent main/history and main-table foreign key; approved NOT NULL relaxation plus exactly-one-parent checks on main/history,683,PostgreSQL 15 isolated exact Ghana 674->680->682->683; repeated 683; main/history zero/two-parent rejection; history single-parent acceptance; full clean and realistic snapshot pending,Approved and implemented locally; isolated schema tests passed; full 1.89 application and mobile gate pending,Approved recommended option on 2026-11-30; exactly-one-parent check and forward-only migration,16026-16065,7f5528555e0378965e4029f89c7ebfa55d3e700746b38afd2bf6d6bac625a77b
+Upstream 1.90,684,Port upstream 1.90 pathogen-test tested pathogen (528),"-- Ghana schema 684; port upstream v1.90.0 migration 528 without reusing upstream or deployed Ghana numbers.
+-- Add the environmental pathogen classification while preserving every Ghana human laboratory row.
+ALTER TABLE pathogentest ADD COLUMN IF NOT EXISTS testedpathogen varchar(255);
+ALTER TABLE pathogentest_history ADD COLUMN IF NOT EXISTS testedpathogen varchar(255);
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM schema_version WHERE version_number = 684) THEN
+        UPDATE pathogentest
+        SET testedpathogen = 'OTHER', testeddisease = NULL
+        WHERE environmentsample_id IS NOT NULL AND testedpathogen IS NULL;
+    END IF;
+END $$ LANGUAGE plpgsql;
+INSERT INTO schema_version (version_number, comment)
+SELECT 684, 'Port upstream 1.90 pathogen-test tested pathogen (528)'
+WHERE NOT EXISTS (SELECT 1 FROM schema_version WHERE version_number = 684);
+",v1.90.0,ce8daebcca8272e1abe2ab9f7d0e68ccbcb17073,528,Add tested pathogen attribute to pathogen test #11582,"ALTER TABLE pathogentest ADD COLUMN testedpathogen varchar(255);
+ALTER TABLE pathogentest_history ADD COLUMN testedpathogen varchar(255);
+
+UPDATE pathogentest SET testedpathogen = 'OTHER', testeddisease = NULL WHERE environmentsample_id IS NOT NULL;",pathogentest.testedpathogen; pathogentest_history.testedpathogen; existing environmental test rows,No at schema 683,Yes,No,No for human pathogen-test rows; environmental backfill changes disease/pathogen values,No row deletion; environmental testedDisease is cleared when testedPathogen is initially backfilled to OTHER,"Backend, REST, UI and Android environmental pathogen mappings require review",Add nullable testedpathogen to main/history; backfill existing environmental rows once; retain Ghana human values,684,Controlled PostgreSQL upgrade and repeat check pending,Source resolved; database and application verification pending,Upstream-into-Ghana source merge authorized; not applied to production,16066-16081,29bcf047d03f9442f99d08633188b4c70037818ca41f9a3042bf9857f2c12ec9

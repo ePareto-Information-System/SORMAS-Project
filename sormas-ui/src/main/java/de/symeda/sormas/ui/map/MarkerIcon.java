@@ -38,7 +38,8 @@ public enum MarkerIcon {
 	SAMPLE_CASE,
 	SAMPLE_CONTACT,
 	SAMPLE_EVENT_PARTICIPANT,
-	MARKER;
+	MARKER,
+	SAMPLE_ENVIRONMENT;
 
 	/**
 	 * E.g. "contact long-overdue"

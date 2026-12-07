@@ -1190,7 +1190,7 @@ public class Person extends AbstractDomainObject implements HasExternalData {
 		return PersonDto.buildCaption(firstName, lastName, otherName);
 	}
 
-	@JoinColumn(nullable = false)
+	@JoinColumn(nullable = true)
 	@ManyToOne(fetch = FetchType.LAZY)
 	@NotFound(action = NotFoundAction.IGNORE)
 	public Cadre getCadre() {
