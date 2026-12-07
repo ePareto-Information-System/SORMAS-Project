@@ -128,6 +128,12 @@ public class Case extends PseudonymizableAdo {
 	public static final String SIXTY_DAY = "sixtyDay";
 
 
+	public static final String DISTRICT = "district_id";
+	public static final String RESPONSIBLE_DISTRICT = "responsibleDistrict_id";
+	public static final String COMMUNITY = "community_id";
+	public static final String RESPONSIBLE_COMMUNITY = "responsibleCommunity_id";
+	public static final String POINT_OF_ENTRY = "pointOfEntry_id";
+
 	@DatabaseField(foreign = true, foreignAutoRefresh = true, canBeNull = false, maxForeignAutoRefreshLevel = 3)
 	private Person person;
 

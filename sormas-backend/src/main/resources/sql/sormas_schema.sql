@@ -15974,7 +15974,6 @@ BEGIN
 END $$ LANGUAGE plpgsql;
 INSERT INTO schema_version (version_number, comment) VALUES (679, 'Verify upstream 1.88 environmental sample text type (524)');
 
-
 -- Ghana schema 680; approved 1.88 reconciliation of the existing ADMIN EBS dashboard grant.
 INSERT INTO userroles_userrights (userrole_id, userright)
 SELECT id, 'EBS_VIEW'
@@ -16095,5 +16094,43 @@ ALTER TABLE diseaseconfiguration_history ADD COLUMN IF NOT EXISTS automaticsampl
 INSERT INTO schema_version (version_number, comment)
 SELECT 686, 'Port upstream 1.91 automatic sample assignment threshold (530)'
 WHERE NOT EXISTS (SELECT 1 FROM schema_version WHERE version_number = 686);
+
+-- Ghana schema 687; port upstream v1.92.0 migration 531 (multiple limited diseases).
+-- 2023-10-27 Assign multiple limited diseases to users #11435
+ALTER TABLE users RENAME COLUMN limiteddisease TO limiteddiseases;
+ALTER TABLE users ALTER COLUMN limiteddiseases TYPE text;
+ALTER TABLE users_history RENAME COLUMN limiteddisease TO limiteddiseases;
+ALTER TABLE users_history ALTER COLUMN limiteddiseases TYPE text;
+
+INSERT INTO schema_version (version_number, comment) VALUES (687, 'Assign multiple limited diseases to users #11435');
+
+-- Ghana schema 688; port upstream v1.92.0 migration 532 (external email rights).
+-- 2023-09-11 Create new user rights to manage, send and attach documents to email templates #12466
+DO
+$$
+    DECLARE
+        user_role_id BIGINT;
+    BEGIN
+        FOR user_role_id IN SELECT DISTINCT(ur.id)
+                            FROM userroles ur
+                                     JOIN userroles_userrights urur ON ur.id = urur.userrole_id
+                            WHERE ur.linkeddefaultuserrole IS NOT NULL
+                              AND urur.userright = 'DOCUMENT_UPLOAD'
+            LOOP
+                INSERT INTO userroles_userrights (userrole_id, userright)
+                VALUES (user_role_id, 'EXTERNAL_EMAIL_SEND'),
+                       (user_role_id, 'EXTERNAL_EMAIL_ATTACH_DOCUMENTS');
+
+                UPDATE userroles set changedate = now() WHERE id = user_role_id;
+            END LOOP;
+    END;
+$$ LANGUAGE plpgsql;
+
+INSERT INTO userroles_userrights (userrole_id, userright)
+SELECT ur.id, 'EMAIL_TEMPLATE_MANAGEMENT'
+FROM userroles ur
+WHERE ur.linkeddefaultuserrole = 'ADMIN';
+
+INSERT INTO schema_version (version_number, comment) VALUES (688, 'Create new user rights to manage, send and attach documents to email templates #12466');
 
 -- *** Insert new sql commands BEFORE this line. Remember to always consider _history tables. ***

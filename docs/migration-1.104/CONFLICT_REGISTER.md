@@ -44,3 +44,7 @@ Each CSV row records the module, path, feature, Ghana customization, conflict cl
 ## Review rule
 
 The CSV status says whether a source conflict is resolved, unresolved, or blocked. It does not by itself mean the feature is tested or safe to release. The [backend migration ledger](backend-migration-ledger.csv), [Android migration ledger](android-migration-ledger.csv), and [migration report](MIGRATION_REPORT.md) provide the corresponding database and test evidence.
+
+## 1.92 checkpoint (in progress)
+
+The [1.92 conflict sheet](release-1.92-conflicts.csv) records all 35 textual conflicts and six separate integration-discovered rows covering Ghana case/contact user filters, backend migration numbering, legacy caption aliases and the upstream external-email fixture adaptation. Other adapters are documented in the existing sample, environment, contact UI and Android rows. Git has zero unmerged entries. The backend/mobile disease migration and external-email role grants are recorded as [G22-G26](MANAGEMENT_DECISIONS.md); API/backend/UI, REST and Android compiles, REST contract and isolated PostgreSQL/SQLite fixture checks passed. Realistic Ghana snapshot and live workflow gates remain open. The case sidebar remains hidden under Ghana's existing rule, including the new upstream case email card.

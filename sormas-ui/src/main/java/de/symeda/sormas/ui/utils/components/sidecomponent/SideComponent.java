@@ -22,6 +22,8 @@ public class SideComponent extends VerticalLayout {
 	private final HorizontalLayout componentHeader;
 	private final Consumer<Runnable> actionCallback;
 
+	protected Button createButton;
+
 	public SideComponent(String heading) {
 		this(heading, null);
 	}

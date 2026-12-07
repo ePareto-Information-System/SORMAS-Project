@@ -330,3 +330,36 @@ ALTER TABLE district ADD COLUMN defaultInfrastructure boolean default false;
 ALTER TABLE community ADD COLUMN defaultInfrastructure boolean default false;",v1.91.0,8bfc4c31778637626a1623d88ded351e2046f621,354,"ALTER TABLE region ADD COLUMN defaultInfrastructure boolean default false;
 ALTER TABLE district ADD COLUMN defaultInfrastructure boolean default false;
 ALTER TABLE community ADD COLUMN defaultInfrastructure boolean default false;",Region/District/Community defaultInfrastructure fields align with Ghana backend schema 685,Three additive boolean columns with false default; existing rows retained by SQL design,Default infrastructure flags must round-trip with server; on-device sync pending,Port upstream case 354 as Ghana case 417 after all deployed Ghana cases; target DATABASE_VERSION 418,418,Android resource/data-binding and Java compile passed against API 1.91.0; on-device upgrade and sync pending,Resolved in source and compiled; device migration and sync verification pending,Source merge authorized; additive mobile columns,6df0070d3a21b64b0ee84775cef20452564802ee3d2bf1d2b9792aa08801f2db
+Upstream 1.92,418,"case 418:
+                currentVersion = 418;
+
+                getDao(User.class).executeRaw(""ALTER TABLE users RENAME TO tmp_users;"");
+                getDao(User.class).executeRaw(""CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, active BOOLEAN, address_id BIGINT REFERENCES location(id), associatedOfficer_id BIGINT REFERENCES users(id), community_id BIGINT REFERENCES community(id), district_id BIGINT REFERENCES district(id), firstName TEXT, healthFacility_id BIGINT REFERENCES facility(id), "" +
+						""jurisdictionLevel VARCHAR(255), language VARCHAR(255), lastName TEXT, limitedDiseases TEXT, phone TEXT, pointOfEntry_id BIGINT REFERENCES pointOfEntry(id), region_id BIGINT REFERENCES region(id), userEmail TEXT, userName TEXT, "" +
+						""changeDate TIMESTAMP NOT NULL, creationDate TIMESTAMP NOT NULL, lastOpenedDate TIMESTAMP, localChangeDate TIMESTAMP NOT NULL, modified BOOLEAN, snapshot BOOLEAN, uuid VARCHAR(36) NOT NULL, UNIQUE(snapshot, uuid));"");
+                getDao(User.class).executeRaw(
+                        ""INSERT INTO users (active, address_id, associatedOfficer_id, community_id, district_id, firstName, healthFacility_id, "" +
+                                ""jurisdictionLevel, language, lastName, limitedDiseases, phone, pointOfEntry_id, region_id, userEmail, userName, "" +
+                                ""changeDate, creationDate, id, lastOpenedDate, localChangeDate, modified, snapshot, uuid) ""
+                                + ""SELECT  active, address_id, associatedOfficer_id, community_id, district_id, firstName, healthFacility_id, "" +
+                                ""jurisdictionLevel, language, lastName, limitedDisease, phone, pointOfEntry_id, region_id, userEmail, userName, "" +
+                                ""changeDate, creationDate, id, lastOpenedDate, localChangeDate, modified, snapshot, uuid FROM tmp_users;"");
+				getDao(User.class).executeRaw(""UPDATE users set limitedDiseases = '[\""' || limitedDiseases || '\""]' where limitedDiseases IS NOT NULL and limitedDiseases <> '';"");
+                getDao(User.class).executeRaw(""DROP TABLE tmp_users;"");
+
+				// The switch breaks after Ghana case 418.",v1.92.0,df074e06b82293060f8899bbac38d740a26f8fcf,355,"case 355:
+                currentVersion = 355;
+
+                getDao(User.class).executeRaw(""ALTER TABLE users RENAME TO tmp_users;"");
+                getDao(User.class).executeRaw(""CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, active BOOLEAN, address_id BIGINT REFERENCES location(id), associatedOfficer_id BIGINT REFERENCES users(id), community_id BIGINT REFERENCES community(id), district_id BIGINT REFERENCES district(id), firstName TEXT, healthFacility_id BIGINT REFERENCES facility(id), "" +
+						""jurisdictionLevel VARCHAR(255), language VARCHAR(255), lastName TEXT, limitedDiseases TEXT, phone TEXT, pointOfEntry_id BIGINT REFERENCES pointOfEntry(id), region_id BIGINT REFERENCES region(id), userEmail TEXT, userName TEXT, "" +
+						""changeDate TIMESTAMP NOT NULL, creationDate TIMESTAMP NOT NULL, lastOpenedDate TIMESTAMP, localChangeDate TIMESTAMP NOT NULL, modified BOOLEAN, snapshot BOOLEAN, uuid VARCHAR(36) NOT NULL, UNIQUE(snapshot, uuid));"");
+                getDao(User.class).executeRaw(
+                        ""INSERT INTO users (active, address_id, associatedOfficer_id, community_id, district_id, firstName, healthFacility_id, "" +
+                                ""jurisdictionLevel, language, lastName, limitedDiseases, phone, pointOfEntry_id, region_id, userEmail, userName, "" +
+                                ""changeDate, creationDate, id, lastOpenedDate, localChangeDate, modified, snapshot, uuid) ""
+                                + ""SELECT  active, address_id, associatedOfficer_id, community_id, district_id, firstName, healthFacility_id, "" +
+                                ""jurisdictionLevel, language, lastName, limitedDisease, phone, pointOfEntry_id, region_id, userEmail, userName, "" +
+                                ""changeDate, creationDate, id, lastOpenedDate, localChangeDate, modified, snapshot, uuid FROM tmp_users;"");
+				getDao(User.class).executeRaw(""UPDATE users set limitedDiseases = '[' || limitedDiseases || ']' where limitedDiseases IS NOT NULL and limitedDiseases <> '';"");
+                getDao(Environment.class).executeRaw(""DROP TABLE tmp_users;"");",Mobile User.limitedDiseases matches backend User and schema 687,Users table rebuild and scalar disease conversion; row-preservation fixture pending,Offline disease-limited users need upgrade and sync check,Port upstream 355 as Ghana 418; target DATABASE_VERSION 419,419,Four-row isolated SQLite fixture preserved users and produced valid JSON disease sets; Android Java compile passed. Real device upgrade and sync pending.,Source resolved; SQLite fixture and Android compile passed; device upgrade/sync pending,Source merge authorized; no production application,15fd038c4429dbe6fbfde8ed93cc41241a43c65e5b6befdec63ae53b0dff0b45

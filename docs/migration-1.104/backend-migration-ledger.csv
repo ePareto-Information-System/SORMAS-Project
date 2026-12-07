@@ -807,3 +807,71 @@ ALTER TABLE diseaseconfiguration ADD COLUMN automaticsampleassignmentthreshold i
 ALTER TABLE diseaseconfiguration_history ADD COLUMN automaticsampleassignmentthreshold integer;
 
 INSERT INTO schema_version (version_number, comment) VALUES (530, 'Add an automatic processing logic to external messages #12573');",diseaseconfiguration and history,No; Ghana schema through 684 has no such columns,Yes,No,No; Ghana custom fields retained,Additive nullable/default columns; existing rows retained,automaticSampleAssignmentThreshold field and case sample assignment must align with UI and Android synchronization,Port upstream operation to forward Ghana schema 686; do not reuse deployed 529/530,686,"Applied twice on isolated PostgreSQL 15 fixture; columns, old rows and version rows verified. Realistic Ghana snapshot pending.",Source resolved; isolated schema check passed; realistic snapshot and deployment gate pending,Upstream-into-Ghana source merge authorized; no production application,16092-16097,4b4573b0893ac20231322fe0630336453f192b7994d385c52c3149c6c8aebe6b
+Upstream 1.92,687,Assign multiple limited diseases to users #11435,"-- Ghana schema 687; port upstream v1.92.0 migration 531 (multiple limited diseases).
+-- 2023-10-27 Assign multiple limited diseases to users #11435
+ALTER TABLE users RENAME COLUMN limiteddisease TO limiteddiseases;
+ALTER TABLE users ALTER COLUMN limiteddiseases TYPE text;
+ALTER TABLE users_history RENAME COLUMN limiteddisease TO limiteddiseases;
+ALTER TABLE users_history ALTER COLUMN limiteddiseases TYPE text;
+
+INSERT INTO schema_version (version_number, comment) VALUES (687, 'Assign multiple limited diseases to users #11435');",v1.92.0,df074e06b82293060f8899bbac38d740a26f8fcf,531,Assign multiple limited diseases to users #11435,"-- 2023-10-27 Assign multiple limited diseases to users #11435
+ALTER TABLE users RENAME COLUMN limiteddisease TO limiteddiseases;
+ALTER TABLE users ALTER COLUMN limiteddiseases TYPE text;
+ALTER TABLE users_history RENAME COLUMN limiteddisease TO limiteddiseases;
+ALTER TABLE users_history ALTER COLUMN limiteddiseases TYPE text;
+
+INSERT INTO schema_version (version_number, comment) VALUES (531, 'Assign multiple limited diseases to users #11435');",users and users_history,No through Ghana 686,Yes,No,No; prior data and rights retained,Data and role fixture pending,Multiple disease visibility or external email access must be checked,Port upstream 531 as Ghana 687; preserve deployed 531,687,Applied once on isolated PostgreSQL 15 fixture; Ghana 531/532 versions and users/history rows retained; linked default-role grants verified. Realistic Ghana snapshot pending.,Source resolved; isolated schema check passed; realistic snapshot and deployment gate pending,Source merge authorized; no production application,16098,a924f01b5951ee63d472339a42ccdae9f25dda8bfb92049014c06a9525ff3c71
+Upstream 1.92,688,Create new user rights to manage send and attach documents to email templates #12466,"-- Ghana schema 688; port upstream v1.92.0 migration 532 (external email rights).
+-- 2023-09-11 Create new user rights to manage, send and attach documents to email templates #12466
+DO
+$$
+    DECLARE
+        user_role_id BIGINT;
+    BEGIN
+        FOR user_role_id IN SELECT DISTINCT(ur.id)
+                            FROM userroles ur
+                                     JOIN userroles_userrights urur ON ur.id = urur.userrole_id
+                            WHERE ur.linkeddefaultuserrole IS NOT NULL
+                              AND urur.userright = 'DOCUMENT_UPLOAD'
+            LOOP
+                INSERT INTO userroles_userrights (userrole_id, userright)
+                VALUES (user_role_id, 'EXTERNAL_EMAIL_SEND'),
+                       (user_role_id, 'EXTERNAL_EMAIL_ATTACH_DOCUMENTS');
+
+                UPDATE userroles set changedate = now() WHERE id = user_role_id;
+            END LOOP;
+    END;
+$$ LANGUAGE plpgsql;
+
+INSERT INTO userroles_userrights (userrole_id, userright)
+SELECT ur.id, 'EMAIL_TEMPLATE_MANAGEMENT'
+FROM userroles ur
+WHERE ur.linkeddefaultuserrole = 'ADMIN';
+
+INSERT INTO schema_version (version_number, comment) VALUES (688, 'Create new user rights to manage, send and attach documents to email templates #12466');",v1.92.0,df074e06b82293060f8899bbac38d740a26f8fcf,532,Create new user rights to manage send and attach documents to email templates #12466,"-- 2023-09-11 Create new user rights to manage, send and attach documents to email templates #12466
+DO
+$$
+    DECLARE
+        user_role_id BIGINT;
+    BEGIN
+        FOR user_role_id IN SELECT DISTINCT(ur.id)
+                            FROM userroles ur
+                                     JOIN userroles_userrights urur ON ur.id = urur.userrole_id
+                            WHERE ur.linkeddefaultuserrole IS NOT NULL
+                              AND urur.userright = 'DOCUMENT_UPLOAD'
+            LOOP
+                INSERT INTO userroles_userrights (userrole_id, userright)
+                VALUES (user_role_id, 'EXTERNAL_EMAIL_SEND'),
+                       (user_role_id, 'EXTERNAL_EMAIL_ATTACH_DOCUMENTS');
+
+                UPDATE userroles set changedate = now() WHERE id = user_role_id;
+            END LOOP;
+    END;
+$$ LANGUAGE plpgsql;
+
+INSERT INTO userroles_userrights (userrole_id, userright)
+SELECT ur.id, 'EMAIL_TEMPLATE_MANAGEMENT'
+FROM userroles ur
+WHERE ur.linkeddefaultuserrole = 'ADMIN';
+
+INSERT INTO schema_version (version_number, comment) VALUES (532, 'Create new user rights to manage, send and attach documents to email templates #12466');",userroles and userroles_userrights,No through Ghana 686,Yes,No,No; prior data and rights retained,Data and role fixture pending,Multiple disease visibility or external email access must be checked,Port upstream 532 as Ghana 688; preserve deployed 532,688,Applied once on isolated PostgreSQL 15 fixture; Ghana 531/532 versions and users/history rows retained; linked default-role grants verified. Realistic Ghana snapshot pending.,Source resolved; isolated schema check passed; realistic snapshot and deployment gate pending,Source merge authorized; no production application,16107,20e07f004ea09995f4fb52c276f2df6771e645062d845ac0d789661ec5d0ce1f

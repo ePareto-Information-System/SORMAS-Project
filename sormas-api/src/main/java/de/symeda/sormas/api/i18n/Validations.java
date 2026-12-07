@@ -55,6 +55,7 @@ public interface Validations {
 	String duplicateExternalToken = "duplicateExternalToken";
 	String ebsDecisionDateValidation = "ebsDecisionDateValidation";
 	String ebsSignalDateValidation = "ebsSignalDateValidation";
+	String emailTemplateSubjectInvalid = "emailTemplateSubjectInvalid";
 	String emptyOverwrittenFollowUpUntilDate = "emptyOverwrittenFollowUpUntilDate";
 	String environmentMedia = "environmentMedia";
 	String environmentName = "environmentName";

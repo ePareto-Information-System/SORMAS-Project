@@ -10,7 +10,7 @@ info:
     name: GPL v3
     url: https://www.gnu.org/licenses/gpl-3.0.html
   title: SORMAS REST API
-  version: 1.91.0
+  version: 1.92.0
 servers:
 - url: /sormas-rest
 paths:
@@ -7885,6 +7885,9 @@ paths:
                   - DASHBOARD_SURVEILLANCE_ACCESS
                   - DASHBOARD_CONTACT_ACCESS
                   - DASHBOARD_CAMPAIGNS_ACCESS
+                  - EMAIL_TEMPLATE_MANAGEMENT
+                  - EXTERNAL_EMAIL_SEND
+                  - EXTERNAL_EMAIL_ATTACH_DOCUMENTS
           description: default response
       tags:
       - User Controller
@@ -8107,6 +8110,9 @@ paths:
                   - DASHBOARD_SURVEILLANCE_ACCESS
                   - DASHBOARD_CONTACT_ACCESS
                   - DASHBOARD_CAMPAIGNS_ACCESS
+                  - EMAIL_TEMPLATE_MANAGEMENT
+                  - EXTERNAL_EMAIL_SEND
+                  - EXTERNAL_EMAIL_ATTACH_DOCUMENTS
           description: default response
       tags:
       - User Controller
@@ -19773,6 +19779,7 @@ components:
             - EDIT_INFRASTRUCTURE_DATA
             - AUTOMATIC_ARCHIVING
             - EDIT_ARCHIVED_ENTITIES
+            - EXTERNAL_EMAILS
             - VIEW_TAB_CASES_HOSPITALIZATION
             - VIEW_TAB_CASES_SYMPTOMS
             - VIEW_TAB_CASES_EPIDEMIOLOGICAL_DATA
@@ -19931,6 +19938,7 @@ components:
           - EDIT_INFRASTRUCTURE_DATA
           - AUTOMATIC_ARCHIVING
           - EDIT_ARCHIVED_ENTITIES
+          - EXTERNAL_EMAILS
           - VIEW_TAB_CASES_HOSPITALIZATION
           - VIEW_TAB_CASES_SYMPTOMS
           - VIEW_TAB_CASES_EPIDEMIOLOGICAL_DATA
@@ -22447,75 +22455,78 @@ components:
         changeDateAfter:
           type: string
           format: date-time
-        disease:
-          type: string
-          enum:
-          - AFP
-          - CHOLERA
-          - CONGENITAL_RUBELLA
-          - CSM
-          - DENGUE
-          - EVD
-          - GUINEA_WORM
-          - LASSA
-          - MEASLES
-          - MONKEYPOX
-          - NEW_INFLUENZA
-          - PLAGUE
-          - POLIO
-          - WEST_NILE_FEVER
-          - YELLOW_FEVER
-          - RABIES
-          - ANTHRAX
-          - CORONAVIRUS
-          - PNEUMONIA
-          - MALARIA
-          - TYPHOID_FEVER
-          - ACUTE_VIRAL_HEPATITIS
-          - NON_NEONATAL_TETANUS
-          - HIV
-          - SCHISTOSOMIASIS
-          - SOIL_TRANSMITTED_HELMINTHS
-          - TRYPANOSOMIASIS
-          - DIARRHEA_DEHYDRATION
-          - DIARRHEA_BLOOD
-          - SNAKE_BITE
-          - RUBELLA
-          - TUBERCULOSIS
-          - LEPROSY
-          - LYMPHATIC_FILARIASIS
-          - BURULI_ULCER
-          - PERTUSSIS
-          - NEONATAL_TETANUS
-          - ONCHOCERCIASIS
-          - DIPHTERIA
-          - TRACHOMA
-          - YAWS_ENDEMIC_SYPHILIS
-          - MATERNAL_DEATHS
-          - PERINATAL_DEATHS
-          - INFLUENZA_A
-          - INFLUENZA_B
-          - H_METAPNEUMOVIRUS
-          - RESPIRATORY_SYNCYTIAL_VIRUS
-          - PARAINFLUENZA_1_4
-          - ADENOVIRUS
-          - RHINOVIRUS
-          - ENTEROVIRUS
-          - M_PNEUMONIAE
-          - C_PNEUMONIAE
-          - ARI
-          - CHIKUNGUNYA
-          - POST_IMMUNIZATION_ADVERSE_EVENTS_MILD
-          - POST_IMMUNIZATION_ADVERSE_EVENTS_SEVERE
-          - FHA
-          - OTHER
-          - ZIKA
-          - MARBURG
-          - UNDEFINED
-          - UNSPECIFIED_VHF
-          - SARI
-          - FOODBORNE_ILLNESS
-          - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
+        diseases:
+          type: array
+          items:
+            type: string
+            enum:
+            - AFP
+            - CHOLERA
+            - CONGENITAL_RUBELLA
+            - CSM
+            - DENGUE
+            - EVD
+            - GUINEA_WORM
+            - LASSA
+            - MEASLES
+            - MONKEYPOX
+            - NEW_INFLUENZA
+            - PLAGUE
+            - POLIO
+            - WEST_NILE_FEVER
+            - YELLOW_FEVER
+            - RABIES
+            - ANTHRAX
+            - CORONAVIRUS
+            - PNEUMONIA
+            - MALARIA
+            - TYPHOID_FEVER
+            - ACUTE_VIRAL_HEPATITIS
+            - NON_NEONATAL_TETANUS
+            - HIV
+            - SCHISTOSOMIASIS
+            - SOIL_TRANSMITTED_HELMINTHS
+            - TRYPANOSOMIASIS
+            - DIARRHEA_DEHYDRATION
+            - DIARRHEA_BLOOD
+            - SNAKE_BITE
+            - RUBELLA
+            - TUBERCULOSIS
+            - LEPROSY
+            - LYMPHATIC_FILARIASIS
+            - BURULI_ULCER
+            - PERTUSSIS
+            - NEONATAL_TETANUS
+            - ONCHOCERCIASIS
+            - DIPHTERIA
+            - TRACHOMA
+            - YAWS_ENDEMIC_SYPHILIS
+            - MATERNAL_DEATHS
+            - PERINATAL_DEATHS
+            - INFLUENZA_A
+            - INFLUENZA_B
+            - H_METAPNEUMOVIRUS
+            - RESPIRATORY_SYNCYTIAL_VIRUS
+            - PARAINFLUENZA_1_4
+            - ADENOVIRUS
+            - RHINOVIRUS
+            - ENTEROVIRUS
+            - M_PNEUMONIAE
+            - C_PNEUMONIAE
+            - ARI
+            - CHIKUNGUNYA
+            - POST_IMMUNIZATION_ADVERSE_EVENTS_MILD
+            - POST_IMMUNIZATION_ADVERSE_EVENTS_SEVERE
+            - FHA
+            - OTHER
+            - ZIKA
+            - MARBURG
+            - UNDEFINED
+            - UNSPECIFIED_VHF
+            - SARI
+            - FOODBORNE_ILLNESS
+            - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
+          uniqueItems: true
         district:
           $ref: '#/components/schemas/DistrictReferenceDto'
         region:
@@ -24812,8 +24823,6 @@ components:
           type: string
         lastName:
           type: string
-        matchMissingInfo:
-          type: boolean
         name:
           $ref: '#/components/schemas/PersonDto'
         nameUuidExternalIdExternalTokenLike:
@@ -31674,75 +31683,78 @@ components:
           type: string
           maxLength: 512
           minLength: 0
-        limitedDisease:
-          type: string
-          enum:
-          - AFP
-          - CHOLERA
-          - CONGENITAL_RUBELLA
-          - CSM
-          - DENGUE
-          - EVD
-          - GUINEA_WORM
-          - LASSA
-          - MEASLES
-          - MONKEYPOX
-          - NEW_INFLUENZA
-          - PLAGUE
-          - POLIO
-          - WEST_NILE_FEVER
-          - YELLOW_FEVER
-          - RABIES
-          - ANTHRAX
-          - CORONAVIRUS
-          - PNEUMONIA
-          - MALARIA
-          - TYPHOID_FEVER
-          - ACUTE_VIRAL_HEPATITIS
-          - NON_NEONATAL_TETANUS
-          - HIV
-          - SCHISTOSOMIASIS
-          - SOIL_TRANSMITTED_HELMINTHS
-          - TRYPANOSOMIASIS
-          - DIARRHEA_DEHYDRATION
-          - DIARRHEA_BLOOD
-          - SNAKE_BITE
-          - RUBELLA
-          - TUBERCULOSIS
-          - LEPROSY
-          - LYMPHATIC_FILARIASIS
-          - BURULI_ULCER
-          - PERTUSSIS
-          - NEONATAL_TETANUS
-          - ONCHOCERCIASIS
-          - DIPHTERIA
-          - TRACHOMA
-          - YAWS_ENDEMIC_SYPHILIS
-          - MATERNAL_DEATHS
-          - PERINATAL_DEATHS
-          - INFLUENZA_A
-          - INFLUENZA_B
-          - H_METAPNEUMOVIRUS
-          - RESPIRATORY_SYNCYTIAL_VIRUS
-          - PARAINFLUENZA_1_4
-          - ADENOVIRUS
-          - RHINOVIRUS
-          - ENTEROVIRUS
-          - M_PNEUMONIAE
-          - C_PNEUMONIAE
-          - ARI
-          - CHIKUNGUNYA
-          - POST_IMMUNIZATION_ADVERSE_EVENTS_MILD
-          - POST_IMMUNIZATION_ADVERSE_EVENTS_SEVERE
-          - FHA
-          - OTHER
-          - ZIKA
-          - MARBURG
-          - UNDEFINED
-          - UNSPECIFIED_VHF
-          - SARI
-          - FOODBORNE_ILLNESS
-          - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
+        limitedDiseases:
+          type: array
+          items:
+            type: string
+            enum:
+            - AFP
+            - CHOLERA
+            - CONGENITAL_RUBELLA
+            - CSM
+            - DENGUE
+            - EVD
+            - GUINEA_WORM
+            - LASSA
+            - MEASLES
+            - MONKEYPOX
+            - NEW_INFLUENZA
+            - PLAGUE
+            - POLIO
+            - WEST_NILE_FEVER
+            - YELLOW_FEVER
+            - RABIES
+            - ANTHRAX
+            - CORONAVIRUS
+            - PNEUMONIA
+            - MALARIA
+            - TYPHOID_FEVER
+            - ACUTE_VIRAL_HEPATITIS
+            - NON_NEONATAL_TETANUS
+            - HIV
+            - SCHISTOSOMIASIS
+            - SOIL_TRANSMITTED_HELMINTHS
+            - TRYPANOSOMIASIS
+            - DIARRHEA_DEHYDRATION
+            - DIARRHEA_BLOOD
+            - SNAKE_BITE
+            - RUBELLA
+            - TUBERCULOSIS
+            - LEPROSY
+            - LYMPHATIC_FILARIASIS
+            - BURULI_ULCER
+            - PERTUSSIS
+            - NEONATAL_TETANUS
+            - ONCHOCERCIASIS
+            - DIPHTERIA
+            - TRACHOMA
+            - YAWS_ENDEMIC_SYPHILIS
+            - MATERNAL_DEATHS
+            - PERINATAL_DEATHS
+            - INFLUENZA_A
+            - INFLUENZA_B
+            - H_METAPNEUMOVIRUS
+            - RESPIRATORY_SYNCYTIAL_VIRUS
+            - PARAINFLUENZA_1_4
+            - ADENOVIRUS
+            - RHINOVIRUS
+            - ENTEROVIRUS
+            - M_PNEUMONIAE
+            - C_PNEUMONIAE
+            - ARI
+            - CHIKUNGUNYA
+            - POST_IMMUNIZATION_ADVERSE_EVENTS_MILD
+            - POST_IMMUNIZATION_ADVERSE_EVENTS_SEVERE
+            - FHA
+            - OTHER
+            - ZIKA
+            - MARBURG
+            - UNDEFINED
+            - UNSPECIFIED_VHF
+            - SARI
+            - FOODBORNE_ILLNESS
+            - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
+          uniqueItems: true
         name:
           type: string
         passwordStrength:
@@ -32131,6 +32143,9 @@ components:
             - DASHBOARD_SURVEILLANCE_ACCESS
             - DASHBOARD_CONTACT_ACCESS
             - DASHBOARD_CAMPAIGNS_ACCESS
+            - EMAIL_TEMPLATE_MANAGEMENT
+            - EXTERNAL_EMAIL_SEND
+            - EXTERNAL_EMAIL_ATTACH_DOCUMENTS
           uniqueItems: true
         uuid:
           type: string
