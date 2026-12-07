@@ -53,7 +53,6 @@ import com.j256.ormlite.android.apptools.OrmLiteSqliteOpenHelper;
 import com.j256.ormlite.dao.Dao;
 import com.j256.ormlite.dao.GenericRawResults;
 import com.j256.ormlite.field.DataType;
-import com.j256.ormlite.field.DatabaseField;
 import com.j256.ormlite.support.ConnectionSource;
 import com.j256.ormlite.table.TableUtils;
 
@@ -67,12 +66,7 @@ import android.text.TextUtils;
 import android.util.Log;
 import android.widget.Toast;
 
-import javax.persistence.Column;
-import javax.persistence.EnumType;
-import javax.persistence.Enumerated;
-
 import de.symeda.sormas.api.Disease;
-import de.symeda.sormas.api.Language;
 import de.symeda.sormas.api.caze.VaccinationStatus;
 import de.symeda.sormas.api.caze.Vaccine;
 import de.symeda.sormas.api.caze.VaccineManufacturer;
@@ -261,7 +255,7 @@ public class DatabaseHelper extends OrmLiteSqliteOpenHelper {
 	public static final String DATABASE_NAME = "sormas.db";
 	// any time you make changes to your database objects, you may have to increase the database version
 
-	public static final int DATABASE_VERSION = 419;
+	public static final int DATABASE_VERSION = 420;
 
 	private static DatabaseHelper instance = null;
 	private final Context context;
@@ -4961,6 +4955,10 @@ public class DatabaseHelper extends OrmLiteSqliteOpenHelper {
                                 "changeDate, creationDate, id, lastOpenedDate, localChangeDate, modified, snapshot, uuid FROM tmp_users;");
 				getDao(User.class).executeRaw("UPDATE users set limitedDiseases = '[\"' || limitedDiseases || '\"]' where limitedDiseases IS NOT NULL and limitedDiseases <> '';");
                 getDao(User.class).executeRaw("DROP TABLE tmp_users;");
+			// Port upstream 1.93 case 356 after Ghana case 418.
+			case 419:
+				currentVersion = 419;
+				getDao(PathogenTest.class).executeRaw("ALTER TABLE pathogenTest ADD COLUMN testedPathogenDetails varchar(512);");
 
 				// The switch breaks after Ghana case 418.
 				break;

@@ -6,6 +6,7 @@ This is the review index for conflicts encountered while merging SORMAS Foundati
 | --- | --- | --- |
 | 1.88 | [1.88 conflict sheet](release-1.88-conflicts.csv) | Merged and committed; see the [migration report](MIGRATION_REPORT.md) for verification. |
 | 1.89 | [1.89 conflict sheet](release-1.89-conflicts.csv) | 64 conflict paths at merge start, seventeen nontextual conflicts found by compilation and testing, and one separately tracked case-merge behavior conflict; checkpoint committed as `a032f1a1e11`; remaining verification is tracked in the migration report. |
+| 1.93 | [1.93 conflict sheet](release-1.93-conflicts.csv) | 28 textual conflicts and three integration-discovered decisions resolved in source; verification and commit pending. |
 | 1.90 | [1.90 conflict sheet](release-1.90-conflicts.csv) | 24 textual, three compiler-discovered and five integration-discovered decisions resolved; focused verification complete, merge committed as 09f9f4ab0ab; live workflow checks remain open. |
 | 1.91 | [1.91 conflict sheet](release-1.91-conflicts.csv) | 38 textual and eight integration-discovered decisions resolved; source compiles and isolated backend/mobile schema checks pass. Checkpoint commit and live workflow checks pending. |
 
@@ -48,3 +49,7 @@ The CSV status says whether a source conflict is resolved, unresolved, or blocke
 ## 1.92 checkpoint
 
 The [1.92 conflict sheet](release-1.92-conflicts.csv) records all 35 textual conflicts and six separate integration-discovered rows covering Ghana case/contact user filters, backend migration numbering, legacy caption aliases and the upstream external-email fixture adaptation. Other adapters are documented in the existing sample, environment, contact UI and Android rows. Git has zero unmerged entries. The backend/mobile disease migration and external-email role grants are recorded as [G22-G26](MANAGEMENT_DECISIONS.md); API/backend/UI, REST and Android compiles, REST contract and isolated PostgreSQL/SQLite fixture checks passed. Realistic Ghana snapshot and live workflow gates remain open. The case sidebar remains hidden under Ghana's existing rule, including the new upstream case email card.
+
+## 1.93 checkpoint
+
+The [1.93 conflict sheet](release-1.93-conflicts.csv) records every textual conflict and the separate enum-lookup, Ghana export-email, and email-history fixture integrations. [Management decisions G28-G34](MANAGEMENT_DECISIONS.md) describe the permissions, data, and reversal consequences. API/backend/UI, REST and Android compilation pass. Backend schemas 689-692 passed an isolated PostgreSQL 15 fixture; Android case 419 passed an isolated SQLite fixture. Focused existing tests passed for customizable enums (2/2), external email (12/12), manual-message history (4/4), pathogen tests (4/4), and three access checks (1/1 each). Realistic deployment checks remain open.

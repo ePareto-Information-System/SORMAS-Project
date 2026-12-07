@@ -239,7 +239,7 @@ public class CaseSamplesDetailedExportAsyncService {
 			+ downloadUrl + "\n\n"
 			+ "Anyone with this link can download the file until it expires.\n";
 		try {
-			emailService.sendEmail(recipientEmail, subject, content);
+			emailService.sendEmail(recipientEmail, subject, content, java.util.Collections.emptyMap());
 		} catch (MessagingException e) {
 			LOGGER.error("Failed to send export success email to {}", recipientEmail, e);
 		}
@@ -254,7 +254,7 @@ public class CaseSamplesDetailedExportAsyncService {
 			+ "Please try again or contact an administrator.\n"
 			+ (StringUtils.isNotBlank(errorMessage) ? "\nDetails: " + StringUtils.abbreviate(errorMessage, 500) : "");
 		try {
-			emailService.sendEmail(recipientEmail, subject, content);
+			emailService.sendEmail(recipientEmail, subject, content, java.util.Collections.emptyMap());
 		} catch (MessagingException e) {
 			LOGGER.error("Failed to send export failure email to {}", recipientEmail, e);
 		}

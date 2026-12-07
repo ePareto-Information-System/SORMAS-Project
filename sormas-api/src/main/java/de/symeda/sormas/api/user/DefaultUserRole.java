@@ -565,8 +565,8 @@ public enum DefaultUserRole {
 					SORMAS_UI,
 					DEV_MODE,
 					EBS_VIEW,
-					DASHBOARD_EBS_VIEW
-						));
+					DASHBOARD_EBS_VIEW,
+					CUSTOMIZABLE_ENUM_MANAGEMENT));
 			break;
 		case ADMIN_SUPERVISOR:
 			userRights.addAll(

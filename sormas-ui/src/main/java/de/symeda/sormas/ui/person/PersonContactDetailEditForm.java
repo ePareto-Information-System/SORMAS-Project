@@ -89,6 +89,10 @@ public class PersonContactDetailEditForm extends AbstractEditForm<PersonContactD
 			PersonContactDetailType.PHONE,
 			false);
 
+		// Set initial visibilities & accesses
+		initializeVisibilitiesAndAllowedVisibilities();
+		initializeAccessAndAllowedAccesses();
+
 		if(disease == Disease.AFP){
 			setVisible(false, PersonContactDetailDto.PERSON_CONTACT_DETAILS_TYPE);
 		}

@@ -104,4 +104,11 @@ public class OccupationType extends CustomizableEnum implements Serializable {
 	public boolean isHasDetails() {
 		return hasDetails;
 	}
+
+	@Override
+	public Map<String, Class<?>> getAllProperties() {
+		Map<String, Class<?>> allProperties = new HashMap<>();
+		allProperties.put(HAS_DETAILS, boolean.class);
+		return allProperties;
+	}
 }

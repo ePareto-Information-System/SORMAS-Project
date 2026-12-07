@@ -74,6 +74,7 @@ public class PathogenTestDtoHelper extends AdoDtoHelper<PathogenTest, PathogenTe
 		target.setTestedDiseaseVariantDetails(source.getTestedDiseaseVariantDetails());
 		target.setVirusDetectionGenotype(source.getVirusDetectionGenotype());
 		target.setTestedPathogen(source.getTestedPathogen());
+		target.setTestedPathogenDetails(source.getTestedPathogenDetails());
 		target.setTypingId(source.getTypingId());
 		target.setTestResultVerified(source.getTestResultVerified());
 		target.setTestResultText(source.getTestResultText());
@@ -172,6 +173,7 @@ public class PathogenTestDtoHelper extends AdoDtoHelper<PathogenTest, PathogenTe
 		target.setTestedDiseaseVariantDetails(source.getTestedDiseaseVariantDetails());
 		target.setVirusDetectionGenotype(source.getVirusDetectionGenotype());
 		target.setTestedPathogen(source.getTestedPathogen());
+		target.setTestedPathogenDetails(source.getTestedPathogenDetails());
 		target.setTypingId(source.getTypingId());
 		target.setSecondTestedDisease(source.getSecondTestedDisease());
 		target.setTestResultForSecondDisease(source.getTestResultForSecondDisease());

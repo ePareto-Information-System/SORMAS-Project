@@ -363,3 +363,14 @@ Upstream 1.92,418,"case 418:
                                 ""changeDate, creationDate, id, lastOpenedDate, localChangeDate, modified, snapshot, uuid FROM tmp_users;"");
 				getDao(User.class).executeRaw(""UPDATE users set limitedDiseases = '[' || limitedDiseases || ']' where limitedDiseases IS NOT NULL and limitedDiseases <> '';"");
                 getDao(Environment.class).executeRaw(""DROP TABLE tmp_users;"");",Mobile User.limitedDiseases matches backend User and schema 687,Users table rebuild and scalar disease conversion; row-preservation fixture pending,Offline disease-limited users need upgrade and sync check,Port upstream 355 as Ghana 418; target DATABASE_VERSION 419,419,Four-row isolated SQLite fixture preserved users and produced valid JSON disease sets; Android Java compile passed. Real device upgrade and sync pending.,Source resolved; SQLite fixture and Android compile passed; device upgrade/sync pending,Source merge authorized; no production application,15fd038c4429dbe6fbfde8ed93cc41241a43c65e5b6befdec63ae53b0dff0b45
+Upstream 1.93,419,"case 419:
+				currentVersion = 419;
+				getDao(PathogenTest.class).executeRaw(""ALTER TABLE pathogenTest ADD COLUMN testedPathogenDetails varchar(512);"");
+
+				// The switch breaks after Ghana case 418.
+				break;",v1.93.0,3aa26a4daf0dad8c8759c36008f61a050fdae405,356,"case 356:
+				currentVersion = 356;
+				getDao(PathogenTest.class).executeRaw(""ALTER TABLE pathogenTest ADD COLUMN testedPathogenDetails varchar(512);"");
+
+				// ATTENTION: break should only be done after last version
+				break;",PathogenTest.testedPathogenDetails matches backend DTO/entity and Ghana schema 690,Additive column; isolated SQLite fixture retained existing pathogen test row,Real-device upgrade and sync pending,Port upstream case 356 as forward Ghana case 419; target DATABASE_VERSION 420,420,One-row isolated SQLite fixture retained existing pathogen test and added nullable details column; Android Java compile passed. Device upgrade/sync pending.,Source resolved; SQLite fixture and Android compile passed; device upgrade/sync pending,Source merge authorized; no production application,f8287422c75a7ebc991bbf31b3bfb073476dd5c259660f1a34b6ac695cc3951a

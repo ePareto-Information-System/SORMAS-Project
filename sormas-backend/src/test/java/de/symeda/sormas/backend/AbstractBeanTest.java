@@ -49,6 +49,18 @@ import de.symeda.sormas.backend.report.AggregateReport;
 import de.symeda.sormas.backend.report.AggregateReportFacadeEjb;
 import de.symeda.sormas.backend.sixtyday.SixtyDayFacadeEjb;
 import org.junit.Before;
+import de.symeda.sormas.api.manualmessagelog.ManualMessageLogFacade;
+import de.symeda.sormas.backend.manualmessagelog.ManualMessageLogFacadeEjb;
+import de.symeda.sormas.backend.manualmessagelog.ManualMessageLogFacadeEjb.ManualMessageLogFacadeEjbLocal;
+import de.symeda.sormas.backend.manualmessagelog.ManualMessageLogService;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.function.Executable;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import de.hilling.junit.cdi.CdiTestJunitExtension;
 import de.hilling.junit.cdi.ContextControlWrapper;
@@ -1066,4 +1078,12 @@ public abstract class AbstractBeanTest {
 	public ExternalEmailFacade getExternalEmailFacade() {
 		return getBean(ExternalEmailFacadeEjbLocal.class);
 	}
+
+    public ManualMessageLogFacade getManualMessageLogFacade() {
+        return getBean(ManualMessageLogFacadeEjbLocal.class);
+    }
+
+    public ManualMessageLogService getManualMessageLogService() {
+        return getBean(ManualMessageLogService.class);
+    }
 }

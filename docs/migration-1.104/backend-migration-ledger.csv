@@ -875,3 +875,95 @@ FROM userroles ur
 WHERE ur.linkeddefaultuserrole = 'ADMIN';
 
 INSERT INTO schema_version (version_number, comment) VALUES (532, 'Create new user rights to manage, send and attach documents to email templates #12466');",userroles and userroles_userrights,No through Ghana 686,Yes,No,No; prior data and rights retained,Data and role fixture pending,Multiple disease visibility or external email access must be checked,Port upstream 532 as Ghana 688; preserve deployed 532,688,Applied once on isolated PostgreSQL 15 fixture; Ghana 531/532 versions and users/history rows retained; linked default-role grants verified. Realistic Ghana snapshot pending.,Source resolved; isolated schema check passed; realistic snapshot and deployment gate pending,Source merge authorized; no production application,16107,20e07f004ea09995f4fb52c276f2df6771e645062d845ac0d789661ec5d0ce1f
+Upstream 1.93,689,Customizable enum management right,"-- Ghana schema 689; port upstream 1.93 migration 533.
+-- 2023-11-13 Add CUSTOMIZABLE_ENUM_MANAGEMENT user right #6340
+INSERT INTO userroles_userrights (userrole_id, userright)
+SELECT id, 'CUSTOMIZABLE_ENUM_MANAGEMENT'
+FROM public.userroles
+WHERE userroles.linkeddefaultuserrole = 'ADMIN';
+
+INSERT INTO schema_version (version_number, comment) VALUES (689, 'Add CUSTOMIZABLE_ENUM_MANAGEMENT user right #6340');",v1.93.0,3aa26a4daf0dad8c8759c36008f61a050fdae405,533,Customizable enum management right,"-- 2023-11-13 Add CUSTOMIZABLE_ENUM_MANAGEMENT user right #6340
+INSERT INTO userroles_userrights (userrole_id, userright)
+SELECT id, 'CUSTOMIZABLE_ENUM_MANAGEMENT'
+FROM public.userroles
+WHERE userroles.linkeddefaultuserrole = 'ADMIN';
+
+INSERT INTO schema_version (version_number, comment) VALUES (533, 'Add CUSTOMIZABLE_ENUM_MANAGEMENT user right #6340');",userroles; userroles_userrights,No through Ghana 688; upstream number exists in Ghana history,Yes,No,No; existing Ghana rows and version history retained,Additive columns and rights only; realistic snapshot pending,Access rules and offline sync require workflow review,Port upstream 533 as forward Ghana 689; preserve deployed Ghana 533,689,"Isolated PostgreSQL 15 fixture passed: old 533-536 versions and data rows retained; intended Admin right, new columns and foreign keys verified. Realistic Ghana snapshot pending.",Source resolved; isolated schema check passed; realistic snapshot pending,Source merge authorized; no production application,16136,882d55db3fc82409fe953965ec2d88a32d02f7b803a423e6405d7c67bb9350cc
+Upstream 1.93,690,Tested pathogen details,"-- Ghana schema 690; port upstream 1.93 migration 534.
+-- 2023-12-04 Add tested pathogen name #12663
+ALTER TABLE pathogentest ADD COLUMN testedpathogendetails varchar(512);
+ALTER TABLE pathogentest_history ADD COLUMN testedpathogendetails varchar(512);
+
+INSERT INTO schema_version (version_number, comment) VALUES (690, 'Add tested pathogen details #12663');",v1.93.0,3aa26a4daf0dad8c8759c36008f61a050fdae405,534,Tested pathogen details,"-- 2023-12-04 Add tested pathogen name #12663
+ALTER TABLE pathogentest ADD COLUMN testedpathogendetails varchar(512);
+ALTER TABLE pathogentest_history ADD COLUMN testedpathogendetails varchar(512);
+
+INSERT INTO schema_version (version_number, comment) VALUES (534, 'Add tested pathogen details #12663');",pathogentest; pathogentest_history,No through Ghana 688; upstream number exists in Ghana history,Yes,No,No; existing Ghana rows and version history retained,Additive columns and rights only; realistic snapshot pending,Access rules and offline sync require workflow review,Port upstream 534 as forward Ghana 690; preserve deployed Ghana 534,690,"Isolated PostgreSQL 15 fixture passed: old 533-536 versions and data rows retained; intended Admin right, new columns and foreign keys verified. Realistic Ghana snapshot pending.",Source resolved; isolated schema check passed; realistic snapshot pending,Source merge authorized; no production application,16145,d72464ae721d971027f07bd0640f119fcf0cc250c20f2cb281a081575af0e227
+Upstream 1.93,691,Sent external-email history,"-- Ghana schema 691; port upstream 1.93 migration 535.
+-- 2023-12-13 Display a history of sent external emails #12465
+ALTER TABLE manualmessagelog
+    ADD COLUMN usedtemplate        text,
+    ADD COLUMN emailaddress        text,
+    ADD COLUMN attacheddocuments   jsonb,
+    ADD COLUMN caze_id             bigint,
+    ADD COLUMN contact_id          bigint,
+    ADD COLUMN eventparticipant_id bigint,
+    ADD COLUMN travelentry_id      bigint;
+
+ALTER TABLE manualmessagelog
+    ADD CONSTRAINT fk_manualmessagelog_caze_id FOREIGN KEY (caze_id) REFERENCES cases (id);
+ALTER TABLE manualmessagelog
+    ADD CONSTRAINT fk_manualmessagelog_contact_id FOREIGN KEY (contact_id) REFERENCES contact (id);
+ALTER TABLE manualmessagelog
+    ADD CONSTRAINT fk_manualmessagelog_eventparticipant_id FOREIGN KEY (eventparticipant_id) REFERENCES eventparticipant (id);
+ALTER TABLE manualmessagelog
+    ADD CONSTRAINT fk_manualmessagelog_travelentry_id FOREIGN KEY (travelentry_id) REFERENCES travelentry (id);
+
+ALTER TABLE manualmessagelog_history
+    ADD COLUMN usedtemplate        text,
+    ADD COLUMN emailaddress        text,
+    ADD COLUMN attacheddocuments   jsonb,
+    ADD COLUMN caze_id             bigint,
+    ADD COLUMN contact_id          bigint,
+    ADD COLUMN eventparticipant_id bigint,
+    ADD COLUMN travelentry_id      bigint;
+
+INSERT INTO schema_version (version_number, comment) VALUES (691, 'Display a history of sent external emails #12465');",v1.93.0,3aa26a4daf0dad8c8759c36008f61a050fdae405,535,Sent external-email history,"-- 2023-12-13 Display a history of sent external emails #12465
+ALTER TABLE manualmessagelog
+    ADD COLUMN usedtemplate        text,
+    ADD COLUMN emailaddress        text,
+    ADD COLUMN attacheddocuments   jsonb,
+    ADD COLUMN caze_id             bigint,
+    ADD COLUMN contact_id          bigint,
+    ADD COLUMN eventparticipant_id bigint,
+    ADD COLUMN travelentry_id      bigint;
+
+ALTER TABLE manualmessagelog
+    ADD CONSTRAINT fk_manualmessagelog_caze_id FOREIGN KEY (caze_id) REFERENCES cases (id);
+ALTER TABLE manualmessagelog
+    ADD CONSTRAINT fk_manualmessagelog_contact_id FOREIGN KEY (contact_id) REFERENCES contact (id);
+ALTER TABLE manualmessagelog
+    ADD CONSTRAINT fk_manualmessagelog_eventparticipant_id FOREIGN KEY (eventparticipant_id) REFERENCES eventparticipant (id);
+ALTER TABLE manualmessagelog
+    ADD CONSTRAINT fk_manualmessagelog_travelentry_id FOREIGN KEY (travelentry_id) REFERENCES travelentry (id);
+
+ALTER TABLE manualmessagelog_history
+    ADD COLUMN usedtemplate        text,
+    ADD COLUMN emailaddress        text,
+    ADD COLUMN attacheddocuments   jsonb,
+    ADD COLUMN caze_id             bigint,
+    ADD COLUMN contact_id          bigint,
+    ADD COLUMN eventparticipant_id bigint,
+    ADD COLUMN travelentry_id      bigint;
+
+INSERT INTO schema_version (version_number, comment) VALUES (535, 'Display a history of sent external emails #12465');",manualmessagelog; manualmessagelog_history; cases; contact; eventparticipant; travelentry,No through Ghana 688; upstream number exists in Ghana history,Yes,No,No; existing Ghana rows and version history retained,Additive columns and rights only; realistic snapshot pending,Access rules and offline sync require workflow review,Port upstream 535 as forward Ghana 691; preserve deployed Ghana 535,691,"Isolated PostgreSQL 15 fixture passed: old 533-536 versions and data rows retained; intended Admin right, new columns and foreign keys verified. Realistic Ghana snapshot pending.",Source resolved; isolated schema check passed; realistic snapshot pending,Source merge authorized; no production application,16152,27730580aa87664d278b4005c4ba697643868e2a428ccd6878f9e83c644d6fee
+Upstream 1.93,692,Restrict access to assigned entities,"-- Ghana schema 692; port upstream 1.93 migration 536.
+-- 2023-12-05 Assign case(s) to a User and allow them to see the data of only the assigned case(s) in the system #12697
+ALTER TABLE userroles ADD COLUMN restrictAccessToAssignedEntities boolean NOT NULL DEFAULT false;
+ALTER TABLE userroles_history ADD COLUMN restrictAccessToAssignedEntities boolean;
+
+INSERT INTO schema_version (version_number, comment) VALUES (692, 'Assign case(s) to a User and allow them to see the data of only the assigned case(s) in the system #12697');",v1.93.0,3aa26a4daf0dad8c8759c36008f61a050fdae405,536,Restrict access to assigned entities,"-- 2023-12-05 Assign case(s) to a User and allow them to see the data of only the assigned case(s) in the system #12697
+ALTER TABLE userroles ADD COLUMN restrictAccessToAssignedEntities boolean NOT NULL DEFAULT false;
+ALTER TABLE userroles_history ADD COLUMN restrictAccessToAssignedEntities boolean;
+
+INSERT INTO schema_version (version_number, comment) VALUES (536, 'Assign case(s) to a User and allow them to see the data of only the assigned case(s) in the system #12697');",userroles; userroles_history,No through Ghana 688; upstream number exists in Ghana history,Yes,No,No; existing Ghana rows and version history retained,Additive columns and rights only; realistic snapshot pending,Access rules and offline sync require workflow review,Port upstream 536 as forward Ghana 692; preserve deployed Ghana 536,692,"Isolated PostgreSQL 15 fixture passed: old 533-536 versions and data rows retained; intended Admin right, new columns and foreign keys verified. Realistic Ghana snapshot pending.",Source resolved; isolated schema check passed; realistic snapshot pending,Source merge authorized; no production application,16183,103cd0ba6142ba4d6dd4c1d7f58deaf7d2c544938685f76bd365120963d5e67e
