@@ -272,6 +272,39 @@ public class SampleIndexDto extends PseudonymizableIndexDto implements Serializa
 
 	}
 
+
+	public SampleIndexDto(String uuid, String epidNumber, String labSampleId, String fieldSampleId,
+		Date sampleDateTime, boolean shipped, Date shipmentDate, boolean received, Date receivedDate,
+		SampleMaterial sampleMaterial, String requestedSampleMaterialsString, SamplePurpose samplePurpose, SpecimenCondition specimenCondition,
+		String labName, String referredSampleUuid, SamplingReason samplingReason, String samplingReasonDetails,
+		String associatedCaseUuid, String associatedCaseFirstName, String associatedCaseLastName, String associatedCaseOtherName,
+		String associatedContactUuid, String associatedContactFirstName, String associatedContactLastName, String associatedContactOtherName,
+		String associatedEventParticipantUuid, String associatedEventParticipantFirstName, String associatedEventParticipantLastName,
+		String associatedEventParticipantOtherName, Disease disease, String diseaseDetails, PathogenTestResultType pathogenTestResult,
+		Boolean additionalTestingRequested, Boolean additionalTestPerformed, String district, String community, String labUuid,
+		SampleDispatchMode sampleDispatchMode, DeletionReason deletionReason, String otherDeletionReason, Long pathogenTestCount,
+		boolean isInJurisdiction, boolean isCaseInJurisdiction, boolean isContactInJurisdiction,
+		boolean isContactCaseInJurisdiction, boolean isEventParticipantInJurisdiction) {
+		this(uuid, epidNumber, labSampleId, fieldSampleId, sampleDateTime, shipped, shipmentDate, received, receivedDate,
+			sampleMaterial, requestedSampleMaterialsString, samplePurpose, specimenCondition, labName, referredSampleUuid,
+			samplingReason, samplingReasonDetails, associatedCaseUuid, associatedCaseFirstName, associatedCaseLastName,
+			associatedCaseOtherName, associatedContactUuid, associatedContactFirstName, associatedContactLastName,
+			associatedEventParticipantUuid, associatedEventParticipantFirstName, associatedEventParticipantLastName,
+			disease, diseaseDetails, pathogenTestResult, additionalTestingRequested, additionalTestPerformed,
+			district, community, labUuid, sampleDispatchMode, pathogenTestCount, isInJurisdiction, isCaseInJurisdiction,
+			isContactInJurisdiction, isContactCaseInJurisdiction, isEventParticipantInJurisdiction);
+		if (associatedContactUuid != null) {
+			this.associatedContact = new ContactReferenceDto(associatedContactUuid, associatedContactFirstName,
+				associatedContactLastName, associatedContactOtherName, null, null, null);
+		}
+		if (associatedEventParticipantUuid != null) {
+			this.associatedEventParticipant = new EventParticipantReferenceDto(associatedEventParticipantUuid,
+				associatedEventParticipantFirstName, associatedEventParticipantLastName, associatedEventParticipantOtherName);
+		}
+		this.deletionReason = deletionReason;
+		this.otherDeletionReason = otherDeletionReason;
+	}
+
 	public String getUuid() {
 		return uuid;
 	}

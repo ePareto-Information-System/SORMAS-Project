@@ -77,6 +77,15 @@ public final class EnvironmentSampleJurisdictionValidator extends PredicateJuris
 	}
 
 	@Override
+	public Predicate isRootInJurisdictionForRestrictedAccess() {
+		final Predicate reportedByCurrentUser = getReportedByCurrentUserPredicate();
+		final Predicate restrictedAccess = user != null
+			? cb.equal(joins.getEnvironment().get(SignalVerification.RESPONSIBLE_USER).get(User.ID), user.getId())
+			: cb.equal(joins.getEnvironment().get(SignalVerification.RESPONSIBLE_USER).get(User.ID), userPath.get(User.ID));
+		return cb.or(reportedByCurrentUser, restrictedAccess);
+	}
+
+	@Override
 	protected Predicate whenNotAllowed() {
 		return cb.disjunction();
 	}

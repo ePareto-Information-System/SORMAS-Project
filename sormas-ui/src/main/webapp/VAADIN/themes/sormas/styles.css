@@ -15442,6 +15442,10 @@ div.v-layout.v-horizontal.v-widget {
 	margin-top: 2px;
 }
 
+.sormas .vspace-top-6 {
+	margin-top: -8px;
+}
+
 .sormas .vspace-top-none {
 	margin-top: 0 !important;
 }
@@ -15468,6 +15472,10 @@ div.v-layout.v-horizontal.v-widget {
 
 .sormas .hspace-left-5 {
 	margin-left: 2px;
+}
+
+.sormas .hspace-left-6 {
+	margin-left: -50px;
 }
 
 .sormas .hspace-left-none {

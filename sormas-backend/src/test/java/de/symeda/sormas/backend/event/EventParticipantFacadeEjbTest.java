@@ -69,6 +69,7 @@ import de.symeda.sormas.api.immunization.MeansOfImmunization;
 import de.symeda.sormas.api.person.PersonContactDetailDto;
 import de.symeda.sormas.api.person.PersonContactDetailType;
 import de.symeda.sormas.api.person.PersonDto;
+import de.symeda.sormas.api.person.Sex;
 import de.symeda.sormas.api.sample.PathogenTestResultType;
 import de.symeda.sormas.api.sample.SampleDto;
 import de.symeda.sormas.api.sample.SampleMaterial;
@@ -471,7 +472,7 @@ public class EventParticipantFacadeEjbTest extends AbstractBeanTest {
 	public void testEventParticipantIndexListSorting() {
 		UserDto user = creator.createNationalUser();
 		EventDto event = creator.createEvent(user.toReference());
-		PersonDto person = creator.createPerson();
+		PersonDto person = creator.createPerson("FirstName", "LastName", Sex.UNKNOWN, 1990, 1, 1);
 
 		creator.createEventParticipant(event.toReference(), person, "Z", user.toReference());
 		EventParticipantDto eventParticipant2 = creator.createEventParticipant(event.toReference(), person, "A", user.toReference());

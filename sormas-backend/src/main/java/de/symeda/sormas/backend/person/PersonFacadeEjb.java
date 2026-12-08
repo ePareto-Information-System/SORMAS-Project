@@ -1559,117 +1559,79 @@ public class PersonFacadeEjb extends AbstractBaseEjb<Person, PersonDto, PersonIn
 	public List<PersonIndexDto> getIndexList(PersonCriteria criteria, Integer first, Integer max, List<SortProperty> sortProperties) {
 
 		long startTime = DateHelper.startTime();
-		final CriteriaBuilder cb = em.getCriteriaBuilder();
-		final CriteriaQuery<PersonIndexDto> cq = cb.createQuery(PersonIndexDto.class);
-		final Root<Person> person = cq.from(Person.class);
 
-		final PersonQueryContext personQueryContext = new PersonQueryContext(cb, cq, person);
-		final PersonJoins personJoins = personQueryContext.getJoins();
-		personJoins.configure(criteria);
+		List<Long> indexListIds = getIndexListIds(criteria, first, max, sortProperties);
 
-		final Join<Person, Location> location = personJoins.getAddress();
-		final Join<Location, District> district = personJoins.getAddressJoins().getDistrict();
+		List<PersonIndexDto> persons = new ArrayList<>();
 
-		final Subquery<String> phoneSubQuery = cq.subquery(String.class);
-		final Root<PersonContactDetail> phoneRoot = phoneSubQuery.from(PersonContactDetail.class);
-		phoneSubQuery.where(
-				cb.and(
-						cb.equal(phoneRoot.get(PersonContactDetail.PERSON), person),
-						cb.isTrue(phoneRoot.get(PersonContactDetail.PRIMARY_CONTACT)),
-						cb.equal(phoneRoot.get(PersonContactDetail.PERSON_CONTACT_DETAIL_TYPE), PersonContactDetailType.PHONE)));
-		phoneSubQuery.select(phoneRoot.get(PersonContactDetail.CONTACT_INFORMATION));
+		IterableHelper.executeBatched(indexListIds, ModelConstants.PARAMETER_LIMIT, batchedIds -> {
+			final CriteriaBuilder cb = em.getCriteriaBuilder();
+			final CriteriaQuery<Tuple> cq = cb.createQuery(Tuple.class);
+			final Root<Person> person = cq.from(Person.class);
 
-		final Subquery<String> emailSubQuery = cq.subquery(String.class);
-		final Root<PersonContactDetail> emailRoot = emailSubQuery.from(PersonContactDetail.class);
-		emailSubQuery.where(
-				cb.and(
-						cb.equal(emailRoot.get(PersonContactDetail.PERSON), person),
-						cb.isTrue(emailRoot.get(PersonContactDetail.PRIMARY_CONTACT)),
-						cb.equal(emailRoot.get(PersonContactDetail.PERSON_CONTACT_DETAIL_TYPE), PersonContactDetailType.EMAIL)));
-		emailSubQuery.select(emailRoot.get(PersonContactDetail.CONTACT_INFORMATION));
+			final PersonQueryContext personQueryContext = new PersonQueryContext(cb, cq, person);
+			final PersonJoins personJoins = personQueryContext.getJoins();
+			personJoins.configure(criteria);
 
-		// make sure to check the sorting by the multi-select order if you extend the selections here
-		cq.multiselect(
-				person.get(Person.UUID),
-				person.get(Person.FIRST_NAME),
-				person.get(Person.LAST_NAME),
-				person.get(Person.OTHER_NAME),
-				person.get(Person.APPROXIMATE_AGE),
-				person.get(Person.APPROXIMATE_AGE_TYPE),
-				person.get(Person.BIRTHDATE_DD),
-				person.get(Person.BIRTHDATE_MM),
-				person.get(Person.BIRTHDATE_YYYY),
-				person.get(Person.SEX),
-				district.get(District.NAME),
-				location.get(Location.STREET),
-				location.get(Location.HOUSE_NUMBER),
-				location.get(Location.POSTAL_CODE),
-				location.get(Location.CITY),
-				phoneSubQuery.alias(PersonIndexDto.PHONE),
-				emailSubQuery.alias(PersonIndexDto.EMAIL_ADDRESS),
-				person.get(Person.CHANGE_DATE),
-				JurisdictionHelper.booleanSelector(cb, personService.inJurisdictionOrOwned(personQueryContext)));
+			final Join<Person, Location> location = personJoins.getAddress();
+			final Join<Location, District> district = personJoins.getAddressJoins().getDistrict();
 
-		Predicate filter = createIndexListFilter(criteria, personQueryContext);
-		if (filter != null) {
-			cq.where(filter);
-		}
-		cq.distinct(true);
+			final Join<Person, PersonContactDetail> phone = personQueryContext.getPhoneJoin();
+			final Join<Person, PersonContactDetail> email = personQueryContext.getEmailAddressJoin();
 
-		if (sortProperties != null && sortProperties.size() > 0) {
-			List<Order> order = new ArrayList<Order>(sortProperties.size());
-			for (SortProperty sortProperty : sortProperties) {
-				Expression<?> expression;
-				switch (sortProperty.propertyName) {
-					case PersonIndexDto.UUID:
-					case PersonIndexDto.FIRST_NAME:
-					case PersonIndexDto.LAST_NAME:
-					case PersonIndexDto.OTHER_NAME:
-					case PersonIndexDto.SEX:
-						expression = person.get(sortProperty.propertyName);
-						break;
-					case PersonIndexDto.PHONE:
-						expression = cb.literal(15); // order in the multiselect - Postgres limitation - needed to make sure it uses the same expression for ordering
-						break;
-					case PersonIndexDto.EMAIL_ADDRESS:
-						expression = cb.literal(16); // order in the multiselect - Postgres limitation - needed to make sure it uses the same expression for ordering
-						break;
-					case PersonIndexDto.AGE_AND_BIRTH_DATE:
-						expression = person.get(Person.APPROXIMATE_AGE);
-						break;
-					case PersonIndexDto.DISTRICT:
-						expression = district.get(District.NAME);
-						break;
-					case PersonIndexDto.STREET:
-					case PersonIndexDto.HOUSE_NUMBER:
-					case PersonIndexDto.POSTAL_CODE:
-					case PersonIndexDto.CITY:
-						expression = location.get(sortProperty.propertyName);
-						break;
-					default:
-						throw new IllegalArgumentException(sortProperty.propertyName);
-				}
-				order.add(sortProperty.ascending ? cb.asc(expression) : cb.desc(expression));
+			// make sure to check the sorting by the multi-select order if you extend the selections here
+			cq.multiselect(
+				Stream
+					.concat(
+						Stream.of(
+							person.get(Person.UUID),
+							person.get(Person.FIRST_NAME),
+							person.get(Person.LAST_NAME),
+							person.get(Person.OTHER_NAME),
+							person.get(Person.APPROXIMATE_AGE),
+							person.get(Person.APPROXIMATE_AGE_TYPE),
+							person.get(Person.BIRTHDATE_DD),
+							person.get(Person.BIRTHDATE_MM),
+							person.get(Person.BIRTHDATE_YYYY),
+							person.get(Person.SEX),
+							district.get(District.NAME),
+							location.get(Location.STREET),
+							location.get(Location.HOUSE_NUMBER),
+							location.get(Location.POSTAL_CODE),
+							location.get(Location.CITY),
+							phone.get(PersonContactDetail.CONTACT_INFORMATION),
+							email.get(PersonContactDetail.CONTACT_INFORMATION),
+							person.get(Person.CHANGE_DATE),
+							JurisdictionHelper.booleanSelector(cb, service.inJurisdictionOrOwned(personQueryContext))),
+						// add sort properties to the selection
+						sortBy(sortProperties, personQueryContext).stream())
+					.collect(Collectors.toList()));
+
+			Predicate filter = person.get(Person.ID).in(batchedIds);
+
+			Predicate indexListFilter = createIndexListFilter(criteria, personQueryContext);
+			if (indexListFilter != null) {
+				filter = cb.and(filter, indexListFilter);
 			}
-			cq.orderBy(order);
-		} else {
-			cq.orderBy(cb.desc(person.get(Person.CHANGE_DATE)));
-		}
 
-		List<PersonIndexDto> persons = QueryHelper.getResultList(em, cq, first, max);
+			cq.where(filter);
+			cq.distinct(true);
+
+			persons.addAll(QueryHelper.getResultList(em, cq, new PersonIndexDtoResultTransformer(), null, null));
+		});
 
 		Pseudonymizer pseudonymizer = Pseudonymizer.getDefault(userService::hasRight, I18nProperties.getCaption(Captions.inaccessibleValue));
 		pseudonymizer.pseudonymizeDtoCollection(
-				PersonIndexDto.class,
-				persons,
-				p -> p.getInJurisdiction(),
-				(p, isInJurisdiction) -> pseudonymizer.pseudonymizeDto(AgeAndBirthDateDto.class, p.getAgeAndBirthDate(), isInJurisdiction, null));
+			PersonIndexDto.class,
+			persons,
+			PersonIndexDto::getInJurisdiction,
+			(p, isInJurisdiction) -> pseudonymizer.pseudonymizeDto(AgeAndBirthDateDto.class, p.getAgeAndBirthDate(), isInJurisdiction, null));
 
 		logger.debug(
-				"getIndexList() finished. association={}, count={}, {}ms",
-				Optional.ofNullable(criteria).orElse(new PersonCriteria()).getPersonAssociation().name(),
-				persons.size(),
-				DateHelper.durationMillies(startTime));
+			"getIndexList() finished. association={}, count={}, {}ms",
+			Optional.ofNullable(criteria).orElse(new PersonCriteria()).getPersonAssociation().name(),
+			persons.size(),
+			DateHelper.durationMillies(startTime));
 		return persons;
 	}
 
@@ -1717,10 +1679,13 @@ public class PersonFacadeEjb extends AbstractBaseEjb<Person, PersonDto, PersonIn
 				Expression<?> expression;
 				switch (sortProperty.propertyName) {
 				case PersonIndexDto.UUID:
-				case PersonIndexDto.FIRST_NAME:
-				case PersonIndexDto.LAST_NAME:
 				case PersonIndexDto.SEX:
 					expression = personQueryContext.getRoot().get(sortProperty.propertyName);
+					break;
+				case PersonIndexDto.FIRST_NAME:
+				case PersonIndexDto.LAST_NAME:
+				case PersonIndexDto.OTHER_NAME:
+					expression = cb.lower(personQueryContext.getRoot().get(sortProperty.propertyName));
 					break;
 				case PersonIndexDto.PHONE:
 					Join<Person, PersonContactDetail> phone = personQueryContext.getPhoneJoin();
@@ -1728,21 +1693,21 @@ public class PersonFacadeEjb extends AbstractBaseEjb<Person, PersonDto, PersonIn
 					break;
 				case PersonIndexDto.EMAIL_ADDRESS:
 					Join<Person, PersonContactDetail> email = personQueryContext.getEmailAddressJoin();
-					expression = email.get(PersonContactDetail.CONTACT_INFORMATION);
+					expression = cb.lower(email.get(PersonContactDetail.CONTACT_INFORMATION));
 					break;
 				case PersonIndexDto.AGE_AND_BIRTH_DATE:
 					expression = personQueryContext.getRoot().get(Person.APPROXIMATE_AGE);
 					break;
 				case PersonIndexDto.DISTRICT:
 					Join<Location, District> district = personQueryContext.getJoins().getAddressJoins().getDistrict();
-					expression = district.get(District.NAME);
+					expression = cb.lower(district.get(District.NAME));
 					break;
 				case PersonIndexDto.STREET:
 				case PersonIndexDto.HOUSE_NUMBER:
 				case PersonIndexDto.POSTAL_CODE:
 				case PersonIndexDto.CITY:
 					Join<Person, Location> location = personQueryContext.getJoins().getAddress();
-					expression = location.get(sortProperty.propertyName);
+					expression = cb.lower(location.get(sortProperty.propertyName));
 					break;
 				default:
 					throw new IllegalArgumentException(sortProperty.propertyName);

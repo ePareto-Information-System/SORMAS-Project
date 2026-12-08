@@ -1,7 +1,6 @@
 package de.symeda.sormas.api.caze;
 
 import java.util.Date;
-import java.util.Objects;
 
 import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.common.DeletionReason;
@@ -11,6 +10,7 @@ import de.symeda.sormas.api.person.ApproximateAgeType;
 import de.symeda.sormas.api.person.PresentCondition;
 import de.symeda.sormas.api.person.Sex;
 import de.symeda.sormas.api.person.SymptomJournalStatus;
+import de.symeda.sormas.api.utils.CardOrHistory;
 
 /**
  * equals method was overridden in order to allow same case being loaded in the TreeData data type multiple times
@@ -21,13 +21,13 @@ public class CaseMergeIndexDto extends CaseIndexDto {
 
 	//@formatter:off
 	public CaseMergeIndexDto(
-			long id, String uuid, String epidNumber, String externalID, String externalToken, String internalToken, String personUuid, String personFirstName, String personLastName, Disease disease,
+			long id, String uuid, String epidNumber, String externalID, String externalToken, String internalToken, String personUuid, String personFirstName, String personLastName, String personOtherName, Disease disease,
 			DiseaseVariant diseaseVariant, String diseaseDetails, CaseClassification caseClassification, InvestigationStatus investigationStatus,
 			PresentCondition presentCondition, Date reportDate, Date creationDate, String regionUuid,
 			String districtUuid, String healthFacilityUuid, String healthFacilityName, String healthFacilityDetails,
 			String pointOfEntryUuid, String pointOfEntryName, String pointOfEntryDetails, String surveillanceOfficerUuid, CaseOutcome outcome,
 			Integer age, ApproximateAgeType ageType, Integer birthdateDD, Integer birthdateMM, Integer birthdateYYYY, Sex sex, Date quarantineTo,
-			Float completeness, FollowUpStatus followUpStatus, Date followUpUntil, SymptomJournalStatus symptomJournalStatus, VaccinationStatus vaccinationStatus, Date changeDate, Long facilityId,
+			Float completeness, FollowUpStatus followUpStatus, Date followUpUntil, SymptomJournalStatus symptomJournalStatus, VaccinationStatus vaccinationStatus, CardOrHistory vaccinationType, Date vaccinationDate, Date changeDate, Long facilityId,
 			// responsible jurisdiction
 			String responsibleRegionUuid, String responsibleDistrictUuid, String responsibleDistrictName, DeletionReason deletionReason, String otherDeletionReason,  boolean isInJurisdiction
 			) {
@@ -41,6 +41,7 @@ public class CaseMergeIndexDto extends CaseIndexDto {
 			personUuid,
 			personFirstName,
 			personLastName,
+			personOtherName,
 			disease,
 			diseaseVariant,
 			diseaseDetails,
@@ -71,6 +72,8 @@ public class CaseMergeIndexDto extends CaseIndexDto {
 			followUpUntil,
 			symptomJournalStatus,
 			vaccinationStatus,
+			vaccinationType,
+			vaccinationDate,
 			changeDate,
 			facilityId,
 			responsibleRegionUuid,
@@ -79,7 +82,6 @@ public class CaseMergeIndexDto extends CaseIndexDto {
 			deletionReason,
 			otherDeletionReason,
 			isInJurisdiction,
-			null,
 			null
 		);
 	}

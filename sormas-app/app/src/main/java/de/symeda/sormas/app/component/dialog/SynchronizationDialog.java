@@ -389,6 +389,16 @@ public class SynchronizationDialog extends AbstractDialog {
 			Strings.entityEventParticipants,
 			allowedEntities,
 			DtoFeatureConfigHelper.isFeatureConfigForEventParticipantsEnabled());
+		addEntityIfEditAllowed(
+			EnvironmentDto.class,
+			Strings.entityEnvironments,
+			allowedEntities,
+			DtoFeatureConfigHelper.isFeatureConfigForEnvironmentEnabled());
+		addEntityIfEditAllowed(
+			EnvironmentSampleDto.class,
+			Strings.entityEnvironmentSamples,
+			allowedEntities,
+			DtoFeatureConfigHelper.isFeatureConfigForEnvironmentSamplesEnabled());
 		addEntityIfEditAllowed(SampleDto.class, Strings.entitySamples, allowedEntities, DtoFeatureConfigHelper.isFeatureConfigForSampleEnabled());
 		addEntityIfEditAllowed(
 			PathogenTestDto.class,
@@ -565,6 +575,16 @@ public class SynchronizationDialog extends AbstractDialog {
 			allowedEntities,
 			DtoFeatureConfigHelper.isFeatureConfigForEventParticipantsEnabled());
 		addEntityIfViewOrEditAllowed(
+			EnvironmentDto.class,
+			Strings.entityEnvironments,
+			allowedEntities,
+			DtoFeatureConfigHelper.isFeatureConfigForEnvironmentEnabled());
+		addEntityIfViewOrEditAllowed(
+			EnvironmentSampleDto.class,
+			Strings.entityEnvironmentSamples,
+			allowedEntities,
+			DtoFeatureConfigHelper.isFeatureConfigForEnvironmentSamplesEnabled());
+		addEntityIfViewOrEditAllowed(
 			SampleDto.class,
 			Strings.entitySamples,
 			allowedEntities,
@@ -649,6 +669,16 @@ public class SynchronizationDialog extends AbstractDialog {
 			Strings.entityEventParticipants,
 			allowedEntities,
 			DtoFeatureConfigHelper.isFeatureConfigForEventParticipantsEnabled());
+		addEntityIfViewAllowed(
+			EnvironmentDto.class,
+			Strings.entityEnvironments,
+			allowedEntities,
+			DtoFeatureConfigHelper.isFeatureConfigForEnvironmentEnabled());
+		addEntityIfViewAllowed(
+			EnvironmentSampleDto.class,
+			Strings.entityEnvironmentSamples,
+			allowedEntities,
+			DtoFeatureConfigHelper.isFeatureConfigForEnvironmentSamplesEnabled());
 		addEntityIfViewAllowed(SampleDto.class, Strings.entitySamples, allowedEntities, DtoFeatureConfigHelper.isFeatureConfigForSampleEnabled());
 		addEntityIfViewAllowed(
 			PathogenTestDto.class,

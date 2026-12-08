@@ -967,3 +967,89 @@ ALTER TABLE userroles ADD COLUMN restrictAccessToAssignedEntities boolean NOT NU
 ALTER TABLE userroles_history ADD COLUMN restrictAccessToAssignedEntities boolean;
 
 INSERT INTO schema_version (version_number, comment) VALUES (536, 'Assign case(s) to a User and allow them to see the data of only the assigned case(s) in the system #12697');",userroles; userroles_history,No through Ghana 688; upstream number exists in Ghana history,Yes,No,No; existing Ghana rows and version history retained,Additive columns and rights only; realistic snapshot pending,Access rules and offline sync require workflow review,Port upstream 536 as forward Ghana 692; preserve deployed Ghana 536,692,"Isolated PostgreSQL 15 fixture passed: old 533-536 versions and data rows retained; intended Admin right, new columns and foreign keys verified. Realistic Ghana snapshot pending.",Source resolved; isolated schema check passed; realistic snapshot pending,Source merge authorized; no production application,16183,103cd0ba6142ba4d6dd4c1d7f58deaf7d2c544938685f76bd365120963d5e67e
+Upstream 1.94,693,Move hide jurisdiction fields setting to dedicated feature,"-- Ghana schema 693; port upstream 1.94 migration 537.
+-- Carry the deployed setting into the dedicated feature before removing the old property.
+INSERT INTO featureconfiguration (id, uuid, creationdate, changedate, enabled, featuretype)
+SELECT nextval('entity_seq'), generate_base32_uuid(), now(), now(),
+       COALESCE((SELECT (properties::jsonb->>'HIDE_JURISDICTION_FIELDS')::boolean
+                 FROM featureconfiguration WHERE featuretype = 'CASE_SURVEILLANCE' LIMIT 1), false),
+       'HIDE_JURISDICTION_FIELDS'
+WHERE NOT EXISTS (SELECT 1 FROM featureconfiguration WHERE featuretype = 'HIDE_JURISDICTION_FIELDS');
+UPDATE featureconfiguration
+SET properties = properties::jsonb - 'HIDE_JURISDICTION_FIELDS'
+WHERE featuretype = 'CASE_SURVEILLANCE' AND properties::jsonb ? 'HIDE_JURISDICTION_FIELDS';
+INSERT INTO schema_version (version_number, comment) VALUES (693, 'Move hide jurisdiction fields setting to dedicated feature #12806');
+
+",v1.94.0,df4501b86eb1b9a95d1989395de5d1297b1fd294,537,Move hide jurisdiction fields setting to dedicated feature,"-- 2023-12-18 Move hide jurisdiction fields feature property to dedicated feature type #12806
+INSERT INTO featureconfiguration (id, uuid, creationdate, changedate, enabled, featuretype)VALUES (nextval('entity_seq'), generate_base32_uuid(), now(), now(), (SELECT properties::jsonb->'HIDE_JURISDICTION_FIELDS' FROM featureconfiguration WHERE featuretype = 'CASE_SURVEILANCE')::text::boolean, 'HIDE_JURISDICTION_FIELDS');
+
+UPDATE featureconfiguration SET properties = properties::jsonb - 'HIDE_JURISDICTION_FIELDS' WHERE featuretype = 'CASE_SURVEILANCE';
+
+INSERT INTO schema_version (version_number, comment) VALUES (537, 'Move hide jurisdiction fields feature property to dedicated feature type #12806');
+
+",featureconfiguration,Original upstream number collides with deployed Ghana history,Yes,No,No,No destructive column change; existing setting copied,Copied prior enabled value into dedicated feature before removing old property; live configuration review pending,Port upstream 537 as forward Ghana 693,693,"Isolated PostgreSQL 15 fixture passed: original 537-539 rows retained; feature transfer, rights and active columns checked. Realistic Ghana snapshot pending.",Source resolved; fixture passed; production application not performed,Source merge authorized; no production application,16190,ee968432bf1166c3a025e1090184ef14376634f3c21407cffcb82bec5d6e9931
+Upstream 1.94,694,Add dedicated environment sample pathogen test rights,"-- Ghana schema 694; port upstream 1.94 migration 538 while retaining existing Ghana sample rights.
+INSERT INTO userroles_userrights (userrole_id, userright)
+SELECT r.id, rights.userright
+FROM userroles r
+CROSS JOIN (VALUES
+    ('ENVIRONMENT_PATHOGEN_TEST_CREATE'),
+    ('ENVIRONMENT_PATHOGEN_TEST_EDIT'),
+    ('ENVIRONMENT_PATHOGEN_TEST_DELETE')) AS rights(userright)
+WHERE ((rights.userright IN ('ENVIRONMENT_PATHOGEN_TEST_CREATE', 'ENVIRONMENT_PATHOGEN_TEST_EDIT')
+        AND r.linkeddefaultuserrole IN ('ADMIN', 'LAB_USER', 'NATIONAL_USER', 'ENVIRONMENTAL_SURVEILLANCE_USER'))
+    OR (rights.userright = 'ENVIRONMENT_PATHOGEN_TEST_DELETE'
+        AND r.linkeddefaultuserrole IN ('ADMIN', 'NATIONAL_USER', 'ENVIRONMENTAL_SURVEILLANCE_USER')))
+  AND NOT EXISTS (SELECT 1 FROM userroles_userrights existing
+                  WHERE existing.userrole_id = r.id AND existing.userright = rights.userright);
+UPDATE userroles SET changedate = now()
+WHERE linkeddefaultuserrole IN ('ADMIN', 'LAB_USER', 'NATIONAL_USER', 'ENVIRONMENTAL_SURVEILLANCE_USER');
+INSERT INTO schema_version (version_number, comment) VALUES (694, 'Add dedicated environment sample pathogen test rights #12836');
+
+",v1.94.0,df4501b86eb1b9a95d1989395de5d1297b1fd294,538,Add dedicated environment sample pathogen test rights,"-- 2023-12-21 Introduce dedicated environment sample pathogen test rights #12836
+INSERT INTO userroles_userrights (userrole_id, userright)
+SELECT id, 'ENVIRONMENT_PATHOGEN_TEST_CREATE'
+FROM public.userroles
+WHERE userroles.linkeddefaultuserrole in (
+                                          'ADMIN',
+                                          'LAB_USER',
+                                          'NATIONAL_USER',
+                                          'ENVIRONMENTAL_SURVEILLANCE_USER'
+    );
+INSERT INTO userroles_userrights (userrole_id, userright)
+SELECT id, 'ENVIRONMENT_PATHOGEN_TEST_EDIT'
+FROM public.userroles
+WHERE userroles.linkeddefaultuserrole in (
+                                          'ADMIN',
+                                          'LAB_USER',
+                                          'NATIONAL_USER',
+                                          'ENVIRONMENTAL_SURVEILLANCE_USER'
+    );
+INSERT INTO userroles_userrights (userrole_id, userright)
+SELECT id, 'ENVIRONMENT_PATHOGEN_TEST_DELETE'
+FROM public.userroles
+WHERE userroles.linkeddefaultuserrole in (
+                                          'ADMIN',
+                                          'NATIONAL_USER',
+                                          'ENVIRONMENTAL_SURVEILLANCE_USER'
+    );
+DELETE FROM userroles_userrights WHERE (userright = 'SAMPLE_VIEW' OR userright = 'SAMPLE_EDIT' OR userright = 'PATHOGEN_TEST_CREATE' OR userright = 'PATHOGEN_TEST_EDIT')
+AND userrole_id IN (SELECT id FROM public.userroles WHERE userroles.linkeddefaultuserrole = 'ENVIRONMENTAL_SURVEILLANCE_USER');
+
+UPDATE userroles set changedate = now() WHERE linkeddefaultuserrole in ('ADMIN', 'LAB_USER', 'NATIONAL_USER', 'ENVIRONMENTAL_SURVEILLANCE_USER');
+
+INSERT INTO schema_version (version_number, comment) VALUES (538, 'Introduce dedicated environment sample pathogen test rights #12836');
+
+",userroles; userroles_userrights,Original upstream number collides with deployed Ghana history,Yes,No,Upstream rights removal omitted to preserve Ghana access,No existing rights removed,Kept all existing Ghana SAMPLE and PATHOGEN_TEST rights; later revocation needs role review,Port upstream 538 as forward Ghana 694,694,"Isolated PostgreSQL 15 fixture passed: original 537-539 rows retained; feature transfer, rights and active columns checked. Realistic Ghana snapshot pending.",Source resolved; fixture passed; production application not performed,Source merge authorized; no production application,16203,d4c742da79d2330ee008673e049bfa8be0c7570c1d0ee8b9fd749c2238172fce
+Upstream 1.94,695,Add active column to customizable enum values,"-- Ghana schema 695; port upstream 1.94 migration 539.
+ALTER TABLE customizableenumvalue ADD COLUMN active boolean DEFAULT true;
+ALTER TABLE customizableenumvalue_history ADD COLUMN active boolean;
+INSERT INTO schema_version (version_number, comment) VALUES (695, 'Add active column to customizable enum values #12804');
+
+",v1.94.0,df4501b86eb1b9a95d1989395de5d1297b1fd294,539,Add active column to customizable enum values,"-- 2024-01-10 Add active column to customizable enum values #12804
+ALTER TABLE customizableenumvalue ADD COLUMN active boolean default true;
+ALTER TABLE customizableenumvalue_history ADD COLUMN active boolean;
+
+INSERT INTO schema_version (version_number, comment) VALUES (539, 'Add active column to customizable enum values #12804');
+
+",customizableenumvalue; customizableenumvalue_history,Original upstream number collides with deployed Ghana history,Yes,No,No,Additive columns,Additive active columns; existing values default true,Port upstream 539 as forward Ghana 695,695,"Isolated PostgreSQL 15 fixture passed: original 537-539 rows retained; feature transfer, rights and active columns checked. Realistic Ghana snapshot pending.",Source resolved; fixture passed; production application not performed,Source merge authorized; no production application,16221,4e61fefa4f9b0779bd03031bd66723d7cd6fad80028aef25b12c5ade30f54786

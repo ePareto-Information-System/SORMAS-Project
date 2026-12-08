@@ -38,7 +38,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -911,7 +913,7 @@ public class ContactFacadeEjbTest extends AbstractBeanTest {
 		// Create needed structural data
 		RDCF rdcf = creator.createRDCF();
 		UserDto user = creator.createSurveillanceSupervisor(rdcf);
-		PersonDto cazePerson = creator.createPerson("Case", "Person");
+		PersonDto cazePerson = creator.createPerson("Case", "Person", Sex.UNKNOWN, 1990, 1, 1);
 		CaseDataDto caze = creator.createCase(
 			user.toReference(),
 			cazePerson.toReference(),
@@ -925,7 +927,7 @@ public class ContactFacadeEjbTest extends AbstractBeanTest {
 		EventDto event1 = creator.createEvent(reportingUser, DateHelper.subtractDays(new Date(), 1));
 		EventDto event2 = creator.createEvent(reportingUser, new Date());
 
-		PersonDto contactPerson = creator.createPerson("Contact", "Person");
+		PersonDto contactPerson = creator.createPerson("Contact", "Person", Sex.UNKNOWN, 1990, 1, 1);
 		ContactDto contact1 =
 			creator.createContact(user.toReference(), user.toReference(), contactPerson.toReference(), caze, new Date(), new Date(), null);
 
@@ -1022,7 +1024,7 @@ public class ContactFacadeEjbTest extends AbstractBeanTest {
 		UserDto surveillanceOfficerWithRestrictedAccessToAssignedEntities =
 			creator.createSurveillanceOfficerWithRestrictedAccessToAssignedEntities(rdcf);
 		loginWith(surveillanceOfficerWithRestrictedAccessToAssignedEntities);
-		assertTrue(getCurrentUserService().hasRestrictedAccessToAssignedEntities());
+		assertTrue(getCurrentUserService().isRestrictedToAssignedEntities());
 		final List<ContactIndexDto> indexList = getContactFacade().getIndexList(null, 0, 100, null);
 		assertEquals(0, indexList.size());
 
@@ -1037,6 +1039,57 @@ public class ContactFacadeEjbTest extends AbstractBeanTest {
 		getCaseFacade().save(caze);
 		loginWith(surveillanceOfficerWithRestrictedAccessToAssignedEntities);
 		assertEquals(2, getContactFacade().getIndexList(null, 0, 100, null).size());
+	}
+
+	@Test
+	public void testGetIndexListWithLimitedDisease() {
+		RDCF rdcf1 = creator.createRDCF("Region1", "District1", "Community1", "Facility1", "PointOfEntry1");
+		RDCF rdcf2 = creator.createRDCF("Region2", "District2", "Community2", "Facility2", "PointOfEntry2");
+
+		final UserDto surveillanceOfficer = creator.createSurveillanceOfficer(rdcf1);
+
+		PersonDto contactPerson = creator.createPerson("Contact", "Person");
+		final ContactDto contact = creator.createContact(
+			surveillanceOfficer.toReference(),
+			null,
+			contactPerson.toReference(),
+			null,
+			new Date(),
+			new Date(),
+			Disease.CORONAVIRUS,
+			rdcf1);
+
+		PersonDto contactPerson2 = creator.createPerson("Contact2", "Person2");
+		final ContactDto contact2 = creator
+			.createContact(surveillanceOfficer.toReference(), null, contactPerson2.toReference(), null, new Date(), new Date(), Disease.EVD, rdcf1);
+
+		PersonDto contactPerson3 = creator.createPerson("Contact3", "Person3");
+		final ContactDto contact3 = creator.createContact(
+			surveillanceOfficer.toReference(),
+			null,
+			contactPerson3.toReference(),
+			null,
+			new Date(),
+			new Date(),
+			Disease.CORONAVIRUS,
+			rdcf2);
+
+		PersonDto contactPerson4 = creator.createPerson("Contact3", "Person3");
+		final ContactDto contact4 = creator
+			.createContact(surveillanceOfficer.toReference(), null, contactPerson4.toReference(), null, new Date(), new Date(), Disease.EVD, rdcf2);
+
+		loginWith(nationalAdmin);
+		Set<Disease> diseaseList = new HashSet<>();
+		diseaseList.add(Disease.CORONAVIRUS);
+		surveillanceOfficer.setLimitedDiseases(diseaseList);
+		getUserFacade().saveUser(surveillanceOfficer, false);
+
+		loginWith(surveillanceOfficer);
+		assertEquals(2, getContactFacade().getIndexList(new ContactCriteria(), 0, 100, null).size());
+
+		ContactCriteria contactCriteria = new ContactCriteria();
+		contactCriteria.setIncludeContactsFromOtherJurisdictions(true);
+		assertEquals(4, getContactFacade().getIndexList(contactCriteria, 0, 100, null).size());
 	}
 
 	@Test

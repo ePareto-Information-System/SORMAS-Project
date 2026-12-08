@@ -90,7 +90,7 @@ public class EnvironmentService extends AbstractCoreAdoService<SignalVerificatio
 		final EnvironmentJoins environmentJoins = queryContext.getJoins();
 		final From<?, SignalVerification> environmentJoin = queryContext.getRoot();
 
-		if (currentUserHasRestrictedAccessToAssignedEntities()) {
+		if (isRestrictedToAssignedEntities()) {
 			filter =
 				CriteriaBuilderHelper.and(cb, filter, cb.equal(environmentJoin.get(SignalVerification.RESPONSIBLE_USER).get(User.ID), currentUser.getId()));
 		} else {
@@ -388,10 +388,6 @@ public class EnvironmentService extends AbstractCoreAdoService<SignalVerificatio
 			return EditPermissionType.OUTSIDE_JURISDICTION;
 		}
 
-		if (currentUserHasRestrictedAccessToAssignedEntities() && !DataHelper.equal(environment.getResponsibleUser(), getCurrentUser())) {
-			return EditPermissionType.REFUSED;
-		}
-
 		return super.getEditPermissionType(environment);
 	}
 
@@ -426,5 +422,11 @@ public class EnvironmentService extends AbstractCoreAdoService<SignalVerificatio
 	public void delete(SignalVerification environment, DeletionDetails deletionDetails) {
 		environment.getEnvironmentSamples().forEach(s -> environmentSampleService.delete(s, deletionDetails));
 		super.delete(environment, deletionDetails);
+	}
+
+	@Override
+	public void restore(SignalVerification environment) {
+		environment.getEnvironmentSamples().forEach(sample -> environmentSampleService.restore(sample));
+		super.restore(environment);
 	}
 }

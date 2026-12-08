@@ -40,16 +40,26 @@ import java.util.stream.Collectors;
 
 import com.vaadin.v7.ui.*;
 import de.symeda.sormas.api.caze.CaseOrigin;
+import de.symeda.sormas.api.customizableenum.CustomizableEnumType;
 import de.symeda.sormas.api.hospitalization.SymptomsList;
 import de.symeda.sormas.api.person.*;
 import de.symeda.sormas.api.utils.*;
 import de.symeda.sormas.ui.utils.*;
 import org.apache.commons.lang3.StringUtils;
+
+import com.vaadin.shared.ui.ErrorLevel;
 import com.vaadin.ui.CustomLayout;
 import com.vaadin.ui.Label;
 import com.vaadin.v7.data.Item;
 import com.vaadin.v7.data.Property;
 import com.vaadin.v7.ui.AbstractSelect.ItemCaptionMode;
+import com.vaadin.v7.ui.ComboBox;
+import com.vaadin.v7.ui.DateField;
+import com.vaadin.v7.ui.Field;
+import com.vaadin.v7.ui.TextArea;
+import com.vaadin.v7.ui.TextField;
+
+import de.symeda.sormas.api.CountryHelper;
 import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.FacadeProvider;
 import de.symeda.sormas.api.caze.CaseDataDto;
@@ -70,6 +80,7 @@ import de.symeda.sormas.api.utils.DataHelper.Pair;
 import de.symeda.sormas.api.utils.fieldaccess.UiFieldAccessCheckers;
 import de.symeda.sormas.api.utils.fieldvisibility.FieldVisibilityCheckers;
 import de.symeda.sormas.api.utils.fieldvisibility.checkers.CountryFieldVisibilityChecker;
+import de.symeda.sormas.api.utils.luxembourg.LuxembourgNationalHealthIdValidator;
 import de.symeda.sormas.ui.ControllerProvider;
 import de.symeda.sormas.ui.UserProvider;
 import de.symeda.sormas.ui.location.LocationEditForm;
@@ -90,6 +101,7 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 	public static final String SEEK_HELP_HEADING_LOC = "seekHelpHeadingLoc";
 	private static final String PLACE_STAYED_IN_LAST_10_14_MONTHS = "placeStayedInLast10-14Months";
 	public static final String HEALTH_STAFF_DETAILS_LOC = "healthStaffDetailsLoc";
+	private static final String NATIONAL_HEALTH_ID_WARNING_LABEL = "nationalHealthIdWarningLoc";
 	//@formatter:off
 	private static final String HTML_LAYOUT =
 			loc(PERSON_INFORMATION_HEADING_LOC) +
@@ -132,6 +144,7 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 							oneOfTwoCol(PersonDto.BURIAL_PLACE_DESCRIPTION)
 					) +
 					fluidRowLocs(PersonDto.NATIONAL_HEALTH_ID, PersonDto.GHANA_CARD) +
+					fluidRowLocs("", NATIONAL_HEALTH_ID_WARNING_LABEL) +
 					fluidRowLocs(PersonDto.PASSPORT_NUMBER, PersonDto.OTHER_ID) +
 					fluidRowLocs(PersonDto.NUMBER_OF_PEOPLE, PersonDto.NUMBER_OF_OTHER_CONTACTS) +
 					//fluidRowLocs(PersonDto.EXTERNAL_ID, PersonDto.EXTERNAL_TOKEN) +
@@ -534,6 +547,17 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 		ComboBox educationType = addField(PersonDto.EDUCATION_TYPE, ComboBox.class);
 		educationType.removeItem(EducationType.NURSERY);
 		TextField educationDetails = addField(PersonDto.EDUCATION_DETAILS, TextField.class);
+		ComboBox occupationTypeField = addCustomizableEnumField(PersonDto.OCCUPATION_TYPE);
+		TextField occupationTypeDetailsField = addField(PersonDto.OCCUPATION_DETAILS, TextField.class);
+		occupationTypeDetailsField.setVisible(false);
+		FieldHelper
+			.updateItems(occupationTypeField, FacadeProvider.getCustomizableEnumFacade().getEnumValues(CustomizableEnumType.OCCUPATION_TYPE, null));
+		occupationTypeField.addValueChangeListener(e -> {
+			OccupationType occupationType = (OccupationType) e.getProperty().getValue();
+			occupationTypeDetailsField.setVisible(occupationType != null && occupationType.matchPropertyValue(OccupationType.HAS_DETAILS, true));
+		});
+
+		addField(PersonDto.ARMED_FORCES_RELATION_TYPE);
 
 		List<CountryReferenceDto> countries = FacadeProvider.getCountryFacade().getAllActiveAsReference();
 		addInfrastructureField(PersonDto.BIRTH_COUNTRY).addItems(countries);
@@ -541,6 +565,10 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 
 		passport = addField(PersonDto.PASSPORT_NUMBER, TextField.class);
 		nationalHealthId = addField(PersonDto.NATIONAL_HEALTH_ID, TextField.class);
+		Label nationalHealthIdWarningLabel = new Label(I18nProperties.getString(Strings.messagePersonNationalHealthIdInvalid));
+		nationalHealthIdWarningLabel.addStyleNames(VSPACE_3, LABEL_WHITE_SPACE_NORMAL);
+		nationalHealthIdWarningLabel.setVisible(false);
+		getContent().addComponent(nationalHealthIdWarningLabel, NATIONAL_HEALTH_ID_WARNING_LABEL);
 
 		Field externalId = addField(PersonDto.EXTERNAL_ID);
 		if (FacadeProvider.getExternalSurveillanceToolFacade().isFeatureEnabled()) {
@@ -795,6 +823,20 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 					Validations.duplicateExternalToken,
 					externalTokenWarningLabel,
 					(externalToken) -> FacadeProvider.getPersonFacade().doesExternalTokenExist(externalToken, getValue().getUuid()));*/
+
+			if (FacadeProvider.getConfigFacade().isConfiguredCountry(CountryHelper.COUNTRY_CODE_LUXEMBOURG)) {
+				ValidationUtils.initComponentErrorValidator(
+					nationalHealthId,
+					nationalHealthId.getValue(),
+					Validations.invalidNationalHealthId,
+					nationalHealthIdWarningLabel,
+					nationalHealthIdValue -> !LuxembourgNationalHealthIdValidator.isValid(
+						nationalHealthIdValue,
+						(Integer) birthDateYear.getValue(),
+						(Integer) birthDateMonth.getValue(),
+						(Integer) birthDateDay.getValue()),
+					ErrorLevel.WARNING);
+			}
 
 			personContactDetailsField.setThisPerson((PersonDto) e.getProperty().getValue());
 		});

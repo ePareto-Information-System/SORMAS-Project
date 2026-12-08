@@ -51,7 +51,8 @@ public class EbsFilterForm extends AbstractFilterForm<EbsCriteria> {
 	protected EbsFilterForm() {
 		super(EbsCriteria.class,
 				EbsIndexDto.I18N_PREFIX,
-				FieldVisibilityCheckers.withCountry(FacadeProvider.getConfigFacade().getCountryLocale()));
+				FieldVisibilityCheckers.withCountry(FacadeProvider.getConfigFacade().getCountryLocale()),
+				JurisdictionFieldConfig.of(EbsCriteria.REGION, EbsCriteria.DISTRICT, EbsCriteria.COMMUNITY));
 	}
 	private static final String MORE_FILTERS_HTML_LAYOUT = filterLocs(
 			WEEK_AND_DATE_FILTER

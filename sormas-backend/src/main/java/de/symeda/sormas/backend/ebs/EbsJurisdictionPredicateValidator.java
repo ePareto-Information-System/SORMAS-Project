@@ -76,6 +76,17 @@ public class EbsJurisdictionPredicateValidator extends PredicateJurisdictionVali
 	}
 
 	@Override
+	public Predicate isRootInJurisdictionForRestrictedAccess() {
+		Predicate reportedByCurrentUser = user != null
+			? cb.equal(joins.getRoot().get(Ebs.REPORTING_USER).get(User.ID), user.getId())
+			: cb.equal(joins.getRoot().get(Ebs.REPORTING_USER).get(User.ID), userPath.get(User.ID));
+		Predicate responsibleUser = user != null
+			? cb.equal(joins.getRoot().get(Ebs.RESPONSIBLE_USER).get(User.ID), user.getId())
+			: cb.equal(joins.getRoot().get(Ebs.RESPONSIBLE_USER).get(User.ID), userPath.get(User.ID));
+		return cb.or(reportedByCurrentUser, responsibleUser);
+	}
+
+	@Override
 	protected Predicate whenNotAllowed() {
 		return cb.disjunction();
 	}

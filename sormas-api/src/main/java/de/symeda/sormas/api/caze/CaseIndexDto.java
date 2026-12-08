@@ -182,8 +182,7 @@ public class CaseIndexDto extends PseudonymizableIndexDto implements MergeableIn
 						// responsible jurisdiction
 						String responsibleRegionUuid, String responsibleDistrictUuid, String responsibleDistrictName, DeletionReason deletionReason, String otherDeletionReason, boolean isInJurisdiction,
 						// others
-						Integer visitCount,
-						Date latestChangedDate // unused, only here for TypedQuery mapping
+						Integer visitCount
 	) {
 		//@formatter:on
 

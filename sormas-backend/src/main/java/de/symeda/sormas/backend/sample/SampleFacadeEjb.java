@@ -883,11 +883,10 @@ public class SampleFacadeEjb implements SampleFacade {
 		long startTime = DateHelper.startTime();
 
 		List<ProcessedEntity> processedSamples = new ArrayList<>();
-		IterableHelper
-			.executeBatched(
-				sampleUuids,
-				DELETED_BATCH_SIZE,
-				batchedSampleUuids -> processedSamples.addAll(sampleService.deleteAll(batchedSampleUuids, deletionDetails)));
+		IterableHelper.executeBatched(
+			sampleUuids,
+			DELETED_BATCH_SIZE,
+			batchedSampleUuids -> processedSamples.addAll(sampleService.deleteAll(batchedSampleUuids, deletionDetails)));
 		logger.debug("deleteAllSamples(sampleUuids) finished. samplesCount = {}, {}ms", sampleUuids.size(), DateHelper.durationMillies(startTime));
 
 		return processedSamples;
@@ -1677,14 +1676,7 @@ public class SampleFacadeEjb implements SampleFacade {
 
 	@Override
 	public boolean isDeleted(String sampleUuid) {
-		CriteriaBuilder cb = em.getCriteriaBuilder();
-		CriteriaQuery<Long> cq = cb.createQuery(Long.class);
-		Root<Sample> from = cq.from(Sample.class);
-
-		cq.where(cb.and(cb.isTrue(from.get(CoreAdo.DELETED)), cb.equal(from.get(AbstractDomainObject.UUID), sampleUuid)));
-		cq.select(cb.count(from));
-		long count = em.createQuery(cq).getSingleResult();
-		return count > 0;
+		return sampleService.isDeleted(sampleUuid);
 	}
 
 	@Override

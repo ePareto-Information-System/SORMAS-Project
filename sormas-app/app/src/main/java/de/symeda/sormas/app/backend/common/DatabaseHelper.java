@@ -255,7 +255,7 @@ public class DatabaseHelper extends OrmLiteSqliteOpenHelper {
 	public static final String DATABASE_NAME = "sormas.db";
 	// any time you make changes to your database objects, you may have to increase the database version
 
-	public static final int DATABASE_VERSION = 420;
+public static final int DATABASE_VERSION = 422;
 
 	private static DatabaseHelper instance = null;
 	private final Context context;
@@ -4960,7 +4960,16 @@ public class DatabaseHelper extends OrmLiteSqliteOpenHelper {
 				currentVersion = 419;
 				getDao(PathogenTest.class).executeRaw("ALTER TABLE pathogenTest ADD COLUMN testedPathogenDetails varchar(512);");
 
-				// The switch breaks after Ghana case 418.
+// Port upstream 1.94 cases 357-358 after Ghana case 419.
+			case 420:
+				currentVersion = 420;
+				getDao(CustomizableEnumValue.class).executeRaw("ALTER TABLE customizableEnumValue ADD COLUMN active boolean default true;");
+
+			case 421:
+				currentVersion = 421;
+				getDao(UserRole.class).executeRaw("ALTER TABLE userroles ADD COLUMN restrictAccessToAssignedEntities boolean NOT NULL DEFAULT false;");
+
+				// Break after the latest Ghana case.
 				break;
 
 			default:

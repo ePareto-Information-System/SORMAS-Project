@@ -53,3 +53,7 @@ The [1.92 conflict sheet](release-1.92-conflicts.csv) records all 35 textual con
 ## 1.93 checkpoint
 
 The [1.93 conflict sheet](release-1.93-conflicts.csv) records every textual conflict and the separate enum-lookup, Ghana export-email, and email-history fixture integrations. [Management decisions G28-G34](MANAGEMENT_DECISIONS.md) describe the permissions, data, and reversal consequences. API/backend/UI, REST and Android compilation pass. Backend schemas 689-692 passed an isolated PostgreSQL 15 fixture; Android case 419 passed an isolated SQLite fixture. Focused existing tests passed for customizable enums (2/2), external email (12/12), manual-message history (4/4), pathogen tests (4/4), and three access checks (1/1 each). Realistic deployment checks remain open.
+
+## 1.94 checkpoint
+
+[All 53 textual conflicts and 17 integration-discovered decisions](release-1.94-conflicts.csv) are itemized by path. The most consequential resolutions are Ghana's forward backend schemas 693-695, Android cases 420-421, preservation of existing environmental sample rights, and upstream batched list queries with Ghana name, laboratory and vaccination fields retained. The [management record](MANAGEMENT_DECISIONS.md) gives reversal paths in G35-G42. Source compilation and selected list tests pass; realistic deployment and browser gates remain open.

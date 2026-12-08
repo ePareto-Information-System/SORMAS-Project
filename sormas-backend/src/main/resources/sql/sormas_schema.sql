@@ -16187,5 +16187,40 @@ ALTER TABLE userroles_history ADD COLUMN restrictAccessToAssignedEntities boolea
 
 INSERT INTO schema_version (version_number, comment) VALUES (692, 'Assign case(s) to a User and allow them to see the data of only the assigned case(s) in the system #12697');
 
+-- Ghana schema 693; port upstream 1.94 migration 537.
+-- Carry the deployed setting into the dedicated feature before removing the old property.
+INSERT INTO featureconfiguration (id, uuid, creationdate, changedate, enabled, featuretype)
+SELECT nextval('entity_seq'), generate_base32_uuid(), now(), now(),
+       COALESCE((SELECT (properties::jsonb->>'HIDE_JURISDICTION_FIELDS')::boolean
+                 FROM featureconfiguration WHERE featuretype = 'CASE_SURVEILLANCE' LIMIT 1), false),
+       'HIDE_JURISDICTION_FIELDS'
+WHERE NOT EXISTS (SELECT 1 FROM featureconfiguration WHERE featuretype = 'HIDE_JURISDICTION_FIELDS');
+UPDATE featureconfiguration
+SET properties = properties::jsonb - 'HIDE_JURISDICTION_FIELDS'
+WHERE featuretype = 'CASE_SURVEILLANCE' AND properties::jsonb ? 'HIDE_JURISDICTION_FIELDS';
+INSERT INTO schema_version (version_number, comment) VALUES (693, 'Move hide jurisdiction fields setting to dedicated feature #12806');
+
+-- Ghana schema 694; port upstream 1.94 migration 538 while retaining existing Ghana sample rights.
+INSERT INTO userroles_userrights (userrole_id, userright)
+SELECT r.id, rights.userright
+FROM userroles r
+CROSS JOIN (VALUES
+    ('ENVIRONMENT_PATHOGEN_TEST_CREATE'),
+    ('ENVIRONMENT_PATHOGEN_TEST_EDIT'),
+    ('ENVIRONMENT_PATHOGEN_TEST_DELETE')) AS rights(userright)
+WHERE ((rights.userright IN ('ENVIRONMENT_PATHOGEN_TEST_CREATE', 'ENVIRONMENT_PATHOGEN_TEST_EDIT')
+        AND r.linkeddefaultuserrole IN ('ADMIN', 'LAB_USER', 'NATIONAL_USER', 'ENVIRONMENTAL_SURVEILLANCE_USER'))
+    OR (rights.userright = 'ENVIRONMENT_PATHOGEN_TEST_DELETE'
+        AND r.linkeddefaultuserrole IN ('ADMIN', 'NATIONAL_USER', 'ENVIRONMENTAL_SURVEILLANCE_USER')))
+  AND NOT EXISTS (SELECT 1 FROM userroles_userrights existing
+                  WHERE existing.userrole_id = r.id AND existing.userright = rights.userright);
+UPDATE userroles SET changedate = now()
+WHERE linkeddefaultuserrole IN ('ADMIN', 'LAB_USER', 'NATIONAL_USER', 'ENVIRONMENTAL_SURVEILLANCE_USER');
+INSERT INTO schema_version (version_number, comment) VALUES (694, 'Add dedicated environment sample pathogen test rights #12836');
+
+-- Ghana schema 695; port upstream 1.94 migration 539.
+ALTER TABLE customizableenumvalue ADD COLUMN active boolean DEFAULT true;
+ALTER TABLE customizableenumvalue_history ADD COLUMN active boolean;
+INSERT INTO schema_version (version_number, comment) VALUES (695, 'Add active column to customizable enum values #12804');
 
 -- *** Insert new sql commands BEFORE this line. Remember to always consider _history tables. ***

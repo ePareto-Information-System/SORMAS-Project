@@ -374,3 +374,13 @@ Upstream 1.93,419,"case 419:
 
 				// ATTENTION: break should only be done after last version
 				break;",PathogenTest.testedPathogenDetails matches backend DTO/entity and Ghana schema 690,Additive column; isolated SQLite fixture retained existing pathogen test row,Real-device upgrade and sync pending,Port upstream case 356 as forward Ghana case 419; target DATABASE_VERSION 420,420,One-row isolated SQLite fixture retained existing pathogen test and added nullable details column; Android Java compile passed. Device upgrade/sync pending.,Source resolved; SQLite fixture and Android compile passed; device upgrade/sync pending,Source merge authorized; no production application,f8287422c75a7ebc991bbf31b3bfb073476dd5c259660f1a34b6ac695cc3951a
+Upstream 1.94,420,"case 420:
+				currentVersion = 420;
+				getDao(CustomizableEnumValue.class).executeRaw(""ALTER TABLE customizableEnumValue ADD COLUMN active boolean default true;"");
+
+			",v1.94.0,df4501b86eb1b9a95d1989395de5d1297b1fd294,357,Add customizableEnumValue.active,Matches backend schema 695 and customizable enum active field,Existing row retained in isolated SQLite fixture,Real device upgrade and sync pending,Port upstream case 357 as forward Ghana case 420; target DATABASE_VERSION 422,422,SQLite fixture retained existing rows and verified new defaults; Android app and test-source compilation passed,Source resolved; fixture and compile passed; device sync pending,Source merge authorized; no production application,f423e70a672175f562093a66215a6f3d18bbdc77479d4a8e8e8336cd4bdc9727
+Upstream 1.94,421,"case 421:
+				currentVersion = 421;
+				getDao(UserRole.class).executeRaw(""ALTER TABLE userroles ADD COLUMN restrictAccessToAssignedEntities boolean NOT NULL DEFAULT false;"");
+
+				",v1.94.0,df4501b86eb1b9a95d1989395de5d1297b1fd294,358,Add userroles.restrictAccessToAssignedEntities,Matches backend schema 692 and restricted user role field,Existing row retained in isolated SQLite fixture,Real device upgrade and sync pending,Port upstream case 358 as forward Ghana case 421; target DATABASE_VERSION 422,422,SQLite fixture retained existing rows and verified new defaults; Android app and test-source compilation passed,Source resolved; fixture and compile passed; device sync pending,Source merge authorized; no production application,c13e69f13799107c457b98e715e01800990ac6f70a587a1964ba2aec77c17121
