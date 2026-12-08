@@ -198,7 +198,7 @@ The first focused existing-test run found Ghana's prior customizable-enum lookup
 
 ## 1.94 merge checkpoint (2026-12-08)
 
-Upstream v1.94.0 resolves to `df4501b86eb1b9a95d1989395de5d1297b1fd294` and is merging into the same Ghana upgrade branch after the pushed 1.93 checkpoint. The merge began with 53 textual conflicts; all have source resolutions. [The 1.94 conflict sheet](release-1.94-conflicts.csv) records those, 17 integration-discovered decisions and two reviewed validator-file deletions. No new test file or test method was authored. The merge remains uncommitted and unpushed while final staged review completes.
+Upstream v1.94.0 resolves to `df4501b86eb1b9a95d1989395de5d1297b1fd294` and is merging into the same Ghana upgrade branch after the pushed 1.93 checkpoint. The merge began with 53 textual conflicts; all have source resolutions. [The 1.94 conflict sheet](release-1.94-conflicts.csv) records those, 17 integration-discovered decisions and two reviewed validator-file deletions. No new test file or test method was authored. The merge was committed as `f90eec2b286` with the actual v1.94.0 target as second parent and pushed.
 
 The API, backend and UI reactor compile passes. REST packaging passes, and generated Swagger JSON/YAML are semantically equal. Every one of the 379 Ghana and 347 upstream REST operations is present, including `POST /visits-external`. An audit against the committed 1.93 Ghana checkpoint found no lost default or en-GH captions, strings, enum or validation keys and no lost Android default/en-GH string names. No newly introduced upstream 1.94 localization key was omitted; older upstream-only gaps remain outside this checkpoint's delta.
 
