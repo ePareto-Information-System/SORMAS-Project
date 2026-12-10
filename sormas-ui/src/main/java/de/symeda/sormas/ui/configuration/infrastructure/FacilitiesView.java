@@ -356,10 +356,17 @@ public class FacilitiesView extends AbstractConfigurationView {
 
 				relevanceStatusFilter.addItems(EntityRelevanceStatus.getAllExceptDeleted());
 				relevanceStatusFilter.setItemCaption(EntityRelevanceStatus.ACTIVE, I18nProperties.getCaption(Captions.facilityActiveFacilities));
-				relevanceStatusFilter.setItemCaption(EntityRelevanceStatus.ARCHIVED, I18nProperties.getCaption(Captions.facilityArchivedFacilities));
 
-				relevanceStatusFilter
-					.setItemCaption(EntityRelevanceStatus.ACTIVE_AND_ARCHIVED, I18nProperties.getCaption(Captions.facilityAllFacilities));
+				if (UiUtil.permitted(UserRight.INFRASTRUCTURE_VIEW_ARCHIVED)) {
+					relevanceStatusFilter
+						.setItemCaption(EntityRelevanceStatus.ARCHIVED, I18nProperties.getCaption(Captions.facilityArchivedFacilities));
+					relevanceStatusFilter
+						.setItemCaption(EntityRelevanceStatus.ACTIVE_AND_ARCHIVED, I18nProperties.getCaption(Captions.facilityAllFacilities));
+				} else {
+					relevanceStatusFilter.removeItem(EntityRelevanceStatus.ARCHIVED);
+					relevanceStatusFilter.removeItem(EntityRelevanceStatus.ACTIVE_AND_ARCHIVED);
+				}
+
 				relevanceStatusFilter.addValueChangeListener(e -> {
 					criteria.relevanceStatus((EntityRelevanceStatus) e.getProperty().getValue());
 					navigateTo(criteria);
@@ -378,42 +385,34 @@ public class FacilitiesView extends AbstractConfigurationView {
 				// Bulk operation dropdown
 				if (UiUtil.permitted(UserRight.PERFORM_BULK_OPERATIONS)) {
 					bulkOperationsDropdown = MenuBarHelper.createDropDown(
-							Captions.bulkActions,
-							new MenuBarHelper.MenuBarItem(
-									I18nProperties.getCaption(Captions.actionArchiveInfrastructure),
-									VaadinIcons.ARCHIVE,
-									selectedItem -> {
-										ControllerProvider.getInfrastructureController()
-												.archiveOrDearchiveAllSelectedItems(
-														true,
-														grid.asMultiSelect().getSelectedItems(),
-														InfrastructureType.FACILITY,
-														new Runnable() {
-
-
-															public void run() {
-																navigateTo(criteria);
-															}
-														});
-									},
-									EntityRelevanceStatus.ACTIVE.equals(criteria.getRelevanceStatus())),
-							new MenuBarHelper.MenuBarItem(
-									I18nProperties.getCaption(Captions.actionDearchiveInfrastructure),
-									VaadinIcons.ARCHIVE,
-									selectedItem -> {
-										ControllerProvider.getInfrastructureController()
-												.archiveOrDearchiveAllSelectedItems(
-														false,
-														grid.asMultiSelect().getSelectedItems(),
-														InfrastructureType.FACILITY,
-														new Runnable() {
-
-															public void run() {
-																navigateTo(criteria);
-															}
-														});
-									},
-									EntityRelevanceStatus.ARCHIVED.equals(criteria.getRelevanceStatus())));
+						Captions.bulkActions,
+						new MenuBarHelper.MenuBarItem(
+							I18nProperties.getCaption(Captions.actionArchiveInfrastructure),
+							VaadinIcons.ARCHIVE,
+							selectedItem -> {
+								ControllerProvider.getInfrastructureController()
+									.archiveOrDearchiveAllSelectedItems(
+										true,
+										ArchiveHandlers.forInfrastructure(FacadeProvider.getFacilityFacade(), ArchiveMessages.FACILITY),
+										grid,
+										grid::reload,
+										() -> navigateTo(criteria));
+							},
+							UiUtil.permitted(UserRight.INFRASTRUCTURE_ARCHIVE) && EntityRelevanceStatus.ACTIVE.equals(criteria.getRelevanceStatus())),
+						new MenuBarHelper.MenuBarItem(
+							I18nProperties.getCaption(Captions.actionDearchiveInfrastructure),
+							VaadinIcons.ARCHIVE,
+							selectedItem -> {
+								ControllerProvider.getInfrastructureController()
+									.archiveOrDearchiveAllSelectedItems(
+										false,
+										ArchiveHandlers.forInfrastructure(FacadeProvider.getFacilityFacade(), ArchiveMessages.FACILITY),
+										grid,
+										grid::reload,
+										() -> navigateTo(criteria));
+							},
+							UiUtil.permitted(UserRight.INFRASTRUCTURE_ARCHIVE, UserRight.INFRASTRUCTURE_VIEW_ARCHIVED)
+								&& EntityRelevanceStatus.ARCHIVED.equals(criteria.getRelevanceStatus())));
 
 					bulkOperationsDropdown
 							.setVisible(viewConfiguration.isInEagerMode() && !EntityRelevanceStatus.ALL.equals(criteria.getRelevanceStatus()));

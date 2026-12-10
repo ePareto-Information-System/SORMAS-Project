@@ -11,6 +11,7 @@ This is the review index for conflicts encountered while merging SORMAS Foundati
 | 1.91 | [1.91 conflict sheet](release-1.91-conflicts.csv) | 38 textual and eight integration-discovered decisions resolved; source compiles and isolated backend/mobile schema checks pass. Checkpoint commit and live workflow checks pending. |
 | 1.95 | [1.95 conflict sheet](release-1.95-conflicts.csv) | 57 textual conflicts and 22 integration-discovered decisions resolved; source and REST builds, localization and PostgreSQL fixture checks pass. Seven focused existing backend tests pass; Android build pending; merge committed as 7dc90847ada. |
 | 1.96 | [1.96 conflict sheet](release-1.96-conflicts.csv) | 69 textual conflicts source-resolved, plus integration decisions. API/backend/UI, REST and Android compilation, localization and isolated PostgreSQL 699 pass. Existing classification and permission test differences remain under review; merge committed as `0abe7b8567a` and pushed; live gates open. |
+| 1.97 | [1.97 conflict sheet](release-1.97-conflicts.csv) | 37 textual conflicts and ten integration decisions resolved. Builds, REST contract, Android compilation, localization and PostgreSQL 700-705 fixture pass; four focused existing tests pass; checkpoint commit pending. |
 
 Each CSV row records the module, path, feature, Ghana customization, conflict class, database and Android impact, proposed deletion, and resolution status. The row remains in the sheet after resolution so the final review includes the complete conflict history. Proposed deletions are also reviewed separately for each release: [1.88](release-1.88-proposed-deletions.txt) and [1.89](release-1.89-proposed-deletions.md).
 
@@ -63,3 +64,8 @@ The [1.93 conflict sheet](release-1.93-conflicts.csv) records every textual conf
 ## 1.95 checkpoint
 
 [All 79 path-specific decisions](release-1.95-conflicts.csv) record the 57 original conflicts and 22 integration findings. Ghana scoped bulk rights remain in code, default roles, UI and backend gates. Upstream special-case access and environmental delete dependencies are ported through Ghana schemas 696-698, with the upstream broad-right rewrite omitted. The isolated PostgreSQL fixture passed; realistic data, browser permissions and mobile synchronization remain to verify. [Management decisions G43-G50](MANAGEMENT_DECISIONS.md) give operational and reversal details.
+
+
+## 1.97 checkpoint
+
+[All 47 path-specific decisions](release-1.97-conflicts.csv) cover the original 37 textual conflicts and ten integration findings. The principal decisions are upstream case reference and self-report flows merged with Ghana tuple mappings, scoped permissions, privacy and disease-specific forms; document associations and rights are ported as forward Ghana schemas 700-705. The [management record](MANAGEMENT_DECISIONS.md) gives reversal implications. Source and isolated database checks passed; live workflow checks remain open.

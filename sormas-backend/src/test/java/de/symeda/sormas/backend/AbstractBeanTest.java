@@ -178,6 +178,7 @@ import de.symeda.sormas.backend.docgeneration.DocumentTemplateFacadeEjb.Document
 import de.symeda.sormas.backend.docgeneration.EventDocumentFacadeEjb;
 import de.symeda.sormas.backend.docgeneration.QuarantineOrderFacadeEjb;
 import de.symeda.sormas.backend.document.DocumentFacadeEjb;
+import de.symeda.sormas.backend.document.DocumentRelatedEntityService;
 import de.symeda.sormas.backend.document.DocumentService;
 import de.symeda.sormas.backend.environment.EnvironmentFacadeEjb.EnvironmentFacadeEjbLocal;
 import de.symeda.sormas.backend.environment.EnvironmentService;
@@ -240,6 +241,7 @@ import de.symeda.sormas.backend.sample.PathogenTestService;
 import de.symeda.sormas.backend.sample.SampleFacadeEjb.SampleFacadeEjbLocal;
 import de.symeda.sormas.backend.sample.SampleService;
 import de.symeda.sormas.backend.selfreport.SelfReportFacadeEjb.SelfReportFacadeEjbLocal;
+import de.symeda.sormas.backend.selfreport.SelfReportService;
 import de.symeda.sormas.backend.share.ExternalShareInfoFacadeEjb.ExternalShareInfoFacadeEjbLocal;
 import de.symeda.sormas.backend.share.ExternalShareInfoService;
 import de.symeda.sormas.backend.sormastosormas.SormasToSormasFacadeEjb.SormasToSormasFacadeEjbLocal;
@@ -949,7 +951,7 @@ public abstract class AbstractBeanTest {
 	}
 
 	public QuarantineOrderFacade getQuarantineOrderFacade() {
-		return getBean(QuarantineOrderFacadeEjb.class);
+		return getBean(QuarantineOrderFacadeEjb.QuarantineOrderFacadeEjbLocal.class);
 	}
 
 	public EventDocumentFacade getEventDocumentFacade() {
@@ -970,6 +972,10 @@ public abstract class AbstractBeanTest {
 
 	public DocumentService getDocumentService() {
 		return getBean(DocumentService.class);
+	}
+
+	public DocumentRelatedEntityService getDocumentRelatedEntitiesService() {
+		return getBean(DocumentRelatedEntityService.class);
 	}
 
 	public ExportFacade getExportFacade() {
@@ -1127,5 +1133,9 @@ public abstract class AbstractBeanTest {
 
 	public SelfReportFacadeEjbLocal getSelfReportFacade() {
 		return getBean(SelfReportFacadeEjbLocal.class);
+	}
+
+	public SelfReportService getSelfReportService() {
+		return getBean(SelfReportService.class);
 	}
 }

@@ -261,16 +261,17 @@ public class CasesView extends AbstractView implements HasName {
 		ExportConfigurationDto config = ExportConfigurationDto.build(UiUtil.getUserReference(), ExportType.CASE);
 
 		config.setProperties(
-				ImportExportUtils
-						.getCaseExportProperties(
-								CaseDownloadUtil::getPropertyCaption,
-								caseFollowUpEnabled,
-								hasClinicalCourseRight,
-								hasTherapyRight,
-								FacadeProvider.getConfigFacade().getCountryLocale())
-						.stream()
-						.map(ExportPropertyMetaInfo::getPropertyId)
-						.collect(Collectors.toSet()));
+			ImportExportUtils
+				.getCaseExportProperties(
+					CaseDownloadUtil::getPropertyCaption,
+					caseFollowUpEnabled,
+					hasClinicalCourseRight,
+					hasTherapyRight,
+					FacadeProvider.getConfigFacade().getCountryLocale(),
+					FacadeProvider.getFeatureConfigurationFacade().getActiveServerFeatureConfigurations())
+				.stream()
+				.map(ExportPropertyMetaInfo::getPropertyId)
+				.collect(Collectors.toSet()));
 		return config;
 	}
 
@@ -416,7 +417,8 @@ public class CasesView extends AbstractView implements HasName {
 							caseFollowUpEnabled,
 							hasClinicalCourseRight,
 							hasTherapyRight,
-							FacadeProvider.getConfigFacade().getCountryLocale()),
+							FacadeProvider.getConfigFacade().getCountryLocale(),
+							FacadeProvider.getFeatureConfigurationFacade().getActiveServerFeatureConfigurations()),
 						customExportWindow::close);
 					customExportsLayout.setExportCallback(
 						(exportConfig) -> Page.getCurrent()
@@ -791,9 +793,15 @@ public class CasesView extends AbstractView implements HasName {
 				relevanceStatusFilter.setNullSelectionAllowed(false);
 				relevanceStatusFilter.addItems((Object[]) EntityRelevanceStatus.values());
 				relevanceStatusFilter.setItemCaption(EntityRelevanceStatus.ACTIVE, I18nProperties.getCaption(Captions.caseActiveCases));
-				relevanceStatusFilter.setItemCaption(EntityRelevanceStatus.ARCHIVED, I18nProperties.getCaption(Captions.caseArchivedCases));
-				relevanceStatusFilter
-					.setItemCaption(EntityRelevanceStatus.ACTIVE_AND_ARCHIVED, I18nProperties.getCaption(Captions.caseAllActiveAndArchivedCases));
+
+				if (UiUtil.permitted(UserRight.CASE_VIEW_ARCHIVED)) {
+					relevanceStatusFilter.setItemCaption(EntityRelevanceStatus.ARCHIVED, I18nProperties.getCaption(Captions.caseArchivedCases));
+					relevanceStatusFilter
+						.setItemCaption(EntityRelevanceStatus.ACTIVE_AND_ARCHIVED, I18nProperties.getCaption(Captions.caseAllActiveAndArchivedCases));
+				} else {
+					relevanceStatusFilter.removeItem(EntityRelevanceStatus.ARCHIVED);
+					relevanceStatusFilter.removeItem(EntityRelevanceStatus.ACTIVE_AND_ARCHIVED);
+				}
 
 				if (UiUtil.permitted(UserRight.CASE_DELETE)) {
 					relevanceStatusFilter.setItemCaption(EntityRelevanceStatus.DELETED, I18nProperties.getCaption(Captions.caseDeletedCases));
@@ -846,22 +854,24 @@ public class CasesView extends AbstractView implements HasName {
 								}, hasBulkOperationsRight));
 						}
 						menuBarItems.add(
-							new MenuBarHelper.MenuBarItem(I18nProperties.getCaption(Captions.actionArchiveCoreEntity), VaadinIcons.ARCHIVE, mi -> {
-								grid.bulkActionHandler(
+							new MenuBarHelper.MenuBarItem(
+								I18nProperties.getCaption(Captions.actionArchiveCoreEntity),
+								VaadinIcons.ARCHIVE,
+								mi -> grid.bulkActionHandler(
 									items -> ControllerProvider.getCaseController().archiveAllSelectedItems(items, (AbstractCaseGrid<?>) grid),
-									true);
-							},
+									true),
 								hasBulkOperationsRight
 									&& UiUtil.permitted(UserRight.CASE_ARCHIVE)
 									&& EntityRelevanceStatus.ACTIVE.equals(criteria.getRelevanceStatus())));
 						menuBarItems.add(
-							new MenuBarHelper.MenuBarItem(I18nProperties.getCaption(Captions.actionDearchiveCoreEntity), VaadinIcons.ARCHIVE, mi -> {
-								grid.bulkActionHandler(
+							new MenuBarHelper.MenuBarItem(
+								I18nProperties.getCaption(Captions.actionDearchiveCoreEntity),
+								VaadinIcons.ARCHIVE,
+								mi -> grid.bulkActionHandler(
 									items -> ControllerProvider.getCaseController().dearchiveAllSelectedItems(items, (AbstractCaseGrid<?>) grid),
-									true);
-							},
+									true),
 								hasBulkOperationsRight
-									&& UiUtil.permitted(UserRight.CASE_ARCHIVE)
+									&& UiUtil.permitted(UserRight.CASE_ARCHIVE, UserRight.CASE_VIEW_ARCHIVED)
 									&& EntityRelevanceStatus.ARCHIVED.equals(criteria.getRelevanceStatus())));
 						menuBarItems
 							.add(new MenuBarHelper.MenuBarItem(I18nProperties.getCaption(Captions.sormasToSormasShare), VaadinIcons.SHARE, mi -> {
@@ -935,6 +945,12 @@ public class CasesView extends AbstractView implements HasName {
 										items -> ControllerProvider.getSpecialCaseAccessController()
 											.createForSelectedCases(items, (AbstractCaseGrid<?>) grid))));
 						}
+						menuBarItems
+							.add(new MenuBarHelper.MenuBarItem(I18nProperties.getCaption(Captions.bulkEmailSend), VaadinIcons.ENVELOPE, mi -> {
+								grid.bulkActionHandler(
+									items -> ControllerProvider.getCaseController().sendEmailsToAllSelectedItems(items, (AbstractCaseGrid<?>) grid),
+									true);
+							}, hasBulkOperationsRight && UiUtil.permitted(UserRight.EXTERNAL_EMAIL_SEND)));
 					} else {
 						menuBarItems
 							.add(new MenuBarHelper.MenuBarItem(I18nProperties.getCaption(Captions.bulkRestore), VaadinIcons.ARROW_BACKWARD, mi -> {

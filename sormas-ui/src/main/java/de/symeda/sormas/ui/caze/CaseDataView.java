@@ -23,12 +23,15 @@ import de.symeda.sormas.api.EntityRelevanceStatus;
 import de.symeda.sormas.api.FacadeProvider;
 import de.symeda.sormas.api.caze.CaseCriteria;
 import de.symeda.sormas.api.caze.CaseDataDto;
+import de.symeda.sormas.api.caze.CaseReferenceDto;
 import de.symeda.sormas.api.document.DocumentRelatedEntityType;
 import de.symeda.sormas.api.feature.FeatureType;
 import de.symeda.sormas.api.feature.FeatureTypeProperty;
 import de.symeda.sormas.api.immunization.ImmunizationListCriteria;
 import de.symeda.sormas.api.sample.SampleAssociationType;
 import de.symeda.sormas.api.sample.SampleCriteria;
+import de.symeda.sormas.api.selfreport.SelfReportCriteria;
+import de.symeda.sormas.api.selfreport.SelfReportType;
 import de.symeda.sormas.api.task.TaskContext;
 import de.symeda.sormas.api.user.UserRight;
 import de.symeda.sormas.api.vaccination.VaccinationAssociationType;
@@ -48,6 +51,8 @@ import de.symeda.sormas.ui.immunization.immunizationlink.ImmunizationListCompone
 import de.symeda.sormas.ui.samples.HasName;
 import de.symeda.sormas.ui.samples.sampleLink.SampleListComponent;
 import de.symeda.sormas.ui.samples.sampleLink.SampleListComponentLayout;
+import de.symeda.sormas.ui.selfreport.selfreportLink.SelfReportListComponent;
+import de.symeda.sormas.ui.selfreport.selfreportLink.SelfReportListComponentLayout;
 import de.symeda.sormas.ui.sormastosormas.SormasToSormasListComponent;
 import de.symeda.sormas.ui.specialcaseaccess.SpecialCaseAccessSideComponent;
 import de.symeda.sormas.ui.task.TaskListComponent;
@@ -80,6 +85,7 @@ public class CaseDataView extends AbstractCaseView implements HasName {
 	public static final String DOCUMENTS_LOC = "documents";
 	public static final String EXTERNAL_EMAILS_LOC = "externalEmails";
 	public static final String SPECIAL_ACCESSES_LOC = "specialAccesses";
+	public static final String SELF_REPORT_LOC = "selfReport";
 	private static final long serialVersionUID = -1L;
 	private CommitDiscardWrapperComponent<CaseDataForm> editComponent;
 	public static final String CASE_MAP = "map";
@@ -120,7 +126,8 @@ public class CaseDataView extends AbstractCaseView implements HasName {
 				SURVEILLANCE_REPORTS_LOC,
 				DOCUMENTS_LOC,
 				QuarantineOrderDocumentsComponent.QUARANTINE_LOC,
-				SPECIAL_ACCESSES_LOC);
+				SPECIAL_ACCESSES_LOC,
+				SELF_REPORT_LOC);
 
 		container.addComponent(layout);
 
@@ -251,6 +258,11 @@ public class CaseDataView extends AbstractCaseView implements HasName {
 		if (UiUtil.permitted(UserRight.GRANT_SPECIAL_CASE_ACCESS)) {
 			SpecialCaseAccessSideComponent specialAccessListComponent = new SpecialCaseAccessSideComponent(getCaseRef());
 			layout.addSidePanelComponent(new SideComponentLayout(specialAccessListComponent), SPECIAL_ACCESSES_LOC);
+		}
+		if (UiUtil.enabled(FeatureType.SELF_REPORTING) && UiUtil.permitted(UserRight.SELF_REPORT_VIEW)) {
+			SelfReportListComponent selfReportListComponent =
+				new SelfReportListComponent(SelfReportType.CASE, new SelfReportCriteria().setCaze(new CaseReferenceDto(caze.getUuid())));
+			layout.addSidePanelComponent(new SelfReportListComponentLayout(selfReportListComponent), SELF_REPORT_LOC);
 		}
 	}
 

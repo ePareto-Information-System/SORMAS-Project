@@ -57,6 +57,8 @@ public interface ContactFacade extends CoreFacade<ContactDto, ContactIndexDto, C
 
 	List<String> getAllActiveUuids();
 
+	ContactDto getContactByUuid(String uuid);
+
 	void generateContactFollowUpTasks();
 
 	Long countContactsForMap(RegionReferenceDto regionRef, DistrictReferenceDto districtRef, Disease disease, Date from, Date to);
@@ -167,11 +169,11 @@ public interface ContactFacade extends CoreFacade<ContactDto, ContactIndexDto, C
 
 	long getContactCount(CaseReferenceDto caze);
 
-	ContactDto getContactByUuid(String uuid);
-
 	Date getOldestContactCreationDate();
 
 	Date getOldestContactReportDate();
 
 	Date getOldestContactLastContactDate();
+
+	void linkContactToCase(ContactReferenceDto contactRef, CaseReferenceDto caseRef);
 }

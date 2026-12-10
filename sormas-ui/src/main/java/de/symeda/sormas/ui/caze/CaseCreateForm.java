@@ -121,6 +121,7 @@ public class CaseCreateForm extends AbstractEditForm<CaseDataDto> {
 			fluidRowLocs(CaseDataDto.CASE_ORIGIN, CaseDataDto.EPID_NUMBER)
 			+ fluidRowLocs(CaseDataDto.REPORT_DATE, CaseDataDto.INVESTIGATED_DATE)
 			+ fluidRowLocs(6,CaseDataDto.EXTERNAL_ID)
+			+ fluidRowLocs(CaseDataDto.CASE_REFERENCE_NUMBER)
 			+ fluidRowLocs(CaseDataDto.DISEASE_VARIANT, CaseDataDto.DISEASE_VARIANT_DETAILS)
 			+ fluidRowLocs(RESPONSIBLE_JURISDICTION_HEADING_LOC)
 			+ fluidRowLocs(CaseDataDto.RESPONSIBLE_REGION, CaseDataDto.RESPONSIBLE_DISTRICT, CaseDataDto.RESPONSIBLE_COMMUNITY)
@@ -159,7 +160,8 @@ public class CaseCreateForm extends AbstractEditForm<CaseDataDto> {
                 CaseDataDto.class,
                 CaseDataDto.I18N_PREFIX,
                 false,
-                FieldVisibilityCheckers.withCountry(FacadeProvider.getConfigFacade().getCountryLocale()),
+                FieldVisibilityCheckers.withCountry(FacadeProvider.getConfigFacade().getCountryLocale())
+                    .andWithFeatureType(FacadeProvider.getFeatureConfigurationFacade().getActiveServerFeatureConfigurations()),
                 UiFieldAccessCheckers.getNoop());
         this.convertedTravelEntry = convertedTravelEntry;
         this.showHomeAddressForm = showHomeAddressForm;
@@ -187,6 +189,7 @@ public class CaseCreateForm extends AbstractEditForm<CaseDataDto> {
             CaseFormHelper.addDontShareWithReportingTool(getContent(), () -> dontShareCheckbox, DONT_SHARE_WARNING_LOC);
         }
 
+        addField(CaseDataDto.CASE_REFERENCE_NUMBER, TextField.class);
         reportDate = addField(CaseDataDto.REPORT_DATE, DateField.class);
         ComboBox diseaseField = addDiseaseField(CaseDataDto.DISEASE, false, true);
         diseaseField.removeItem(Disease.DENGUE);
@@ -852,6 +855,10 @@ public class CaseCreateForm extends AbstractEditForm<CaseDataDto> {
         personCreateForm.setPerson(person);
     }
 
+    public void setPerson(PersonDto person, boolean isNewPerson) {
+        personCreateForm.setPerson(person, isNewPerson);
+    }
+
     @Override
     protected String createHtmlLayout() {
         return HTML_LAYOUT;
@@ -889,6 +896,5 @@ public class CaseCreateForm extends AbstractEditForm<CaseDataDto> {
     public void setSearchedPerson(PersonDto searchedPerson) {
         personCreateForm.setSearchedPerson(searchedPerson);
     }
-
 }
 
