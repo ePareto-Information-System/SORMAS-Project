@@ -2,7 +2,7 @@
 
 Integration objective: bring SORMAS Foundation upstream 1.104 into the Ghana 1.87.1 baseline on one upgrade branch. Intermediate upstream release tags are checkpoints for tracking cumulative integration and verification; they are not separate delivery branches or pull requests.
 
-Status of this branch: **v1.94.0 is committed and pushed; v1.95.1 is merged in the worktree but remains uncommitted while verification finishes.** The v1.94.0 merge commit is f90eec2b2867371da30d7a421b86d3a188ae3f78. Final 1.104 validation and the pull request remain ahead.
+Status of this branch: **v1.94.0 is committed and pushed; v1.95.1 is committed as 7dc90847ada98e9f380b18f82fd53f6c48328912.** The v1.94.0 merge commit is f90eec2b2867371da30d7a421b86d3a188ae3f78. Final 1.104 validation and the pull request remain ahead.
 
 - Protected Ghana baseline: `origin/gh-release-1.87.1` at `fc33c0652de9d8fe19585c53dfe54b10d68ea3f9`.
 - Migration branch: `gh-release-1.104`, created from that commit in a separate worktree.
@@ -210,7 +210,7 @@ Six selected existing list tests passed across case, contact, event participant,
 
 ## 1.95 merge checkpoint (2026-12-10)
 
-Upstream v1.95.1 resolves to 6a641e9381671150c89bd54d9e23c5df615a9d23 and includes v1.95.0 by ancestry. It is merging into the same Ghana branch after the pushed 1.94 checkpoint. Git reported 57 textual conflicts; all have source resolutions and no unmerged paths remain. [The 1.95 conflict sheet](release-1.95-conflicts.csv) records those plus 22 integration-discovered decisions. The merge is not committed or pushed yet.
+Upstream v1.95.1 resolves to 6a641e9381671150c89bd54d9e23c5df615a9d23 and includes v1.95.0 by ancestry. It was merged into the same Ghana branch after the pushed 1.94 checkpoint. Git reported 57 textual conflicts; all have source resolutions and no unmerged paths remain. [The 1.95 conflict sheet](release-1.95-conflicts.csv) records those plus 22 integration-discovered decisions. The merge commit is 7dc90847ada98e9f380b18f82fd53f6c48328912 with the actual v1.95.1 target as second parent.
 
 The API, backend and UI reactor compile passes. REST packaging passes; generated Swagger JSON and YAML are equivalent and retain all 379 Ghana and 347 upstream operations, including POST /visits-external. A key-by-key audit restored 24 Ghana default and en-GH caption, enum and string keys silently lost in the automatic merge. No new upstream 1.95 key was omitted. Existing Android default/en-GH string keys remain present.
 
