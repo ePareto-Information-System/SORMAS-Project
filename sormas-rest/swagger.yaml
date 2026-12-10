@@ -10,7 +10,7 @@ info:
     name: GPL v3
     url: https://www.gnu.org/licenses/gpl-3.0.html
   title: SORMAS REST API
-  version: 1.97.0
+  version: 1.98.0
 servers:
 - url: /sormas-rest
 paths:
@@ -31750,13 +31750,17 @@ components:
           enum:
           - EN
           - EN_NG
+          - EN_GM
+          - EN_LR
           - EN_GH
+          - EN_KE
           - EN_AF
           - FR
           - FR_CH
           - FR_TN
           - DE
           - DE_CH
+          - PT_CV
           - ES_BO
           - ES_EC
           - ES_CU

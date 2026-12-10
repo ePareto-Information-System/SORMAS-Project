@@ -7,7 +7,7 @@
       "url" : "https://www.gnu.org/licenses/gpl-3.0.html"
     },
     "title" : "SORMAS REST API",
-    "version" : "1.97.0"
+    "version" : "1.98.0"
   },
   "servers" : [ {
     "url" : "/sormas-rest"
@@ -30828,7 +30828,7 @@
           },
           "language" : {
             "type" : "string",
-            "enum" : [ "EN", "EN_NG", "EN_GH", "EN_AF", "FR", "FR_CH", "FR_TN", "DE", "DE_CH", "ES_BO", "ES_EC", "ES_CU", "IT", "IT_CH", "FI", "PS", "FA", "CZ", "UR_PK" ]
+            "enum" : [ "EN", "EN_NG", "EN_GM", "EN_LR", "EN_GH", "EN_KE", "EN_AF", "FR", "FR_CH", "FR_TN", "DE", "DE_CH", "PT_CV", "ES_BO", "ES_EC", "ES_CU", "IT", "IT_CH", "FI", "PS", "FA", "CZ", "UR_PK" ]
           },
           "lastName" : {
             "type" : "string",

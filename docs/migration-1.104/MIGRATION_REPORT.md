@@ -2,7 +2,7 @@
 
 Integration objective: bring SORMAS Foundation upstream 1.104 into the Ghana 1.87.1 baseline on one upgrade branch. Intermediate upstream release tags are checkpoints for tracking cumulative integration and verification; they are not separate delivery branches or pull requests.
 
-Status of this branch: **v1.97.0 is committed and ready to push.** The v1.97.0 merge commit is 82abb1b6aa33f2650a741383b9d6c6f5c3685241. Final 1.104 validation and the pull request remain ahead.
+Status of this branch: **v1.97.0 is committed and pushed; v1.98.0 is under merge review.** The v1.97.0 merge commit is 82abb1b6aa33f2650a741383b9d6c6f5c3685241. Final 1.104 validation and the pull request remain ahead.
 
 - Protected Ghana baseline: `origin/gh-release-1.87.1` at `fc33c0652de9d8fe19585c53dfe54b10d68ea3f9`.
 - Migration branch: `gh-release-1.104`, created from that commit in a separate worktree.
@@ -240,10 +240,19 @@ A focused run of 42 existing backend tests passed the environment (4/4) and self
 
 ## 1.97 merge checkpoint (2026-12-10)
 
-Upstream v1.97.0 resolves to 37f996bac446852c7073234189880ecb5ee9884e. Its merge into the same Ghana branch began with 37 textual conflicts; all are source-resolved and Git reports zero unmerged entries. The [1.97 conflict sheet](release-1.97-conflicts.csv) records those 37 and ten integration-discovered decisions. The merge commit is 82abb1b6aa33f2650a741383b9d6c6f5c3685241 with the actual upstream v1.97.0 target as second parent. The checkpoint is ready to push.
+Upstream v1.97.0 resolves to 37f996bac446852c7073234189880ecb5ee9884e. Its merge into the same Ghana branch began with 37 textual conflicts; all are source-resolved and Git reports zero unmerged entries. The [1.97 conflict sheet](release-1.97-conflicts.csv) records those 37 and ten integration-discovered decisions. The merge commit is 82abb1b6aa33f2650a741383b9d6c6f5c3685241 with the actual upstream v1.97.0 target as second parent. The checkpoint was pushed.
 
 The merged case/contact lists and exports add upstream case reference numbers while retaining Ghana other-name, export selections and query fields. Upstream self-report linking, manual processing, archived-view checks and document associations are integrated with Ghana privacy masking. Ghana EBS dashboard fallback, food-borne/VHF forms, hidden case sidebar cards, bulk permissions and external visit API are retained. The self-report panel requires both feature enablement and SELF_REPORT_VIEW.
 
 API/backend/UI compilation and REST packaging passed. Generated Swagger JSON/YAML match and preserve all 379 Ghana and 347 upstream operations, including POST /visits-external. Twelve default/en-GH API and Android resource files were checked against both parents after 30 silently omitted keys were restored. The Android app and existing test sources compile offline; there is no Android database migration at this checkpoint. No new tests were authored. Focused existing backend tests passed: case index 1/1, contact index/detail 2/2, and self-report 1/1. The contact fixture needed two Ghana-required birth dates; no test or assertion was added.
 
 Upstream backend schemas 544-549 were ported after Ghana 699 as forward 700-705. Schema 700 records the spelling change already made in Ghana 699; 701 creates document associations and copies legacy links without dropping old document columns; 702 adds case/contact reference numbers; 703-705 add self-report processing and archived-view rights. Archived-view grants follow existing archive rights: Hospital Supervisor gains EVENT_VIEW_ARCHIVED but no EVENT_EDIT. An isolated PostgreSQL 15 fixture retained deployed version rows, copied document links, verified history triggers and new columns, and checked scoped grants. A realistic Ghana database snapshot, browser permission workflows, live REST calls and offline device upgrade remain open.
+
+
+## 1.98 merge checkpoint (2026-12-10)
+
+Upstream v1.98.0 resolves to 36004faa61aef53d9c065838d5531b7b8c98cee3 and is merging into the same Ghana upgrade branch after pushed v1.97.0. Six textual conflicts were resolved; the [1.98 conflict sheet](release-1.98-conflicts.csv) also records three integration decisions. The checkpoint is not yet committed or pushed.
+
+Ghana's Mpox and influenza-like illness names, health sponsor branding, logo size and mission text remain. Upstream's new regional languages and environmental-sample create-form date guard are included. The upstream schema diff only renames descriptions in deployed historical migrations and restates an already reconciled hide-jurisdiction step; Ghana's forward schema history through 705 is kept byte-for-byte. There is no v1.98 database or Android schema migration.
+
+API/backend/UI compilation and REST packaging passed. Regenerated Swagger JSON and YAML agree, retain all 379 Ghana and 347 upstream operations, and include POST /visits-external. A twelve-file default/en-GH API and Android localization key audit found no omitted keys against either parent. Android app and existing test sources compile offline against the installed v1.98 API. No new tests were authored. Browser, live REST and real-device checks remain open.
