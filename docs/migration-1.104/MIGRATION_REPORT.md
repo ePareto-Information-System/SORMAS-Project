@@ -2,7 +2,7 @@
 
 Integration objective: bring SORMAS Foundation upstream 1.104 into the Ghana 1.87.1 baseline on one upgrade branch. Intermediate upstream release tags are checkpoints for tracking cumulative integration and verification; they are not separate delivery branches or pull requests.
 
-Status of this branch: **v1.95.1 is committed and pushed; v1.96.0 is in progress and uncommitted.** The v1.95.1 merge commit is 7dc90847ada98e9f380b18f82fd53f6c48328912. Final 1.104 validation and the pull request remain ahead.
+Status of this branch: **v1.96.0 is committed and pushed.** The v1.96.0 merge commit is 0abe7b8567ae59ccffd12e4d9a642b99a126bdfd. Final 1.104 validation and the pull request remain ahead.
 
 - Protected Ghana baseline: `origin/gh-release-1.87.1` at `fc33c0652de9d8fe19585c53dfe54b10d68ea3f9`.
 - Migration branch: `gh-release-1.104`, created from that commit in a separate worktree.
@@ -24,7 +24,7 @@ Each checkpoint records conflict review, tests, and the cumulative integration s
 
 ## Milestone record
 
-Milestones 1.88.1 through 1.95.1 have merge commits on this branch and have been pushed. The current v1.96.0 merge remains uncommitted while verification is reviewed. No test result or commit is attributed to a later milestone before it exists in this branch.
+Milestones 1.88.1 through 1.96.0 have merge commits on this branch; v1.96.0 is pushed. Its inherited test differences and open live gates are recorded below. No test result or commit is attributed to a later milestone before it exists in this branch.
 
 ## Ghana customization inventory
 
@@ -74,7 +74,7 @@ Ghana SQL through schema 674 is byte-for-byte identical to the protected baselin
 | 1.93.0 | `db6698d1671d` | 28 | Committed and pushed; documented live gates open |
 | 1.94.0 | `f90eec2b286` | 53 | Committed and pushed; documented live gates open |
 | 1.95.1 | `7dc90847ada` | 57 | Committed and pushed; documented live gates open |
-| 1.96.0 | In progress | 69 | Source resolved; focused test differences documented; uncommitted |
+| 1.96.0 | `0abe7b8567a` | 69 | Committed and pushed; inherited test differences and live gates documented |
 
 The [management decision record](MANAGEMENT_DECISIONS.md) and release conflict sheets include integration discoveries beyond textual conflicts.
 
@@ -227,9 +227,9 @@ Upstream backend migrations 540-542 were reconciled as forward Ghana 696-698. Sc
 
 The first run of seven existing backend tests found three failing cases caused by four upstream person-creation calls lacking the birth date Ghana requires. Those fixture inputs were corrected without adding tests or assertions. The same seven tests passed on rerun. Android app and existing test sources compile with JDK 17 and the installed SDK. Upstream privacy-aware user controls were used for Ghana officer fields; the edit control remains a spinner. On-device, browser permissions, live REST and offline synchronization remain open.
 
-## 1.96 merge checkpoint (in progress, 2026-12-10)
+## 1.96 merge checkpoint (2026-12-10)
 
-Upstream v1.96.0 resolves to cbe38eb3bc0f90d6a8cf96f02807b10b23ae9348 and is being merged into the same Ghana upgrade branch after pushed v1.95.1. The merge began with 69 textual conflicts; all have source resolutions and no unmerged index entries remain. Three upstream-deleted checkbox classes were reviewed against their generic replacements; Ghana reinfection details also use the new generic control. [The 1.96 conflict sheet](release-1.96-conflicts.csv) records the itemized decisions and integration discoveries. This checkpoint is not yet committed or pushed.
+Upstream v1.96.0 resolves to cbe38eb3bc0f90d6a8cf96f02807b10b23ae9348 and is being merged into the same Ghana upgrade branch after pushed v1.95.1. The merge began with 69 textual conflicts; all have source resolutions and no unmerged index entries remain. Three upstream-deleted checkbox classes were reviewed against their generic replacements; Ghana reinfection details also use the new generic control. [The 1.96 conflict sheet](release-1.96-conflicts.csv) records the itemized decisions and integration discoveries. The merge commit is `0abe7b8567ae59ccffd12e4d9a642b99a126bdfd`, with the actual upstream v1.96.0 commit as second parent.
 
 The API/backend/UI reactor compiles; REST packaging passes. Generated Swagger JSON and YAML are semantically equal, with all 379 Ghana and 347 upstream operations represented, including POST /visits-external. The Android app and existing Android test sources compile against the merged API. No Android database upgrade is introduced; Ghana stays at version 422. Default and en-GH API and Android resource keys were checked against both parents with no missing keys. No new tests were authored.
 
