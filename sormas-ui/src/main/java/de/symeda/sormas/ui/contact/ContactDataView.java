@@ -28,7 +28,6 @@ import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.EditPermissionType;
 import de.symeda.sormas.api.FacadeProvider;
 import de.symeda.sormas.api.caze.CaseDataDto;
-import de.symeda.sormas.api.caze.CaseReferenceDto;
 import de.symeda.sormas.api.contact.ContactClassification;
 import de.symeda.sormas.api.contact.ContactDto;
 import de.symeda.sormas.api.contact.ContactLogic;
@@ -298,24 +297,12 @@ public class ContactDataView extends AbstractContactView implements HasName {
 			layout.addSidePanelComponent(new SideComponentLayout(documentList), DOCUMENTS_LOC);
 		}
 
+		Disease disease = contactDto.getDisease();
+		if (disease == null && caseDto != null) {
+			disease = caseDto.getDisease();
+		}
 
-		// final EditPermissionType contactEditAllowed = FacadeProvider.getContactFacade().getEditPermissionType(uuid); 1.87.0
-		// DocumentListComponent documentList = null;
-		// if (FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.DOCUMENTS)
-		// 	&& UserProvider.getCurrent().hasUserRight(UserRight.DOCUMENT_VIEW)) {
-		// 	boolean isDocumentDeleteAllowed =
-		// 		EditPermissionType.ALLOWED.equals(contactEditAllowed) || EditPermissionType.WITHOUT_OWNERSHIP.equals(contactEditAllowed);
-		// 	documentList = new DocumentListComponent(
-		// 		DocumentRelatedEntityType.CONTACT,
-		// 		getContactRef(),
-		// 		UserRight.CONTACT_EDIT,
-		// 		contactDto.isPseudonymized(),
-		// 		isEditAllowed(),
-		// 		isDocumentDeleteAllowed);
-		// 	layout.addSidePanelComponent(new SideComponentLayout(documentList), DOCUMENTS_LOC);
-		// }
-
-		QuarantineOrderDocumentsComponent.addComponentToLayout(layout, contactDto, documentList);
+		QuarantineOrderDocumentsComponent.addComponentToLayout(layout, contactDto, disease, documentList);
 
 		if (UiUtil.permitted(FeatureType.EXTERNAL_EMAILS, UserRight.EXTERNAL_EMAIL_SEND)) {
 			ExternalEmailSideComponent externalEmailSideComponent =

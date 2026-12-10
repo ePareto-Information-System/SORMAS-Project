@@ -15522,6 +15522,27 @@ div.v-layout.v-horizontal.v-widget {
 	margin-left: 45px;
 }
 
+.sormas .margin-x-4 {
+	margin-left: 4px;
+	margin-right: 4px;
+}
+
+.sormas .margin-top-4 {
+	margin-top: 4px;
+}
+
+.sormas .padding-none {
+	padding: 0 !important;
+}
+
+.sormas .padding-x-8 {
+	padding: 0 8px !important;
+}
+
+.sormas .padding-x-20 {
+	padding: 0 20px !important;
+}
+
 .sormas .vertical-rule {
 	border-right: 1px solid #CDD8EC;
 }
@@ -15664,6 +15685,57 @@ div.v-layout.v-horizontal.v-widget {
 	background-color: #CDD8EC;
 	border-radius: 6px;
 	padding: 6px;
+}
+
+.sormas .view-section {
+	padding: 10px 10px;
+	border-radius: 4px;
+	background-color: #ffffff;
+	border-width: 0;
+	border-style: solid;
+	border-color: #ffffff;
+	-webkit-box-shadow: 0 0 2px rgba(0, 0, 0, 0.12), 0 2px 4px rgba(0, 0, 0, 0.14);
+	box-shadow: 0 0 2px rgba(0, 0, 0, 0.12), 0 2px 4px rgba(0, 0, 0, 0.14);
+}
+
+.sormas .page-title {
+	font-size: 24px !important;
+}
+
+.sormas .rounded-border {
+	border-radius: 8px;
+}
+
+.sormas .rounded-border-top {
+	border-top-left-radius: 8px;
+	border-top-right-radius: 8px;
+}
+
+.sormas .rounded-border-bottom {
+	border-bottom-left-radius: 8px;
+	border-bottom-right-radius: 8px;
+}
+
+.sormas .rounded-border-sm {
+	border-radius: 4px;
+}
+
+.sormas .rounded-border-sm-top {
+	border-top-left-radius: 4px;
+	border-top-right-radius: 4px;
+}
+
+.sormas .rounded-border-sm-bottom {
+	border-bottom-left-radius: 4px;
+	border-bottom-right-radius: 4px;
+}
+
+.sormas .form-section-accordion-panel-title-button {
+	font-size: 16px !important;
+	font-weight: 600;
+	color: #6591C4;
+	text-decoration: none !important;
+	padding-left: 0;
 }
 
 .sormas .spacing-small .v-spacing {

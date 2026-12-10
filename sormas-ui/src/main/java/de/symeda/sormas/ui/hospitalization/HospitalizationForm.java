@@ -64,7 +64,6 @@ import de.symeda.sormas.api.symptoms.SymptomsDto;
 import de.symeda.sormas.api.user.UserRight;
 import de.symeda.sormas.api.utils.DateComparator;
 import de.symeda.sormas.api.utils.YesNoUnknown;
-import de.symeda.sormas.api.utils.fieldaccess.UiFieldAccessCheckers;
 import de.symeda.sormas.api.utils.fieldvisibility.FieldVisibilityCheckers;
 import de.symeda.sormas.ui.UserProvider;
 import de.symeda.sormas.ui.caze.CaseFormConfiguration;
@@ -74,6 +73,8 @@ import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.utils.AbstractEditForm;
 import de.symeda.sormas.ui.utils.CssStyles;
 import de.symeda.sormas.ui.utils.DateComparisonValidator;
+import de.symeda.sormas.ui.utils.FieldAccessHelper;
+import de.symeda.sormas.api.utils.fieldaccess.UiFieldAccessCheckers;
 import de.symeda.sormas.ui.utils.FieldHelper;
 import de.symeda.sormas.ui.utils.NullableOptionGroup;
 import de.symeda.sormas.ui.utils.OutbreakFieldVisibilityChecker;
@@ -191,13 +192,13 @@ public class HospitalizationForm extends AbstractEditForm<HospitalizationDto> {
 	//@formatter:on
 	public HospitalizationForm(CaseDataDto caze, ViewMode viewMode, boolean isPseudonymized, boolean inJurisdiction, boolean isEditAllowed) {
 		super(
-				HospitalizationDto.class,
-				HospitalizationDto.I18N_PREFIX,
-				false,
-				FieldVisibilityCheckers.withCountry(FacadeProvider.getConfigFacade().getCountryLocale())
-						.add(new OutbreakFieldVisibilityChecker(viewMode)),
-				UiFieldAccessCheckers.forDataAccessLevel(UiUtil.getPseudonymizableDataAccessLevel(inJurisdiction), isPseudonymized), isEditAllowed);
-
+			HospitalizationDto.class,
+			HospitalizationDto.I18N_PREFIX,
+			false,
+			FieldVisibilityCheckers.withCountry(FacadeProvider.getConfigFacade().getCountryLocale())
+				.add(new OutbreakFieldVisibilityChecker(viewMode)),
+			FieldAccessHelper.getFieldAccessCheckers(inJurisdiction, isPseudonymized),
+			isEditAllowed);
 		this.caze = caze;
 		this.viewMode = viewMode;
 		addFields();

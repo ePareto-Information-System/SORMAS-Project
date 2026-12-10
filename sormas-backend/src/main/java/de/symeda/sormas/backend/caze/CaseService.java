@@ -1068,7 +1068,7 @@ public class CaseService extends AbstractCoreAdoService<Case, CaseJoins> {
 	}
 
 	@Override
-	public void deletePermanent(Case caze) {
+	public boolean deletePermanent(Case caze) {
 
 		// Delete all tasks associated with this case
 		Optional.ofNullable(caze.getTasks()).ifPresent(tl -> tl.forEach(t -> taskService.deletePermanent(t)));
@@ -1146,6 +1146,7 @@ public class CaseService extends AbstractCoreAdoService<Case, CaseJoins> {
 		deleteCaseLinks(caze);
 
 		super.deletePermanent(caze);
+		return false;
 	}
 
 	private void initVisitSubqueryForDeletion(CriteriaBuilder cb, Root<Visit> visitRoot, Subquery<Long> contactVisitsSubquery) {
@@ -3106,13 +3107,7 @@ return filter;
 		return super.getDeleteReferenceField(deletionReference);
 	}
 
-	public String getCaseUuidForAutomaticSampleAssignment(Set<String> uuids, Disease disease) {
-		Integer automaticSampleAssignmentThreshold = diseaseConfigurationFacade.getAutomaticSampleAssignmentThreshold(disease);
-
-		if (automaticSampleAssignmentThreshold == null) {
-			return null;
-		}
-
+	public String getCaseUuidForAutomaticSampleAssignment(Set<String> uuids, Disease disease, int threshold) {
 		CriteriaBuilder cb = em.getCriteriaBuilder();
 		CriteriaQuery<String> cq = cb.createQuery(String.class);
 		Root<Case> caseRoot = cq.from(Case.class);
@@ -3134,9 +3129,10 @@ return filter;
 						Date.class,
 						CriteriaBuilderHelper.coalesce(cb, Date.class, earliestSampleSq, caseRoot.get(Case.REPORT_DATE))),
 					cb.function(ExtendedPostgreSQL94Dialect.DATE, Date.class, cb.literal(new Date()))),
-				Long.valueOf(TimeUnit.DAYS.toSeconds(automaticSampleAssignmentThreshold)).doubleValue()));
+				Long.valueOf(TimeUnit.DAYS.toSeconds(threshold)).doubleValue()));
+		cq.orderBy(cb.desc(caseRoot.get(Case.REPORT_DATE)));
 
 		List<String> caseUuids = em.createQuery(cq).getResultList();
-		return caseUuids.size() == 1 ? caseUuids.get(0) : null;
+		return caseUuids.isEmpty() ? null : caseUuids.get(0);
 	}
 }

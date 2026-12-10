@@ -67,6 +67,7 @@ public class UserDto extends EntityDto {
     public static final String LIMITED_DISEASES = "limitedDiseases";
 	public static final String LANGUAGE = "language";
 	public static final String HAS_CONSENTED_TO_GDPR = "hasConsentedToGdpr";
+	public static final String EXTERNAL_ID = "externalId";
 	public static final String JURISDICTION_LEVEL = "jurisdictionLevel";
 	public static final String PASSWORD = "currentPassword";
 	public static final String NEW_PASSWORD = "updatePassword";
@@ -116,6 +117,8 @@ public class UserDto extends EntityDto {
 	private String updatePassword;
 	private String confirmPassword;
 	private String passwordStrength;
+
+	private String externalId;
 
 	private JurisdictionLevel jurisdictionLevel;
 
@@ -326,6 +329,14 @@ public class UserDto extends EntityDto {
 
 	public void setHasConsentedToGdpr(boolean hasConsentedToGdpr) {
 		this.hasConsentedToGdpr = hasConsentedToGdpr;
+	}
+
+	public String getExternalId() {
+		return externalId;
+	}
+
+	public void setExternalId(String externalId) {
+		this.externalId = externalId;
 	}
 
 	public JurisdictionLevel getJurisdictionLevel() {

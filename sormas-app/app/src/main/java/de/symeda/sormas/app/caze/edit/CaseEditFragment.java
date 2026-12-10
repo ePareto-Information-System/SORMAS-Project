@@ -169,12 +169,12 @@ public class CaseEditFragment extends BaseEditFragment<FragmentCaseEditLayoutBin
 
 	public static CaseEditFragment newInstance(Case activityRootData) {
 		CaseEditFragment caseEditFragment = newInstanceWithFieldCheckers(
-				CaseEditFragment.class,
-				null,
-				activityRootData,
-				FieldVisibilityCheckers.withDisease(activityRootData.getDisease())
-						.add(new CountryFieldVisibilityChecker(ConfigProvider.getServerLocale())),
-				UiFieldAccessCheckers.getDefault(activityRootData.isPseudonymized()));
+			CaseEditFragment.class,
+			null,
+			activityRootData,
+			FieldVisibilityCheckers.withDisease(activityRootData.getDisease())
+				.add(new CountryFieldVisibilityChecker(ConfigProvider.getServerLocale())),
+			UiFieldAccessCheckers.getDefault(activityRootData.isPseudonymized(), ConfigProvider.getServerCountryCode()));
 
 		caseEditFragment.differentPlaceOfStayJurisdiction =
 				activityRootData.getRegion() != null || activityRootData.getDistrict() != null || activityRootData.getCommunity() != null;

@@ -54,6 +54,8 @@ public interface Strings {
 	String close = "close";
 	String comparedTo = "comparedTo";
 	String confirmationAlsoAdjustQuarantine = "confirmationAlsoAdjustQuarantine";
+	String confirmationArchiveAdverseEvent = "confirmationArchiveAdverseEvent";
+	String confirmationArchiveAdverseEventInvestigation = "confirmationArchiveAdverseEventInvestigation";
 	String confirmationArchiveArea = "confirmationArchiveArea";
 	String confirmationArchiveAreas = "confirmationArchiveAreas";
 	String confirmationArchiveCampaign = "confirmationArchiveCampaign";
@@ -98,6 +100,8 @@ public interface Strings {
 	String confirmationCancelFollowUp = "confirmationCancelFollowUp";
 	String confirmationChangeCaseDisease = "confirmationChangeCaseDisease";
 	String confirmationContactSourceCaseDiscardUnsavedChanges = "confirmationContactSourceCaseDiscardUnsavedChanges";
+	String confirmationDearchiveAdverseEvent = "confirmationDearchiveAdverseEvent";
+	String confirmationDearchiveAdverseEventInvestigation = "confirmationDearchiveAdverseEventInvestigation";
 	String confirmationDearchiveArea = "confirmationDearchiveArea";
 	String confirmationDearchiveAreas = "confirmationDearchiveAreas";
 	String confirmationDearchiveCampaign = "confirmationDearchiveCampaign";
@@ -220,6 +224,10 @@ public interface Strings {
 	String entityActivityAsCase = "entityActivityAsCase";
 	String entityAdditionalTest = "entityAdditionalTest";
 	String entityAdditionalTests = "entityAdditionalTests";
+	String entityAdverseEvent = "entityAdverseEvent";
+	String entityAdverseEventInvestigation = "entityAdverseEventInvestigation";
+	String entityAdverseEventInvestigations = "entityAdverseEventInvestigations";
+	String entityAdverseEvents = "entityAdverseEvents";
 	String entityAggregateReports = "entityAggregateReports";
 	String entityAreas = "entityAreas";
 	String entityAutomaticSoftDeletion = "entityAutomaticSoftDeletion";
@@ -314,6 +322,8 @@ public interface Strings {
 
 	String epiWeek = "epiWeek";
 	String errorAccessDenied = "errorAccessDenied";
+	String errorAdverseEventInvestigationNotEditable = "errorAdverseEventInvestigationNotEditable";
+	String errorAdverseEventNotEditable = "errorAdverseEventNotEditable";
 	String errorCampaignDiagramTotalsCalculationError = "errorCampaignDiagramTotalsCalculationError";
 	String errorCampaignNotEditable = "errorCampaignNotEditable";
 	String errorCaseDuplicateDeletion = "errorCaseDuplicateDeletion";
@@ -331,6 +341,7 @@ public interface Strings {
 	String errorDeletingDocumentTemplate = "errorDeletingDocumentTemplate";
 	String errorDocumentGeneration = "errorDocumentGeneration";
 	String errorDocumentGenerationMultipleDiseasses = "errorDocumentGenerationMultipleDiseasses";
+	String errorDocumentTemplateWorkflowChangeNotAllowed = "errorDocumentTemplateWorkflowChangeNotAllowed";
 	String errorEntityNotEditable = "errorEntityNotEditable";
 	String errorEntityOutdated = "errorEntityOutdated";
 	String errorEnvironmentSampleNoDispatchRight = "errorEnvironmentSampleNoDispatchRight";
@@ -428,9 +439,25 @@ public interface Strings {
 	String headingActivityAsCaseDetails = "headingActivityAsCaseDetails";
 	String headingAdditionalTests = "headingAdditionalTests";
 	String headingAdjustQuarantine = "headingAdjustQuarantine";
+	String headingAefiAdverseEvents = "headingAefiAdverseEvents";
+	String headingAefiDashboardEpiCurve = "headingAefiDashboardEpiCurve";
+	String headingAefiDashboardMap = "headingAefiDashboardMap";
+	String headingAefiFirstDecisionLevel = "headingAefiFirstDecisionLevel";
+	String headingAefiInvestigationFormSubHeading = "headingAefiInvestigationFormSubHeading";
+	String headingAefiInvestigationSelectConcernedVaccine = "headingAefiInvestigationSelectConcernedVaccine";
+	String headingAefiNationalDecisionLevel = "headingAefiNationalDecisionLevel";
+	String headingAefiPatientsAgeAtOnset = "headingAefiPatientsAgeAtOnset";
+	String headingAefiPatientsIdentification = "headingAefiPatientsIdentification";
+	String headingAefiReportersInformation = "headingAefiReportersInformation";
+	String headingAefiReportingInformation = "headingAefiReportingInformation";
+	String headingAefiReportInvestigations = "headingAefiReportInvestigations";
+	String headingAefiSelectPrimarySuspectVaccine = "headingAefiSelectPrimarySuspectVaccine";
+	String headingAefiVaccinations = "headingAefiVaccinations";
 	String headingAllContacts = "headingAllContacts";
 	String headingAnimalContactDetails = "headingAnimalContactDetails";
 	String headingAnimalContacts = "headingAnimalContacts";
+	String headingArchiveAdverseEvent = "headingArchiveAdverseEvent";
+	String headingArchiveAdverseEventInvestigation = "headingArchiveAdverseEventInvestigation";
 	String headingArchiveCampaign = "headingArchiveCampaign";
 	String headingArchiveCase = "headingArchiveCase";
 	String headingArchiveContact = "headingArchiveContact";
@@ -582,6 +609,8 @@ public interface Strings {
 	String headingCustomizableEnumConfigurationInfo = "headingCustomizableEnumConfigurationInfo";
 	String headingDatabaseExportFailed = "headingDatabaseExportFailed";
 	String headingDataImport = "headingDataImport";
+	String headingDearchiveAdverseEvent = "headingDearchiveAdverseEvent";
+	String headingDearchiveAdverseEventInvestigation = "headingDearchiveAdverseEventInvestigation";
 	String headingDearchiveCampaign = "headingDearchiveCampaign";
 	String headingDearchiveCase = "headingDearchiveCase";
 	String headingDearchiveContact = "headingDearchiveContact";
@@ -716,6 +745,7 @@ public interface Strings {
 	String headingChildSeek = "headingChildSeek";
 	String headingHowToMergeCases = "headingHowToMergeCases";
 	String headingHowToMergeContacts = "headingHowToMergeContacts";
+	String headingImmunizationAdverseEvents = "headingImmunizationAdverseEvents";
 	String headingImmunizationsDeleted = "headingImmunizationsDeleted";
 	String headingImmunizationsNotDeleted = "headingImmunizationsNotDeleted";
 	String headingImmunizationsNotRestored = "headingImmunizationsNotRestored";
@@ -986,6 +1016,8 @@ public interface Strings {
 	String inColumn = "inColumn";
 	String infoActivityAsCaseInvestigation = "infoActivityAsCaseInvestigation";
 	String infoAddTestsToSample = "infoAddTestsToSample";
+	String infoAefiSelectPrimarySuspectVaccine = "infoAefiSelectPrimarySuspectVaccine";
+	String infoArchivedAefiEntries = "infoArchivedAefiEntries";
 	String infoArchivedCases = "infoArchivedCases";
 	String infoArchivedContacts = "infoArchivedContacts";
 	String infoArchivedEventParticipants = "infoArchivedEventParticipants";
@@ -1047,6 +1079,7 @@ public interface Strings {
 	String infoCountryNotEditableEventParticipantsWithoutJurisdiction = "infoCountryNotEditableEventParticipantsWithoutJurisdiction";
 	String infoCreateEntry = "infoCreateEntry";
 	String infoCreateNewContactDiscardsChanges = "infoCreateNewContactDiscardsChanges";
+	String infoCreateNewSampleDiscardsChangesCase = "infoCreateNewSampleDiscardsChangesCase";
 	String infoCreateNewSampleDiscardsChangesContact = "infoCreateNewSampleDiscardsChangesContact";
 	String infoCreateNewSampleDiscardsChangesEventParticipant = "infoCreateNewSampleDiscardsChangesEventParticipant";
 	String infoCustomExport = "infoCustomExport";
@@ -1096,6 +1129,7 @@ public interface Strings {
 	String infoExposuresRiskAreaHint = "infoExposuresRiskAreaHint";
 	String infoFacilityCsvImport = "infoFacilityCsvImport";
 	String infoFacilityNeedsDistrict = "infoFacilityNeedsDistrict";
+	String infoHeadingAefiDashboardMap = "infoHeadingAefiDashboardMap";
 	String infoHeadingEnvironmentSampleDashboardMap = "infoHeadingEnvironmentSampleDashboardMap";
 	String infoHeadingSampleDashboardMap = "infoHeadingSampleDashboardMap";
 	String infoHowToMergeCases = "infoHowToMergeCases";
@@ -1122,12 +1156,14 @@ public interface Strings {
 	String infoMoreDetailsAboutHospitalization = "infoMoreDetailsAboutHospitalization";
 	String infoNoAccessToPersonEntities = "infoNoAccessToPersonEntities";
 	String infoNoAdditionalTests = "infoNoAdditionalTests";
+	String infoNoAefiInvestigations = "infoNoAefiInvestigations";
 	String infoNoCasesFoundStatistics = "infoNoCasesFoundStatistics";
 	String infoNoCustomizableEnumTranslations = "infoNoCustomizableEnumTranslations";
 	String infoNoDiseaseSelected = "infoNoDiseaseSelected";
 	String infoNoContactsFoundStatistics = "infoNoContactFoundStatistics";
 	String infoNoEnvironmentSamples = "infoNoEnvironmentSamples";
 	String infoNoEventGroups = "infoNoEventGroups";
+	String infoNoImmunizationAdverseEvents = "infoNoImmunizationAdverseEvents";
 	String infoNoNetworkDiagram = "infoNoNetworkDiagram";
 	String infoNoPathogenTests = "infoNoPathogenTests";
 	String infoNoSourceCase = "infoNoSourceCase";
@@ -1233,6 +1269,12 @@ public interface Strings {
 	String messageActivateAccount = "messageActivateAccount";
 	String messageAdditionalTestDeleted = "messageAdditionalTestDeleted";
 	String messageAdditionalTestSaved = "messageAdditionalTestSaved";
+	String messageAdverseEventArchived = "messageAdverseEventArchived";
+	String messageAdverseEventDearchived = "messageAdverseEventDearchived";
+	String messageAdverseEventInvestigationArchived = "messageAdverseEventInvestigationArchived";
+	String messageAdverseEventInvestigationDearchived = "messageAdverseEventInvestigationDearchived";
+	String messageAdverseEventInvestigationSaved = "messageAdverseEventInvestigationSaved";
+	String messageAdverseEventSaved = "messageAdverseEventSaved";
 	String messageAggregatedReportEpiWeekFilterNotFilled = "messageAggregatedReportEpiWeekFilterNotFilled";
 	String messageAggregateReportDelete = "messageAggregateReportDelete";
 	String messageAggregateReportExpiredAgeGroups = "messageAggregateReportExpiredAgeGroups";
@@ -1393,6 +1435,7 @@ public interface Strings {
 	String messageCountImmunizationsNotRestored = "messageCountImmunizationsNotRestored";
 	String messageCountriesArchived = "messageCountriesArchived";
 	String messageCountriesDearchived = "messageCountriesDearchived";
+	String messageCountriesExcludedFromDataProtection = "messageCountriesExcludedFromDataProtection";
 	String messageCountryArchived = "messageCountryArchived";
 	String messageCountryDearchived = "messageCountryDearchived";
 	String messageCountryDearchivingNotPossible = "messageCountryDearchivingNotPossible";
@@ -1654,6 +1697,7 @@ public interface Strings {
 	String messageSubcontinentsDearchived = "messageSubcontinentsDearchived";
 	String messageSymptomsHint = "messageSymptomsHint";
 	String messageSymptomsVisitHint = "messageSymptomsVisitHint";
+	String messageSyncUsersFromAuthProviderConfigurationError = "messageSyncUsersFromAuthProviderConfigurationError";
 	String messageSystemFollowUpCanceled = "messageSystemFollowUpCanceled";
 	String messageSystemFollowUpCanceledByDropping = "messageSystemFollowUpCanceledByDropping";
 	String messageTaskArchived = "messageTaskArchived";
@@ -1784,6 +1828,19 @@ public interface Strings {
 	String promptActionDateTo = "promptActionDateTo";
 	String promptActionEpiWeekFrom = "promptActionEpiWeekFrom";
 	String promptActionEpiWeekTo = "promptActionEpiWeekTo";
+	String promptAefiDashboardFilterDateType = "promptAefiDashboardFilterDateType";
+	String promptAefiDateFrom = "promptAefiDateFrom";
+	String promptAefiDateTo = "promptAefiDateTo";
+	String promptAefiDateType = "promptAefiDateType";
+	String promptAefiEpiWeekFrom = "promptAefiEpiWeekFrom";
+	String promptAefiEpiWeekTo = "promptAefiEpiWeekTo";
+	String promptAefiInvestigationDateFrom = "promptAefiInvestigationDateFrom";
+	String promptAefiInvestigationDateTo = "promptAefiInvestigationDateTo";
+	String promptAefiInvestigationDateType = "promptAefiInvestigationDateType";
+	String promptAefiInvestigationEpiWeekFrom = "promptAefiInvestigationEpiWeekFrom";
+	String promptAefiInvestigationEpiWeekTo = "promptAefiInvestigationEpiWeekTo";
+	String promptAefiInvestigationValidFrom = "promptAefiInvestigationValidFrom";
+	String promptAefiValidFrom = "promptAefiValidFrom";
 	String promptAllAreas = "promptAllAreas";
 	String promptAllCommunities = "promptAllCommunities";
 	String promptAllRiskLevels = "promptAllRiskLevels";
@@ -1814,6 +1871,7 @@ public interface Strings {
 	String promptDateTo = "promptDateTo";
 	String promptDisease = "promptDisease";
 	String promptDistrict = "promptDistrict";
+	String promptEmail = "promptEmail";
 	String promptEnvironmentDateFrom = "promptEnvironmentDateFrom";
 	String promptEnvironmentDateTo = "promptEnvironmentDateTo";
 	String promptEnvironmentEpiWeekFrom = "promptEnvironmentEpiWeekFrom";
@@ -1877,6 +1935,7 @@ public interface Strings {
 	String promptPrescriptionTextFilter = "promptPrescriptionTextFilter";
 	String promptRegion = "promptRegion";
 	String promptRelatedPersonLikeField = "promptRelatedPersonLikeField";
+	String promptRemarks = "promptRemarks";
 	String promptSampleDashboardFilterDateType = "promptSampleDashboardFilterDateType";
 	String promptSampleDateFrom = "promptSampleDateFrom";
 	String promptSampleDateTo = "promptSampleDateTo";
@@ -1897,6 +1956,7 @@ public interface Strings {
 	String promptTaskEpiWeekFrom = "promptTaskEpiWeekFrom";
 	String promptTaskEpiWeekTo = "promptTaskEpiWeekTo";
 	String promptTaskSearchField = "promptTaskSearchField";
+	String promptTelephoneNumber = "promptTelephoneNumber";
 	String promptTravelEntryDateFrom = "promptTravelEntryDateFrom";
 	String promptTravelEntryDateTo = "promptTravelEntryDateTo";
 	String promptTravelEntryEpiWeekFrom = "promptTravelEntryEpiWeekFrom";

@@ -114,6 +114,9 @@ public class EventParticipantExportDto extends AbstractUuidDto implements IsEven
 	@PersonalData
 	@SensitiveData
 	private String lastName;
+	@PersonalData
+	@SensitiveData
+	private String otherName;
 	private Salutation salutation;
 	@SensitiveData
 	private String otherSalutation;
@@ -187,7 +190,7 @@ public class EventParticipantExportDto extends AbstractUuidDto implements IsEven
     public EventParticipantExportDto(long id, String uuid, long personId, String personUuid, String eventParticipantUuid, String nationalHealthId, long personAddressId, boolean isInJurisdiction, String eventUuid, Date eventReportDateTime,
 									 EventStatus eventStatus, EventInvestigationStatus eventInvestigationStatus, Disease eventDisease, TypeOfPlace typeOfPlace, Date eventStartDate, Date eventEndDate, String eventTitle, String eventDesc,
 									 String eventRegion, String eventDistrict, String eventCommunity, String eventCity, String eventStreet, String eventHouseNumber,
-									 String firstName, String lastName, Salutation salutation, String otherSalutation, Sex sex, String involvmentDescription, Integer approximateAge, ApproximateAgeType approximateAgeType,
+									 String firstName, String lastName, String otherName, Salutation salutation, String otherSalutation, Sex sex, String involvmentDescription, Integer approximateAge, ApproximateAgeType approximateAgeType,
 									 Integer birthdateDD, Integer birthdateMM, Integer birthdateYYYY, PresentCondition presentCondition, Date deathDate, Date burialDate,
 									 BurialConductor burialConductor, String burialPlaceDescription, String addressRegion, String addressDistrict, String addressCommunity, String city, String street, String houseNumber,
 									 String additionalInformation, String postalCode, String phone, String emailAddress, String caseUuid,
@@ -222,6 +225,7 @@ public class EventParticipantExportDto extends AbstractUuidDto implements IsEven
 
 		this.firstName = firstName;
 		this.lastName = lastName;
+		this.otherName = otherName;
 		this.salutation = salutation;
 		this.otherSalutation = otherSalutation;
 		this.sex = sex;
@@ -324,6 +328,10 @@ public class EventParticipantExportDto extends AbstractUuidDto implements IsEven
 	@ExportGroup(ExportGroupType.PERSON)
 	public String getLastName() {
 		return lastName;
+	}
+
+	public String getOtherName() {
+		return otherName;
 	}
 
 	@Order(15)
@@ -856,6 +864,10 @@ public class EventParticipantExportDto extends AbstractUuidDto implements IsEven
 
 	public void setLastName(String lastName) {
 		this.lastName = lastName;
+	}
+
+	public void setOtherName(String otherName) {
+		this.otherName = otherName;
 	}
 
 	public void setSex(Sex sex) {

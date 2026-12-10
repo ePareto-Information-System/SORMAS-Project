@@ -104,6 +104,11 @@ import de.symeda.sormas.backend.FacadeHelper;
 import de.symeda.sormas.backend.caze.Case;
 import de.symeda.sormas.backend.caze.CaseFacadeEjb;
 import de.symeda.sormas.backend.caze.CaseService;
+import de.symeda.sormas.backend.common.AbstractCoreFacadeEjb;
+import de.symeda.sormas.backend.common.AbstractDomainObject;
+import de.symeda.sormas.backend.common.ConfigFacadeEjb.ConfigFacadeEjbLocal;
+import de.symeda.sormas.backend.common.CriteriaBuilderHelper;
+import de.symeda.sormas.backend.common.NotificationService;
 import de.symeda.sormas.backend.common.messaging.MessageContents;
 import de.symeda.sormas.backend.common.messaging.MessageSubject;
 import de.symeda.sormas.backend.common.messaging.NotificationDeliveryFailedException;
@@ -178,6 +183,8 @@ public class EventParticipantFacadeEjb
 	private VaccinationService vaccinationService;
 	@EJB
 	private SpecialCaseAccessService specialCaseAccessService;
+	@EJB
+	private ConfigFacadeEjbLocal configFacade;
 
 	public EventParticipantFacadeEjb() {
 	}
@@ -1163,7 +1170,7 @@ public class EventParticipantFacadeEjb
 
 	@Override
 	protected Pseudonymizer<EventParticipantDto> createPseudonymizer(List<EventParticipant> eventParticipants) {
-		return Pseudonymizer.getDefault(userService, createSpecialAccessChecker(eventParticipants));
+		return Pseudonymizer.getDefault(userService, createSpecialAccessChecker(eventParticipants), configFacade.getCountryCode());
 	}
 
 	private <T extends IsEventParticipant> SpecialAccessCheck<T> createSpecialAccessChecker(

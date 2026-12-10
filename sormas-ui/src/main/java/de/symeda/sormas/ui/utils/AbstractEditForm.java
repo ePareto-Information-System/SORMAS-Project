@@ -48,6 +48,7 @@ import de.symeda.sormas.api.i18n.I18nProperties;
 import de.symeda.sormas.api.i18n.Strings;
 import de.symeda.sormas.api.utils.fieldaccess.UiFieldAccessCheckers;
 import de.symeda.sormas.api.utils.fieldvisibility.FieldVisibilityCheckers;
+import de.symeda.sormas.ui.clinicalcourse.HealthConditionsForm;
 import de.symeda.sormas.ui.utils.components.NotBlankTextValidator;
 
 public abstract class AbstractEditForm<DTO> extends AbstractForm<DTO> implements FieldGroup.CommitHandler {// implements DtoEditForm<DTO> {
@@ -690,6 +691,12 @@ public abstract class AbstractEditForm<DTO> extends AbstractForm<DTO> implements
 				if (field instanceof ComboBoxWithPlaceholder) {
 					FieldHelper.setComboInaccessible((ComboBoxWithPlaceholder) field);
 				}
+
+				if (field instanceof NullableOptionGroup) {
+					((NullableOptionGroup) field).setInaccessible();
+				}
+				if (field instanceof HealthConditionsForm)
+					((HealthConditionsForm) field).setInaccessible();
 			}
 		}
 

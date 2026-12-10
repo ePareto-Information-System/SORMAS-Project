@@ -43,7 +43,6 @@ import de.symeda.sormas.api.sample.SamplePurpose;
 import de.symeda.sormas.api.sample.SampleReferenceDto;
 import de.symeda.sormas.api.user.DefaultUserRole;
 import de.symeda.sormas.api.user.UserRight;
-import de.symeda.sormas.api.utils.fieldaccess.UiFieldAccessCheckers;
 import de.symeda.sormas.ui.AbstractInfoLayout;
 import de.symeda.sormas.ui.ControllerProvider;
 import de.symeda.sormas.ui.UiUtil;
@@ -231,8 +230,7 @@ public class SampleDataView extends AbstractSampleView implements HasName {
 
 			disease = contactDto.getDisease();
 
-			final ContactInfoLayout contactInfoLayout =
-					new ContactInfoLayout(contactDto, UiFieldAccessCheckers.getDefault(contactDto.isPseudonymized()));
+			final ContactInfoLayout contactInfoLayout = new ContactInfoLayout(contactDto, FieldAccessHelper.getFieldAccessCheckers(contactDto));
 			contactInfoLayout.addStyleName(CssStyles.SIDE_COMPONENT);
 
 			return (AbstractInfoLayout) contactInfoLayout;
@@ -246,10 +244,8 @@ public class SampleDataView extends AbstractSampleView implements HasName {
 
 			disease = eventDto.getDisease();
 
-			final EventParticipantInfoLayout eventParticipantInfoLayout = new EventParticipantInfoLayout(
-					eventParticipantDto,
-					eventDto,
-					UiFieldAccessCheckers.getDefault(eventParticipantDto.isPseudonymized()));
+			final EventParticipantInfoLayout eventParticipantInfoLayout =
+				new EventParticipantInfoLayout(eventParticipantDto, eventDto, FieldAccessHelper.getFieldAccessCheckers(eventParticipantDto));
 
 			eventParticipantInfoLayout.addStyleName(CssStyles.SIDE_COMPONENT);
 

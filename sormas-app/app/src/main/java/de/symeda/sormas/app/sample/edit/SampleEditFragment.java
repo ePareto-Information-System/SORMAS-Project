@@ -113,12 +113,12 @@ public class SampleEditFragment extends BaseEditFragment<FragmentSampleEditLayou
 
 	public static SampleEditFragment newInstance(Sample activityRootData) {
 		return newInstanceWithFieldCheckers(
-				SampleEditFragment.class,
-				null,
-				activityRootData,
-				FieldVisibilityCheckers.withDisease(getDiseaseOfAssociatedEntity(activityRootData)).andWithCountry(ConfigProvider.getServerCountryCode()),
-				UiFieldAccessCheckers.forSensitiveData(activityRootData.isPseudonymized()),
-				UserRight.SAMPLE_EDIT);
+			SampleEditFragment.class,
+			null,
+			activityRootData,
+			FieldVisibilityCheckers.withDisease(getDiseaseOfAssociatedEntity(activityRootData)).andWithCountry(ConfigProvider.getServerCountryCode()),
+			UiFieldAccessCheckers.forSensitiveData(activityRootData.isPseudonymized(), ConfigProvider.getServerCountryCode()),
+			UserRight.SAMPLE_EDIT);
 	}
 
 	private void setUpControlListeners(FragmentSampleEditLayoutBinding contentBinding) {

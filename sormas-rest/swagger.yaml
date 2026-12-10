@@ -10,7 +10,7 @@ info:
     name: GPL v3
     url: https://www.gnu.org/licenses/gpl-3.0.html
   title: SORMAS REST API
-  version: 1.98.0
+  version: 1.99.0
 servers:
 - url: /sormas-rest
 paths:
@@ -7709,6 +7709,12 @@ paths:
                   - IMMUNIZATION_DELETE
                   - IMMUNIZATION_ARCHIVE
                   - IMMUNIZATION_VIEW_ARCHIVED
+                  - ADVERSE_EVENTS_FOLLOWING_IMMUNIZATION_VIEW
+                  - ADVERSE_EVENTS_FOLLOWING_IMMUNIZATION_CREATE
+                  - ADVERSE_EVENTS_FOLLOWING_IMMUNIZATION_EDIT
+                  - ADVERSE_EVENTS_FOLLOWING_IMMUNIZATION_ARCHIVE
+                  - ADVERSE_EVENTS_FOLLOWING_IMMUNIZATION_DELETE
+                  - ADVERSE_EVENTS_FOLLOWING_IMMUNIZATION_EXPORT
                   - PERSON_VIEW
                   - PERSON_EDIT
                   - PERSON_DELETE
@@ -7805,6 +7811,7 @@ paths:
                   - DASHBOARD_CAMPAIGNS_VIEW
                   - DASHBOARD_SAMPLES_VIEW
                   - DASHBOARD_EBS_VIEW
+                  - DASHBOARD_ADVERSE_EVENTS_FOLLOWING_IMMUNIZATION_VIEW
                   - CASE_CLINICIAN_VIEW
                   - THERAPY_VIEW
                   - PRESCRIPTION_CREATE
@@ -7959,6 +7966,12 @@ paths:
                   - IMMUNIZATION_DELETE
                   - IMMUNIZATION_ARCHIVE
                   - IMMUNIZATION_VIEW_ARCHIVED
+                  - ADVERSE_EVENTS_FOLLOWING_IMMUNIZATION_VIEW
+                  - ADVERSE_EVENTS_FOLLOWING_IMMUNIZATION_CREATE
+                  - ADVERSE_EVENTS_FOLLOWING_IMMUNIZATION_EDIT
+                  - ADVERSE_EVENTS_FOLLOWING_IMMUNIZATION_ARCHIVE
+                  - ADVERSE_EVENTS_FOLLOWING_IMMUNIZATION_DELETE
+                  - ADVERSE_EVENTS_FOLLOWING_IMMUNIZATION_EXPORT
                   - PERSON_VIEW
                   - PERSON_EDIT
                   - PERSON_DELETE
@@ -8055,6 +8068,7 @@ paths:
                   - DASHBOARD_CAMPAIGNS_VIEW
                   - DASHBOARD_SAMPLES_VIEW
                   - DASHBOARD_EBS_VIEW
+                  - DASHBOARD_ADVERSE_EVENTS_FOLLOWING_IMMUNIZATION_VIEW
                   - CASE_CLINICIAN_VIEW
                   - THERAPY_VIEW
                   - PRESCRIPTION_CREATE
@@ -18911,6 +18925,10 @@ components:
           format: date-time
         ownershipHandedOver:
           type: boolean
+        personAdditionalDetails:
+          type: string
+          maxLength: 1000000
+          minLength: 0
         personBirthDateDD:
           type: integer
           format: int32
@@ -19818,6 +19836,7 @@ components:
             - TASK_MANAGEMENT
             - WEEKLY_REPORTING
             - IMMUNIZATION_MANAGEMENT
+            - ADVERSE_EVENTS_FOLLOWING_IMMUNIZATION_MANAGEMENT
             - TRAVEL_ENTRIES
             - DASHBOARD_SURVEILLANCE
             - DASHBOARD_CONTACTS
@@ -19980,6 +19999,7 @@ components:
           - TASK_MANAGEMENT
           - WEEKLY_REPORTING
           - IMMUNIZATION_MANAGEMENT
+          - ADVERSE_EVENTS_FOLLOWING_IMMUNIZATION_MANAGEMENT
           - TRAVEL_ENTRIES
           - DASHBOARD_SURVEILLANCE
           - DASHBOARD_CONTACTS
@@ -31723,6 +31743,8 @@ components:
           uniqueItems: true
         district:
           $ref: '#/components/schemas/DistrictReferenceDto'
+        externalId:
+          type: string
         firstName:
           type: string
           maxLength: 512
@@ -32061,6 +32083,12 @@ components:
             - IMMUNIZATION_DELETE
             - IMMUNIZATION_ARCHIVE
             - IMMUNIZATION_VIEW_ARCHIVED
+            - ADVERSE_EVENTS_FOLLOWING_IMMUNIZATION_VIEW
+            - ADVERSE_EVENTS_FOLLOWING_IMMUNIZATION_CREATE
+            - ADVERSE_EVENTS_FOLLOWING_IMMUNIZATION_EDIT
+            - ADVERSE_EVENTS_FOLLOWING_IMMUNIZATION_ARCHIVE
+            - ADVERSE_EVENTS_FOLLOWING_IMMUNIZATION_DELETE
+            - ADVERSE_EVENTS_FOLLOWING_IMMUNIZATION_EXPORT
             - PERSON_VIEW
             - PERSON_EDIT
             - PERSON_DELETE
@@ -32157,6 +32185,7 @@ components:
             - DASHBOARD_CAMPAIGNS_VIEW
             - DASHBOARD_SAMPLES_VIEW
             - DASHBOARD_EBS_VIEW
+            - DASHBOARD_ADVERSE_EVENTS_FOLLOWING_IMMUNIZATION_VIEW
             - CASE_CLINICIAN_VIEW
             - THERAPY_VIEW
             - PRESCRIPTION_CREATE
@@ -32359,11 +32388,15 @@ components:
           type: string
           enum:
           - BIONTECH_PFIZER
+          - PFIZER
+          - BAVARIAN_NORDIC
           - MODERNA
           - ASTRA_ZENECA
           - JOHNSON_JOHNSON
+          - KM_BIOLOGICS
           - NOVAVAX
           - SANOFI_GSK
+          - SANOFI_PASTEUR_BIOLOGICS
           - VALNEVA
           - UNKNOWN
           - OTHER
@@ -32382,6 +32415,10 @@ components:
           - OXFORD_ASTRA_ZENECA
           - AD26_COV2_S
           - SANOFI_GSK
+          - MenABCWY
+          - ACAM2000
+          - LC_16
+          - MVA_BN
           - UNKNOWN
           - OTHER
         vaccineType:

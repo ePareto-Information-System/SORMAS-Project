@@ -44,6 +44,7 @@ import de.symeda.sormas.api.user.UserRight;
 import de.symeda.sormas.ui.SormasUI;
 import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.UserProvider;
+import de.symeda.sormas.ui.dashboard.adverseeventsfollowingimmunization.AefiDashboardView;
 import de.symeda.sormas.ui.dashboard.campaigns.CampaignDashboardView;
 import de.symeda.sormas.ui.dashboard.contacts.ContactsDashboardView;
 import de.symeda.sormas.ui.dashboard.samples.SamplesDashboardView;
@@ -86,6 +87,10 @@ public class DashboardController {
 		if (permitted(FeatureType.EBS, UserRight.DASHBOARD_EBS_VIEW)) {  //1.87.0
 			navigator.addView(EbsDashboardView.VIEW_NAME, EbsDashboardView.class);
 
+		}
+
+		if (permitted(FeatureType.ADVERSE_EVENTS_FOLLOWING_IMMUNIZATION_MANAGEMENT, UserRight.DASHBOARD_ADVERSE_EVENTS_FOLLOWING_IMMUNIZATION_VIEW)) {
+			navigator.addView(AefiDashboardView.VIEW_NAME, AefiDashboardView.class);
 		}
 	}
 

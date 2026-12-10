@@ -418,7 +418,7 @@ public class EbsService extends AbstractCoreAdoService<Ebs, EbsJoins> {
 	}
 
 	@Override
-	public void deletePermanent(Ebs ebs) {
+	public boolean deletePermanent(Ebs ebs) {
 
 		externalShareInfoService.getShareInfoByEbs(ebs.getUuid()).forEach(e -> {
 			externalShareInfoService.deletePermanent(e);
@@ -426,7 +426,7 @@ public class EbsService extends AbstractCoreAdoService<Ebs, EbsJoins> {
 
 		documentService.getRelatedToEntity(DocumentRelatedEntityType.EVENT, ebs.getUuid()).forEach(d -> documentService.markAsDeleted(d));
 
-		super.deletePermanent(ebs);
+		return super.deletePermanent(ebs);
 	}
 
 
