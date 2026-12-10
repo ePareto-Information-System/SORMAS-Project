@@ -260,7 +260,7 @@ API/backend/UI compilation and REST packaging passed. Regenerated Swagger JSON a
 
 ## 1.99 merge checkpoint (2026-12-10)
 
-Upstream v1.99.0 resolves to 2057ed9bb4dff47cbcc858d3c9fa2cdb16f48d94. It is merging into the same Ghana branch after pushed v1.98.0. All 41 textual conflicts have source resolutions; the [1.99 conflict sheet](release-1.99-conflicts.csv) also records fourteen integration findings, including an upstream class deletion reviewed against its nested replacement. The checkpoint remains uncommitted pending the staged-change audit.
+Upstream v1.99.0 resolves to 2057ed9bb4dff47cbcc858d3c9fa2cdb16f48d94. It was merged into the same Ghana branch after pushed v1.98.0. All 41 textual conflicts have source resolutions; the [1.99 conflict sheet](release-1.99-conflicts.csv) also records fourteen integration findings, including an upstream class deletion reviewed against its nested replacement. The upstream-into-Ghana merge was committed as cf9ce7bfe3f with the actual v1.99.0 tag target as second parent and pushed.
 
 Upstream adverse events following immunization (AEFI) entities, forms, dashboard, export, rights and document-template changes are integrated. Ghana's EBS dashboard, travel entry scope, disease-specific case/health forms, sample edit limits, SignalVerification mapping, external-message sample linkage and privacy masking remain. AEFI is disabled by default and requires its feature and role rights. The new optional old-negative-COVID-sample cleanup returns without deleting when no maximum-age setting is configured. New AEFI DTOs use Ghana's real pseudonymization path, and old Ghana access helper calls remain compatible with upstream's country-aware APIs.
 
