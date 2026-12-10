@@ -183,20 +183,22 @@ public abstract class DataImporter {
                 I18nProperties.setUserLanguage(currentUser.getLanguage());
                 FacadeProvider.getI18nFacade().setUserLanguage(currentUser.getLanguage());
 
-                ImportResultStatus importResult = runImport();
+                ImportResult importResult = runImport();
+                ImportResultStatus importStatus = importResult.getStatus();
+                boolean hasSkips = importResult.isHasSkips();
 
                 // Display a window presenting the import result
                 currentUI.access(() -> {
                     window.setClosable(true);
                     progressLayout.makeClosable(window::close);
 
-                    if (importResult == ImportResultStatus.COMPLETED) {
+                    if (importStatus == ImportResultStatus.COMPLETED) {
                         progressLayout.displaySuccessIcon();
-                        progressLayout.setInfoLabelText(I18nProperties.getString(Strings.messageImportSuccessful));
-                    } else if (importResult == ImportResultStatus.COMPLETED_WITH_ERRORS) {
+                        progressLayout.setInfoLabelText(I18nProperties.getString(hasSkips ? Strings.messageImportSuccessfulWithSkips : Strings.messageImportSuccessful));
+                    } else if (importStatus == ImportResultStatus.COMPLETED_WITH_ERRORS) {
                         progressLayout.displayWarningIcon();
-                        progressLayout.setInfoLabelText(I18nProperties.getString(Strings.messageImportPartiallySuccessful));
-                    } else if (importResult == ImportResultStatus.CANCELED) {
+                        progressLayout.setInfoLabelText(I18nProperties.getString(hasSkips ? Strings.messageImportPartiallySuccessfulWithSkips : Strings.messageImportPartiallySuccessful));
+                    } else if (importStatus == ImportResultStatus.CANCELED) {
                         progressLayout.displaySuccessIcon();
                         progressLayout.setInfoLabelText(I18nProperties.getString(Strings.messageImportCanceled));
                     } else {
@@ -205,13 +207,13 @@ public abstract class DataImporter {
                     }
 
                     window.addCloseListener(e -> {
-                        if (importResult == ImportResultStatus.COMPLETED_WITH_ERRORS || importResult == ImportResultStatus.CANCELED_WITH_ERRORS) {
+                        if (importStatus == ImportResultStatus.COMPLETED_WITH_ERRORS || importStatus == ImportResultStatus.CANCELED_WITH_ERRORS) {
                             StreamResource streamResource = createErrorReportStreamResource();
                             errorReportConsumer.accept(streamResource);
                         }
 
                         if (onRunImportComplete != null) {
-                            onRunImportComplete.accept(importResult);
+                            onRunImportComplete.accept(importStatus);
                         }
                     });
 
@@ -255,7 +257,7 @@ public abstract class DataImporter {
     /**
      * To be called by async import thread or unit test
      */
-    public ImportResultStatus runImport() throws IOException, InvalidColumnException, InterruptedException, CsvValidationException {
+    public ImportResult runImport() throws IOException, InvalidColumnException, InterruptedException, CsvValidationException {
         logger.debug("runImport - {}", inputFile.getAbsolutePath());
 
         long t0 = System.currentTimeMillis();
@@ -291,7 +293,7 @@ public abstract class DataImporter {
             // validate headers
             if (entityClasses != null && entityClasses.length <= 1 || entityProperties.length <= 1) {
                 writeImportError(new String[0], I18nProperties.getValidationError(Validations.importProbablyInvalidSeparator));
-                return ImportResultStatus.CANCELED_WITH_ERRORS;
+                return ImportResult.withStatus(ImportResultStatus.CANCELED_WITH_ERRORS, false);
             }
 
             // Read and import all lines from the import file
@@ -299,12 +301,14 @@ public abstract class DataImporter {
 
             if (nextLine == null) {
                 writeImportError(new String[0], I18nProperties.getValidationError(Validations.importIncompleteContent));
-                return ImportResultStatus.CANCELED_WITH_ERRORS;
+                return ImportResult.withStatus(ImportResultStatus.CANCELED_WITH_ERRORS, false);
             }
 
             int lineCounter = 0;
+            boolean hasSkips = false;
             while (nextLine != null) {
                 ImportLineResult lineResult = importDataFromCsvLine(nextLine, entityClasses, entityProperties, entityPropertyPaths, lineCounter == 0);
+                hasSkips = hasSkips || lineResult == ImportLineResult.SKIPPED;
                 logger.debug("runImport - line {}", lineCounter);
                 if (importedLineCallback != null) {
                     importedLineCallback.accept(lineResult);
@@ -324,14 +328,14 @@ public abstract class DataImporter {
 
             if (cancelAfterCurrent) {
                 if (!hasImportError) {
-                    return ImportResultStatus.CANCELED;
+                    return ImportResult.withStatus(ImportResultStatus.CANCELED, hasSkips);
                 } else {
-                    return ImportResultStatus.CANCELED_WITH_ERRORS;
+                    return ImportResult.withStatus(ImportResultStatus.CANCELED_WITH_ERRORS, hasSkips);
                 }
             } else if (hasImportError) {
-                return ImportResultStatus.COMPLETED_WITH_ERRORS;
+                return ImportResult.withStatus(ImportResultStatus.COMPLETED_WITH_ERRORS, hasSkips);
             } else {
-                return ImportResultStatus.COMPLETED;
+                return ImportResult.withStatus(ImportResultStatus.COMPLETED, hasSkips);
             }
         } finally {
             if (errorReportCsvWriter != null) {

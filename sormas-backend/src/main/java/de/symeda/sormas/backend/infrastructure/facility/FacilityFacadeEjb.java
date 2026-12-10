@@ -14,6 +14,7 @@
  */
 package de.symeda.sormas.backend.infrastructure.facility;
 
+
 import de.symeda.sormas.api.ReferenceDto;
 import de.symeda.sormas.api.common.Page;
 import de.symeda.sormas.api.disease.DiseaseConfigurationDto;
@@ -42,7 +43,7 @@ import de.symeda.sormas.backend.user.UserService;
 import de.symeda.sormas.backend.util.DtoHelper;
 import de.symeda.sormas.backend.util.QueryHelper;
 import de.symeda.sormas.backend.util.RightsAllowed;
-import org.apache.commons.collections.CollectionUtils;
+import org.apache.commons.collections4.CollectionUtils;
 
 import javax.annotation.security.PermitAll;
 import javax.ejb.EJB;

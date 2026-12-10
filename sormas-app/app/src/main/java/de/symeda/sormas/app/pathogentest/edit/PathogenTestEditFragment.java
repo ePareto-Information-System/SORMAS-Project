@@ -199,6 +199,7 @@ public class PathogenTestEditFragment extends BaseEditFragment<FragmentPathogenT
 			labList = DatabaseHelper.getFacilityDao().getActiveLaboratoriesByDisease((Disease) contentBinding.pathogenTestTestedDisease.getValue(), true);
 			contentBinding.pathogenTestLab.setSpinnerData(DataUtils.toItems(labList));
 		}
+		PathogenTestValidator.initializePathogenTestValidation(contentBinding);
 
 	}
 

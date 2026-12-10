@@ -20,7 +20,7 @@ package de.symeda.sormas.ui.statistics;
 import com.vaadin.navigator.Navigator;
 
 import de.symeda.sormas.api.user.UserRight;
-import de.symeda.sormas.ui.UserProvider;
+import de.symeda.sormas.ui.UiUtil;
 
 public class StatisticsController {
 
@@ -32,7 +32,7 @@ public class StatisticsController {
 		navigator.addView(StatisticsCasesView.VIEW_NAME, StatisticsCasesView.class);
 		navigator.addView(StatisticsContactsView.VIEW_NAME, StatisticsContactsView.class);
 
-		if (UserProvider.getCurrent().hasUserRight(UserRight.DATABASE_EXPORT_ACCESS)) {
+		if (UiUtil.permitted(UserRight.DATABASE_EXPORT_ACCESS)) {
 			navigator.addView(DatabaseExportView.VIEW_NAME, DatabaseExportView.class);
 		}
 	}

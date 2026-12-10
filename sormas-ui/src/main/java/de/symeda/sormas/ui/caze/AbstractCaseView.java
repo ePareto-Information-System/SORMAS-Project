@@ -74,12 +74,12 @@ public abstract class AbstractCaseView extends AbstractEditAllowedDetailView<Cas
 
 	protected AbstractCaseView(String viewName, boolean redirectSimpleModeToCaseDataView) {
 		super(viewName);
-		caseFollowupEnabled = FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.CASE_FOLLOWUP);
+		caseFollowupEnabled = UiUtil.enabled(FeatureType.CASE_FOLLOWUP);
 
 		if (!ViewModelProviders.of(AbstractCaseView.class).has(ViewConfiguration.class)) {
 			// init default view mode
-			ViewConfiguration initViewConfiguration = UserProvider.getCurrent().hasUserRight(UserRight.CLINICAL_COURSE_VIEW)
-				|| UserProvider.getCurrent().hasUserRight(UserRight.THERAPY_VIEW)
+			ViewConfiguration initViewConfiguration = UiUtil.permitted(UserRight.CLINICAL_COURSE_VIEW)
+				|| UiUtil.permitted(UserRight.THERAPY_VIEW)
 					? new ViewConfiguration(ViewMode.NORMAL)
 					: new ViewConfiguration(ViewMode.SIMPLE);
 			ViewModelProviders.of(AbstractCaseView.class).get(ViewConfiguration.class, initViewConfiguration);
@@ -120,7 +120,7 @@ public abstract class AbstractCaseView extends AbstractEditAllowedDetailView<Cas
 		CaseDataDto caze = FacadeProvider.getCaseFacade().getCaseDataByUuid(getReference().getUuid());
 
 		// Handle outbreaks for the disease and district of the case
-		if (FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.OUTBREAKS)
+		if (UiUtil.enabled(FeatureType.OUTBREAKS)
 			&& (FacadeProvider.getOutbreakFacade().hasOutbreak(caze.getResponsibleDistrict(), caze.getDisease())
 				|| FacadeProvider.getOutbreakFacade().hasOutbreak(caze.getDistrict(), caze.getDisease()))
 			&& caze.getDisease().usesSimpleViewForOutbreaks()) {
@@ -148,15 +148,15 @@ public abstract class AbstractCaseView extends AbstractEditAllowedDetailView<Cas
 		menu.removeAllViews();
 		menu.addView(CasesView.VIEW_NAME, I18nProperties.getPrefixCaption(CaseDataDto.I18N_PREFIX, Captions.caseCasesList));
 
-		if (FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.EXTERNAL_MESSAGES)
-			&& UserProvider.getCurrent().hasUserRight(UserRight.EXTERNAL_MESSAGE_VIEW)
+		if (UiUtil.enabled(FeatureType.EXTERNAL_MESSAGES)
+			&& UiUtil.permitted(UserRight.EXTERNAL_MESSAGE_VIEW)
 			&& FacadeProvider.getExternalMessageFacade().existsExternalMessageForEntity(getReference())) {
 			menu.addView(ExternalMessagesView.VIEW_NAME, I18nProperties.getCaption(Captions.externalMessagesList));
 		}
 
 		menu.addView(CaseDataView.VIEW_NAME, I18nProperties.getCaption(CaseDataDto.I18N_PREFIX), params);
 
-		boolean showExtraMenuEntries = FacadeProvider.getFeatureConfigurationFacade().isFeatureDisabled(FeatureType.OUTBREAKS)
+		boolean showExtraMenuEntries = UiUtil.disabled(FeatureType.OUTBREAKS)
 			|| !hasOutbreak
 			|| !caze.getDisease().usesSimpleViewForOutbreaks()
 			|| viewConfiguration.getViewMode() != ViewMode.SIMPLE;
@@ -176,9 +176,9 @@ public abstract class AbstractCaseView extends AbstractEditAllowedDetailView<Cas
 					I18nProperties.getPrefixCaption(CaseDataDto.I18N_PREFIX, CaseDataDto.MATERNAL_HISTORY),
 					params);
 			}
-			if (FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.VIEW_TAB_CASES_HOSPITALIZATION)
+			if (UiUtil.enabled(FeatureType.VIEW_TAB_CASES_HOSPITALIZATION)
 				&& !caze.checkIsUnreferredPortHealthCase()
-				&& !UserProvider.getCurrent().isPortHealthUser()) {
+				&& !UiUtil.isPortHealthUser()) {
 				if(caze.getDisease() != Disease.FOODBORNE_ILLNESS) {
 					menu.addView(HospitalizationView.VIEW_NAME, I18nProperties.getPrefixCaption(CaseDataDto.I18N_PREFIX, CaseDataDto.HOSPITALIZATION), params);
 				}else{
@@ -189,20 +189,20 @@ public abstract class AbstractCaseView extends AbstractEditAllowedDetailView<Cas
 
 			if (caze.getCaseOrigin() == CaseOrigin.POINT_OF_ENTRY
 				&& ControllerProvider.getCaseController().hasPointOfEntry(caze)
-				&& UserProvider.getCurrent().hasUserRight(UserRight.PORT_HEALTH_INFO_VIEW)) {
+				&& UiUtil.permitted(UserRight.PORT_HEALTH_INFO_VIEW)) {
 				menu.addView(
 					PortHealthInfoView.VIEW_NAME,
 					I18nProperties.getPrefixCaption(CaseDataDto.I18N_PREFIX, CaseDataDto.PORT_HEALTH_INFO),
 					params);
 			}
-			if(caze.getDisease() != Disease.FOODBORNE_ILLNESS && FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.VIEW_TAB_CASES_SYMPTOMS)) {
+			if(caze.getDisease() != Disease.FOODBORNE_ILLNESS && UiUtil.enabled(FeatureType.VIEW_TAB_CASES_SYMPTOMS)) {
 					menu.addView(CaseSymptomsView.VIEW_NAME, I18nProperties.getPrefixCaption(CaseDataDto.I18N_PREFIX, CaseDataDto.SYMPTOMS), params);
 				}
 
 
-			if (FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.CASE_SURVEILANCE)
+			if (UiUtil.enabled(FeatureType.CASE_SURVEILANCE)
 					&& !caze.checkIsUnreferredPortHealthCase()
-					&& !UserProvider.getCurrent().isPortHealthUser()) {
+					&& !UiUtil.isPortHealthUser()) {
 
 				if (caze.getDisease() == Disease.CHOLERA) {
 					menu.addView(
@@ -214,23 +214,23 @@ public abstract class AbstractCaseView extends AbstractEditAllowedDetailView<Cas
 				}
 			}
 
-			if (FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.CASE_SURVEILANCE)
+			if (UiUtil.enabled(FeatureType.CASE_SURVEILANCE)
 					&& !caze.checkIsUnreferredPortHealthCase()
-					&& !UserProvider.getCurrent().isPortHealthUser() && caze.getDisease() == Disease.FOODBORNE_ILLNESS){
+					&& !UiUtil.isPortHealthUser() && caze.getDisease() == Disease.FOODBORNE_ILLNESS){
 					menu.addView(
 							FoodHistoryView.VIEW_NAME,
 							I18nProperties.getPrefixCaption(CaseDataDto.I18N_PREFIX, CaseDataDto.FOOD_HISTORY_TAB),
 							params);
 				}
 
-			if(caze.getDisease() != Disease.MONKEYPOX && FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.VIEW_TAB_CASES_EPIDEMIOLOGICAL_DATA)
+			if(caze.getDisease() != Disease.MONKEYPOX && UiUtil.enabled(FeatureType.VIEW_TAB_CASES_EPIDEMIOLOGICAL_DATA)
 					&& caze.getDisease() != Disease.CONGENITAL_RUBELLA && caze.getDisease() != Disease.NEONATAL_TETANUS) {
 				menu.addView(CaseEpiDataView.VIEW_NAME, I18nProperties.getPrefixCaption(CaseDataDto.I18N_PREFIX, CaseDataDto.EPI_DATA), params);
 			}
 
-			if (FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.CASE_SURVEILANCE)
+			if (UiUtil.enabled(FeatureType.CASE_SURVEILANCE)
 					&& !caze.checkIsUnreferredPortHealthCase()
-					&& !UserProvider.getCurrent().isPortHealthUser() && caze.getDisease() == Disease.AFP){
+					&& !UiUtil.isPortHealthUser() && caze.getDisease() == Disease.AFP){
 					menu.addView(
 							SixtyDayFollowupView.VIEW_NAME,
 							I18nProperties.getPrefixCaption(CaseDataDto.I18N_PREFIX, CaseDataDto.SIXTY_DAY),
@@ -241,18 +241,18 @@ public abstract class AbstractCaseView extends AbstractEditAllowedDetailView<Cas
 							params);
 				}
 
-			if (FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.CASE_SURVEILANCE)
+			if (UiUtil.enabled(FeatureType.CASE_SURVEILANCE)
 					&& !caze.checkIsUnreferredPortHealthCase()
-					&& !UserProvider.getCurrent().isPortHealthUser() && caze.getDisease() == Disease.FOODBORNE_ILLNESS){
+					&& !UiUtil.isPortHealthUser() && caze.getDisease() == Disease.FOODBORNE_ILLNESS){
 					menu.addView(
 							SixtyDayFollowupView.VIEW_NAME,
 							I18nProperties.getPrefixCaption(CaseDataDto.I18N_PREFIX, CaseDataDto.FOOD_SAMPLE_TESTING),
 							params);
 				}
 
-			if (FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.CASE_SURVEILANCE)
+			if (UiUtil.enabled(FeatureType.CASE_SURVEILANCE)
 					&& !caze.checkIsUnreferredPortHealthCase()
-					&& !UserProvider.getCurrent().isPortHealthUser() && caze.getDisease() == Disease.FOODBORNE_ILLNESS){
+					&& !UiUtil.isPortHealthUser() && caze.getDisease() == Disease.FOODBORNE_ILLNESS){
 				menu.addView(
 						InvestigationNotesView.VIEW_NAME,
 						I18nProperties.getPrefixCaption(CaseDataDto.I18N_PREFIX, CaseDataDto.INVESTIGATION_NOTES),
@@ -261,10 +261,10 @@ public abstract class AbstractCaseView extends AbstractEditAllowedDetailView<Cas
 
 
 			if (caze.getDisease() == Disease.CORONAVIRUS) {
-				if (FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.VIEW_TAB_CASES_THERAPY)
-						&& UserProvider.getCurrent().hasUserRight(UserRight.THERAPY_VIEW)
+				if (UiUtil.enabled(FeatureType.VIEW_TAB_CASES_THERAPY)
+						&& UiUtil.permitted(UserRight.THERAPY_VIEW)
 						&& !caze.checkIsUnreferredPortHealthCase()
-						&& !FacadeProvider.getFeatureConfigurationFacade().isFeatureDisabled(FeatureType.CLINICAL_MANAGEMENT)) {
+						&& !UiUtil.disabled(FeatureType.CLINICAL_MANAGEMENT)) {
 
 					menu.addView(TherapyView.VIEW_NAME, I18nProperties.getPrefixCaption(CaseDataDto.I18N_PREFIX, CaseDataDto.THERAPY), params);
 				}
@@ -273,7 +273,7 @@ public abstract class AbstractCaseView extends AbstractEditAllowedDetailView<Cas
 
 //		if (caze.getDisease() != Disease.MONKEYPOX) {
 			if (caseFollowupEnabled
-					&& FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.VIEW_TAB_CASES_FOLLOW_UP)
+					&& UiUtil.enabled(FeatureType.VIEW_TAB_CASES_FOLLOW_UP)
 					&& caze.getFollowUpStatus() != FollowUpStatus.NO_FOLLOW_UP) {
 				if (Arrays.asList().contains(caze.getDisease())) {
 					menu.addView(
@@ -285,11 +285,11 @@ public abstract class AbstractCaseView extends AbstractEditAllowedDetailView<Cas
 			}
 
 			if (showExtraMenuEntries) {
-				if (FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.VIEW_TAB_CASES_FOLLOW_UP)
-						&& FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.VIEW_TAB_CASES_CLINICAL_COURSE)
-						&& UserProvider.getCurrent().hasUserRight(UserRight.CLINICAL_COURSE_VIEW)
+				if (UiUtil.enabled(FeatureType.VIEW_TAB_CASES_FOLLOW_UP)
+						&& UiUtil.enabled(FeatureType.VIEW_TAB_CASES_CLINICAL_COURSE)
+						&& UiUtil.permitted(UserRight.CLINICAL_COURSE_VIEW)
 						&& !caze.checkIsUnreferredPortHealthCase()
-						&& !FacadeProvider.getFeatureConfigurationFacade().isFeatureDisabled(FeatureType.CLINICAL_MANAGEMENT)) {
+						&& !UiUtil.disabled(FeatureType.CLINICAL_MANAGEMENT)) {
             /*menu.addView(
                 ClinicalCourseView.VIEW_NAME,
                 I18nProperties.getPrefixCa	ption(CaseDataDto.I18N_PREFIX, CaseDataDto.CLINICAL_COURSE),
@@ -297,12 +297,12 @@ public abstract class AbstractCaseView extends AbstractEditAllowedDetailView<Cas
 				}
 			}
 //			if (FacadeProvider.getDiseaseConfigurationFacade().hasFollowUp(caze.getDisease())
-//					&& UserProvider.getCurrent().hasUserRight(UserRight.CONTACT_VIEW)
+//					&& UiUtil.permitted(UserRight.CONTACT_VIEW)
 //					&& !caze.checkIsUnreferredPortHealthCase()) {
 //				menu.addView(CaseContactsView.VIEW_NAME, I18nProperties.getPrefixCaption(CaseDataDto.I18N_PREFIX, Captions.caseContacts), params);
 //			}
 
-			if(FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.CASE_SURVEILANCE)) {
+			if(UiUtil.enabled(FeatureType.CASE_SURVEILANCE)) {
 				if (!Disease.NEONATAL_TETANUS.equals(caze.getDisease())) {
 					menu.addView(CaseContactsView.VIEW_NAME, I18nProperties.getPrefixCaption(CaseDataDto.I18N_PREFIX, Captions.caseContacts), params);
 				}
@@ -313,8 +313,8 @@ public abstract class AbstractCaseView extends AbstractEditAllowedDetailView<Cas
 			}
 //		}
 
-		if (FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.SAMPLES_LAB)
-				&& UserProvider.getCurrent().hasUserRight(UserRight.SAMPLE_VIEW)
+		if (UiUtil.enabled(FeatureType.SAMPLES_LAB)
+				&& UiUtil.permitted(UserRight.SAMPLE_VIEW)
 				&& !caze.checkIsUnreferredPortHealthCase()) {
 			if (!Arrays.asList(Disease.NEONATAL_TETANUS, Disease.FOODBORNE_ILLNESS).contains(caze.getDisease())) {
 				menu.addView(CaseSampleView.VIEW_NAME, I18nProperties.getPrefixCaption(CaseDataDto.I18N_PREFIX, Captions.caseSamples), params);
@@ -324,7 +324,7 @@ public abstract class AbstractCaseView extends AbstractEditAllowedDetailView<Cas
 
 		setMainHeaderComponent(ControllerProvider.getCaseController().getCaseViewTitleLayout(caze));
 
-		if (caseFollowupEnabled && UserProvider.getCurrent().hasUserRight(UserRight.MANAGE_EXTERNAL_SYMPTOM_JOURNAL)) {
+		if (caseFollowupEnabled && UiUtil.permitted(UserRight.MANAGE_EXTERNAL_SYMPTOM_JOURNAL)) {
 			PersonDto casePerson = FacadeProvider.getPersonFacade().getByUuid(caze.getPerson().getUuid());
 			ExternalJournalUtil.getExternalJournalUiButton(casePerson, caze).ifPresent(getButtonsLayout()::addComponent);
 		}

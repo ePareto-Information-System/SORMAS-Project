@@ -24,7 +24,7 @@ import javax.persistence.criteria.Predicate;
 import javax.persistence.criteria.Root;
 import javax.persistence.criteria.Selection;
 
-import org.apache.commons.collections.MapUtils;
+import org.apache.commons.collections4.MapUtils;
 import org.apache.commons.lang3.NotImplementedException;
 
 import de.symeda.sormas.api.common.DeletableEntityType;
@@ -155,7 +155,9 @@ public class EnvironmentFacadeEjb
 				location.get(Location.CITY),
 				environment.get(SignalVerification.REPORT_DATE),
 				environment.get(SignalVerification.INVESTIGATION_STATUS),
-				cb.literal(true));
+				environment.get(SignalVerification.DELETION_REASON),
+				environment.get(SignalVerification.OTHER_DELETION_REASON),
+				JurisdictionHelper.booleanSelector(cb, service.inJurisdictionOrOwned(cb, cq, environment)));
 
 			cq.where(environment.get(SignalVerification.ID).in(batchedIds));
 			sortBy(sortProperties, environmentQueryContext);

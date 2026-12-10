@@ -47,7 +47,7 @@ import de.symeda.sormas.api.visit.VisitExportDto;
 import de.symeda.sormas.api.visit.VisitExportType;
 import de.symeda.sormas.api.visit.VisitIndexDto;
 import de.symeda.sormas.ui.ControllerProvider;
-import de.symeda.sormas.ui.UserProvider;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.ViewModelProviders;
 import de.symeda.sormas.ui.utils.ButtonHelper;
 import de.symeda.sormas.ui.utils.CssStyles;
@@ -86,7 +86,7 @@ public class ContactVisitsView extends AbstractContactView {
 		topLayout.setWidth(100, Unit.PERCENTAGE);
 		topLayout.addStyleName(CssStyles.VSPACE_3);
 
-		if (UserProvider.getCurrent().hasAllUserRights(UserRight.PERFORM_BULK_OPERATIONS, UserRight.CONTACT_EDIT, UserRight.VISIT_EDIT)) {
+		if (UiUtil.permitted(isEditAllowed(), UserRight.PERFORM_BULK_OPERATIONS, UserRight.CONTACT_EDIT, UserRight.VISIT_EDIT)) {
 				topLayout.setWidth(100, Unit.PERCENTAGE);
 
 				MenuBar bulkOperationsDropdown = MenuBarHelper.createDropDown(
@@ -101,7 +101,7 @@ public class ContactVisitsView extends AbstractContactView {
 				topLayout.setExpandRatio(bulkOperationsDropdown, 1);
 			}
 
-			if (UserProvider.getCurrent().hasUserRight(UserRight.VISIT_EXPORT)) {
+			if (UiUtil.permitted(UserRight.VISIT_EXPORT)) {
 				Button exportButton = ButtonHelper.createIconButton(Captions.export, VaadinIcons.DOWNLOAD, null, ValoTheme.BUTTON_PRIMARY);
 				{
 					topLayout.addComponent(exportButton);
@@ -142,7 +142,7 @@ public class ContactVisitsView extends AbstractContactView {
 				new FileDownloader(exportStreamResource).extend(exportButton);
 			}
 
-			if (UserProvider.getCurrent().hasAllUserRights(UserRight.VISIT_CREATE, UserRight.CONTACT_EDIT)) {
+			if (UiUtil.permitted(UserRight.VISIT_CREATE, UserRight.CONTACT_EDIT)) {
 				newButton = ButtonHelper.createIconButton(
 					Captions.visitNewVisit,
 					VaadinIcons.PLUS_CIRCLE,
@@ -182,8 +182,8 @@ public class ContactVisitsView extends AbstractContactView {
 		if (grid == null) {
 			grid = new VisitGrid(
 				criteria,
-				UserProvider.getCurrent().hasAllUserRightsWithEditAllowedFlag(isEditAllowed(), UserRight.CONTACT_EDIT, UserRight.VISIT_EDIT),
-				UserProvider.getCurrent().hasAllUserRightsWithEditAllowedFlag(isEditAllowed(), UserRight.VISIT_DELETE));
+				UiUtil.permitted(isEditAllowed(), UserRight.CONTACT_EDIT, UserRight.VISIT_EDIT),
+				UiUtil.permitted(isEditAllowed(), UserRight.VISIT_DELETE));
 
 			gridLayout = new DetailSubComponentWrapper(() -> null);
 			gridLayout.setSizeFull();

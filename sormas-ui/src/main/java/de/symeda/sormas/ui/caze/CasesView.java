@@ -14,6 +14,7 @@
  */
 package de.symeda.sormas.ui.caze;
 
+import static de.symeda.sormas.ui.UiUtil.permitted;
 import static de.symeda.sormas.ui.docgeneration.DocGenerationHelper.isDocGenerationAllowed;
 import static de.symeda.sormas.ui.utils.FollowUpUtils.createFollowUpLegend;
 
@@ -23,13 +24,13 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import de.symeda.sormas.api.user.DefaultUserRole;
 import de.symeda.sormas.api.user.UserRoleDto;
+import de.symeda.sormas.ui.UserProvider;
 import de.symeda.sormas.ui.caze.importer.DuplicateMergeExcelImportLayout;
 import org.vaadin.hene.popupbutton.PopupButton;
 
@@ -87,7 +88,6 @@ import de.symeda.sormas.ui.ControllerProvider;
 import de.symeda.sormas.ui.SearchSpecificLayout;
 import de.symeda.sormas.ui.SormasUI;
 import de.symeda.sormas.ui.UiUtil;
-import de.symeda.sormas.ui.UserProvider;
 import de.symeda.sormas.ui.ViewModelProviders;
 import de.symeda.sormas.ui.caze.importer.CaseImportLayout;
 import de.symeda.sormas.ui.caze.importer.LineListingImportLayout;
@@ -179,10 +179,10 @@ public class CasesView extends AbstractView implements HasName {
 
 		super(VIEW_NAME);
 
-		caseFollowUpEnabled = FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.CASE_FOLLOWUP);
-		hasClinicalCourseRight = UserProvider.getCurrent().hasUserRight(UserRight.CLINICAL_COURSE_VIEW);
-		hasTherapyRight = UserProvider.getCurrent().hasUserRight(UserRight.THERAPY_VIEW);
-		hasExportSamplesRight = UserProvider.getCurrent().hasUserRight(UserRight.SAMPLE_EXPORT);
+		caseFollowUpEnabled = UiUtil.enabled(FeatureType.CASE_FOLLOWUP);
+		hasClinicalCourseRight = UiUtil.permitted(UserRight.CLINICAL_COURSE_VIEW);
+		hasTherapyRight = UiUtil.permitted(UserRight.THERAPY_VIEW);
+		hasExportSamplesRight = UiUtil.permitted(UserRight.SAMPLE_EXPORT);
 		detailedExportConfiguration = buildDetailedExportConfiguration();
 		viewConfiguration = ViewModelProviders.of(CasesView.class).get(CasesViewConfiguration.class);
 
@@ -258,7 +258,7 @@ public class CasesView extends AbstractView implements HasName {
 	}
 
 	private ExportConfigurationDto buildDetailedExportConfiguration() {
-		ExportConfigurationDto config = ExportConfigurationDto.build(UserProvider.getCurrent().getUserReference(), ExportType.CASE);
+		ExportConfigurationDto config = ExportConfigurationDto.build(UiUtil.getUserReference(), ExportType.CASE);
 
 		config.setProperties(
 				ImportExportUtils
@@ -291,7 +291,7 @@ public class CasesView extends AbstractView implements HasName {
 		openGuideButton.setWidth(100, Unit.PERCENTAGE);
 		moreButton.addMenuEntry(openGuideButton);
 
-		if (UserProvider.getCurrent().hasUserRight(UserRight.CASE_IMPORT)) {
+		if (UiUtil.permitted(UserRight.CASE_IMPORT)) {
 			VerticalLayout importLayout = new VerticalLayout();
 			importLayout.setSpacing(true);
 			importLayout.setMargin(true);
@@ -314,7 +314,7 @@ public class CasesView extends AbstractView implements HasName {
 
 
 
-		if (UserProvider.getCurrent().hasUserRight(UserRight.CASE_EXPORT)) {
+		if (UiUtil.permitted(UserRight.CASE_EXPORT)) {
 			VerticalLayout exportLayout = new VerticalLayout();
 			{
 				exportLayout.setSpacing(true);
@@ -393,7 +393,7 @@ public class CasesView extends AbstractView implements HasName {
 			}
 
 			if (FacadeProvider.getConfigFacade().isConfiguredCountry(CountryHelper.COUNTRY_CODE_SWITZERLAND)
-				&& UserProvider.getCurrent().hasUserRight(UserRight.BAG_EXPORT)) {
+				&& UiUtil.permitted(UserRight.BAG_EXPORT)) {
 				StreamResource bagExportResource = DownloadUtil.createCsvExportStreamResource(
 					BAGExportCaseDto.class,
 					null,
@@ -557,7 +557,7 @@ public class CasesView extends AbstractView implements HasName {
 			addHeaderComponent(btnLeaveBulkEditMode);
 		}
 
-		if (UserProvider.getCurrent().hasUserRight(UserRight.CASE_MERGE)) {
+		if (UiUtil.permitted(UserRight.CASE_MERGE)) {
 			Button mergeDuplicatesButton = ButtonHelper.createIconButton(
 				Captions.caseMergeDuplicates,
 				VaadinIcons.COMPRESS_SQUARE,
@@ -574,7 +574,7 @@ public class CasesView extends AbstractView implements HasName {
 		searchSpecificCaseButton.setWidth(100, Unit.PERCENTAGE);
 		moreButton.addMenuEntry(searchSpecificCaseButton);
 
-		if (UserProvider.getCurrent().hasUserRight(UserRight.CASE_CREATE)) {
+		if (UiUtil.permitted(UserRight.CASE_CREATE)) {
 			final ExpandableButton lineListingButton =
 				new ExpandableButton(Captions.lineListing).expand(e -> ControllerProvider.getCaseController().openLineListingWindow());
 			addHeaderComponent(lineListingButton);
@@ -770,9 +770,8 @@ public class CasesView extends AbstractView implements HasName {
 			}
 
 			// Show active/archived/all dropdown
-			if (Objects.nonNull(UserProvider.getCurrent()) && UserProvider.getCurrent().hasUserRight(UserRight.CASE_VIEW)) {
-
-				if (FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.AUTOMATIC_ARCHIVING, DeletableEntityType.CASE)) {
+			if (UiUtil.permitted(UserRight.CASE_VIEW)) {
+				if (UiUtil.enabled(FeatureType.AUTOMATIC_ARCHIVING, DeletableEntityType.CASE)) {
 					int daysAfterCaseGetsArchived = FacadeProvider.getFeatureConfigurationFacade()
 						.getProperty(FeatureType.AUTOMATIC_ARCHIVING, DeletableEntityType.CASE, FeatureTypeProperty.THRESHOLD_IN_DAYS, Integer.class);
 					if (daysAfterCaseGetsArchived > 0) {
@@ -796,7 +795,7 @@ public class CasesView extends AbstractView implements HasName {
 				relevanceStatusFilter
 					.setItemCaption(EntityRelevanceStatus.ACTIVE_AND_ARCHIVED, I18nProperties.getCaption(Captions.caseAllActiveAndArchivedCases));
 
-				if (UserProvider.getCurrent().hasUserRight(UserRight.CASE_DELETE)) {
+				if (UiUtil.permitted(UserRight.CASE_DELETE)) {
 					relevanceStatusFilter.setItemCaption(EntityRelevanceStatus.DELETED, I18nProperties.getCaption(Captions.caseDeletedCases));
 				} else {
 					relevanceStatusFilter.removeItem(EntityRelevanceStatus.DELETED);
@@ -805,6 +804,11 @@ public class CasesView extends AbstractView implements HasName {
 					if (relevanceStatusInfoLabel != null) {
 						relevanceStatusInfoLabel.setVisible(EntityRelevanceStatus.ARCHIVED.equals(e.getProperty().getValue()));
 					}
+
+					if (grid.getColumn(grid.DELETE_REASON_COLUMN) != null) {
+						grid.getColumn(grid.DELETE_REASON_COLUMN).setHidden(!relevanceStatusFilter.getValue().equals(EntityRelevanceStatus.DELETED));
+					}
+
 					criteria.relevanceStatus((EntityRelevanceStatus) e.getProperty().getValue());
 					navigateTo(criteria);
 				});
@@ -818,7 +822,7 @@ public class CasesView extends AbstractView implements HasName {
 
 				// Bulk operation dropdown
 				if (isBulkEditAllowed()) {
-					boolean hasBulkOperationsRight = UserProvider.getCurrent().hasUserRight(UserRight.PERFORM_BULK_OPERATIONS);
+					boolean hasBulkOperationsRight = UiUtil.permitted(UserRight.PERFORM_BULK_OPERATIONS);
 
 					final List<MenuBarHelper.MenuBarItem> menuBarItems = new ArrayList<>();
 
@@ -826,19 +830,15 @@ public class CasesView extends AbstractView implements HasName {
 						menuBarItems.add(new MenuBarHelper.MenuBarItem(I18nProperties.getCaption(Captions.bulkEdit), VaadinIcons.ELLIPSIS_H, mi -> {
 							grid.bulkActionHandler(
 								items -> ControllerProvider.getCaseController().showBulkCaseDataEditComponent(items, (AbstractCaseGrid<?>) grid));
-						}, hasBulkOperationsRight && UserProvider.getCurrent().hasUserRight(UserRight.CASE_EDIT)));
+						}, hasBulkOperationsRight && UiUtil.permitted(UserRight.CASE_EDIT)));
 						menuBarItems.add(new MenuBarHelper.MenuBarItem(I18nProperties.getCaption(Captions.bulkDelete), VaadinIcons.TRASH, mi -> {
 							grid.bulkActionHandler(
 								items -> ControllerProvider.getCaseController().deleteAllSelectedItems(items, (AbstractCaseGrid<?>) grid),
 								true);
-						}, hasBulkOperationsRight && UserProvider.getCurrent().hasUserRight(UserRight.CASE_DELETE)));
+						}, hasBulkOperationsRight && UiUtil.permitted(UserRight.CASE_DELETE)));
 
-						final boolean externalMessagesEnabled =
-							FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.MANUAL_EXTERNAL_MESSAGES);
 						final boolean isSmsServiceSetUp = FacadeProvider.getConfigFacade().isSmsServiceSetUp();
-						if (isSmsServiceSetUp
-							&& externalMessagesEnabled
-							&& UserProvider.getCurrent().hasUserRight(UserRight.SEND_MANUAL_EXTERNAL_MESSAGES)) {
+						if (isSmsServiceSetUp && UiUtil.permitted(FeatureType.MANUAL_EXTERNAL_MESSAGES, UserRight.SEND_MANUAL_EXTERNAL_MESSAGES)) {
 							menuBarItems.add(
 								new MenuBarHelper.MenuBarItem(I18nProperties.getCaption(Captions.messagesSendSMS), VaadinIcons.MOBILE_RETRO, mi -> {
 									grid.bulkActionHandler(
@@ -852,7 +852,7 @@ public class CasesView extends AbstractView implements HasName {
 									true);
 							},
 								hasBulkOperationsRight
-									&& UserProvider.getCurrent().hasUserRight(UserRight.CASE_ARCHIVE)
+									&& UiUtil.permitted(UserRight.CASE_ARCHIVE)
 									&& EntityRelevanceStatus.ACTIVE.equals(criteria.getRelevanceStatus())));
 						menuBarItems.add(
 							new MenuBarHelper.MenuBarItem(I18nProperties.getCaption(Captions.actionDearchiveCoreEntity), VaadinIcons.ARCHIVE, mi -> {
@@ -861,7 +861,7 @@ public class CasesView extends AbstractView implements HasName {
 									true);
 							},
 								hasBulkOperationsRight
-									&& UserProvider.getCurrent().hasUserRight(UserRight.CASE_ARCHIVE)
+									&& UiUtil.permitted(UserRight.CASE_ARCHIVE)
 									&& EntityRelevanceStatus.ARCHIVED.equals(criteria.getRelevanceStatus())));
 						menuBarItems
 							.add(new MenuBarHelper.MenuBarItem(I18nProperties.getCaption(Captions.sormasToSormasShare), VaadinIcons.SHARE, mi -> {
@@ -885,7 +885,7 @@ public class CasesView extends AbstractView implements HasName {
 										ControllerProvider.getCaseController().sendCasesToExternalSurveillanceTool(items, (AbstractCaseGrid<?>) grid);
 									});
 								},
-								UserProvider.getCurrent().hasUserRight(UserRight.EXTERNAL_SURVEILLANCE_SHARE)
+								UiUtil.permitted(UserRight.EXTERNAL_SURVEILLANCE_SHARE)
 									&& FacadeProvider.getExternalSurveillanceToolFacade().isFeatureEnabled()));
 
 						if (isDocGenerationAllowed()) {
@@ -916,7 +916,7 @@ public class CasesView extends AbstractView implements HasName {
 									}));
 						}
 
-						if (FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.EVENT_SURVEILLANCE)) {
+						if (permitted(FeatureType.EVENT_SURVEILLANCE, UserRight.EVENT_CREATE, UserRight.EVENTPARTICIPANT_CREATE)) {
 							menuBarItems.add(
 								new MenuBarHelper.MenuBarItem(
 									I18nProperties.getCaption(Captions.bulkLinkToEvent),
@@ -941,7 +941,7 @@ public class CasesView extends AbstractView implements HasName {
 								grid.bulkActionHandler(
 									items -> ControllerProvider.getCaseController().restoreSelectedCases(items, (AbstractCaseGrid<?>) grid),
 									true);
-							}, hasBulkOperationsRight && UserProvider.getCurrent().hasUserRight(UserRight.CASE_DELETE)));
+							}, hasBulkOperationsRight && UiUtil.permitted(UserRight.CASE_DELETE)));
 					}
 
 					bulkOperationsDropdown = MenuBarHelper.createDropDown(Captions.bulkActions, menuBarItems);
@@ -1084,9 +1084,8 @@ public class CasesView extends AbstractView implements HasName {
 	}
 
 	private boolean isBulkEditAllowed() {
-		return FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.CASE_AND_CONTACT_BULK_ACTIONS)
-			&& (UserProvider.getCurrent().hasUserRight(UserRight.PERFORM_BULK_OPERATIONS)
-				|| FacadeProvider.getSormasToSormasFacade().isSharingCasesEnabledForUser());
+		return UiUtil.enabled(FeatureType.CASE_AND_CONTACT_BULK_ACTIONS)
+			&& (UiUtil.permitted(UserRight.PERFORM_BULK_OPERATIONS) || FacadeProvider.getSormasToSormasFacade().isSharingCasesEnabledForUser());
 	}
 
 	private HorizontalLayout dateRangeFollowUpVisitsFilterLayout() {

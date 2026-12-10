@@ -2,7 +2,7 @@
 
 Integration objective: bring SORMAS Foundation upstream 1.104 into the Ghana 1.87.1 baseline on one upgrade branch. Intermediate upstream release tags are checkpoints for tracking cumulative integration and verification; they are not separate delivery branches or pull requests.
 
-Status of this branch: **v1.94.0 is committed and pushed; v1.95.1 is committed as 7dc90847ada98e9f380b18f82fd53f6c48328912.** The v1.94.0 merge commit is f90eec2b2867371da30d7a421b86d3a188ae3f78. Final 1.104 validation and the pull request remain ahead.
+Status of this branch: **v1.95.1 is committed and pushed; v1.96.0 is in progress and uncommitted.** The v1.95.1 merge commit is 7dc90847ada98e9f380b18f82fd53f6c48328912. Final 1.104 validation and the pull request remain ahead.
 
 - Protected Ghana baseline: `origin/gh-release-1.87.1` at `fc33c0652de9d8fe19585c53dfe54b10d68ea3f9`.
 - Migration branch: `gh-release-1.104`, created from that commit in a separate worktree.
@@ -24,7 +24,7 @@ Each checkpoint records conflict review, tests, and the cumulative integration s
 
 ## Milestone record
 
-Only the 1.88.1 milestone has a completed merge commit on this branch. The 1.89.0 milestone will be recorded after its conflict, database, Android, API, test and diff gates pass. No test result or commit is attributed to a later milestone before it exists in this branch.
+Milestones 1.88.1 through 1.95.1 have merge commits on this branch and have been pushed. The current v1.96.0 merge remains uncommitted while verification is reviewed. No test result or commit is attributed to a later milestone before it exists in this branch.
 
 ## Ghana customization inventory
 
@@ -34,11 +34,11 @@ Protected workflows include IDSR; case-based forms; disease configuration; AFP a
 
 ## Database histories
 
-[backend-migration-ledger.csv](backend-migration-ledger.csv) records 671 Ghana version inserts and upstream 1.88 operations 520-524, including actual SQL and hashes. Ghana's authoritative maximum is 674. Versions 70, 106, and 124 have no `schema_version` insert in its source. The runner uses `MAX(version_number)`, so reused upstream numbers are never treated as applied solely by number. Upstream 1.104 reaches version 649.
+[backend-migration-ledger.csv](backend-migration-ledger.csv) records 671 Ghana version inserts and upstream 1.88 operations 520-524, including actual SQL and hashes. At the 1.88 checkpoint Ghana's authoritative maximum was 674; forward migrations now extend through 699. Versions 70, 106, and 124 have no `schema_version` insert in its source. The runner uses `MAX(version_number)`, so reused upstream numbers are never treated as applied solely by number. Upstream 1.104 reaches version 649.
 
 Ghana SQL through schema 674 is byte-for-byte identical to the protected baseline. Upstream 520-524 are ported as forward Ghana versions 675-679. Upstream 524's destructive DROP/ADD of `requestedpathogentests` is represented by a non-destructive final-type check after the main and history columns are created as text. Approved Ghana migration 680 adds missing `EBS_VIEW` to existing linked default Admin roles with `NOT EXISTS`. No new migration uses DROP. The original Ghana version inserts and operations remain intact.
 
-[android-migration-ledger.csv](android-migration-ledger.csv) records Ghana's 319 upgrade cases and the upstream 1.88 operations 347-350. Upstream 347 overlaps Ghana case 351 and is documented without reapplication. Upstream 348-350 are ported as Ghana cases 411-413; `DATABASE_VERSION` is 414. Ghana cases 91-410, including case 410's `break`, were compared to the baseline and are text-identical. A post-switch continuation applies 411-413 after older Ghana upgrade paths; direct 411-413 upgrades use their new switch cases. Upstream 1.104 Android reaches version 362.
+[android-migration-ledger.csv](android-migration-ledger.csv) records Ghana's 319 upgrade cases and the upstream 1.88 operations 347-350. Upstream 347 overlaps Ghana case 351 and is documented without reapplication. Upstream 348-350 are ported as Ghana cases 411-413; `DATABASE_VERSION` is 414. Ghana cases 91-410, including case 410's `break`, were compared to the baseline and are text-identical. A post-switch continuation applies 411-413 after older Ghana upgrade paths; direct 411-413 upgrades use their new switch cases. At the current 1.96 checkpoint Ghana Android is at version 422; upstream 1.104 Android reaches version 362.
 
 ## 1.88 merge decisions and diff review
 
@@ -64,10 +64,19 @@ Ghana SQL through schema 674 is byte-for-byte identical to the protected baselin
 
 ## Milestone log
 
-| Release | Upstream commit | Merge commit | Conflicts | Proposed whole-file deletions | Gate |
-| --- | --- | --- | --- | --- | --- |
-| 1.88.1 | `1c7fe47b0cce2a26d166a19c67a7435272c05b3d` | `586a409a5ce6e3a5645b6013abe87a63e90fe2ce` | 35 resolved | 0 | Feasible targeted checks and staged review passed; live verification deferred to final gate |
-| 1.89.0 | `71625a685b1d1ac3e681d33dbd34464a154e751a` | Merge in progress; no commit | 64 initial textual conflicts plus eleven compile/test-discovered nontextual conflicts | 2 proposed, plus 9 moved Ghana source paths; one automatically removed Ghana method | Source reconciliation and verification in progress |
+| Checkpoint | Merge commit | Textual conflicts | State |
+| --- | --- | ---: | --- |
+| 1.88.1 | `586a409a5ce` | 35 | Committed and pushed |
+| 1.89.0 | `a032f1a1e11` | 64 | Committed and pushed; documented live gates open |
+| 1.90.0 | `09f9f4ab0ab` | 24 | Committed and pushed; documented live gates open |
+| 1.91.0 | `ebfc5b2ab15` | 38 | Committed and pushed; documented live gates open |
+| 1.92.0 | `f7cbbc44fb5` | 35 | Committed and pushed; documented live gates open |
+| 1.93.0 | `db6698d1671d` | 28 | Committed and pushed; documented live gates open |
+| 1.94.0 | `f90eec2b286` | 53 | Committed and pushed; documented live gates open |
+| 1.95.1 | `7dc90847ada` | 57 | Committed and pushed; documented live gates open |
+| 1.96.0 | In progress | 69 | Source resolved; focused test differences documented; uncommitted |
+
+The [management decision record](MANAGEMENT_DECISIONS.md) and release conflict sheets include integration discoveries beyond textual conflicts.
 
 ## 1.89 conflict review record
 
@@ -217,3 +226,13 @@ The API, backend and UI reactor compile passes. REST packaging passes; generated
 Upstream backend migrations 540-542 were reconciled as forward Ghana 696-698. Schema 696 adds audited, time-limited special case access and the Admin right. Schema 697 adds the environmental deletion dependencies. Schema 698 records the upstream bulk-right checkpoint while retaining Ghana event, event-participant, human-sample and external-message-specific rights and grants. A disposable PostgreSQL 15 fixture retained Ghana existing 540-542 rows, applied 696-698, created the two special-access triggers, verified the Admin grant and environmental child rights, and confirmed all four Ghana scoped bulk grants remain without a new generic grant. The temporary cluster was stopped and removed. A realistic Ghana snapshot upgrade remains open.
 
 The first run of seven existing backend tests found three failing cases caused by four upstream person-creation calls lacking the birth date Ghana requires. Those fixture inputs were corrected without adding tests or assertions. The same seven tests passed on rerun. Android app and existing test sources compile with JDK 17 and the installed SDK. Upstream privacy-aware user controls were used for Ghana officer fields; the edit control remains a spinner. On-device, browser permissions, live REST and offline synchronization remain open.
+
+## 1.96 merge checkpoint (in progress, 2026-12-10)
+
+Upstream v1.96.0 resolves to cbe38eb3bc0f90d6a8cf96f02807b10b23ae9348 and is being merged into the same Ghana upgrade branch after pushed v1.95.1. The merge began with 69 textual conflicts; all have source resolutions and no unmerged index entries remain. Three upstream-deleted checkbox classes were reviewed against their generic replacements; Ghana reinfection details also use the new generic control. [The 1.96 conflict sheet](release-1.96-conflicts.csv) records the itemized decisions and integration discoveries. This checkpoint is not yet committed or pushed.
+
+The API/backend/UI reactor compiles; REST packaging passes. Generated Swagger JSON and YAML are semantically equal, with all 379 Ghana and 347 upstream operations represented, including POST /visits-external. The Android app and existing Android test sources compile against the merged API. No Android database upgrade is introduced; Ghana stays at version 422. Default and en-GH API and Android resource keys were checked against both parents with no missing keys. No new tests were authored.
+
+Upstream self-report persistence, facade and rights are integrated. The new DTO and facade use Ghana's existing privacy masking and restore contracts, including embedded address fields. Upstream backend migration 543 collides with deployed Ghana 543, so its additive self-report table, history and specified default-role grants were ported as forward Ghana 699. The upstream `desease` column typo was corrected to `disease` to match the entity. A disposable PostgreSQL 15 fixture passed: existing 543 history remained, schema 699 applied, the two triggers and history update worked, and only the intended linked default roles gained the four self-report rights. A realistic Ghana snapshot upgrade remains open.
+
+A focused run of 42 existing backend tests passed the environment (4/4) and self-report (1/1) classes and five of six pathogen tests after existing fixtures were supplied Ghana-required birth dates. The classification class had 16 assertion failures and five errors; the pathogen class had one assertion failure in a new upstream no-case-right scenario. Ghana's existing CASE_EDIT and automatic-result-handling gates were retained in the pathogen path pending explicit behavior review. An isolated run on the completed v1.95 Ghana checkpoint, using the same valid birth-date fixture, produced the exact same 16 classification failures and five errors; all 21 failing method names match. They are inherited Ghana baseline mismatches. The new upstream no-case-right pathogen assertion differs from Ghana's retained CASE_EDIT policy. The v1.96 focused test gate is not green; no production classification rule was changed to satisfy these assertions.

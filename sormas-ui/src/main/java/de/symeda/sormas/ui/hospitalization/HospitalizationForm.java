@@ -70,6 +70,15 @@ import de.symeda.sormas.ui.UserProvider;
 import de.symeda.sormas.ui.caze.CaseFormConfiguration;
 import de.symeda.sormas.ui.location.LocationEditForm;
 import de.symeda.sormas.ui.utils.*;
+import de.symeda.sormas.ui.UiUtil;
+import de.symeda.sormas.ui.utils.AbstractEditForm;
+import de.symeda.sormas.ui.utils.CssStyles;
+import de.symeda.sormas.ui.utils.DateComparisonValidator;
+import de.symeda.sormas.ui.utils.FieldHelper;
+import de.symeda.sormas.ui.utils.NullableOptionGroup;
+import de.symeda.sormas.ui.utils.OutbreakFieldVisibilityChecker;
+import de.symeda.sormas.ui.utils.ViewMode;
+
 
 public class HospitalizationForm extends AbstractEditForm<HospitalizationDto> {
 
@@ -187,7 +196,8 @@ public class HospitalizationForm extends AbstractEditForm<HospitalizationDto> {
 				false,
 				FieldVisibilityCheckers.withCountry(FacadeProvider.getConfigFacade().getCountryLocale())
 						.add(new OutbreakFieldVisibilityChecker(viewMode)),
-				UiFieldAccessCheckers.forDataAccessLevel(UserProvider.getCurrent().getPseudonymizableDataAccessLevel(inJurisdiction), isPseudonymized), isEditAllowed);
+				UiFieldAccessCheckers.forDataAccessLevel(UiUtil.getPseudonymizableDataAccessLevel(inJurisdiction), isPseudonymized), isEditAllowed);
+
 		this.caze = caze;
 		this.viewMode = viewMode;
 		addFields();
@@ -737,9 +747,10 @@ public class HospitalizationForm extends AbstractEditForm<HospitalizationDto> {
 
 		YesNo value = (YesNo) hospitalizedPreviouslyField.getNullableValue();
 		Collection<PreviousHospitalizationDto> previousHospitalizations = previousHospitalizationsField.getValue();
-		if (UserProvider.getCurrent().hasUserRight(UserRight.CASE_EDIT)
+		if (UiUtil.permitted(UserRight.CASE_EDIT)
 				&& value == YesNo.YES
 				&& (previousHospitalizations == null || previousHospitalizations.size() == 0)) {
+
 			hospitalizedPreviouslyField.setComponentError(new UserError(I18nProperties.getValidationError(Validations.softAddEntryToList)));
 		} else {
 			hospitalizedPreviouslyField.setComponentError(null);

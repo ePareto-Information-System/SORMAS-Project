@@ -41,7 +41,7 @@ import de.symeda.sormas.ui.riskfactor.RiskFactorForm;
 import de.symeda.sormas.ui.riskfactor.RiskFactorView;
 import de.symeda.sormas.ui.sixtydayfollowup.SixtyDayFollowupView;
 import de.symeda.sormas.ui.sixtydayfollowup.SixtyDayForm;
-import org.apache.commons.collections.CollectionUtils;
+import org.apache.commons.collections4.CollectionUtils;
 
 import com.vaadin.navigator.Navigator;
 import com.vaadin.server.ExternalResource;
@@ -128,7 +128,7 @@ import de.symeda.sormas.api.uuid.HasUuid;
 import de.symeda.sormas.api.visit.VisitDto;
 import de.symeda.sormas.ui.ControllerProvider;
 import de.symeda.sormas.ui.SormasUI;
-import de.symeda.sormas.ui.UserProvider;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.ViewModelProvider;
 import de.symeda.sormas.ui.ViewModelProviders;
 import de.symeda.sormas.ui.caze.components.linelisting.LineListingLayout;
@@ -171,25 +171,23 @@ public class CaseController {
 
 	public void registerViews(Navigator navigator) {
 
-		UserProvider userProvider = UserProvider.getCurrent();
 		navigator.addView(CasesView.VIEW_NAME, CasesView.class);
 		navigator.addView(CaseSamplesDetailedExportsView.VIEW_NAME, CaseSamplesDetailedExportsView.class);
-		if (userProvider.hasUserRight(UserRight.CASE_MERGE)) {
+		if (UiUtil.permitted(UserRight.CASE_MERGE)) {
 			navigator.addView(MergeCasesView.VIEW_NAME, MergeCasesView.class);
 		}
 		navigator.addView(CaseDataView.VIEW_NAME, CaseDataView.class);
 		navigator.addView(CasePersonView.VIEW_NAME, CasePersonView.class);
 		navigator.addView(MaternalHistoryView.VIEW_NAME, MaternalHistoryView.class);
-		if (userProvider.hasUserRight(UserRight.PORT_HEALTH_INFO_VIEW)) {
+		if (UiUtil.permitted(UserRight.PORT_HEALTH_INFO_VIEW)) {
 			navigator.addView(PortHealthInfoView.VIEW_NAME, PortHealthInfoView.class);
 		}
 		navigator.addView(CaseSymptomsView.VIEW_NAME, CaseSymptomsView.class);
-		if (userProvider.hasUserRight(UserRight.CONTACT_VIEW)) {
+		if (UiUtil.permitted(UserRight.CONTACT_VIEW)) {
 			navigator.addView(CaseContactsView.VIEW_NAME, CaseContactsView.class);
 		}
 		navigator.addView(HospitalizationView.VIEW_NAME, HospitalizationView.class);
 		navigator.addView(CaseEpiDataView.VIEW_NAME, CaseEpiDataView.class);
-
 		navigator.addView(SixtyDayFollowupView.VIEW_NAME, SixtyDayFollowupView.class);
 		navigator.addView(InvestigationNotesView.VIEW_NAME, InvestigationNotesView.class);
 		navigator.addView(AfpImmunizationView.VIEW_NAME, AfpImmunizationView.class);
@@ -197,20 +195,19 @@ public class CaseController {
 
 		navigator.addView(RiskFactorView.VIEW_NAME, RiskFactorView.class);
 
-		if (userProvider.hasUserRight(UserRight.THERAPY_VIEW)) {
+		if (UiUtil.permitted(UserRight.THERAPY_VIEW)) {
 			navigator.addView(TherapyView.VIEW_NAME, TherapyView.class);
 		}
-		if (userProvider.hasUserRight(UserRight.CLINICAL_COURSE_VIEW)
-			&& FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.VIEW_TAB_CASES_CLINICAL_COURSE)) {
+		if (UiUtil.permitted(FeatureType.VIEW_TAB_CASES_CLINICAL_COURSE, UserRight.CLINICAL_COURSE_VIEW)) {
 			navigator.addView(ClinicalCourseView.VIEW_NAME, ClinicalCourseView.class);
 		}
-		if (FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.CASE_FOLLOWUP)) {
+		if (UiUtil.enabled(FeatureType.CASE_FOLLOWUP)) {
 			navigator.addView(CaseVisitsView.VIEW_NAME, CaseVisitsView.class);
 		}
 
 		if(FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.SAMPLES_LAB)
-				&& userProvider.hasUserRight(UserRight.SAMPLE_VIEW)
-				&& userProvider.hasUserRight(UserRight.SAMPLE_EDIT)
+				&& UiUtil.permitted(UserRight.SAMPLE_VIEW)
+				&& UiUtil.permitted(UserRight.SAMPLE_EDIT)
 		) {
 			navigator.addView(CaseSampleView.VIEW_NAME, CaseSampleView.class);
 		}
@@ -239,7 +236,7 @@ public class CaseController {
 		dto.setRegion(eventParticipant.getRegion() != null ? eventParticipant.getRegion() : event.getEventLocation().getRegion());
 		dto.setDistrict(eventParticipant.getDistrict() != null ? eventParticipant.getDistrict() : event.getEventLocation().getDistrict());
 		dto.setCommunity(event.getEventLocation().getCommunity());
-		dto.setReportingUser(UserProvider.getCurrent().getUserReference());
+		dto.setReportingUser(UiUtil.getUserReference());
 
 		selectOrCreateCase(dto, FacadeProvider.getPersonFacade().getByUuid(eventParticipant.getPerson().getUuid()), uuid -> {
 			if (uuid == null) {
@@ -293,7 +290,7 @@ public class CaseController {
 		dto.setDistrict(contact.getDistrict());
 		dto.setReportDate(contact.getReportDateTime());
 		dto.setCommunity(contact.getCommunity());
-		dto.setReportingUser(UserProvider.getCurrent().getUserReference());
+		dto.setReportingUser(UiUtil.getUserReference());
 
 		selectOrCreateCase(dto, FacadeProvider.getPersonFacade().getByUuid(selectedPerson.getUuid()), uuid -> {
 			if (uuid == null) {
@@ -316,7 +313,7 @@ public class CaseController {
 				ContactDto updatedContact = FacadeProvider.getContactFacade().getByUuid(contact.getUuid());
 				updatedContact.setContactStatus(ContactStatus.CONVERTED);
 				updatedContact.setResultingCase(selectedCase.toReference());
-				updatedContact.setResultingCaseUser(UserProvider.getCurrent().getUserReference());
+				updatedContact.setResultingCaseUser(UiUtil.getUserReference());
 				FacadeProvider.getContactFacade().save(updatedContact);
 
 				FacadeProvider.getCaseFacade().setSampleAssociations(updatedContact.toReference(), selectedCase.toReference());
@@ -337,7 +334,7 @@ public class CaseController {
 		PersonDto selectedPerson = FacadeProvider.getPersonFacade().getByUuid(travelEntryDto.getPerson().getUuid());
 		CaseDataDto dto = CaseDataDto.buildFromTravelEntry(travelEntryDto, selectedPerson);
 
-		dto.setReportingUser(UserProvider.getCurrent().getUserReference());
+		dto.setReportingUser(UiUtil.getUserReference());
 
 		selectOrCreateCase(dto, FacadeProvider.getPersonFacade().getByUuid(selectedPerson.getUuid()), uuid -> {
 			if (uuid == null) {
@@ -357,7 +354,7 @@ public class CaseController {
 		PersonDto person = FacadeProvider.getPersonFacade().getByUuid(personReference.getUuid());
 		CaseDataDto dto = CaseDataDto.build(personReference, null);
 
-		dto.setReportingUser(UserProvider.getCurrent().getUserReference());
+		dto.setReportingUser(UiUtil.getUserReference());
 
 		CommitDiscardWrapperComponent<CaseCreateForm> caseCreateComponent = getCaseCreateComponent(null, null, null, person, null, false);
 		caseCreateComponent.getWrappedComponent().setSearchedPerson(person);
@@ -367,7 +364,7 @@ public class CaseController {
 	public void convertSamePersonContactsAndEventParticipants(CaseDataDto caze, Runnable callback) {
 
 		List<SimilarContactDto> matchingContacts;
-		if (UserProvider.getCurrent().hasUserRight(UserRight.CONTACT_EDIT)) {
+		if (UiUtil.permitted(UserRight.CONTACT_EDIT)) {
 			ContactSimilarityCriteria contactCriteria = new ContactSimilarityCriteria().withPerson(caze.getPerson())
 				.withDisease(caze.getDisease())
 				.withContactClassification(ContactClassification.CONFIRMED)
@@ -379,7 +376,7 @@ public class CaseController {
 		}
 
 		List<SimilarEventParticipantDto> matchingEventParticipants;
-		if (UserProvider.getCurrent().hasUserRight(UserRight.EVENTPARTICIPANT_EDIT)) {
+		if (UiUtil.permitted(UserRight.EVENTPARTICIPANT_EDIT)) {
 			EventParticipantCriteria eventParticipantCriteria = new EventParticipantCriteria().withPerson(caze.getPerson())
 				.withDisease(caze.getDisease())
 				.withExcludePseudonymized(true)
@@ -493,7 +490,7 @@ public class CaseController {
 			for (ContactDto contact : contacts) {
 				contact.setContactStatus(ContactStatus.CONVERTED);
 				contact.setResultingCase(caze.toReference());
-				contact.setResultingCaseUser(UserProvider.getCurrent().getUserReference());
+				contact.setResultingCaseUser(UiUtil.getUserReference());
 				FacadeProvider.getContactFacade().save(contact);
 			}
 		}
@@ -734,11 +731,11 @@ public class CaseController {
 			caze = CaseDataDto.build(personreference, null);
 		}
 
-		UserDto user = UserProvider.getCurrent().getUser();
-		UserReferenceDto userReference = UserProvider.getCurrent().getUserReference();
+		UserDto user = UiUtil.getUser();
+		UserReferenceDto userReference = UiUtil.getUserReference();
 		caze.setReportingUser(userReference);
 
-		if (UserProvider.getCurrent().isPortHealthUser()) {
+		if (UiUtil.isPortHealthUser()) {
 			caze.setResponsibleRegion(user.getRegion());
 			caze.setResponsibleDistrict(user.getDistrict());
 			caze.setCaseOrigin(CaseOrigin.POINT_OF_ENTRY);
@@ -767,10 +764,8 @@ public class CaseController {
 			createForm.setPersonalDetailsReadOnlyIfNotEmpty(true);
 		}
 
-		final CommitDiscardWrapperComponent<CaseCreateForm> editView = new CommitDiscardWrapperComponent<CaseCreateForm>(
-			createForm,
-			UserProvider.getCurrent().hasUserRight(UserRight.CASE_CREATE),
-			createForm.getFieldGroup());
+		final CommitDiscardWrapperComponent<CaseCreateForm> editView =
+			new CommitDiscardWrapperComponent<CaseCreateForm>(createForm, UiUtil.permitted(UserRight.CASE_CREATE), createForm.getFieldGroup());
 		if (createForm.getHomeAddressForm() != null) {
 			editView.addFieldGroups(createForm.getHomeAddressForm().getFieldGroup());
 		}
@@ -1024,7 +1019,7 @@ public class CaseController {
 
 		editView.addDiscardListener(() -> caseEditForm.onDiscard());
 
-		if (UserProvider.getCurrent().hasUserRight(UserRight.CASE_REFER_FROM_POE) && caze.checkIsUnreferredPortHealthCase()) {
+		if (UiUtil.permitted(UserRight.CASE_REFER_FROM_POE) && caze.checkIsUnreferredPortHealthCase()) {
 
 			Button.ClickListener clickListener = clickEvent -> {
 				editView.commit();
@@ -1035,8 +1030,8 @@ public class CaseController {
 			editView.getWrappedComponent().addButtonListener(CaseDataForm.CASE_REFER_POINT_OF_ENTRY_BTN_LOC, clickListener);
 		}
 
-		if (UserProvider.getCurrent().getUserRoles().stream().anyMatch(userRoleDto -> !userRoleDto.isRestrictAccessToAssignedEntities())
-			|| DataHelper.isSame(caze.getSurveillanceOfficer(), UserProvider.getCurrent().getUserReference())) {
+		if (UiUtil.getUserRoles().stream().anyMatch(userRoleDto -> !userRoleDto.isRestrictAccessToAssignedEntities())
+			|| DataHelper.isSame(caze.getSurveillanceOfficer(), UiUtil.getUserReference())) {
 			appendSpecialCommands(caze, editView);
 		}
 
@@ -1177,9 +1172,9 @@ public class CaseController {
 
 	private void appendSpecialCommands(CaseDataDto caze, CommitDiscardWrapperComponent<? extends Component> editView) {
 
-		if (UserProvider.getCurrent().hasUserRight(UserRight.CASE_DELETE)) {
+		if (UiUtil.permitted(UserRight.CASE_DELETE)) {
 			editView.addDeleteWithReasonOrRestoreListener((deleteDetails) -> {
-				if (UserProvider.getCurrent().hasUserRight(UserRight.CONTACT_VIEW)) {
+				if (UiUtil.permitted(UserRight.CONTACT_VIEW)) {
 					long contactCount = FacadeProvider.getContactFacade().getContactCount(caze.toReference());
 					if (contactCount > 0) {
 						VaadinUiUtil.showThreeOptionsPopup(
@@ -1210,7 +1205,7 @@ public class CaseController {
 		}
 
 		// Initialize 'Archive' button
-		if (UserProvider.getCurrent().hasUserRight(UserRight.CASE_ARCHIVE)) {
+		if (UiUtil.permitted(UserRight.CASE_ARCHIVE)) {
 			ControllerProvider.getArchiveController()
 				.addArchivingButton(caze, ArchiveHandlers.forCase(), editView, () -> navigateToView(CaseDataView.VIEW_NAME, caze.getUuid(), null));
 		}
@@ -1284,7 +1279,7 @@ public class CaseController {
 				placeOfStayEditForm.setValue(cazeDto);
 				final CommitDiscardWrapperComponent<PlaceOfStayEditForm> wrapperComponent = new CommitDiscardWrapperComponent<>(
 					placeOfStayEditForm,
-					UserProvider.getCurrent().hasUserRight(UserRight.CASE_EDIT),
+					UiUtil.permitted(UserRight.CASE_EDIT),
 					placeOfStayEditForm.getFieldGroup());
 				wrapperComponent.addCommitListener(() -> {
 					final CaseDataDto dto = placeOfStayEditForm.getValue();
@@ -1494,10 +1489,8 @@ public class CaseController {
 		MaternalHistoryForm form = new MaternalHistoryForm(viewMode, maternalHistory.isPseudonymized(), maternalHistory.isInJurisdiction());
 		form.setValue(maternalHistory);
 
-		final CommitDiscardWrapperComponent<MaternalHistoryForm> component = new CommitDiscardWrapperComponent<MaternalHistoryForm>(
-			form,
-			UserProvider.getCurrent().hasUserRight(UserRight.CASE_EDIT),
-			form.getFieldGroup());
+		final CommitDiscardWrapperComponent<MaternalHistoryForm> component =
+			new CommitDiscardWrapperComponent<MaternalHistoryForm>(form, UiUtil.permitted(UserRight.CASE_EDIT), form.getFieldGroup());
 		component.addCommitListener(() -> {
 			CaseDataDto caze1 = FacadeProvider.getCaseFacade().getCaseDataByUuid(caseUuid);
 			caze1.setMaternalHistory(form.getValue());
@@ -1520,10 +1513,8 @@ public class CaseController {
 			new PortHealthInfoForm(pointOfEntry, caze.getPointOfEntryDetails(), caze.isPseudonymized(), caze.isInJurisdiction());
 		form.setValue(getPortHealthInfo(caze));
 
-		final CommitDiscardWrapperComponent<PortHealthInfoForm> component = new CommitDiscardWrapperComponent<PortHealthInfoForm>(
-			form,
-			UserProvider.getCurrent().hasUserRight(UserRight.PORT_HEALTH_INFO_EDIT),
-			form.getFieldGroup());
+		final CommitDiscardWrapperComponent<PortHealthInfoForm> component =
+			new CommitDiscardWrapperComponent<PortHealthInfoForm>(form, UiUtil.permitted(UserRight.PORT_HEALTH_INFO_EDIT), form.getFieldGroup());
 		component.addCommitListener(() -> {
 			CaseDataDto caze1 = FacadeProvider.getCaseFacade().getCaseDataByUuid(caseUuid);
 			caze1.setPortHealthInfo(form.getValue());
@@ -1544,15 +1535,12 @@ public class CaseController {
 			person,
 			SymptomsContext.CASE,
 			viewMode,
-			UiFieldAccessCheckers.forDataAccessLevel(
-				UserProvider.getCurrent().getPseudonymizableDataAccessLevel(caseDataDto.isInJurisdiction()),
-				caseDataDto.isPseudonymized()));
+			UiFieldAccessCheckers
+				.forDataAccessLevel(UiUtil.getPseudonymizableDataAccessLevel(caseDataDto.isInJurisdiction()), caseDataDto.isPseudonymized()));
 		symptomsForm.setValue(caseDataDto.getSymptoms());
 
-		CommitDiscardWrapperComponent<SymptomsForm> editView = new CommitDiscardWrapperComponent<SymptomsForm>(
-			symptomsForm,
-			UserProvider.getCurrent().hasUserRight(UserRight.CASE_EDIT),
-			symptomsForm.getFieldGroup());
+		CommitDiscardWrapperComponent<SymptomsForm> editView =
+			new CommitDiscardWrapperComponent<SymptomsForm>(symptomsForm, UiUtil.permitted(UserRight.CASE_EDIT), symptomsForm.getFieldGroup());
 
 		editView.addCommitListener(() -> {
 			CaseDataDto cazeDto = FacadeProvider.getCaseFacade().getCaseDataByUuid(caseUuid);
@@ -1564,11 +1552,9 @@ public class CaseController {
 	}
 
 	public CommitDiscardWrapperComponent<EpiDataForm> getEpiDataComponent(final String caseUuid, Consumer<Boolean> sourceContactsToggleCallback) {
-
-		UserProvider currentUserProvider = UserProvider.getCurrent();
-		CommitDiscardWrapperComponent<EpiDataForm> epiDataComponent =
-			getEpiDataComponent(caseUuid, sourceContactsToggleCallback, currentUserProvider.hasUserRight(UserRight.CASE_EDIT));
-		epiDataComponent.setEnabled(currentUserProvider.hasUserRight(UserRight.CASE_EDIT));
+		boolean hasCaseEditRight = UiUtil.permitted(UserRight.CASE_EDIT);
+		CommitDiscardWrapperComponent<EpiDataForm> epiDataComponent = getEpiDataComponent(caseUuid, sourceContactsToggleCallback, hasCaseEditRight);
+		epiDataComponent.setEnabled(hasCaseEditRight);
 		return epiDataComponent;
 	}
 
@@ -1592,7 +1578,6 @@ public class CaseController {
 			isEditAllowed);
 		epiDataForm.setValue(caze.getEpiData());
 
-		UserProvider currentUserProvider = UserProvider.getCurrent();
 		final CommitDiscardWrapperComponent<EpiDataForm> editView =
 			new CommitDiscardWrapperComponent<EpiDataForm>(epiDataForm, epiDataForm.getFieldGroup());
 
@@ -1602,7 +1587,7 @@ public class CaseController {
 			saveCase(cazeDto);
 		});
 
-		if (currentUserProvider.hasUserRight(UserRight.CONTACT_VIEW)) {
+		if (UiUtil.permitted(UserRight.CONTACT_VIEW)) {
 			long sourceContactCount = FacadeProvider.getContactFacade().count(new ContactCriteria().resultingCase(caze.toReference()));
 			if (sourceContactCount > 0) {
 				epiDataForm.disableContactWithSourceCaseKnownField();
@@ -1641,7 +1626,7 @@ public class CaseController {
 		form.setValue(caze.getClinicalCourse());
 
 		final CommitDiscardWrapperComponent<ClinicalCourseForm> view =
-			new CommitDiscardWrapperComponent<>(form, UserProvider.getCurrent().hasUserRight(UserRight.CLINICAL_COURSE_EDIT), form.getFieldGroup());
+			new CommitDiscardWrapperComponent<>(form, UiUtil.permitted(UserRight.CLINICAL_COURSE_EDIT), form.getFieldGroup());
 		view.addCommitListener(() -> {
 			if (!form.getFieldGroup().isModified()) {
 				CaseDataDto cazeDto = FacadeProvider.getCaseFacade().getCaseDataByUuid(caseUuid);
@@ -1661,9 +1646,8 @@ public class CaseController {
 		CaseDataDto caseDataDto = findCase(caseUuid);
 
 		CaseExternalDataForm caseExternalDataForm = new CaseExternalDataForm(
-			UiFieldAccessCheckers.forDataAccessLevel(
-				UserProvider.getCurrent().getPseudonymizableDataAccessLevel(caseDataDto.isInJurisdiction()),
-				caseDataDto.isPseudonymized()));
+			UiFieldAccessCheckers
+				.forDataAccessLevel(UiUtil.getPseudonymizableDataAccessLevel(caseDataDto.isInJurisdiction()), caseDataDto.isPseudonymized()));
 		caseExternalDataForm.setValue(caseDataDto);
 
 		DetailSubComponentWrapper wrapper = new DetailSubComponentWrapper(() -> null);
@@ -1728,10 +1712,8 @@ public class CaseController {
 
 		CaseFacilityChangeForm form = new CaseFacilityChangeForm();
 		form.setValue(caze);
-		CommitDiscardWrapperComponent<CaseFacilityChangeForm> view = new CommitDiscardWrapperComponent<CaseFacilityChangeForm>(
-			form,
-			UserProvider.getCurrent().hasUserRight(UserRight.CASE_REFER_FROM_POE),
-			form.getFieldGroup());
+		CommitDiscardWrapperComponent<CaseFacilityChangeForm> view =
+			new CommitDiscardWrapperComponent<CaseFacilityChangeForm>(form, UiUtil.permitted(UserRight.CASE_REFER_FROM_POE), form.getFieldGroup());
 		view.getCommitButton().setCaption(I18nProperties.getCaption(Captions.caseReferFromPointOfEntry));
 
 		Window window = VaadinUiUtil.showPopupWindow(view);
@@ -1866,7 +1848,7 @@ public class CaseController {
 		LineListingLayout lineListingForm = new LineListingLayout(window);
 		lineListingForm.setSaveCallback(cases -> saveCasesFromLineListing(lineListingForm, cases));
 
-		if (UserProvider.getCurrent().hasUserRight(UserRight.CASE_CHANGE_EPID_NUMBER)) {
+		if (UiUtil.permitted(UserRight.CASE_CHANGE_EPID_NUMBER)) {
 			lineListingForm.setWidth(LineListingLayout.DEFAULT_WIDTH, Unit.PIXELS);
 		} else {
 			lineListingForm.setWidth(LineListingLayout.WITDH_WITHOUT_EPID_NUMBER, Unit.PIXELS);

@@ -31,6 +31,7 @@ import de.symeda.sormas.api.utils.fieldvisibility.FieldVisibilityCheckers;
 import de.symeda.sormas.api.utils.pseudonymization.SampleDispatchMode;
 import de.symeda.sormas.ui.ControllerProvider;
 import de.symeda.sormas.ui.UserProvider;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.utils.UserField;
 import de.symeda.sormas.ui.utils.*;
 
@@ -449,11 +450,11 @@ public abstract class AbstractSampleForm extends AbstractEditForm<SampleDto> {
         final ContactReferenceDto associatedContact = getValue().getAssociatedContact();
         final EventParticipantReferenceDto associatedEventParticipant = getValue().getAssociatedEventParticipant();
 
-        if (associatedCase != null && UserProvider.getCurrent().hasAllUserRights(UserRight.CASE_VIEW)) {
+        if (associatedCase != null && UiUtil.permitted(UserRight.CASE_VIEW)) {
             disease = getDiseaseFromCase(associatedCase.getUuid());
-        } else if (associatedContact != null && UserProvider.getCurrent().hasAllUserRights(UserRight.CONTACT_VIEW)) {
+        } else if (associatedContact != null && UiUtil.permitted(UserRight.CONTACT_VIEW)) {
             disease = getDiseaseFromContact(associatedContact.getUuid());
-        } else if (associatedEventParticipant != null && UserProvider.getCurrent().hasAllUserRights(UserRight.EVENT_VIEW)) {
+        } else if (associatedEventParticipant != null && UiUtil.permitted(UserRight.EVENT_VIEW)) {
             EventReferenceDto eventReferenceDto = FacadeProvider.getEventParticipantFacade().getEventParticipantByUuid(associatedEventParticipant.getUuid()).getEvent();
             if (eventReferenceDto != null) {
                 disease = getDiseaseFromEvent(eventReferenceDto.getUuid());
@@ -465,8 +466,8 @@ public abstract class AbstractSampleForm extends AbstractEditForm<SampleDto> {
         UserReferenceDto reportingUser = getValue().getReportingUser();
 
         if (disease == Disease.IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS) {
-            if (UserProvider.getCurrent().hasUserRight(UserRight.SAMPLE_EDIT_NOT_OWNED)
-                    || (reportingUser != null && UserProvider.getCurrent().getUuid().equals(reportingUser.getUuid()))) {
+            if (UiUtil.permitted(UserRight.SAMPLE_EDIT_NOT_OWNED)
+                    || (reportingUser != null && UiUtil.getUserUuid().equals(reportingUser.getUuid()))) {
                 FieldHelper.setVisibleWhen(
                         getFieldGroup(),
                         Arrays.asList(SampleDto.SHIPMENT_DATE, SampleDto.SHIPMENT_DETAILS),
@@ -500,8 +501,8 @@ public abstract class AbstractSampleForm extends AbstractEditForm<SampleDto> {
                 getField(SampleDto.SAMPLE_SOURCE).setEnabled(false);
             }
         } else {
-            if (UserProvider.getCurrent().hasUserRight(UserRight.SAMPLE_EDIT_NOT_OWNED)
-                    || (reportingUser != null && UserProvider.getCurrent().getUuid().equals(reportingUser.getUuid()))) {
+            if (UiUtil.permitted(UserRight.SAMPLE_EDIT_NOT_OWNED)
+                    || (reportingUser != null && UiUtil.getUserUuid().equals(reportingUser.getUuid()))) {
                 FieldHelper.setVisibleWhen(
                         getFieldGroup(),
                         Arrays.asList(SampleDto.SHIPMENT_DATE, SampleDto.SHIPMENT_DETAILS),
@@ -884,10 +885,10 @@ public abstract class AbstractSampleForm extends AbstractEditForm<SampleDto> {
         boolean showRequestFields = getField(SampleDto.SAMPLE_PURPOSE).getValue() != SamplePurpose.INTERNAL;
         UserReferenceDto reportingUser = getValue() != null ? getValue().getReportingUser() : null;
         boolean canEditRequest = showRequestFields
-                && (UserProvider.getCurrent().hasUserRight(UserRight.SAMPLE_EDIT_NOT_OWNED)
-                || reportingUser != null && UserProvider.getCurrent().getUuid().equals(reportingUser.getUuid()));
+                && (UiUtil.permitted(UserRight.SAMPLE_EDIT_NOT_OWNED)
+                || reportingUser != null && UiUtil.getUserUuid().equals(reportingUser.getUuid()));
         boolean canOnlyReadRequests = !canEditRequest && showRequestFields;
-        boolean canUseAdditionalTests = UserProvider.getCurrent().hasUserRight(UserRight.ADDITIONAL_TEST_VIEW)
+        boolean canUseAdditionalTests = UiUtil.permitted(UserRight.ADDITIONAL_TEST_VIEW)
                 && FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.ADDITIONAL_TESTS);
 
         Field<?> pathogenTestingField = getField(SampleDto.PATHOGEN_TESTING_REQUESTED);

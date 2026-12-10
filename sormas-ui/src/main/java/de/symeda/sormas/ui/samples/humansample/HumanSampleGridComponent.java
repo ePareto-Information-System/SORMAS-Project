@@ -40,8 +40,9 @@ import de.symeda.sormas.api.sample.SampleAssociationType;
 import de.symeda.sormas.api.sample.SampleCriteria;
 import de.symeda.sormas.api.sample.SampleIndexDto;
 import de.symeda.sormas.api.user.UserRight;
-import de.symeda.sormas.ui.ControllerProvider;
 import de.symeda.sormas.ui.UserProvider;
+import de.symeda.sormas.ui.ControllerProvider;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.ViewModelProviders;
 import de.symeda.sormas.ui.samples.AbstractSampleGridComponent;
 import de.symeda.sormas.ui.samples.SamplesView;
@@ -161,7 +162,7 @@ public class HumanSampleGridComponent extends AbstractSampleGridComponent<Sample
 		actionButtonsLayout.setSpacing(true);
 		{
 			// Show active/archived/all dropdown
-			if (UserProvider.getCurrent().hasUserRight(UserRight.SAMPLE_VIEW)) {
+			if (UiUtil.permitted(UserRight.SAMPLE_VIEW)) {
 				relevanceStatusFilter = ComboBoxHelper.createComboBoxV7();
 				relevanceStatusFilter.setId("relevanceStatusFilter");
 				relevanceStatusFilter.setWidth(220, Unit.PIXELS);
@@ -172,13 +173,17 @@ public class HumanSampleGridComponent extends AbstractSampleGridComponent<Sample
 				relevanceStatusFilter
 					.setItemCaption(EntityRelevanceStatus.ACTIVE_AND_ARCHIVED, I18nProperties.getCaption(Captions.sampleAllActiveAndArchivedSamples));
 
-				if (UserProvider.getCurrent().hasUserRight(UserRight.SAMPLE_DELETE)) {
+				if (UiUtil.permitted(UserRight.SAMPLE_DELETE)) {
 					relevanceStatusFilter.setItemCaption(EntityRelevanceStatus.DELETED, I18nProperties.getCaption(Captions.sampleDeletedSamples));
 				} else {
 					relevanceStatusFilter.removeItem(EntityRelevanceStatus.DELETED);
 				}
 
 				relevanceStatusFilter.addValueChangeListener(e -> {
+					if (grid.getColumn(grid.DELETE_REASON_COLUMN) != null) {
+						grid.getColumn(grid.DELETE_REASON_COLUMN).setHidden(!relevanceStatusFilter.getValue().equals(EntityRelevanceStatus.DELETED));
+					}
+
 					criteria.relevanceStatus((EntityRelevanceStatus) e.getProperty().getValue());
 					samplesView.navigateTo(criteria);
 				});

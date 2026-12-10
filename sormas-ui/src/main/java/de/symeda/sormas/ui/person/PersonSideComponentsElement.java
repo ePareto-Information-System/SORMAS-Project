@@ -29,6 +29,7 @@ import de.symeda.sormas.api.sample.SampleCriteria;
 import de.symeda.sormas.api.travelentry.TravelEntryListCriteria;
 import de.symeda.sormas.api.user.UserRight;
 import de.symeda.sormas.api.vaccination.VaccinationCriteria;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.UserProvider;
 import de.symeda.sormas.ui.caze.caselink.CaseListComponent;
 import de.symeda.sormas.ui.contact.contactlink.ContactListComponent;
@@ -113,7 +114,7 @@ public interface PersonSideComponentsElement {
 		}
 
 		if (personDataView == null || !personDataView.name().equals("FOODBORNE_ILLNESS")) {
-			if (FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.CASE_SURVEILANCE)
+			if (UiUtil.enabled(FeatureType.CASE_SURVEILANCE)
 					&& currentUser != null
 					&& currentUser.hasUserRight(UserRight.CASE_VIEW)) {
 				caseListComponent =
@@ -121,7 +122,7 @@ public interface PersonSideComponentsElement {
 				layout.addComponent(new SideComponentLayout(caseListComponent), CASES_LOC);
 			}
 
-//			if (FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.CONTACT_TRACING)
+//			if (UiUtil.enabled(FeatureType.CONTACT_TRACING)
 //					&& currentUser != null
 //					&& currentUser.hasUserRight(UserRight.CONTACT_VIEW)) {
 //				contactListComponent =
@@ -129,7 +130,7 @@ public interface PersonSideComponentsElement {
 //				layout.addComponent(new SideComponentLayout(contactListComponent), CONTACTS_LOC);
 //			}
 
-//			if (FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.EVENT_SURVEILLANCE)
+//			if (UiUtil.enabled(FeatureType.EVENT_SURVEILLANCE)
 //					&& currentUser != null
 //					&& currentUser.hasUserRight(UserRight.EVENT_VIEW)
 //					&& currentUser.hasUserRight(UserRight.EVENTPARTICIPANT_VIEW)) {
@@ -141,7 +142,7 @@ public interface PersonSideComponentsElement {
 //				layout.addComponent(new SideComponentLayout(eventParticipantListComponent), EVENT_PARTICIPANTS_LOC);
 //			}
 
-//			if (FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.SAMPLES_LAB)
+//			if (UiUtil.enabled(FeatureType.SAMPLES_LAB)
 //					&& currentUser != null
 //					&& currentUser.hasUserRight(UserRight.SAMPLE_VIEW)
 //					//restricts the sample component to be shown only on Person View
@@ -171,7 +172,7 @@ public interface PersonSideComponentsElement {
 //			}
 
 			if (FacadeProvider.getConfigFacade().isConfiguredCountry(CountryHelper.COUNTRY_CODE_GERMANY)
-					&& FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.TRAVEL_ENTRIES)
+					&& UiUtil.enabled(FeatureType.TRAVEL_ENTRIES)
 					&& currentUser != null
 					&& currentUser.hasUserRight(UserRight.TRAVEL_ENTRY_VIEW)) {
 				TravelEntryListCriteria travelEntryListCriteria = new TravelEntryListCriteria.Builder().withPerson(person).build();
@@ -185,7 +186,7 @@ public interface PersonSideComponentsElement {
 						TRAVEL_ENTRIES_LOC);
 			}
 			if (personDataView == null || !personDataView.name().equals("UNSPECIFIED_VHF")) {
-				if (FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.IMMUNIZATION_MANAGEMENT)
+				if (UiUtil.enabled(FeatureType.IMMUNIZATION_MANAGEMENT)
 						&& currentUser != null
 						&& currentUser.hasUserRight(UserRight.IMMUNIZATION_VIEW)) {
 					if (!FacadeProvider.getFeatureConfigurationFacade()
