@@ -42,7 +42,7 @@ import org.apache.commons.lang3.StringUtils;
 
 import javax.persistence.Transient;
 
-public class SampleIndexDto extends PseudonymizableIndexDto implements Serializable {
+public class SampleIndexDto extends PseudonymizableIndexDto implements IsSample, Serializable {
 
 	private static final long serialVersionUID = -6298614717044087479L;
 
@@ -155,7 +155,7 @@ public class SampleIndexDto extends PseudonymizableIndexDto implements Serializa
 		}
 		if (associatedContactUuid != null) {
 			this.associatedContact =
-					new ContactReferenceDto(associatedContactUuid, associatedContactFirstName, associatedContactLastName, null, null);
+					new ContactReferenceDto(associatedContactUuid, associatedContactFirstName, associatedContactLastName, (CaseReferenceDto) null);
 		}
 		if (associatedEventParticipantUuid != null) {
 			this.associatedEventParticipant = new EventParticipantReferenceDto(

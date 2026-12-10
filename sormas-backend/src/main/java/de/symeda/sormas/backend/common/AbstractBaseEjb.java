@@ -22,6 +22,9 @@ import de.symeda.sormas.api.utils.criteria.BaseCriteria;
 import de.symeda.sormas.backend.caze.CaseService;
 import de.symeda.sormas.backend.caze.surveillancereport.SurveillanceReport;
 import de.symeda.sormas.backend.user.User;
+import de.symeda.sormas.api.i18n.Captions;
+import de.symeda.sormas.api.i18n.I18nProperties;
+import de.symeda.sormas.api.utils.fieldaccess.checkers.AnnotationBasedFieldAccessChecker.SpecialAccessCheck;
 import de.symeda.sormas.backend.user.UserService;
 import de.symeda.sormas.backend.util.ModelConstants;
 import de.symeda.sormas.backend.util.Pseudonymizer;
@@ -106,10 +109,10 @@ public abstract class AbstractBaseEjb<ADO extends AbstractDomainObject, DTO exte
 	}
 
 	public DTO toPseudonymizedDto(ADO source) {
-		return toPseudonymizedDto(source, createPseudonymizer());
+		return toPseudonymizedDto(source, createPseudonymizer(source));
 	}
 
-	public DTO toPseudonymizedDto(ADO source, Pseudonymizer pseudonymizer) {
+	public DTO toPseudonymizedDto(ADO source, Pseudonymizer<DTO> pseudonymizer) {
 
 		if (source == null) {
 			return null;
@@ -119,7 +122,7 @@ public abstract class AbstractBaseEjb<ADO extends AbstractDomainObject, DTO exte
 		return toPseudonymizedDto(source, pseudonymizer, inJurisdiction);
 	}
 
-	public DTO toPseudonymizedDto(ADO source, Pseudonymizer pseudonymizer, boolean inJurisdiction) {
+	public DTO toPseudonymizedDto(ADO source, Pseudonymizer<DTO> pseudonymizer, boolean inJurisdiction) {
 
 		if (source == null) {
 			return null;
@@ -135,7 +138,7 @@ public abstract class AbstractBaseEjb<ADO extends AbstractDomainObject, DTO exte
 			return Collections.emptyList();
 		}
 
-		Pseudonymizer pseudonymizer = createPseudonymizer();
+		Pseudonymizer<DTO> pseudonymizer = createPseudonymizer(adoList);
 		List<Long> jurisdictionIds = service.getInJurisdictionIds(adoList);
 
 		return adoList.stream()
@@ -144,7 +147,7 @@ public abstract class AbstractBaseEjb<ADO extends AbstractDomainObject, DTO exte
 	}
 
 	protected void restorePseudonymizedDto(DTO dto, DTO existingDto, ADO entity) {
-		restorePseudonymizedDto(dto, existingDto, entity, createPseudonymizer());
+		restorePseudonymizedDto(dto, existingDto, entity, createPseudonymizer(entity));
 	}
 
 	private void restorePseudonymizedDto(SurveillanceReportDto dto, SurveillanceReport existingReport, SurveillanceReportDto existingDto) {
@@ -152,7 +155,7 @@ public abstract class AbstractBaseEjb<ADO extends AbstractDomainObject, DTO exte
 			boolean inJurisdiction = caseService.inJurisdictionOrOwned(existingReport.getCaze());
 			User currentUser = userService.getCurrentUser();
 
-			Pseudonymizer pseudonymizer = Pseudonymizer.getDefault(userService::hasRight);
+			Pseudonymizer<SurveillanceReportDto> pseudonymizer = Pseudonymizer.getDefault(userService);
 
 			pseudonymizer.restoreUser(existingReport.getCreatingUser(), currentUser, dto, dto::setCreatingUser);
 			pseudonymizer.restorePseudonymizedValues(SurveillanceReportDto.class, dto, existingDto, inJurisdiction);
@@ -162,6 +165,30 @@ public abstract class AbstractBaseEjb<ADO extends AbstractDomainObject, DTO exte
 
 	protected Pseudonymizer createPseudonymizer() {
 		return Pseudonymizer.getDefault(userService::hasRight);
+	}
+
+	protected Pseudonymizer<DTO> createPseudonymizer(ADO ado) {
+		return createPseudonymizer(ado != null ? Collections.singletonList(ado) : Collections.emptyList());
+	}
+
+	protected Pseudonymizer<DTO> createPseudonymizer(List<ADO> adoList) {
+		return Pseudonymizer.getDefault(userService);
+	}
+
+	protected <T> Pseudonymizer<T> createGenericPseudonymizer() {
+		return Pseudonymizer.getDefault(userService);
+	}
+
+	protected <T> Pseudonymizer<T> createGenericPseudonymizer(SpecialAccessCheck<T> specialAccessCheck) {
+		return Pseudonymizer.getDefault(userService, specialAccessCheck);
+	}
+
+	protected <T> Pseudonymizer<T> createGenericPlaceholderPseudonymizer() {
+		return Pseudonymizer.getDefault(userService, I18nProperties.getCaption(Captions.inaccessibleValue));
+	}
+
+	protected <T> Pseudonymizer<T> createGenericPlaceholderPseudonymizer(SpecialAccessCheck<T> specialAccessCheck) {
+		return Pseudonymizer.getDefault(userService, specialAccessCheck, I18nProperties.getCaption(Captions.inaccessibleValue));
 	}
 
 	protected abstract ADO fillOrBuildEntity(@NotNull DTO source, ADO target, boolean checkChangeDate);
@@ -179,9 +206,9 @@ public abstract class AbstractBaseEjb<ADO extends AbstractDomainObject, DTO exte
 		return adoStream.map(this::toRefDto).collect(Collectors.toList());
 	}
 
-	protected abstract void pseudonymizeDto(ADO source, DTO dto, Pseudonymizer pseudonymizer, boolean inJurisdiction);
+	protected abstract void pseudonymizeDto(ADO source, DTO dto, Pseudonymizer<DTO> pseudonymizer, boolean inJurisdiction);
 
-	protected abstract void restorePseudonymizedDto(DTO dto, DTO existingDto, ADO entity, Pseudonymizer pseudonymizer);
+	protected abstract void restorePseudonymizedDto(DTO dto, DTO existingDto, ADO entity, Pseudonymizer<DTO> pseudonymizer);
 
 	protected boolean isAdoInJurisdiction(ADO ado) {
 		return service.inJurisdictionOrOwned(ado);

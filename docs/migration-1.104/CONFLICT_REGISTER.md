@@ -9,6 +9,7 @@ This is the review index for conflicts encountered while merging SORMAS Foundati
 | 1.93 | [1.93 conflict sheet](release-1.93-conflicts.csv) | 28 textual conflicts and three integration-discovered decisions resolved; focused verification passed; merge committed and pushed as `db6698d1671d`; live checks remain open. |
 | 1.90 | [1.90 conflict sheet](release-1.90-conflicts.csv) | 24 textual, three compiler-discovered and five integration-discovered decisions resolved; focused verification complete, merge committed as 09f9f4ab0ab; live workflow checks remain open. |
 | 1.91 | [1.91 conflict sheet](release-1.91-conflicts.csv) | 38 textual and eight integration-discovered decisions resolved; source compiles and isolated backend/mobile schema checks pass. Checkpoint commit and live workflow checks pending. |
+| 1.95 | [1.95 conflict sheet](release-1.95-conflicts.csv) | 57 textual conflicts and 22 integration-discovered decisions resolved; source and REST builds, localization and PostgreSQL fixture checks pass. Seven focused existing backend tests pass; Android build pending; merge uncommitted. |
 
 Each CSV row records the module, path, feature, Ghana customization, conflict class, database and Android impact, proposed deletion, and resolution status. The row remains in the sheet after resolution so the final review includes the complete conflict history. Proposed deletions are also reviewed separately for each release: [1.88](release-1.88-proposed-deletions.txt) and [1.89](release-1.89-proposed-deletions.md).
 
@@ -57,3 +58,7 @@ The [1.93 conflict sheet](release-1.93-conflicts.csv) records every textual conf
 ## 1.94 checkpoint
 
 [All 53 textual conflicts and 17 integration-discovered decisions](release-1.94-conflicts.csv) are itemized by path. The most consequential resolutions are Ghana's forward backend schemas 693-695, Android cases 420-421, preservation of existing environmental sample rights, and upstream batched list queries with Ghana name, laboratory and vaccination fields retained. The [management record](MANAGEMENT_DECISIONS.md) gives reversal paths in G35-G42. Source compilation and selected list tests pass; realistic deployment and browser gates remain open.
+
+## 1.95 checkpoint
+
+[All 79 path-specific decisions](release-1.95-conflicts.csv) record the 57 original conflicts and 22 integration findings. Ghana scoped bulk rights remain in code, default roles, UI and backend gates. Upstream special-case access and environmental delete dependencies are ported through Ghana schemas 696-698, with the upstream broad-right rewrite omitted. The isolated PostgreSQL fixture passed; realistic data, browser permissions and mobile synchronization remain to verify. [Management decisions G43-G50](MANAGEMENT_DECISIONS.md) give operational and reversal details.

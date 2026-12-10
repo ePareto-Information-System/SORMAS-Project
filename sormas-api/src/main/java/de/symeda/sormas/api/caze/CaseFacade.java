@@ -277,4 +277,5 @@ public interface CaseFacade extends CoreFacade<CaseDataDto, CaseIndexDto, CaseRe
     void deleteCaseAsDuplicate(String uuid, String uuid1);
 
 	List<CaseIndexDto[]> getCasesForDuplicateMerging(CaseCriteria criteria, boolean ignoreRegion);
+	boolean hasCurrentUserSpecialAccess(CaseReferenceDto caze);
 }

@@ -55,6 +55,27 @@ import de.symeda.sormas.backend.sixtyday.SixtyDay;
 import org.hibernate.annotations.Type;
 
 import de.symeda.sormas.api.Disease;
+import de.symeda.sormas.api.caze.CaseClassification;
+import de.symeda.sormas.api.caze.CaseIdentificationSource;
+import de.symeda.sormas.api.caze.CaseOrigin;
+import de.symeda.sormas.api.caze.CaseOutcome;
+import de.symeda.sormas.api.caze.CaseReferenceDefinition;
+import de.symeda.sormas.api.caze.CaseReferenceDto;
+import de.symeda.sormas.api.caze.ContactTracingContactType;
+import de.symeda.sormas.api.caze.DengueFeverType;
+import de.symeda.sormas.api.caze.EndOfIsolationReason;
+import de.symeda.sormas.api.caze.HospitalWardType;
+import de.symeda.sormas.api.caze.InfectionSetting;
+import de.symeda.sormas.api.caze.InvestigationStatus;
+import de.symeda.sormas.api.caze.IsCase;
+import de.symeda.sormas.api.caze.PlagueType;
+import de.symeda.sormas.api.caze.QuarantineReason;
+import de.symeda.sormas.api.caze.RabiesType;
+import de.symeda.sormas.api.caze.ReinfectionDetail;
+import de.symeda.sormas.api.caze.ReinfectionStatus;
+import de.symeda.sormas.api.caze.ScreeningType;
+import de.symeda.sormas.api.caze.Trimester;
+import de.symeda.sormas.api.caze.VaccinationStatus;
 import de.symeda.sormas.api.contact.FollowUpStatus;
 import de.symeda.sormas.api.contact.QuarantineType;
 import de.symeda.sormas.api.disease.DiseaseVariant;
@@ -86,6 +107,7 @@ import de.symeda.sormas.backend.share.ExternalShareInfo;
 import de.symeda.sormas.backend.sormastosormas.entities.SormasToSormasShareable;
 import de.symeda.sormas.backend.sormastosormas.origin.SormasToSormasOriginInfo;
 import de.symeda.sormas.backend.sormastosormas.share.outgoing.SormasToSormasShareInfo;
+import de.symeda.sormas.backend.specialcaseaccess.SpecialCaseAccess;
 import de.symeda.sormas.backend.symptoms.Symptoms;
 import de.symeda.sormas.backend.task.Task;
 import de.symeda.sormas.backend.therapy.Therapy;
@@ -95,7 +117,7 @@ import de.symeda.sormas.backend.visit.Visit;
 
 @Entity(name = "cases")
 //@Audited
-public class Case extends CoreAdo implements SormasToSormasShareable, HasExternalData, Comparable<Case>  {
+public class Case extends CoreAdo implements IsCase, SormasToSormasShareable, HasExternalData, Comparable<Case> {
 
 	private static final long serialVersionUID = -2697795184663562129L;
 
@@ -252,6 +274,8 @@ public class Case extends CoreAdo implements SormasToSormasShareable, HasExterna
 	public static final String DUPLICATE_OF = "duplicateOf";
 	public static final String CREATION_VERSION = "creationVersion";
 	public  static final String SECOND_VACCINATION_DATE = "secondVaccinationDate";
+	public static final String SPECIAL_CASE_ACCESSES = "specialCaseAccesses";
+
 	private Person person;
 	private String description;
 	private Disease disease;
@@ -498,6 +522,8 @@ public class Case extends CoreAdo implements SormasToSormasShareable, HasExterna
 	private Region regionOfResidence;
 	private District districtOfResidence;
 	private String investigationOfficerAddress;
+
+	private List<SpecialCaseAccess> specialCaseAccesses = new ArrayList<>(0);
 
 	public static Case build() {
 		Case caze = new Case();
@@ -2430,5 +2456,14 @@ public class Case extends CoreAdo implements SormasToSormasShareable, HasExterna
 
 	public void setInvestigationOfficerAddress(String investigationOfficerAddress) {
 		this.investigationOfficerAddress = investigationOfficerAddress;
+	}
+
+	@OneToMany(mappedBy = SpecialCaseAccess.CAZE, fetch = FetchType.LAZY)
+	public List<SpecialCaseAccess> getSpecialCaseAccesses() {
+		return specialCaseAccesses;
+	}
+
+	public void setSpecialCaseAccesses(List<SpecialCaseAccess> specialCaseAccesses) {
+		this.specialCaseAccesses = specialCaseAccesses;
 	}
 }

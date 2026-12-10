@@ -1053,6 +1053,8 @@ public class CaseEditFragment extends BaseEditFragment<FragmentCaseEditLayoutBin
 
 		registerGenericVaccinationRequiredListenersIfNeeded(contentBinding);
 		updateVaccinationRequiredFlags(contentBinding);
+		contentBinding.caseDataReportingUser.setPseudonymized(record.isPseudonymized());
+		contentBinding.caseDataSurveillanceOfficer.setPseudonymized(record.isPseudonymized());
 	}
 
 	private void updateDiseaseVariantsField(FragmentCaseEditLayoutBinding contentBinding) {

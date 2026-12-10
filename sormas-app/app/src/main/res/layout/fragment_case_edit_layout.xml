@@ -1026,7 +1026,7 @@
                     android:layout_height="wrap_content"
                     android:orientation="horizontal">
 
-                    <de.symeda.sormas.app.component.controls.ControlSpinnerField
+                    <de.symeda.sormas.app.component.controls.ControlUserEditField
                         android:id="@+id/caseData_surveillanceOfficer"
                         app:value="@{data.surveillanceOfficer}"
                         style="@style/ControlFirstOfTwoColumnsStyle" />

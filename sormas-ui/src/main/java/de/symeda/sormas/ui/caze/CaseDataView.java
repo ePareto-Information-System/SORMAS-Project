@@ -26,8 +26,6 @@ import de.symeda.sormas.api.caze.CaseDataDto;
 import de.symeda.sormas.api.document.DocumentRelatedEntityType;
 import de.symeda.sormas.api.feature.FeatureType;
 import de.symeda.sormas.api.feature.FeatureTypeProperty;
-import de.symeda.sormas.api.i18n.I18nProperties;
-import de.symeda.sormas.api.i18n.Strings;
 import de.symeda.sormas.api.immunization.ImmunizationListCriteria;
 import de.symeda.sormas.api.sample.SampleAssociationType;
 import de.symeda.sormas.api.sample.SampleCriteria;
@@ -51,6 +49,7 @@ import de.symeda.sormas.ui.samples.HasName;
 import de.symeda.sormas.ui.samples.sampleLink.SampleListComponent;
 import de.symeda.sormas.ui.samples.sampleLink.SampleListComponentLayout;
 import de.symeda.sormas.ui.sormastosormas.SormasToSormasListComponent;
+import de.symeda.sormas.ui.specialcaseaccess.SpecialCaseAccessSideComponent;
 import de.symeda.sormas.ui.task.TaskListComponent;
 import de.symeda.sormas.ui.utils.CommitDiscardWrapperComponent;
 import de.symeda.sormas.ui.utils.CssStyles;
@@ -80,6 +79,7 @@ public class CaseDataView extends AbstractCaseView implements HasName {
 	public static final String SURVEILLANCE_REPORTS_LOC = "surveillanceReports";
 	public static final String DOCUMENTS_LOC = "documents";
 	public static final String EXTERNAL_EMAILS_LOC = "externalEmails";
+	public static final String SPECIAL_ACCESSES_LOC = "specialAccesses";
 	private static final long serialVersionUID = -1L;
 	private CommitDiscardWrapperComponent<CaseDataForm> editComponent;
 	public static final String CASE_MAP = "map";
@@ -119,7 +119,8 @@ public class CaseDataView extends AbstractCaseView implements HasName {
 				ExternalSurveillanceServiceGateway.EXTERANEL_SURVEILLANCE_TOOL_GATEWAY_LOC,
 				SURVEILLANCE_REPORTS_LOC,
 				DOCUMENTS_LOC,
-				QuarantineOrderDocumentsComponent.QUARANTINE_LOC);
+				QuarantineOrderDocumentsComponent.QUARANTINE_LOC,
+				SPECIAL_ACCESSES_LOC);
 
 		container.addComponent(layout);
 
@@ -247,6 +248,10 @@ public class CaseDataView extends AbstractCaseView implements HasName {
 		// 	layout.disableIfNecessary(deleted, caseEditAllowed);
 		// }
 
+		if (UiUtil.permitted(UserRight.GRANT_SPECIAL_CASE_ACCESS)) {
+			SpecialCaseAccessSideComponent specialAccessListComponent = new SpecialCaseAccessSideComponent(getCaseRef());
+			layout.addSidePanelComponent(new SideComponentLayout(specialAccessListComponent), SPECIAL_ACCESSES_LOC);
+		}
 	}
 
 	@Override

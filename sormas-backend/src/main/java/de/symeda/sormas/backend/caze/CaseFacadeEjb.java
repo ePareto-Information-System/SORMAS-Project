@@ -83,6 +83,45 @@ import com.fasterxml.jackson.databind.JsonNode;
 import de.symeda.sormas.api.*;
 import de.symeda.sormas.api.afpimmunization.AfpImmunizationDto;
 import de.symeda.sormas.api.caze.*;
+
+import de.symeda.sormas.api.CaseMeasure;
+import de.symeda.sormas.api.CountryHelper;
+import de.symeda.sormas.api.Disease;
+import de.symeda.sormas.api.DiseaseHelper;
+import de.symeda.sormas.api.EditPermissionType;
+import de.symeda.sormas.api.Language;
+import de.symeda.sormas.api.VisitOrigin;
+import de.symeda.sormas.api.caze.CaseBulkEditData;
+import de.symeda.sormas.api.caze.CaseClassification;
+import de.symeda.sormas.api.caze.CaseCriteria;
+import de.symeda.sormas.api.caze.CaseDataDto;
+import de.symeda.sormas.api.caze.CaseExportDto;
+import de.symeda.sormas.api.caze.CaseExportType;
+import de.symeda.sormas.api.caze.CaseFacade;
+import de.symeda.sormas.api.caze.CaseFollowUpCriteria;
+import de.symeda.sormas.api.caze.CaseFollowUpDto;
+import de.symeda.sormas.api.caze.CaseIndexDetailedDto;
+import de.symeda.sormas.api.caze.CaseIndexDto;
+import de.symeda.sormas.api.caze.CaseListEntryDto;
+import de.symeda.sormas.api.caze.CaseLogic;
+import de.symeda.sormas.api.caze.CaseMergeIndexDto;
+import de.symeda.sormas.api.caze.CaseOrigin;
+import de.symeda.sormas.api.caze.CaseOutcome;
+import de.symeda.sormas.api.caze.CasePersonDto;
+import de.symeda.sormas.api.caze.CaseReferenceDefinition;
+import de.symeda.sormas.api.caze.CaseReferenceDto;
+import de.symeda.sormas.api.caze.CaseSelectionDto;
+import de.symeda.sormas.api.caze.CaseSimilarityCriteria;
+import de.symeda.sormas.api.caze.CoreAndPersonDto;
+import de.symeda.sormas.api.caze.EmbeddedSampleExportDto;
+import de.symeda.sormas.api.caze.InvestigationStatus;
+import de.symeda.sormas.api.caze.IsCase;
+import de.symeda.sormas.api.caze.MapCaseDto;
+import de.symeda.sormas.api.caze.NewCaseDateType;
+import de.symeda.sormas.api.caze.PlagueType;
+import de.symeda.sormas.api.caze.PreviousCaseDto;
+import de.symeda.sormas.api.caze.ReinfectionDetail;
+import de.symeda.sormas.api.caze.VaccinationStatus;
 import de.symeda.sormas.api.caze.maternalhistory.MaternalHistoryDto;
 import de.symeda.sormas.api.caze.porthealthinfo.PortHealthInfoDto;
 import de.symeda.sormas.api.clinicalcourse.*;
@@ -164,6 +203,7 @@ import de.symeda.sormas.api.utils.InfoProvider;
 import de.symeda.sormas.api.utils.SortProperty;
 import de.symeda.sormas.api.utils.ValidationRuntimeException;
 import de.symeda.sormas.api.utils.YesNoUnknown;
+import de.symeda.sormas.api.utils.fieldaccess.checkers.AnnotationBasedFieldAccessChecker;
 import de.symeda.sormas.api.utils.fieldaccess.checkers.UserRightFieldAccessChecker;
 import de.symeda.sormas.api.utils.fieldvisibility.FieldVisibilityCheckers;
 import de.symeda.sormas.api.vaccination.VaccinationDto;
@@ -272,6 +312,7 @@ import de.symeda.sormas.backend.sormastosormas.origin.SormasToSormasOriginInfoSe
 import de.symeda.sormas.backend.sormastosormas.share.outgoing.ShareInfoHelper;
 import de.symeda.sormas.backend.sormastosormas.share.outgoing.ShareRequestInfoService;
 import de.symeda.sormas.backend.sormastosormas.share.outgoing.SormasToSormasShareInfo;
+import de.symeda.sormas.backend.specialcaseaccess.SpecialCaseAccessService;
 import de.symeda.sormas.backend.symptoms.Symptoms;
 import de.symeda.sormas.backend.symptoms.SymptomsFacadeEjb;
 import de.symeda.sormas.backend.symptoms.SymptomsFacadeEjb.SymptomsFacadeEjbLocal;
@@ -477,6 +518,8 @@ public class CaseFacadeEjb extends AbstractCoreFacadeEjb<Case, CaseDataDto, Case
 	private UserRoleService userRoleService;
 	@EJB
 	private CustomizableEnumFacadeEjbLocal customizableEnumFacade;
+	@EJB
+	private SpecialCaseAccessService specialCaseAccessService;
 
 	@Resource
 	private ManagedScheduledExecutorService executorService;
@@ -502,6 +545,11 @@ public class CaseFacadeEjb extends AbstractCoreFacadeEjb<Case, CaseDataDto, Case
 		pseudonymizer.addFieldAccessChecker(clinicianViewRightChecker, clinicianViewRightChecker);
 
 		return pseudonymizer;
+	}
+
+	@Override
+	protected Pseudonymizer<CaseDataDto> createPseudonymizer(List<Case> cases) {
+		return createPseudonymizerForDtoWithClinician("", cases);
 	}
 
 	public Page<CaseIndexDto> getIndexPage(CaseCriteria caseCriteria, Integer offset, Integer size, List<SortProperty> sortProperties) {
@@ -585,11 +633,9 @@ public class CaseFacadeEjb extends AbstractCoreFacadeEjb<Case, CaseDataDto, Case
 			return Collections.emptyList();
 		}
 
-		Pseudonymizer pseudonymizer = getPseudonymizerForDtoWithClinician("");
-		return service.getAllActiveCasesAfter(date, includeExtendedChangeDateFilters, batchSize, lastSynchronizedUuid)
-				.stream()
-				.map(c -> convertToDto(c, pseudonymizer))
-				.collect(Collectors.toList());
+		List<Case> cases = service.getAllActiveCasesAfter(date, includeExtendedChangeDateFilters, batchSize, lastSynchronizedUuid);
+		Pseudonymizer<CaseDataDto> pseudonymizer = createPseudonymizer(cases);
+		return cases.stream().map(c -> convertToDto(c, pseudonymizer)).collect(Collectors.toList());
 	}
 
 	public List<MapCaseDto> getIndexListForMap(
@@ -704,12 +750,17 @@ public class CaseFacadeEjb extends AbstractCoreFacadeEjb<Case, CaseDataDto, Case
 
 	@Override
 	public LinkedHashMap<CaseDataDto, CaseDataDto> getCaseDataByParentAndChildUuid(String parentUuid, String childUuid) {
-		Pseudonymizer pseudonymizer = getPseudonymizerForDtoWithClinician("");
 		LinkedHashMap<CaseDataDto, CaseDataDto> resultMap = new LinkedHashMap<>();
 
 		try {
-			resultMap = service.getByParentAndChildUuid(parentUuid, childUuid)
-					.entrySet()
+			Map<Case, Case> pairs = service.getByParentAndChildUuid(parentUuid, childUuid);
+			List<Case> cases = new ArrayList<>();
+			pairs.forEach((parent, child) -> {
+				cases.add(parent);
+				cases.add(child);
+			});
+			Pseudonymizer<CaseDataDto> pseudonymizer = createPseudonymizer(cases);
+			resultMap = pairs.entrySet()
 					.stream()
 					.collect(Collectors.toMap(
 							entry -> convertToDto(entry.getKey(), pseudonymizer),
@@ -4539,7 +4590,7 @@ public class CaseFacadeEjb extends AbstractCoreFacadeEjb<Case, CaseDataDto, Case
 					.collect(Collectors.toMap(ExternalShareInfoCountAndLatestDate::getAssociatedObjectUuid, Function.identity()));
 		}
 
-		Pseudonymizer pseudonymizer = Pseudonymizer.getDefault(userService::hasRight, I18nProperties.getCaption(Captions.inaccessibleValue));
+		Pseudonymizer<CaseIndexDto> pseudonymizer = createSimplePlaceholderPseudonymizer(cases);
 		for (CaseIndexDto caze : cases) {
 			if (survToolShareCountAndDates != null) {
 				ExternalShareInfoCountAndLatestDate survToolShareCountAndDate = survToolShareCountAndDates.get(caze.getUuid());
@@ -4556,7 +4607,7 @@ public class CaseFacadeEjb extends AbstractCoreFacadeEjb<Case, CaseDataDto, Case
 					CaseIndexDto.class,
 					caze,
 					isInJurisdiction,
-					c -> pseudonymizer.pseudonymizeDto(AgeAndBirthDateDto.class, caze.getAgeAndBirthDate(), isInJurisdiction, null));
+					c -> pseudonymizer.pseudonymizeEmbeddedDto(AgeAndBirthDateDto.class, caze.getAgeAndBirthDate(), isInJurisdiction, caze));
 
 			if (diseaseConfigurationFacade.hasFollowUp(caze.getDisease())) {
 				int numberOfMissedVisits =
@@ -4600,7 +4651,7 @@ public class CaseFacadeEjb extends AbstractCoreFacadeEjb<Case, CaseDataDto, Case
 							.collect(Collectors.toMap(ExternalShareInfoCountAndLatestDate::getAssociatedObjectUuid, Function.identity()));
 		}
 
-		Pseudonymizer pseudonymizer = Pseudonymizer.getDefault(userService::hasRight, I18nProperties.getCaption(Captions.inaccessibleValue));
+		Pseudonymizer<CaseIndexDetailedDto> pseudonymizer = createSimplePlaceholderPseudonymizer(cases);
 		for (CaseIndexDetailedDto caze : cases) {
 			if (survToolShareCountAndDates != null) {
 				ExternalShareInfoCountAndLatestDate survToolShareCountAndDate = survToolShareCountAndDates.get(caze.getUuid());
@@ -4625,7 +4676,7 @@ public class CaseFacadeEjb extends AbstractCoreFacadeEjb<Case, CaseDataDto, Case
 
 			Boolean isInJurisdiction = caze.getInJurisdiction();
 			pseudonymizer.pseudonymizeDto(CaseIndexDetailedDto.class, caze, isInJurisdiction, c -> {
-				pseudonymizer.pseudonymizeDto(AgeAndBirthDateDto.class, caze.getAgeAndBirthDate(), isInJurisdiction, null);
+				pseudonymizer.pseudonymizeEmbeddedDto(AgeAndBirthDateDto.class, caze.getAgeAndBirthDate(), isInJurisdiction, caze);
 				pseudonymizer
 						.pseudonymizeUser(userService.getByUuid(caze.getReportingUser().getUuid()), userService.getCurrentUser(), caze::setReportingUser);
 			});
@@ -4638,7 +4689,7 @@ public class CaseFacadeEjb extends AbstractCoreFacadeEjb<Case, CaseDataDto, Case
 	public List<CaseSelectionDto> getCaseSelectionList(CaseCriteria caseCriteria) {
 		List<CaseSelectionDto> entries = service.getCaseSelectionList(caseCriteria);
 
-		Pseudonymizer pseudonymizer = Pseudonymizer.getDefault(userService::hasRight, I18nProperties.getCaption(Captions.inaccessibleValue));
+		Pseudonymizer<CaseSelectionDto> pseudonymizer = createSimplePlaceholderPseudonymizer(entries);
 		pseudonymizer.pseudonymizeDtoCollection(CaseSelectionDto.class, entries, CaseSelectionDto::isInJurisdiction, null);
 
 		return entries;
@@ -4650,7 +4701,7 @@ public class CaseFacadeEjb extends AbstractCoreFacadeEjb<Case, CaseDataDto, Case
 		Long personId = personFacade.getPersonIdByUuid(personUuid);
 		List<CaseListEntryDto> entries = service.getEntriesList(personId, first, max);
 
-		Pseudonymizer pseudonymizer = Pseudonymizer.getDefault(userService::hasRight, I18nProperties.getCaption(Captions.inaccessibleValue));
+		Pseudonymizer<CaseListEntryDto> pseudonymizer = createSimplePlaceholderPseudonymizer(entries);
 		pseudonymizer.pseudonymizeDtoCollection(CaseListEntryDto.class, entries, CaseListEntryDto::isInJurisdiction, null);
 
 		return entries;
@@ -4993,7 +5044,8 @@ public class CaseFacadeEjb extends AbstractCoreFacadeEjb<Case, CaseDataDto, Case
 
 			Map<Long, UserReference> caseUsers = getCaseUsersForExport(resultList, exportConfiguration);
 
-			Pseudonymizer pseudonymizer = getPseudonymizerForDtoWithClinician(I18nProperties.getCaption(Captions.inaccessibleValue));
+			Pseudonymizer<CaseExportDto> pseudonymizer =
+				createPseudonymizerForDtoWithClinician(I18nProperties.getCaption(Captions.inaccessibleValue), resultList);
 
 			for (CaseExportDto exportDto : resultList) {
 				final boolean inJurisdiction = exportDto.getInJurisdiction();
@@ -5139,7 +5191,7 @@ public class CaseFacadeEjb extends AbstractCoreFacadeEjb<Case, CaseDataDto, Case
 						exportDto.setLastCooperativeVisitDate(lastCooperativeVisit.getVisitDateTime());
 
 						SymptomsDto visitSymptoms = SymptomsFacadeEjb.toSymptomsDto(lastCooperativeVisit.getSymptoms());
-						pseudonymizer.pseudonymizeDto(SymptomsDto.class, visitSymptoms, inJurisdiction, null);
+						pseudonymizer.pseudonymizeEmbeddedDto(SymptomsDto.class, visitSymptoms, inJurisdiction, exportDto);
 
 						exportDto.setLastCooperativeVisitSymptoms(SymptomsHelper.buildSymptomsHumanString(visitSymptoms, true, userLanguage));
 						exportDto.setLastCooperativeVisitSymptomatic(
@@ -5179,13 +5231,7 @@ public class CaseFacadeEjb extends AbstractCoreFacadeEjb<Case, CaseDataDto, Case
 				}
 
 				pseudonymizer.pseudonymizeDto(CaseExportDto.class, exportDto, inJurisdiction, c -> {
-					pseudonymizer.pseudonymizeDto(BirthDateDto.class, c.getBirthdate(), inJurisdiction, null);
-					pseudonymizer.pseudonymizeDto(EmbeddedSampleExportDto.class, c.getSample1(), inJurisdiction, null);
-					pseudonymizer.pseudonymizeDto(EmbeddedSampleExportDto.class, c.getSample2(), inJurisdiction, null);
-					pseudonymizer.pseudonymizeDto(EmbeddedSampleExportDto.class, c.getSample3(), inJurisdiction, null);
-					pseudonymizer.pseudonymizeDtoCollection(EmbeddedSampleExportDto.class, c.getOtherSamples(), s -> inJurisdiction, null);
-					pseudonymizer.pseudonymizeDto(BurialInfoDto.class, c.getBurialInfo(), inJurisdiction, null);
-					pseudonymizer.pseudonymizeDto(SymptomsDto.class, c.getSymptoms(), inJurisdiction, null);
+					pseudonymizer.pseudonymizeEmbeddedDtoCollection(EmbeddedSampleExportDto.class, c.getOtherSamples(), inJurisdiction, exportDto);
 				});
 			}
 		}
@@ -5287,13 +5333,9 @@ public class CaseFacadeEjb extends AbstractCoreFacadeEjb<Case, CaseDataDto, Case
 		District district = districtService.getByReferenceDto(districtRef);
 
 		List<MapCaseDto> cases = service.getCasesForMap(region, district, disease, from, to, dateType);
-		// todo shouldn't this also use the overridden createPseudonymizer method?
-		Pseudonymizer pseudonymizer = Pseudonymizer.getDefault(userService::hasRight);
-		pseudonymizer.pseudonymizeDtoCollection(
-				MapCaseDto.class,
-				cases,
-				MapCaseDto::getInJurisdiction,
-				(c, isInJurisdiction) -> pseudonymizer.pseudonymizeDto(PersonReferenceDto.class, c.getPerson(), isInJurisdiction, null));
+
+		Pseudonymizer<MapCaseDto> pseudonymizer = createSimplePlaceholderPseudonymizer(cases);
+		pseudonymizer.pseudonymizeDtoCollection(MapCaseDto.class, cases, MapCaseDto::getInJurisdiction, null);
 
 		return cases;
 	}
@@ -5336,7 +5378,7 @@ public class CaseFacadeEjb extends AbstractCoreFacadeEjb<Case, CaseDataDto, Case
 
 		List<CaseSelectionDto> entries = service.getSimilarCases(criteria);
 
-		Pseudonymizer pseudonymizer = Pseudonymizer.getDefault(userService::hasRight, I18nProperties.getCaption(Captions.inaccessibleValue));
+		Pseudonymizer<CaseSelectionDto> pseudonymizer = createSimplePlaceholderPseudonymizer(entries);
 		pseudonymizer.pseudonymizeDtoCollection(CaseSelectionDto.class, entries, CaseSelectionDto::isInJurisdiction, null);
 
 		return entries;
@@ -5383,15 +5425,18 @@ public class CaseFacadeEjb extends AbstractCoreFacadeEjb<Case, CaseDataDto, Case
 		List<CaseMergeIndexDto[]> cases =
 				service.getCasesForDuplicateMerging(criteria, limit, showDuplicatesWithDifferentRegion, configFacade.getNameSimilarityThreshold());
 
-		for (CaseMergeIndexDto[] caze : cases) {
-			pseudonymizeCasePairs(caze);
+		// pseudonymize cases
+		List<CaseMergeIndexDto> flatCaseList = cases.stream().flatMap(Stream::of).collect(Collectors.toList());
+		Pseudonymizer<CaseMergeIndexDto> pseudonymizer = createSimplePlaceholderPseudonymizer(flatCaseList);
+		for (CaseMergeIndexDto caze : flatCaseList) {
+			pseudonymizer.pseudonymizeDto(CaseMergeIndexDto.class, caze, caze.getInJurisdiction(), null);
 		}
 
 		return cases;
 	}
 
 	public void pseudonymizeCasePairs(CaseMergeIndexDto[] cazePair) {
-		Pseudonymizer pseudonymizer = Pseudonymizer.getDefault(userService::hasRight, I18nProperties.getCaption(Captions.inaccessibleValue));
+		Pseudonymizer<CaseMergeIndexDto> pseudonymizer = createSimplePlaceholderPseudonymizer(Arrays.asList(cazePair));
 
 		Arrays.stream(cazePair).forEach(caze -> {
 			Boolean isInJurisdiction = caze.getInJurisdiction();
@@ -5399,7 +5444,7 @@ public class CaseFacadeEjb extends AbstractCoreFacadeEjb<Case, CaseDataDto, Case
 					CaseMergeIndexDto.class,
 					caze,
 					isInJurisdiction,
-					c -> pseudonymizer.pseudonymizeDto(AgeAndBirthDateDto.class, caze.getAgeAndBirthDate(), isInJurisdiction, null));
+					c -> pseudonymizer.pseudonymizeEmbeddedDto(AgeAndBirthDateDto.class, caze.getAgeAndBirthDate(), isInJurisdiction, caze));
 		});
 	}
 
@@ -5410,8 +5455,7 @@ public class CaseFacadeEjb extends AbstractCoreFacadeEjb<Case, CaseDataDto, Case
 
 	@Override
 	public CaseDataDto getCaseDataByUuid(String uuid) {
-		// todo this plainly duplicates getByUuid from AbstractCoreFacade
-		return toPseudonymizedDto(service.getByUuid(uuid, true));
+		return getByUuid(uuid);
 	}
 
 	private CaseDataDto getCaseDataWithoutPseudonyimization(String uuid) {
@@ -5609,7 +5653,7 @@ public class CaseFacadeEjb extends AbstractCoreFacadeEjb<Case, CaseDataDto, Case
 			throws ValidationRuntimeException {
 		SymptomsHelper.updateIsSymptomatic(dto.getSymptoms());
 
-		Pseudonymizer pseudonymizer = createPseudonymizer();
+		Pseudonymizer<CaseDataDto> pseudonymizer = createPseudonymizer(existingCaze);
 
 		restorePseudonymizedDto(dto, existingCaseDto, existingCaze, pseudonymizer);
 
@@ -6587,37 +6631,9 @@ public class CaseFacadeEjb extends AbstractCoreFacadeEjb<Case, CaseDataDto, Case
 		}
 	}
 
+	@Override
 	public void pseudonymizeDto(Case source, CaseDataDto dto, Pseudonymizer pseudonymizer) {
-		if (dto != null) {
-			boolean inJurisdiction = service.inJurisdictionOrOwned(source);
-
-			pseudonymizer.pseudonymizeDto(CaseDataDto.class, dto, inJurisdiction, c -> {
-				User currentUser = userService.getCurrentUser();
-				pseudonymizer.pseudonymizeUser(source.getReportingUser(), currentUser, dto::setReportingUser);
-				pseudonymizer.pseudonymizeUser(source.getClassificationUser(), currentUser, dto::setClassificationUser);
-
-				pseudonymizer.pseudonymizeDto(
-						EpiDataDto.class,
-						dto.getEpiData(),
-						inJurisdiction,
-						e -> pseudonymizer.pseudonymizeDtoCollection(
-								ExposureDto.class,
-								e.getExposures(),
-								exp -> inJurisdiction,
-								(exp, expInJurisdiction) -> pseudonymizer.pseudonymizeDto(LocationDto.class, exp.getLocation(), expInJurisdiction, null)));
-
-				pseudonymizer.pseudonymizeDto(HealthConditionsDto.class, c.getHealthConditions(), inJurisdiction, null);
-
-				pseudonymizer.pseudonymizeDtoCollection(
-						PreviousHospitalizationDto.class,
-						c.getHospitalization().getPreviousHospitalizations(),
-						h -> inJurisdiction,
-						null);
-
-				pseudonymizer.pseudonymizeDto(SymptomsDto.class, dto.getSymptoms(), inJurisdiction, null);
-				pseudonymizer.pseudonymizeDto(MaternalHistoryDto.class, dto.getMaternalHistory(), inJurisdiction, null);
-			});
-		}
+		pseudonymizeDto(source, dto, (Pseudonymizer<CaseDataDto>) pseudonymizer, service.inJurisdictionOrOwned(source));
 	}
 
 	public boolean isEditAllowed(String uuid) {
@@ -6845,43 +6861,51 @@ public class CaseFacadeEjb extends AbstractCoreFacadeEjb<Case, CaseDataDto, Case
 	}
 
 	@Override
-	public void pseudonymizeDto(Case source, CaseDataDto dto, Pseudonymizer pseudonymizer, boolean inJurisdiction) {
+	public void pseudonymizeDto(Case source, CaseDataDto dto, Pseudonymizer<CaseDataDto> pseudonymizer, boolean inJurisdiction) {
 
 		if (dto != null) {
 			pseudonymizer.pseudonymizeDto(CaseDataDto.class, dto, inJurisdiction, c -> {
 				User currentUser = userService.getCurrentUser();
-				pseudonymizer.pseudonymizeUser(source.getReportingUser(), currentUser, dto::setReportingUser);
-				pseudonymizer.pseudonymizeUser(source.getClassificationUser(), currentUser, dto::setClassificationUser);
+				pseudonymizer.pseudonymizeUser(source.getReportingUser(), currentUser, dto::setReportingUser, dto);
+				pseudonymizer.pseudonymizeUser(source.getClassificationUser(), currentUser, dto::setClassificationUser, dto);
 
-				pseudonymizer.pseudonymizeDto(
-						EpiDataDto.class,
-						dto.getEpiData(),
+				pseudonymizer.pseudonymizeEmbeddedDto(
+					EpiDataDto.class,
+					dto.getEpiData(),
+					inJurisdiction,
+					dto,
+					e -> pseudonymizer.pseudonymizeEmbeddedDtoCollection(
+						ExposureDto.class,
+						e.getExposures(),
 						inJurisdiction,
-						e -> pseudonymizer.pseudonymizeDtoCollection(
-								ExposureDto.class,
-								e.getExposures(),
-								exp -> inJurisdiction,
-								(exp, expInJurisdiction) -> pseudonymizer.pseudonymizeDto(LocationDto.class, exp.getLocation(), expInJurisdiction, null)));
+						(exp, expInJurisdiction) -> pseudonymizer.pseudonymizeEmbeddedDto(
+							LocationDto.class, exp.getLocation(), expInJurisdiction, dto),
+						false,
+						dto));
 
-				pseudonymizer.pseudonymizeDto(HealthConditionsDto.class, c.getHealthConditions(), inJurisdiction, null);
+				pseudonymizer.pseudonymizeEmbeddedDto(HealthConditionsDto.class, c.getHealthConditions(), inJurisdiction, dto);
 
-				pseudonymizer.pseudonymizeDtoCollection(
-						PreviousHospitalizationDto.class,
-						c.getHospitalization().getPreviousHospitalizations(),
-						h -> inJurisdiction,
-						null);
-
-				pseudonymizer.pseudonymizeDto(SymptomsDto.class, dto.getSymptoms(), inJurisdiction, null);
-				pseudonymizer.pseudonymizeDto(MaternalHistoryDto.class, dto.getMaternalHistory(), inJurisdiction, null);
+				pseudonymizer.pseudonymizeEmbeddedDtoCollection(
+					PreviousHospitalizationDto.class,
+					c.getHospitalization().getPreviousHospitalizations(),
+					inJurisdiction,
+					dto);
+				pseudonymizer.pseudonymizeEmbeddedDto(SymptomsDto.class, dto.getSymptoms(), inJurisdiction, dto);
+				pseudonymizer.pseudonymizeEmbeddedDto(MaternalHistoryDto.class, dto.getMaternalHistory(), inJurisdiction, dto);
+				pseudonymizer.pseudonymizeEmbeddedDto(SixtyDayDto.class, dto.getSixtyDay(), inJurisdiction, dto, null);
+				pseudonymizer.pseudonymizeEmbeddedDto(RiskFactorDto.class, dto.getRiskFactor(), inJurisdiction, dto, null);
+				pseudonymizer.pseudonymizeEmbeddedDto(AfpImmunizationDto.class, dto.getAfpImmunization(), inJurisdiction, dto, null);
+				pseudonymizer.pseudonymizeEmbeddedDto(FoodHistoryDto.class, dto.getFoodHistory(), inJurisdiction, dto, null);
+				pseudonymizer.pseudonymizeEmbeddedDto(InvestigationNotesDto.class, dto.getInvestigationNotes(), inJurisdiction, dto, null);
 			});
 		}
 	}
 
 	@Override
 	@RightsAllowed({
-			UserRight._CASE_EDIT,
-			UserRight._CASE_EDIT })
-	public void restorePseudonymizedDto(CaseDataDto dto, CaseDataDto existingCaseDto, Case caze, Pseudonymizer pseudonymizer) {
+		UserRight._CASE_EDIT,
+		UserRight._CASE_EDIT })
+	public void restorePseudonymizedDto(CaseDataDto dto, CaseDataDto existingCaseDto, Case caze, Pseudonymizer<CaseDataDto> pseudonymizer) {
 		if (existingCaseDto != null) {
 			boolean inJurisdiction = service.inJurisdictionOrOwned(caze);
 
@@ -6895,47 +6919,37 @@ public class CaseFacadeEjb extends AbstractCoreFacadeEjb<Case, CaseDataDto, Case
 			EpiDataDto epiData = dto.getEpiData();
 			EpiDataDto existingEpiData = existingCaseDto.getEpiData();
 
-			pseudonymizer.restorePseudonymizedValues(EpiDataDto.class, epiData, existingEpiData, inJurisdiction);
+			pseudonymizer.restoreEmbeddedPseudonymizedValues(EpiDataDto.class, epiData, existingEpiData, dto, inJurisdiction);
 
 			epiData.getExposures().forEach(exposure -> {
 				ExposureDto existingExposure =
 						existingEpiData.getExposures().stream().filter(exp -> DataHelper.isSame(exposure, exp)).findFirst().orElse(null);
 
 				if (existingExposure != null) {
-					pseudonymizer.restorePseudonymizedValues(ExposureDto.class, exposure, existingExposure, inJurisdiction);
-					pseudonymizer
-							.restorePseudonymizedValues(LocationDto.class, exposure.getLocation(), existingExposure.getLocation(), inJurisdiction);
+					pseudonymizer.restoreEmbeddedPseudonymizedValues(ExposureDto.class, exposure, existingExposure, dto, inJurisdiction);
 				}
 			});
 
-			pseudonymizer.restorePseudonymizedValues(
-					HealthConditionsDto.class,
-					dto.getHealthConditions(),
-					existingCaseDto.getHealthConditions(),
-					inJurisdiction);
-
 			dto.getHospitalization()
-					.getPreviousHospitalizations()
-					.forEach(
-							previousHospitalization -> existingCaseDto.getHospitalization()
-									.getPreviousHospitalizations()
-									.stream()
-									.filter(eh -> DataHelper.isSame(previousHospitalization, eh))
-									.findFirst()
-									.ifPresent(
-											existingPreviousHospitalization -> pseudonymizer.restorePseudonymizedValues(
-													PreviousHospitalizationDto.class,
-													previousHospitalization,
-													existingPreviousHospitalization,
-													inJurisdiction)));
-
-			pseudonymizer.restorePseudonymizedValues(SymptomsDto.class, dto.getSymptoms(), existingCaseDto.getSymptoms(), inJurisdiction);
-			pseudonymizer.restorePseudonymizedValues(MaternalHistoryDto.class, dto.getMaternalHistory(), existingCaseDto.getMaternalHistory(), inJurisdiction);
-			pseudonymizer.restorePseudonymizedValues(SixtyDayDto.class, dto.getSixtyDay(), existingCaseDto.getSixtyDay(), inJurisdiction);
-			pseudonymizer.restorePseudonymizedValues(RiskFactorDto.class, dto.getRiskFactor(), existingCaseDto.getRiskFactor(), inJurisdiction);
-			pseudonymizer.restorePseudonymizedValues(AfpImmunizationDto.class, dto.getAfpImmunization(), existingCaseDto.getAfpImmunization(), inJurisdiction);
-			pseudonymizer.restorePseudonymizedValues(FoodHistoryDto.class, dto.getFoodHistory(), existingCaseDto.getFoodHistory(), inJurisdiction);
-			pseudonymizer.restorePseudonymizedValues(InvestigationNotesDto.class, dto.getInvestigationNotes(), existingCaseDto.getInvestigationNotes(), inJurisdiction);
+				.getPreviousHospitalizations()
+				.forEach(
+					previousHospitalization -> existingCaseDto.getHospitalization()
+						.getPreviousHospitalizations()
+						.stream()
+						.filter(eh -> DataHelper.isSame(previousHospitalization, eh))
+						.findFirst()
+						.ifPresent(
+							existingPreviousHospitalization -> pseudonymizer.restoreEmbeddedPseudonymizedValues(
+								PreviousHospitalizationDto.class,
+								previousHospitalization,
+								existingPreviousHospitalization,
+								dto,
+								inJurisdiction)));
+			pseudonymizer.restoreEmbeddedPseudonymizedValues(SixtyDayDto.class, dto.getSixtyDay(), existingCaseDto.getSixtyDay(), dto, inJurisdiction);
+			pseudonymizer.restoreEmbeddedPseudonymizedValues(RiskFactorDto.class, dto.getRiskFactor(), existingCaseDto.getRiskFactor(), dto, inJurisdiction);
+			pseudonymizer.restoreEmbeddedPseudonymizedValues(AfpImmunizationDto.class, dto.getAfpImmunization(), existingCaseDto.getAfpImmunization(), dto, inJurisdiction);
+			pseudonymizer.restoreEmbeddedPseudonymizedValues(FoodHistoryDto.class, dto.getFoodHistory(), existingCaseDto.getFoodHistory(), dto, inJurisdiction);
+			pseudonymizer.restoreEmbeddedPseudonymizedValues(InvestigationNotesDto.class, dto.getInvestigationNotes(), existingCaseDto.getInvestigationNotes(), dto, inJurisdiction);
 		}
 	}
 
@@ -6945,7 +6959,7 @@ public class CaseFacadeEjb extends AbstractCoreFacadeEjb<Case, CaseDataDto, Case
 
 		if (dto != null) {
 			boolean inJurisdiction = service.inJurisdictionOrOwned(source);
-			Pseudonymizer.getDefault(userService::hasRight).pseudonymizeDto(CaseReferenceDto.class, dto, inJurisdiction, null);
+			createSimplePlaceholderPseudonymizer(Collections.singleton(dto)).pseudonymizeDto(CaseReferenceDto.class, dto, inJurisdiction, null);
 		}
 
 		return dto;
@@ -8240,7 +8254,7 @@ public class CaseFacadeEjb extends AbstractCoreFacadeEjb<Case, CaseDataDto, Case
 			List<Object[]> visits = em.createQuery(visitsCq).getResultList();
 			Map<String, CaseFollowUpDto> resultMap = resultList.stream().collect(Collectors.toMap(CaseFollowUpDto::getUuid, Function.identity()));
 
-			Pseudonymizer pseudonymizer = Pseudonymizer.getDefault(userService::hasRight, I18nProperties.getCaption(Captions.inaccessibleValue));
+			Pseudonymizer<CaseFollowUpDto> pseudonymizer = createSimplePlaceholderPseudonymizer(resultList);
 
 			for (CaseFollowUpDto caseFollowUpDto : resultMap.values()) {
 				caseFollowUpDto.initVisitSize(interval + 1);
@@ -8255,6 +8269,35 @@ public class CaseFacadeEjb extends AbstractCoreFacadeEjb<Case, CaseDataDto, Case
 		}
 
 		return resultList;
+	}
+
+	private <T extends IsCase> Pseudonymizer<T> createPseudonymizerForDtoWithClinician(
+		@Nullable String pseudonymizedValue,
+		Collection<? extends IsCase> cases) {
+		Pseudonymizer<T> pseudonymizer = Pseudonymizer.getDefault(userService, createSpecialAccessChecker(cases), pseudonymizedValue);
+
+		UserRightFieldAccessChecker<T> clinicianViewRightChecker =
+			new UserRightFieldAccessChecker<>(UserRight.CASE_CLINICIAN_VIEW, userService.hasRight(UserRight.CASE_CLINICIAN_VIEW));
+		pseudonymizer.addFieldAccessChecker(clinicianViewRightChecker, clinicianViewRightChecker);
+
+		return pseudonymizer;
+	}
+
+	@PermitAll
+	public <T extends IsCase> Pseudonymizer<T> createSimplePseudonymizer(Collection<? extends IsCase> cases) {
+		return Pseudonymizer.getDefault(userService, createSpecialAccessChecker(cases));
+	}
+
+	@PermitAll
+	public <T extends IsCase> Pseudonymizer<T> createSimplePlaceholderPseudonymizer(Collection<T> cases) {
+		return Pseudonymizer.getDefaultWithPlaceHolder(userService, createSpecialAccessChecker(cases));
+	}
+
+	private <T extends IsCase> AnnotationBasedFieldAccessChecker.SpecialAccessCheck<T> createSpecialAccessChecker(
+		Collection<? extends IsCase> cases) {
+		List<String> withSpecialAccess = specialCaseAccessService.getCaseUuidsWithSpecialAccess(cases);
+
+		return caze -> withSpecialAccess.contains(caze.getUuid());
 	}
 
 	@Override
@@ -8654,6 +8697,10 @@ public CaseDataDto save(@Valid @NotNull CaseDataDto dto, boolean systemSave) thr
 	public void merge(String leadUuid, String otherUuid) {
 		mergeCase(getCaseDataWithoutPseudonyimization(leadUuid), getCaseDataWithoutPseudonyimization(otherUuid), false);
 	}
+	public boolean hasCurrentUserSpecialAccess(CaseReferenceDto caze) {
+		return specialCaseAccessService.hasCurrentUserSpecialAccess(caze);
+	}
+
 	@LocalBean
 	@Stateless
 	public static class CaseFacadeEjbLocal extends CaseFacadeEjb {

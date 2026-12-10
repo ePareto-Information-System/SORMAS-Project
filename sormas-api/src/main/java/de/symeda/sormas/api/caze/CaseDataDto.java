@@ -78,12 +78,25 @@ import de.symeda.sormas.api.therapy.TherapyDto;
 import de.symeda.sormas.api.travelentry.TravelEntryDto;
 import de.symeda.sormas.api.user.UserReferenceDto;
 import de.symeda.sormas.api.user.UserRight;
+import de.symeda.sormas.api.utils.DataHelper;
+import de.symeda.sormas.api.utils.DependingOnFeatureType;
+import de.symeda.sormas.api.utils.DependingOnUserRight;
+import de.symeda.sormas.api.utils.Diseases;
+import de.symeda.sormas.api.utils.EmbeddedPersonalData;
+import de.symeda.sormas.api.utils.EmbeddedSensitiveData;
+import de.symeda.sormas.api.utils.FieldConstraints;
+import de.symeda.sormas.api.utils.HideForCountries;
+import de.symeda.sormas.api.utils.HideForCountriesExcept;
+import de.symeda.sormas.api.utils.Outbreaks;
+import de.symeda.sormas.api.utils.PersonalData;
+import de.symeda.sormas.api.utils.SensitiveData;
+import de.symeda.sormas.api.utils.YesNoUnknown;
 import de.symeda.sormas.api.utils.pseudonymization.Pseudonymizer;
 import de.symeda.sormas.api.utils.pseudonymization.valuepseudonymizers.LatitudePseudonymizer;
 import de.symeda.sormas.api.utils.pseudonymization.valuepseudonymizers.LongitudePseudonymizer;
 
 @DependingOnFeatureType(featureType = FeatureType.CASE_SURVEILANCE)
-public class CaseDataDto extends SormasToSormasShareableDto implements Serializable{
+public class CaseDataDto extends SormasToSormasShareableDto implements IsCase, Serializable {
 
 	private static final long serialVersionUID = 5007131477733638086L;
 	private static final long MILLISECONDS_30_DAYS = 30L * 24L * 60L * 60L * 1000L;
@@ -428,6 +441,8 @@ public class CaseDataDto extends SormasToSormasShareableDto implements Serializa
 	private String familyLinkWithPatient;
 
 	@Valid
+	@EmbeddedPersonalData
+	@EmbeddedSensitiveData
 	private HealthConditionsDto healthConditions;
 
 	private YesNo pregnant;
@@ -521,6 +536,8 @@ public class CaseDataDto extends SormasToSormasShareableDto implements Serializa
 	@Valid
 	private RiskFactorDto riskFactor;
 	@Valid
+	@EmbeddedPersonalData
+	@EmbeddedSensitiveData
 	private SymptomsDto symptoms;
 	@Valid
 	private EpiDataDto epiData;
@@ -529,6 +546,8 @@ public class CaseDataDto extends SormasToSormasShareableDto implements Serializa
 	@Valid
 	private ClinicalCourseDto clinicalCourse;
 	@Valid
+	@EmbeddedPersonalData
+	@EmbeddedSensitiveData
 	private MaternalHistoryDto maternalHistory;
 	@Size(max = 32, message = Validations.textTooLong)
 	private String creationVersion;

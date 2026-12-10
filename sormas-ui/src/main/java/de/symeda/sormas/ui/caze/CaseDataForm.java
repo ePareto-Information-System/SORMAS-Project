@@ -509,7 +509,8 @@ public class CaseDataForm extends AbstractEditForm<CaseDataDto> {
                 CaseDataDto.NOTIFYING_CLINIC,
                 CaseDataDto.NOTIFYING_CLINIC_DETAILS);
 
-        addField(CaseDataDto.REPORTING_USER, UserField.class);
+        UserField reportingUser = addField(CaseDataDto.REPORTING_USER, UserField.class);
+        reportingUser.setParentPseudonymizedSupplier(() -> getValue().isPseudonymized());
         TextField clinicianName = addField(CaseDataDto.CLINICIAN_NAME, TextField.class);
         TextField clinicianPhone = addField(CaseDataDto.CLINICIAN_PHONE, TextField.class);
         TextField clinicianEmail = addField(CaseDataDto.CLINICIAN_EMAIL, TextField.class);
@@ -932,6 +933,7 @@ public class CaseDataForm extends AbstractEditForm<CaseDataDto> {
 
         UserField surveillanceOfficerField = addField(CaseDataDto.SURVEILLANCE_OFFICER, UserField.class);
         surveillanceOfficerField.setEnabled(true);
+        surveillanceOfficerField.setParentPseudonymizedSupplier(() -> getValue().isPseudonymized());
         surveillanceOfficerField.setVisible(false);
 
        reportingOfficerName      = addField(CaseDataDto.REPORTING_OFFICER_NAME, TextField.class);

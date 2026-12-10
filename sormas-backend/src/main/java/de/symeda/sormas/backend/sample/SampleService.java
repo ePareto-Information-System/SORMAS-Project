@@ -21,6 +21,17 @@ import java.math.BigInteger;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -61,7 +72,7 @@ import org.apache.commons.collections.CollectionUtils;
 import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.EntityRelevanceStatus;
 import de.symeda.sormas.api.RequestContextHolder;
-import de.symeda.sormas.api.caze.CaseReferenceDto;
+import de.symeda.sormas.api.caze.IsCase;
 import de.symeda.sormas.api.common.DeletableEntityType;
 import de.symeda.sormas.api.common.DeletionDetails;
 import de.symeda.sormas.api.common.progress.ProcessedEntity;
@@ -70,6 +81,8 @@ import de.symeda.sormas.api.contact.ContactReferenceDto;
 import de.symeda.sormas.api.event.EventParticipantReferenceDto;
 import de.symeda.sormas.api.i18n.Captions;
 import de.symeda.sormas.api.i18n.I18nProperties;
+import de.symeda.sormas.api.feature.FeatureType;
+import de.symeda.sormas.api.sample.IsSample;
 import de.symeda.sormas.api.sample.PathogenTestResultType;
 import de.symeda.sormas.api.sample.PathogenTestType;
 import de.symeda.sormas.api.sample.SampleAssociationType;
@@ -83,6 +96,7 @@ import de.symeda.sormas.api.user.JurisdictionLevel;
 import de.symeda.sormas.api.utils.DataHelper;
 import de.symeda.sormas.api.utils.DateHelper;
 import de.symeda.sormas.api.utils.SortProperty;
+import de.symeda.sormas.api.utils.fieldaccess.checkers.AnnotationBasedFieldAccessChecker;
 import de.symeda.sormas.backend.caze.Case;
 import de.symeda.sormas.backend.caze.CaseFacadeEjb;
 import de.symeda.sormas.backend.caze.CaseQueryContext;
@@ -107,11 +121,14 @@ import de.symeda.sormas.backend.infrastructure.region.Region;
 import de.symeda.sormas.backend.location.Location;
 import de.symeda.sormas.backend.person.Person;
 import de.symeda.sormas.backend.sample.transformers.SampleListEntryDtoResultTransformer;
+import de.symeda.sormas.backend.sormastosormas.share.outgoing.SormasToSormasShareInfoFacadeEjb.SormasToSormasShareInfoFacadeEjbLocal;
+import de.symeda.sormas.backend.specialcaseaccess.SpecialCaseAccessService;
 import de.symeda.sormas.backend.user.User;
 import de.symeda.sormas.backend.user.UserService;
 import de.symeda.sormas.backend.util.IterableHelper;
 import de.symeda.sormas.backend.util.JurisdictionHelper;
 import de.symeda.sormas.backend.util.ModelConstants;
+import de.symeda.sormas.backend.feature.FeatureConfigurationFacadeEjb.FeatureConfigurationFacadeEjbLocal;
 import de.symeda.sormas.backend.util.Pseudonymizer;
 import de.symeda.sormas.backend.util.QueryHelper;
 import org.hibernate.engine.spi.SessionImplementor;
@@ -142,6 +159,10 @@ public class SampleService extends AbstractDeletableAdoService<Sample> {
 	private SormasToSormasShareInfoService sormasToSormasShareInfoService;
 	@EJB
 	private ExternalMessageService externalMessageService;
+	@EJB
+	protected FeatureConfigurationFacadeEjbLocal featureConfigurationFacade;
+	@EJB
+	private SpecialCaseAccessService specialCaseAccessService;
 
 	public SampleService() {
 		super(Sample.class, DeletableEntityType.SAMPLE);
@@ -353,56 +374,59 @@ public class SampleService extends AbstractDeletableAdoService<Sample> {
 			}
 		}
 
-		Pseudonymizer pseudonymizer = Pseudonymizer.getDefault(userService::hasRight, I18nProperties.getCaption(Captions.inaccessibleValue));
-		Pseudonymizer emptyValuePseudonymizer = Pseudonymizer.getDefault(userService::hasRight);
-		pseudonymizer.pseudonymizeDtoCollection(
-				SampleIndexDto.class,
-				samples,
-				s -> s.getSampleJurisdictionFlagsDto() != null && Boolean.TRUE.equals(s.getSampleJurisdictionFlagsDto().getInJurisdiction()),
-				(s, ignored) -> {
-					final SampleJurisdictionFlagsDto sampleJurisdictionFlagsDto = s.getSampleJurisdictionFlagsDto();
-					if (sampleJurisdictionFlagsDto == null) {
-						return;
-					}
+		SamplePseudonymizer<SampleIndexDto> pseudonymizer = createPseudonymizer(true, samples);
 
-					if (s.getAssociatedCase() != null) {
-						emptyValuePseudonymizer.pseudonymizeDto(
-								CaseReferenceDto.class,
-								s.getAssociatedCase(),
-								sampleJurisdictionFlagsDto.getCaseInJurisdiction(),
-								null);
-					}
+		pseudonymizer
+			.pseudonymizeDtoCollection(SampleIndexDto.class, samples, s -> s.getSampleJurisdictionFlagsDto() != null && Boolean.TRUE.equals(s.getSampleJurisdictionFlagsDto().getInJurisdiction()), (s, ignored) -> {
+				final SampleJurisdictionFlagsDto sampleJurisdictionFlagsDto = s.getSampleJurisdictionFlagsDto();
+				if (sampleJurisdictionFlagsDto == null) {
+					return;
+				}
+				if (s.getAssociatedCase() != null) {
+					pseudonymizer.pseudonymizeCaseReference(s.getAssociatedCase(), sampleJurisdictionFlagsDto.getCaseInJurisdiction());
+				}
 
-					ContactReferenceDto associatedContact = s.getAssociatedContact();
-					if (associatedContact != null) {
-						if (associatedContact.getContactName() != null) {
-							emptyValuePseudonymizer.pseudonymizeDto(
-									ContactReferenceDto.PersonName.class,
-									associatedContact.getContactName(),
-									sampleJurisdictionFlagsDto.getContactInJurisdiction(),
-									null);
-						}
+				ContactReferenceDto associatedContact = s.getAssociatedContact();
+				if (associatedContact != null) {
+					pseudonymizer.pseudonymizeAssociatedDto(
+						ContactReferenceDto.class,
+						associatedContact,
+						sampleJurisdictionFlagsDto.getContactInJurisdiction());
 
-						if (associatedContact.getCaseName() != null) {
-							pseudonymizer.pseudonymizeDto(
-									ContactReferenceDto.PersonName.class,
-									associatedContact.getCaseName(),
-									sampleJurisdictionFlagsDto.getContactCaseInJurisdiction(),
-									null);
-						}
+					if (associatedContact.getCaze() != null) {
+						pseudonymizer
+							.pseudonymizeCaseReference(associatedContact.getCaze(), sampleJurisdictionFlagsDto.getContactCaseInJurisdiction());
 					}
+				}
 
-					if (s.getAssociatedEventParticipant() != null) {
-						emptyValuePseudonymizer.pseudonymizeDto(
-								EventParticipantReferenceDto.class,
-								s.getAssociatedEventParticipant(),
-								sampleJurisdictionFlagsDto.getEvenParticipantInJurisdiction(),
-								null);
-					}
-				},
-				true);
+				if (s.getAssociatedEventParticipant() != null) {
+					pseudonymizer.pseudonymizeAssociatedDto(
+						EventParticipantReferenceDto.class,
+						s.getAssociatedEventParticipant(),
+						sampleJurisdictionFlagsDto.getEvenParticipantInJurisdiction());
+				}
+			}, true);
 
 		return samples;
+	}
+
+	public <T extends IsSample> SamplePseudonymizer<T> createPseudonymizer(boolean withPlaceHolder, Collection<? extends IsSample> samples) {
+
+		AnnotationBasedFieldAccessChecker.SpecialAccessCheck<T> specialAccessChecker = createSpecialAccessChecker(samples);
+		Pseudonymizer<T> rootPseudonymizer = withPlaceHolder
+			? Pseudonymizer.getDefaultWithPlaceHolder(userService, specialAccessChecker)
+			: Pseudonymizer.getDefault(userService, specialAccessChecker);
+
+		Collection<IsCase> cases = samples.stream().map(IsSample::getAssociatedCase).filter(Objects::nonNull).collect(Collectors.toList());
+
+		return new SamplePseudonymizer<>(rootPseudonymizer, caseFacade.createSimplePseudonymizer(cases), Pseudonymizer.getDefault(userService));
+	}
+
+	private <T extends IsSample> AnnotationBasedFieldAccessChecker.SpecialAccessCheck<T> createSpecialAccessChecker(
+		Collection<? extends IsSample> samples) {
+		List<String> withSpecialAccess = specialCaseAccessService.getSampleUuidsWithSpecialAccess(samples);
+
+		return sample -> withSpecialAccess.contains(sample.getUuid());
 	}
 
 	public List<Long> getIndexListIds(SampleCriteria sampleCriteria, Integer first, Integer max, List<SortProperty> sortProperties) {

@@ -67,13 +67,13 @@ public class DiseaseConfigurationFacadeEjb implements DiseaseConfigurationFacade
 	private List<Disease> aggregateReportingDiseases = new ArrayList<>();
 	private List<Disease> followUpEnabledDiseases = new ArrayList<>();
 
-	private Map<Disease, Boolean> extendedClassificationDiseases = new EnumMap<>(Disease.class);
-	private Map<Disease, Boolean> extendedClassificationMultiDiseases = new EnumMap<>(Disease.class);
+	private static final Map<Disease, Boolean> extendedClassificationDiseases = new EnumMap<>(Disease.class);
+	private static final Map<Disease, Boolean> extendedClassificationMultiDiseases = new EnumMap<>(Disease.class);
 
-	private Map<Disease, Integer> followUpDurations = new EnumMap<>(Disease.class);
-	private Map<Disease, Integer> caseFollowUpDurations = new EnumMap<>(Disease.class);
-	private Map<Disease, Integer> eventParticipantFollowUpDurations = new EnumMap<>(Disease.class);
-	private Map<Disease, Integer> automaticSampleAssignmentThresholds = new EnumMap<>(Disease.class);
+	private static final Map<Disease, Integer> followUpDurations = new EnumMap<>(Disease.class);
+	private static final Map<Disease, Integer> caseFollowUpDurations = new EnumMap<>(Disease.class);
+	private static final Map<Disease, Integer> eventParticipantFollowUpDurations = new EnumMap<>(Disease.class);
+	private static final Map<Disease, Integer> automaticSampleAssignmentThresholds = new EnumMap<>(Disease.class);
 
 	@Override
 	@PermitAll

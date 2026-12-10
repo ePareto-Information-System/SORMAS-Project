@@ -56,7 +56,6 @@ import de.symeda.sormas.api.common.progress.ProcessedEntityStatus;
 import de.symeda.sormas.api.contact.ContactReferenceDto;
 import de.symeda.sormas.api.disease.DiseaseVariant;
 import de.symeda.sormas.api.event.EventParticipantReferenceDto;
-import de.symeda.sormas.api.i18n.Captions;
 import de.symeda.sormas.api.i18n.I18nProperties;
 import de.symeda.sormas.api.i18n.Strings;
 import de.symeda.sormas.api.i18n.Validations;
@@ -65,6 +64,7 @@ import de.symeda.sormas.api.infrastructure.facility.FacilityDto;
 import de.symeda.sormas.api.infrastructure.facility.FacilityHelper;
 import de.symeda.sormas.api.infrastructure.region.RegionReferenceDto;
 import de.symeda.sormas.api.sample.AdditionalTestDto;
+import de.symeda.sormas.api.sample.IsSample;
 import de.symeda.sormas.api.sample.PathogenTestDto;
 import de.symeda.sormas.api.sample.PathogenTestResultType;
 import de.symeda.sormas.api.sample.SampleCountType;
@@ -226,8 +226,9 @@ public class SampleFacadeEjb implements SampleFacade {
 			return Collections.emptyList();
 		}
 
-		Pseudonymizer pseudonymizer = Pseudonymizer.getDefault(userService::hasRight);
-		return sampleService.findBy(criteria, user).stream().map(c -> convertToDto(c, pseudonymizer)).collect(Collectors.toList());
+		List<Sample> samples = sampleService.findBy(criteria, user);
+		SamplePseudonymizer<SampleDto> pseudonymizer = createPseudonymizer(false, samples);
+		return samples.stream().map(c -> convertToDto(c, pseudonymizer)).collect(Collectors.toList());
 	}
 
 	@Override
@@ -257,8 +258,9 @@ public class SampleFacadeEjb implements SampleFacade {
 
 	@Override
 	public List<SampleDto> getByPersonNames(List<PersonNameDto> personNameDtos) {
-		Pseudonymizer pseudonymizer = Pseudonymizer.getDefault(userService::hasRight);
-		return sampleService.getByPersonNames(personNameDtos).stream().map(c -> convertToDto(c, pseudonymizer)).collect(Collectors.toList());
+		List<Sample> samples = sampleService.getByPersonNames(personNameDtos);
+		SamplePseudonymizer<SampleDto> pseudonymizer = createPseudonymizer(false, samples);
+		return samples.stream().map(c -> convertToDto(c, pseudonymizer)).collect(Collectors.toList());
 	}
 
 	@Override
@@ -406,7 +408,8 @@ public class SampleFacadeEjb implements SampleFacade {
 
 	@Override
 	public SampleDto getSampleByUuid(String uuid) {
-		return convertToDto(sampleService.getByUuid(uuid), createPseudonymizer());
+		Sample sample = sampleService.getByUuid(uuid);
+		return convertToDto(sample, createPseudonymizer(sample));
 	}
 
 	@Override
@@ -706,6 +709,8 @@ public class SampleFacadeEjb implements SampleFacade {
 			joins.getContact().get(Contact.LAST_CONTACT_DATE),
 			joins.getContact().get(Contact.CONTACT_CLASSIFICATION),
 			joins.getContact().get(Contact.CONTACT_STATUS),
+			joins.getEventParticipantRegion().get(Region.NAME),
+			joins.getEventParticipantDistrict().get(District.NAME),
 			joins.getLab().get(AbstractDomainObject.UUID),
 			joins.getCaseFacility().get(AbstractDomainObject.UUID),
 			joins.getCaseResponsibleRegion().get(Region.NAME),
@@ -737,6 +742,8 @@ public class SampleFacadeEjb implements SampleFacade {
 		cq.orderBy(cb.desc(sampleRoot.get(Sample.REPORT_DATE_TIME)), cb.desc(sampleRoot.get(AbstractDomainObject.ID)));
 
 		List<SampleExportDto> resultList = QueryHelper.getResultList(em, cq, first, max);
+
+		SamplePseudonymizer<SampleExportDto> pseudonymizer = createPseudonymizer(true, resultList);
 
 		for (SampleExportDto exportDto : resultList) {
 			Sample sampleFromExportDto = sampleService.getById(exportDto.getId());
@@ -772,7 +779,7 @@ public class SampleFacadeEjb implements SampleFacade {
 				}
 			}
 
-			if (exportDto.getAdditionalTestingRequested()) {
+			if (Boolean.TRUE.equals(exportDto.getAdditionalTestingRequested())) {
 				List<AdditionalTest> additionalTests = additionalTestService.getAllBySample(sampleFromExportDto);
 				if (!additionalTests.isEmpty()) {
 					exportDto.setAdditionalTest(AdditionalTestFacadeEjb.toDto(additionalTests.get(0)));
@@ -786,17 +793,16 @@ public class SampleFacadeEjb implements SampleFacade {
 				exportDto.setOtherAdditionalTestsDetails(I18nProperties.getString(Strings.no));
 			}
 
-			Pseudonymizer pseudonymizer = Pseudonymizer.getDefault(userService::hasRight, I18nProperties.getCaption(Captions.inaccessibleValue));
 			boolean isInJurisdiction = exportDto.getSampleJurisdictionFlagsDto().getInJurisdiction();
 			pseudonymizer.pseudonymizeDto(
 				SampleExportDto.class,
 				exportDto,
 				isInJurisdiction,
-				s -> pseudonymizer.pseudonymizeDtoCollection(
+				s -> pseudonymizer.pseudonymizeEmbeddedDtoCollection(
 					SampleExportDto.SampleExportPathogenTest.class,
 					exportDto.getOtherPathogenTests(),
-					t -> isInJurisdiction,
-					null));
+					isInJurisdiction,
+					exportDto));
 		}
 
 		return resultList;
@@ -1298,19 +1304,19 @@ public class SampleFacadeEjb implements SampleFacade {
 		return target;
 	}
 
-	public SampleDto convertToDto(Sample source, Pseudonymizer pseudonymizer) {
+	public SampleDto convertToDto(Sample source, SamplePseudonymizer<SampleDto> pseudonymizers) {
 
 		if (source == null) {
 			return null;
 		}
 
-		return convertToDto(source, pseudonymizer, sampleService.getJurisdictionFlags(source));
+		return convertToDto(source, pseudonymizers, sampleService.getJurisdictionFlags(source));
 	}
 
-	private SampleDto convertToDto(Sample source, Pseudonymizer pseudonymizer, SampleJurisdictionFlagsDto jurisdictionFlags) {
+	private SampleDto convertToDto(Sample source, SamplePseudonymizer<SampleDto> pseudonymizers, SampleJurisdictionFlagsDto jurisdictionFlags) {
 
 		SampleDto dto = toDto(source);
-		pseudonymizeDto(source, dto, pseudonymizer, jurisdictionFlags);
+		pseudonymizeDto(source, dto, pseudonymizers, jurisdictionFlags);
 
 		return dto;
 	}
@@ -1318,23 +1324,30 @@ public class SampleFacadeEjb implements SampleFacade {
 	private List<SampleDto> toPseudonymizedDtos(List<Sample> entities) {
 
 		Map<Long, SampleJurisdictionFlagsDto> jurisdictionFlags = sampleService.getJurisdictionsFlags(entities);
-		Pseudonymizer pseudonymizer = createPseudonymizer();
-		List<SampleDto> dtos =
-			entities.stream().map(p -> convertToDto(p, pseudonymizer, jurisdictionFlags.get(p.getId()))).collect(Collectors.toList());
-		return dtos;
+		SamplePseudonymizer<SampleDto> pseudonymizer = createPseudonymizer(false, entities);
+
+		return entities.stream().map(p -> convertToDto(p, pseudonymizer, jurisdictionFlags.get(p.getId()))).collect(Collectors.toList());
 	}
 
-	private Pseudonymizer createPseudonymizer() {
-		return Pseudonymizer.getDefault(userService::hasRight);
+	private SamplePseudonymizer<SampleDto> createPseudonymizer(IsSample sample) {
+		return createPseudonymizer(false, sample != null ? Collections.singleton(sample) : Collections.emptyList());
 	}
 
-	private void pseudonymizeDto(Sample source, SampleDto dto, Pseudonymizer pseudonymizer, SampleJurisdictionFlagsDto jurisdictionFlags) {
+	private <T extends IsSample> SamplePseudonymizer<T> createPseudonymizer(boolean withPlaceHolder, Collection<? extends IsSample> samples) {
+		return sampleService.createPseudonymizer(withPlaceHolder, samples);
+	}
+
+	private void pseudonymizeDto(
+		Sample source,
+		SampleDto dto,
+		SamplePseudonymizer<SampleDto> pseudonymizer,
+		SampleJurisdictionFlagsDto jurisdictionFlags) {
 
 		if (dto != null) {
 			User currentUser = userService.getCurrentUser();
 
 			pseudonymizer.pseudonymizeDto(SampleDto.class, dto, jurisdictionFlags.getInJurisdiction(), s -> {
-				pseudonymizer.pseudonymizeUser(source.getReportingUser(), currentUser, s::setReportingUser);
+				pseudonymizer.pseudonymizeUser(source.getReportingUser(), currentUser, s::setReportingUser, s);
 				pseudonymizeAssociatedObjects(
 					s.getAssociatedCase(),
 					s.getAssociatedContact(),
@@ -1351,7 +1364,7 @@ public class SampleFacadeEjb implements SampleFacade {
 			boolean inJurisdiction = sampleService.getJurisdictionFlags(existingSample).getInJurisdiction();
 			User currentUser = userService.getCurrentUser();
 
-			Pseudonymizer pseudonymizer = createPseudonymizer();
+			SamplePseudonymizer<SampleDto> pseudonymizer = createPseudonymizer(existingSample);
 			pseudonymizer.restoreUser(existingSample.getReportingUser(), currentUser, dto, dto::setReportingUser);
 			pseudonymizer.restorePseudonymizedValues(SampleDto.class, dto, existingSampleDto, inJurisdiction);
 		}
@@ -1361,35 +1374,29 @@ public class SampleFacadeEjb implements SampleFacade {
 		CaseReferenceDto sampleCase,
 		ContactReferenceDto sampleContact,
 		EventParticipantReferenceDto sampleEventParticipant,
-		Pseudonymizer pseudonymizer,
+		SamplePseudonymizer<SampleDto> pseudonymizer,
 		SampleJurisdictionFlagsDto jurisdictionFlagsDto) {
 
 		if (sampleCase != null) {
-			pseudonymizer.pseudonymizeDto(CaseReferenceDto.class, sampleCase, jurisdictionFlagsDto.getCaseInJurisdiction(), null);
+			pseudonymizer.pseudonymizeCaseReference(sampleCase, jurisdictionFlagsDto.getCaseInJurisdiction());
 		}
 
 		if (sampleContact != null) {
-			pseudonymizer.pseudonymizeDto(
+			pseudonymizer.pseudonymizeAssociatedDto(
 				ContactReferenceDto.PersonName.class,
 				sampleContact.getContactName(),
-				jurisdictionFlagsDto.getContactInJurisdiction(),
-				null);
+				jurisdictionFlagsDto.getContactInJurisdiction());
 
-			if (sampleContact.getCaseName() != null) {
-				pseudonymizer.pseudonymizeDto(
-					ContactReferenceDto.PersonName.class,
-					sampleContact.getCaseName(),
-					jurisdictionFlagsDto.getContactCaseInJurisdiction(),
-					null);
+			if (sampleContact.getCaze() != null) {
+				pseudonymizer.pseudonymizeCaseReference(sampleContact.getCaze(), jurisdictionFlagsDto.getContactCaseInJurisdiction());
 			}
 		}
 
 		if (sampleEventParticipant != null) {
-			pseudonymizer.pseudonymizeDto(
+			pseudonymizer.pseudonymizeAssociatedDto(
 				EventParticipantReferenceDto.class,
 				sampleEventParticipant,
-				jurisdictionFlagsDto.getEvenParticipantInJurisdiction(),
-				null);
+				jurisdictionFlagsDto.getEvenParticipantInJurisdiction());
 		}
 	}
 
@@ -1594,11 +1601,10 @@ public class SampleFacadeEjb implements SampleFacade {
 
 		return new SampleReferenceDto(
 			entity.getUuid(),
-			SampleReferenceDto.buildCaption(
-				entity.getSampleMaterial(),
-				entity.getAssociatedCase() != null ? entity.getAssociatedCase().getUuid() : null,
-				entity.getAssociatedContact() != null ? entity.getAssociatedContact().getUuid() : null,
-				entity.getAssociatedEventParticipant() != null ? entity.getAssociatedEventParticipant().getUuid() : null));
+			entity.getSampleMaterial(),
+			entity.getAssociatedCase() != null ? entity.getAssociatedCase().getUuid() : null,
+			entity.getAssociatedContact() != null ? entity.getAssociatedContact().getUuid() : null,
+			entity.getAssociatedEventParticipant() != null ? entity.getAssociatedEventParticipant().getUuid() : null);
 	}
 
 	private void onSampleChanged(SampleDto existingSample, Sample newSample, boolean syncShares) {

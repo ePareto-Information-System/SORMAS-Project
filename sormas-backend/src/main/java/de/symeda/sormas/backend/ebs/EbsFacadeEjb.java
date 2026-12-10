@@ -900,7 +900,7 @@ public class EbsFacadeEjb extends AbstractCoreFacadeEjb<Ebs, EbsDto, EbsIndexDto
 		return ebsDto;
 	}
 
-	public void pseudonymizeDto(Ebs ebs, EbsDto dto, Pseudonymizer pseudonymizer, boolean inJurisdiction) {
+	public void pseudonymizeDto(Ebs ebs, EbsDto dto, Pseudonymizer<EbsDto> pseudonymizer, boolean inJurisdiction) {
 
 		if (dto != null) {
 			pseudonymizer.pseudonymizeDto(EbsDto.class, dto, inJurisdiction, e -> {
@@ -909,7 +909,7 @@ public class EbsFacadeEjb extends AbstractCoreFacadeEjb<Ebs, EbsDto, EbsIndexDto
 		}
 	}
 
-	protected void restorePseudonymizedDto(EbsDto dto, EbsDto existingDto, Ebs ebs, Pseudonymizer pseudonymizer) {
+	protected void restorePseudonymizedDto(EbsDto dto, EbsDto existingDto, Ebs ebs, Pseudonymizer<EbsDto> pseudonymizer) {
 		if (existingDto != null) {
 			boolean inJurisdiction = service.inJurisdictionOrOwned(ebs);
 			pseudonymizer.restorePseudonymizedValues(EbsDto.class, dto, existingDto, inJurisdiction);

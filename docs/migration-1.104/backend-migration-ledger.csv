@@ -1053,3 +1053,179 @@ ALTER TABLE customizableenumvalue_history ADD COLUMN active boolean;
 INSERT INTO schema_version (version_number, comment) VALUES (539, 'Add active column to customizable enum values #12804');
 
 ",customizableenumvalue; customizableenumvalue_history,Original upstream number collides with deployed Ghana history,Yes,No,No,Additive columns,Additive active columns; existing values default true,Port upstream 539 as forward Ghana 695,695,"Isolated PostgreSQL 15 fixture passed: original 537-539 rows retained; feature transfer, rights and active columns checked. Realistic Ghana snapshot pending.",Source resolved; fixture passed; production application not performed,Source merge authorized; no production application,16221,4e61fefa4f9b0779bd03031bd66723d7cd6fad80028aef25b12c5ade30f54786
+Upstream 1.95,696,Grant time-limited special case access,"-- Ghana schema 696; port upstream 1.95 migration 540.
+-- 2024-01-18 Grant users special access to specific cases' personal data for a limited time #12758
+
+INSERT INTO userroles_userrights (userrole_id, userright)
+SELECT ur.id, 'GRANT_SPECIAL_CASE_ACCESS' FROM userroles ur
+WHERE ur.linkeddefaultuserrole = 'ADMIN'
+  AND NOT EXISTS (SELECT 1 FROM userroles_userrights urur WHERE urur.userrole_id = ur.id AND urur.userright = 'GRANT_SPECIAL_CASE_ACCESS');
+
+CREATE TABLE IF NOT EXISTS specialcaseaccesses
+(
+    id                          bigint       not null,
+    uuid                        varchar(36)  not null unique,
+    changedate                  timestamp    not null,
+    creationdate                timestamp    not null,
+    change_user_id              bigint,
+    sys_period                  tstzrange    not null,
+    caze_id                     bigint       not null,
+    assignedto_id               bigint       not null,
+    assignedby_id               bigint       not null,
+    enddatetime                 timestamp    not null,
+    assignmentdate              timestamp    not null,
+    primary key (id)
+);
+
+ALTER TABLE specialcaseaccesses OWNER TO sormas_user;
+ALTER TABLE specialcaseaccesses ADD CONSTRAINT fk_caze_id FOREIGN KEY (caze_id) REFERENCES cases (id);
+ALTER TABLE specialcaseaccesses ADD CONSTRAINT fk_assignedto_id FOREIGN KEY (assignedto_id) REFERENCES users (id);
+ALTER TABLE specialcaseaccesses ADD CONSTRAINT fk_assignedby_id FOREIGN KEY (assignedby_id) REFERENCES users (id);
+
+CREATE TABLE specialcaseaccesses_history (LIKE specialcaseaccesses);
+CREATE TRIGGER versioning_trigger BEFORE INSERT OR UPDATE ON specialcaseaccesses
+    FOR EACH ROW EXECUTE PROCEDURE versioning('sys_period', 'specialcaseaccesses_history', true);
+CREATE TRIGGER delete_history_trigger
+    AFTER DELETE ON specialcaseaccesses
+    FOR EACH ROW EXECUTE PROCEDURE delete_history_trigger('specialcaseaccesses_history', 'id');
+ALTER TABLE specialcaseaccesses_history OWNER TO sormas_user;
+
+INSERT INTO schema_version (version_number, comment) VALUES (696, 'Grant users special access to specific cases'' personal data for a limited time #12758');",v1.95.1,6a641e9381671150c89bd54d9e23c5df615a9d23,540,Grant time-limited special case access,"-- 2024-01-18 Grant users special access to specific cases' personal data for a limited time #12758
+
+INSERT INTO userroles_userrights (userrole_id, userright) SELECT id, 'GRANT_SPECIAL_CASE_ACCESS' FROM userroles WHERE userroles.linkeddefaultuserrole = 'ADMIN';
+
+CREATE TABLE IF NOT EXISTS specialcaseaccesses
+(
+    id                          bigint       not null,
+    uuid                        varchar(36)  not null unique,
+    changedate                  timestamp    not null,
+    creationdate                timestamp    not null,
+    change_user_id              bigint,
+    sys_period                  tstzrange    not null,
+    caze_id                     bigint       not null,
+    assignedto_id               bigint       not null,
+    assignedby_id               bigint       not null,
+    enddatetime                 timestamp    not null,
+    assignmentdate              timestamp    not null,
+    primary key (id)
+);
+
+ALTER TABLE specialcaseaccesses OWNER TO sormas_user;
+ALTER TABLE specialcaseaccesses ADD CONSTRAINT fk_caze_id FOREIGN KEY (caze_id) REFERENCES cases (id);
+ALTER TABLE specialcaseaccesses ADD CONSTRAINT fk_assignedto_id FOREIGN KEY (assignedto_id) REFERENCES users (id);
+ALTER TABLE specialcaseaccesses ADD CONSTRAINT fk_assignedby_id FOREIGN KEY (assignedby_id) REFERENCES users (id);
+
+CREATE TABLE specialcaseaccesses_history (LIKE specialcaseaccesses);
+CREATE TRIGGER versioning_trigger BEFORE INSERT OR UPDATE ON specialcaseaccesses
+    FOR EACH ROW EXECUTE PROCEDURE versioning('sys_period', 'specialcaseaccesses_history', true);
+CREATE TRIGGER delete_history_trigger
+    AFTER DELETE ON specialcaseaccesses
+    FOR EACH ROW EXECUTE PROCEDURE delete_history_trigger('specialcaseaccesses_history', 'id');
+ALTER TABLE specialcaseaccesses_history OWNER TO sormas_user;
+
+INSERT INTO schema_version (version_number, comment) VALUES (540, 'Grant users special access to specific cases'' personal data for a limited time #12758');",specialcaseaccesses; specialcaseaccesses_history; userroles_userrights,No,Yes,No,No,Additive table and rights; realistic snapshot pending,Case personal-data grants depend on correct history triggers and role seeding,Port upstream 540 as forward Ghana 696; grant Admin only if absent,696,"Disposable PostgreSQL 15 fixture passed: Ghana 540-542 history retained; special-access row and two audit triggers created; Admin grant, environmental child rights, and four scoped Ghana rights verified. Realistic Ghana snapshot pending.",Source resolved; isolated PostgreSQL fixture passed; realistic snapshot pending,Source merge authorized; no production application,16226-16259,768af6bd80281c15d7537ba4d8d6711fb3b4d8e1e6afcbc0ecae160191a90790
+Upstream 1.95,697,Update environment sample deletion dependencies,"-- Ghana schema 697; port upstream 1.95 migration 541.
+-- 2024-02-14 Update environment sample deletion dependencies #12887
+DO
+$$
+    DECLARE
+        user_role_id BIGINT;
+        user_role_ur_id BIGINT;
+    BEGIN
+        FOR user_role_id IN SELECT DISTINCT(ur.id)
+                            FROM userroles ur
+                                     JOIN userroles_userrights urur ON ur.id = urur.userrole_id
+                            WHERE urur.userright = 'ENVIRONMENT_DELETE'
+            LOOP
+                SELECT 1 FROM userroles_userrights
+                    WHERE userrole_id = user_role_id AND userright = 'ENVIRONMENT_SAMPLE_DELETE'
+                    INTO user_role_ur_id;
+
+                IF NOT FOUND THEN
+                    INSERT INTO userroles_userrights (userrole_id, userright)
+                    VALUES (user_role_id, 'ENVIRONMENT_SAMPLE_DELETE');
+                    UPDATE userroles set changedate = now() WHERE id = user_role_id;
+                END IF;
+            END LOOP;
+
+        FOR user_role_id IN SELECT DISTINCT(ur.id)
+                            FROM userroles ur
+                                     JOIN userroles_userrights urur ON ur.id = urur.userrole_id
+                            WHERE urur.userright = 'ENVIRONMENT_SAMPLE_DELETE'
+            LOOP
+                SELECT DISTINCT(userrole_id) FROM userroles_userrights
+                    WHERE userrole_id = user_role_id AND userright = 'ENVIRONMENT_PATHOGEN_TEST_DELETE'
+                    INTO user_role_ur_id;
+
+                IF NOT FOUND THEN
+                    INSERT INTO userroles_userrights (userrole_id, userright)
+                    VALUES (user_role_id, 'ENVIRONMENT_PATHOGEN_TEST_DELETE');
+                    UPDATE userroles set changedate = now() WHERE id = user_role_id;
+                END IF;
+            END LOOP;
+    END;
+$$ LANGUAGE plpgsql;
+
+INSERT INTO schema_version (version_number, comment) VALUES (697, 'Update environment sample deletion dependencies #12887');",v1.95.1,6a641e9381671150c89bd54d9e23c5df615a9d23,541,Update environment sample deletion dependencies,"-- 2024-02-14 Update environment sample deletion dependencies #12887
+DO
+$$
+    DECLARE
+        user_role_id BIGINT;
+        user_role_ur_id BIGINT;
+    BEGIN
+        FOR user_role_id IN SELECT DISTINCT(ur.id)
+                            FROM userroles ur
+                                     JOIN userroles_userrights urur ON ur.id = urur.userrole_id
+                            WHERE urur.userright = 'ENVIRONMENT_DELETE'
+            LOOP
+                SELECT 1 FROM userroles_userrights
+                    WHERE userrole_id = user_role_id AND userright = 'ENVIRONMENT_SAMPLE_DELETE'
+                    INTO user_role_ur_id;
+
+                IF NOT FOUND THEN
+                    INSERT INTO userroles_userrights (userrole_id, userright)
+                    VALUES (user_role_id, 'ENVIRONMENT_SAMPLE_DELETE');
+                    UPDATE userroles set changedate = now() WHERE id = user_role_id;
+                END IF;
+            END LOOP;
+
+        FOR user_role_id IN SELECT DISTINCT(ur.id)
+                            FROM userroles ur
+                                     JOIN userroles_userrights urur ON ur.id = urur.userrole_id
+                            WHERE urur.userright = 'ENVIRONMENT_SAMPLE_DELETE'
+            LOOP
+                SELECT DISTINCT(userrole_id) FROM userroles_userrights
+                    WHERE userrole_id = user_role_id AND userright = 'ENVIRONMENT_PATHOGEN_TEST_DELETE'
+                    INTO user_role_ur_id;
+
+                IF NOT FOUND THEN
+                    INSERT INTO userroles_userrights (userrole_id, userright)
+                    VALUES (user_role_id, 'ENVIRONMENT_PATHOGEN_TEST_DELETE');
+                    UPDATE userroles set changedate = now() WHERE id = user_role_id;
+                END IF;
+            END LOOP;
+    END;
+$$ LANGUAGE plpgsql;
+
+INSERT INTO schema_version (version_number, comment) VALUES (541, 'Update environment sample deletion dependencies #12887');",userroles_userrights; userroles,No,Yes,No,No,No rights removed,Environment delete roles gain required child delete rights,Port upstream 541 as forward Ghana 697,697,"Disposable PostgreSQL 15 fixture passed: Ghana 540-542 history retained; special-access row and two audit triggers created; Admin grant, environmental child rights, and four scoped Ghana rights verified. Realistic Ghana snapshot pending.",Source resolved; isolated PostgreSQL fixture passed; realistic snapshot pending,Source merge authorized; no production application,16261-16302,373aeb05612bcc5328485c9f55e7d27a067dc8eb73e1abcd3d64ded590c227b1
+Upstream 1.95,698,Retain Ghana scoped bulk-operation rights,"-- Ghana schema 698; reconcile upstream 1.95 migration 542.
+-- Retain Ghana's entity-specific bulk rights and grants; do not replace them with the broad general right.
+INSERT INTO schema_version (version_number, comment) VALUES (698, 'Retain Ghana scoped bulk-operation rights while reconciling upstream 542 #10994');",v1.95.1,6a641e9381671150c89bd54d9e23c5df615a9d23,542,Retain Ghana scoped bulk-operation rights,"-- 2024-02-09 Remove entity specific PERFORM_BULK_OPERATIONS user rights #10994
+DO $$
+  DECLARE
+     rec RECORD;
+  BEGIN
+       FOR rec IN SELECT id FROM userroles
+           LOOP
+               IF NOT EXISTS (SELECT 1 FROM userroles_userrights WHERE userrole_id = rec.id AND userright = 'PERFORM_BULK_OPERATIONS') THEN
+                  IF ((SELECT exists(SELECT userrole_id FROM userroles_userrights where userrole_id = rec.id and userright in ('PERFORM_BULK_OPERATIONS_CASE_SAMPLES','PERFORM_BULK_OPERATIONS_EVENT','PERFORM_BULK_OPERATIONS_EVENTPARTICIPANT','PERFORM_BULK_OPERATIONS_EXTERNAL_MESSAGES'))) = true) THEN
+                      INSERT INTO userroles_userrights(userrole_id, userright, sys_period) values (rec.id, 'PERFORM_BULK_OPERATIONS', tstzrange(now(), null));
+                  END IF;
+               END IF;
+           END LOOP;
+       DELETE from userroles_userrights WHERE userright in ('PERFORM_BULK_OPERATIONS_CASE_SAMPLES', 'PERFORM_BULK_OPERATIONS_EVENT', 'PERFORM_BULK_OPERATIONS_EVENTPARTICIPANT','PERFORM_BULK_OPERATIONS_EXTERNAL_MESSAGES');
+   END;
+
+$$ LANGUAGE plpgsql;
+
+INSERT INTO schema_version (version_number, comment) VALUES (542, 'Remove_Specific_Perform_Bulk_Operation_User_Rights #10994');",schema_version; userroles_userrights,Yes; Ghana scoped grants exist,No,Yes,Yes; upstream broadens role access and removes scoped grants,No rights removed or expanded,"Upstream generic grant would widen event, sample, and external-message actions",Record upstream 542 as forward Ghana 698 without destructive rights rewrite,698,"Disposable PostgreSQL 15 fixture passed: Ghana 540-542 history retained; special-access row and two audit triggers created; Admin grant, environmental child rights, and four scoped Ghana rights verified. Realistic Ghana snapshot pending.",Source resolved; isolated PostgreSQL fixture passed; realistic snapshot pending,Source merge authorized; no production application,16304-16322,5dfedfce9c1630a400c8904f471ff53052bed9ce38f329b10218afbfba59f7d7

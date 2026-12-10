@@ -49,6 +49,7 @@ import de.symeda.sormas.api.person.BurialConductor;
 import de.symeda.sormas.api.person.CauseOfDeath;
 import de.symeda.sormas.api.person.DeathPlaceType;
 import de.symeda.sormas.api.person.EducationType;
+import de.symeda.sormas.api.person.IsPerson;
 import de.symeda.sormas.api.person.OccupationType;
 import de.symeda.sormas.api.person.PersonContactDetailType;
 import de.symeda.sormas.api.person.PersonDto;
@@ -80,7 +81,7 @@ import org.hibernate.annotations.NotFoundAction;
 import org.apache.commons.lang3.StringUtils;
 
 @Entity
-public class Person extends AbstractDomainObject implements HasExternalData {
+public class Person extends AbstractDomainObject implements IsPerson, HasExternalData {
 
 	private static final long serialVersionUID = -1735038738114840087L;
 

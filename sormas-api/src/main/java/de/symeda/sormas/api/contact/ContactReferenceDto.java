@@ -22,28 +22,26 @@ import org.apache.commons.lang3.StringUtils;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import de.symeda.sormas.api.ReferenceDto;
+import de.symeda.sormas.api.caze.CaseReferenceDto;
 import de.symeda.sormas.api.feature.FeatureType;
 import de.symeda.sormas.api.i18n.I18nProperties;
 import de.symeda.sormas.api.i18n.Strings;
 import de.symeda.sormas.api.utils.DataHelper;
 import de.symeda.sormas.api.utils.DependingOnFeatureType;
 import de.symeda.sormas.api.utils.EmbeddedPersonalData;
-import de.symeda.sormas.api.utils.EmbeddedSensitiveData;
 import de.symeda.sormas.api.utils.HasCaption;
 import de.symeda.sormas.api.utils.PersonalData;
 import de.symeda.sormas.api.utils.SensitiveData;
 
 @DependingOnFeatureType(featureType = FeatureType.CONTACT_TRACING)
-public class ContactReferenceDto extends ReferenceDto {
+public class ContactReferenceDto extends ReferenceDto implements IsContact {
 
 	private static final long serialVersionUID = -7764607075875188799L;
 
 	@EmbeddedPersonalData
-	@EmbeddedSensitiveData
 	private PersonName contactName;
 	@EmbeddedPersonalData
-	@EmbeddedSensitiveData
-	private PersonName caseName;
+	private CaseReferenceDto caze;
 
 	public ContactReferenceDto() {
 
@@ -54,22 +52,23 @@ public class ContactReferenceDto extends ReferenceDto {
 	}
 
 	public ContactReferenceDto(String uuid, String contactFirstName, String contactLastName, String contactOtherName, String caseFirstName, String caseLastName, String caseOtherName) {
+		this(uuid, contactFirstName, contactLastName, contactOtherName,
+			caseFirstName != null && caseLastName != null ? new CaseReferenceDto(null, caseFirstName, caseLastName, caseOtherName) : null);
+	}
+
+	public ContactReferenceDto(String uuid, String contactFirstName, String contactLastName, String caseFirstName, String caseLastName) {
+		this(uuid, contactFirstName, contactLastName, null, caseFirstName, caseLastName, null);
+	}
+
+	public ContactReferenceDto(String uuid, String contactFirstName, String contactLastName, CaseReferenceDto caze) {
+		this(uuid, contactFirstName, contactLastName, null, caze);
+	}
+
+	public ContactReferenceDto(String uuid, String contactFirstName, String contactLastName, String contactOtherName, CaseReferenceDto caze) {
 
 		setUuid(uuid);
 		this.contactName = new PersonName(contactFirstName, contactLastName, contactOtherName);
-
-		if (caseFirstName != null && caseLastName != null) {
-			this.caseName = new PersonName(caseFirstName, caseLastName, caseOtherName);
-		}
-	}
-	public ContactReferenceDto(String uuid, String contactFirstName, String contactLastName, String caseFirstName, String caseLastName) {
-
-		setUuid(uuid);
-		this.contactName = new PersonName(contactFirstName, contactLastName);
-
-		if (caseFirstName != null && caseLastName != null) {
-			this.caseName = new PersonName(caseFirstName, caseLastName);
-		}
+		this.caze = caze;
 	}
 
 	@Override
@@ -78,9 +77,9 @@ public class ContactReferenceDto extends ReferenceDto {
 			contactName.firstName,
 			contactName.lastName,
 			contactName.otherName,
-			caseName != null ? caseName.firstName : null,
-			caseName != null ? caseName.lastName : null,
-			caseName != null ? caseName.otherName : null,
+			caze != null ? caze.getFirstName() : null,
+			caze != null ? caze.getLastName() : null,
+			caze != null ? caze.getOtherName() : null,
 			getUuid(),
 			true);
 	}
@@ -91,9 +90,9 @@ public class ContactReferenceDto extends ReferenceDto {
 			contactName.firstName,
 			contactName.lastName,
 			contactName.otherName,
-			caseName != null ? caseName.firstName : null,
-			caseName != null ? caseName.lastName : null,
-			caseName != null ? caseName.otherName : null,
+			caze != null ? caze.getFirstName() : null,
+			caze != null ? caze.getLastName() : null,
+			caze != null ? caze.getOtherName() : null,
 			getUuid(),
 			true);
 	}
@@ -102,8 +101,8 @@ public class ContactReferenceDto extends ReferenceDto {
 		return contactName;
 	}
 
-	public PersonName getCaseName() {
-		return caseName;
+	public CaseReferenceDto getCaze() {
+		return caze;
 	}
 
 	public static String buildCaption(
@@ -200,11 +199,7 @@ public class ContactReferenceDto extends ReferenceDto {
 		}
 	}
 
-	public void setContactName(PersonName contactName) {
-		this.contactName = contactName;
-	}
-
-	public void setCaseName(PersonName caseName) {
-		this.caseName = caseName;
+	public static CaseReferenceDto getCazeNullable(ContactReferenceDto contactReference) {
+		return contactReference != null ? contactReference.getCaze() : null;
 	}
 }

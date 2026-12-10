@@ -16223,4 +16223,91 @@ ALTER TABLE customizableenumvalue ADD COLUMN active boolean DEFAULT true;
 ALTER TABLE customizableenumvalue_history ADD COLUMN active boolean;
 INSERT INTO schema_version (version_number, comment) VALUES (695, 'Add active column to customizable enum values #12804');
 
+-- Ghana schema 696; port upstream 1.95 migration 540.
+-- 2024-01-18 Grant users special access to specific cases' personal data for a limited time #12758
+
+INSERT INTO userroles_userrights (userrole_id, userright)
+SELECT ur.id, 'GRANT_SPECIAL_CASE_ACCESS' FROM userroles ur
+WHERE ur.linkeddefaultuserrole = 'ADMIN'
+  AND NOT EXISTS (SELECT 1 FROM userroles_userrights urur WHERE urur.userrole_id = ur.id AND urur.userright = 'GRANT_SPECIAL_CASE_ACCESS');
+
+CREATE TABLE IF NOT EXISTS specialcaseaccesses
+(
+    id                          bigint       not null,
+    uuid                        varchar(36)  not null unique,
+    changedate                  timestamp    not null,
+    creationdate                timestamp    not null,
+    change_user_id              bigint,
+    sys_period                  tstzrange    not null,
+    caze_id                     bigint       not null,
+    assignedto_id               bigint       not null,
+    assignedby_id               bigint       not null,
+    enddatetime                 timestamp    not null,
+    assignmentdate              timestamp    not null,
+    primary key (id)
+);
+
+ALTER TABLE specialcaseaccesses OWNER TO sormas_user;
+ALTER TABLE specialcaseaccesses ADD CONSTRAINT fk_caze_id FOREIGN KEY (caze_id) REFERENCES cases (id);
+ALTER TABLE specialcaseaccesses ADD CONSTRAINT fk_assignedto_id FOREIGN KEY (assignedto_id) REFERENCES users (id);
+ALTER TABLE specialcaseaccesses ADD CONSTRAINT fk_assignedby_id FOREIGN KEY (assignedby_id) REFERENCES users (id);
+
+CREATE TABLE specialcaseaccesses_history (LIKE specialcaseaccesses);
+CREATE TRIGGER versioning_trigger BEFORE INSERT OR UPDATE ON specialcaseaccesses
+    FOR EACH ROW EXECUTE PROCEDURE versioning('sys_period', 'specialcaseaccesses_history', true);
+CREATE TRIGGER delete_history_trigger
+    AFTER DELETE ON specialcaseaccesses
+    FOR EACH ROW EXECUTE PROCEDURE delete_history_trigger('specialcaseaccesses_history', 'id');
+ALTER TABLE specialcaseaccesses_history OWNER TO sormas_user;
+
+INSERT INTO schema_version (version_number, comment) VALUES (696, 'Grant users special access to specific cases'' personal data for a limited time #12758');
+
+-- Ghana schema 697; port upstream 1.95 migration 541.
+-- 2024-02-14 Update environment sample deletion dependencies #12887
+DO
+$$
+    DECLARE
+        user_role_id BIGINT;
+        user_role_ur_id BIGINT;
+    BEGIN
+        FOR user_role_id IN SELECT DISTINCT(ur.id)
+                            FROM userroles ur
+                                     JOIN userroles_userrights urur ON ur.id = urur.userrole_id
+                            WHERE urur.userright = 'ENVIRONMENT_DELETE'
+            LOOP
+                SELECT 1 FROM userroles_userrights
+                    WHERE userrole_id = user_role_id AND userright = 'ENVIRONMENT_SAMPLE_DELETE'
+                    INTO user_role_ur_id;
+
+                IF NOT FOUND THEN
+                    INSERT INTO userroles_userrights (userrole_id, userright)
+                    VALUES (user_role_id, 'ENVIRONMENT_SAMPLE_DELETE');
+                    UPDATE userroles set changedate = now() WHERE id = user_role_id;
+                END IF;
+            END LOOP;
+
+        FOR user_role_id IN SELECT DISTINCT(ur.id)
+                            FROM userroles ur
+                                     JOIN userroles_userrights urur ON ur.id = urur.userrole_id
+                            WHERE urur.userright = 'ENVIRONMENT_SAMPLE_DELETE'
+            LOOP
+                SELECT DISTINCT(userrole_id) FROM userroles_userrights
+                    WHERE userrole_id = user_role_id AND userright = 'ENVIRONMENT_PATHOGEN_TEST_DELETE'
+                    INTO user_role_ur_id;
+
+                IF NOT FOUND THEN
+                    INSERT INTO userroles_userrights (userrole_id, userright)
+                    VALUES (user_role_id, 'ENVIRONMENT_PATHOGEN_TEST_DELETE');
+                    UPDATE userroles set changedate = now() WHERE id = user_role_id;
+                END IF;
+            END LOOP;
+    END;
+$$ LANGUAGE plpgsql;
+
+INSERT INTO schema_version (version_number, comment) VALUES (697, 'Update environment sample deletion dependencies #12887');
+
+-- Ghana schema 698; reconcile upstream 1.95 migration 542.
+-- Retain Ghana's entity-specific bulk rights and grants; do not replace them with the broad general right.
+INSERT INTO schema_version (version_number, comment) VALUES (698, 'Retain Ghana scoped bulk-operation rights while reconciling upstream 542 #10994');
+
 -- *** Insert new sql commands BEFORE this line. Remember to always consider _history tables. ***

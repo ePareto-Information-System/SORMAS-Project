@@ -239,6 +239,9 @@ public class CaseReadFragment extends BaseReadFragment<FragmentCaseReadLayoutBin
 			super.hideFieldsForDisease(disease, contentBinding.mainContent, FormType.CASE_EDIT);
 		}
 
+
+		contentBinding.caseDataReportingUser.setPseudonymized(record.isPseudonymized());
+		contentBinding.caseDataSurveillanceOfficer.setPseudonymized(record.isPseudonymized());
 	}
 
 	@Override
