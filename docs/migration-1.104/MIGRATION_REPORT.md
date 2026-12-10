@@ -2,7 +2,7 @@
 
 Integration objective: bring SORMAS Foundation upstream 1.104 into the Ghana 1.87.1 baseline on one upgrade branch. Intermediate upstream release tags are checkpoints for tracking cumulative integration and verification; they are not separate delivery branches or pull requests.
 
-Status of this branch: **v1.97.0 is committed and pushed; v1.98.0 is under merge review.** The v1.97.0 merge commit is 82abb1b6aa33f2650a741383b9d6c6f5c3685241. Final 1.104 validation and the pull request remain ahead.
+Status of this branch: **v1.98.0 is committed and ready to push.** The v1.98.0 merge commit is cb08c4a5f30b3c3dcf750f9bd9b239c0fea46fff. Final 1.104 validation and the pull request remain ahead.
 
 - Protected Ghana baseline: `origin/gh-release-1.87.1` at `fc33c0652de9d8fe19585c53dfe54b10d68ea3f9`.
 - Migration branch: `gh-release-1.104`, created from that commit in a separate worktree.
@@ -251,7 +251,7 @@ Upstream backend schemas 544-549 were ported after Ghana 699 as forward 700-705.
 
 ## 1.98 merge checkpoint (2026-12-10)
 
-Upstream v1.98.0 resolves to 36004faa61aef53d9c065838d5531b7b8c98cee3 and is merging into the same Ghana upgrade branch after pushed v1.97.0. Six textual conflicts were resolved; the [1.98 conflict sheet](release-1.98-conflicts.csv) also records three integration decisions. The checkpoint is not yet committed or pushed.
+Upstream v1.98.0 resolves to 36004faa61aef53d9c065838d5531b7b8c98cee3 and is merging into the same Ghana upgrade branch after pushed v1.97.0. Six textual conflicts were resolved; the [1.98 conflict sheet](release-1.98-conflicts.csv) also records three integration decisions. The merge commit is cb08c4a5f30b3c3dcf750f9bd9b239c0fea46fff with the actual upstream v1.98.0 target as second parent; it is ready to push.
 
 Ghana's Mpox and influenza-like illness names, health sponsor branding, logo size and mission text remain. Upstream's new regional languages and environmental-sample create-form date guard are included. The upstream schema diff only renames descriptions in deployed historical migrations and restates an already reconciled hide-jurisdiction step; Ghana's forward schema history through 705 is kept byte-for-byte. There is no v1.98 database or Android schema migration.
 
