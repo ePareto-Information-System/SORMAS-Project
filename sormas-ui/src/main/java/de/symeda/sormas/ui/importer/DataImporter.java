@@ -642,7 +642,7 @@ public abstract class DataImporter {
         if (OccupationType.class.isAssignableFrom(propertyType)) {
             OccupationType occupationType = null;
             try {
-                occupationType = FacadeProvider.getCustomizableEnumFacade().getEnumValue(CustomizableEnumType.OCCUPATION_TYPE, entry);
+                occupationType = FacadeProvider.getCustomizableEnumFacade().getEnumValue(CustomizableEnumType.OCCUPATION_TYPE, null, entry);
             } catch (EJBException e) {
                 // Keep the existing invalid-entry path when the value cannot be resolved.
             }

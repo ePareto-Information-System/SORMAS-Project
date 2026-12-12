@@ -1147,6 +1147,8 @@ public interface Captions {
 	String Configuration_FormType = "Configuration.FormType";
 	String Configuration_Outbreaks = "Configuration.Outbreaks";
 	String Configuration_PointsOfEntry = "Configuration.PointsOfEntry";
+	String confirmChangesField = "confirmChangesField";
+	String confirmChangesValue = "confirmChangesValue";
 	String Contact = "Contact";
 	String Contact_additionalDetails = "Contact.additionalDetails";
 	String Contact_ageAndBirthDate = "Contact.ageAndBirthDate";
@@ -2513,6 +2515,7 @@ public interface Captions {
 	String importSkips = "importSkips";
 	String importValueSeparator = "importValueSeparator";
 	String inaccessibleValue = "inaccessibleValue";
+	String includePartialBirthdates = "includePartialBirthdates";
 	String info = "info";
 	String infrastructureImportAllowOverwrite = "infrastructureImportAllowOverwrite";
 	String lastName = "lastName";
@@ -2820,12 +2823,15 @@ public interface Captions {
 	String Person_educationDetails = "Person.educationDetails";
 	String Person_educationType = "Person.educationType";
 	String Person_emailAddress = "Person.emailAddress";
+	String Person_emancipated = "Person.emancipated";
 	String Person_externalId = "Person.externalId";
 	String Person_externalToken = "Person.externalToken";
 	String Person_fathersName = "Person.fathersName";
 	String Person_generalPractitionerDetails = "Person.generalPractitionerDetails";
 	String Person_gestationAgeAtBirth = "Person.gestationAgeAtBirth";
 	String Person_hasCovidApp = "Person.hasCovidApp";
+	String Person_hasGuardian = "Person.hasGuardian";
+	String Person_incapacitated = "Person.incapacitated";
 	String Person_internalToken = "Person.internalToken";
 	String Person_lastDisease = "Person.lastDisease";
 	String Person_matchingCase = "Person.matchingCase";
@@ -4218,8 +4224,8 @@ public interface Captions {
 	String versionIsMissing = "versionIsMissing";
 	String view = "view";
 	String View_actions = "View.actions";
-	String View_adverseeventinvestigations = "View.adverseeventinvestigations";
 	String View_adverseevents = "View.adverseevents";
+	String View_adverseevents_investigations = "View.adverseevents.investigations";
 	String View_aggregatereports = "View.aggregatereports";
 	String View_aggregatereports_aggregatereporting = "View.aggregatereports.aggregatereporting";
 	String View_aggregatereports_reportdata = "View.aggregatereports.reportdata";

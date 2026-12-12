@@ -17034,4 +17034,53 @@ CREATE TRIGGER delete_history_trigger
 ALTER TABLE documenttemplates_history OWNER TO sormas_user;
 
 INSERT INTO schema_version (version_number, comment, upgradeneeded) VALUES (709, 'Add "Disease" Attribute to Document Templates for Filtering #13160', true);
+
+-- Upstream v1.100.1 migrations 554-557 ported after Ghana 709 as 710-713.
+INSERT INTO schema_version (version_number, comment, upgradeneeded) VALUES (553, 'Add "Disease" Attribute to Document Templates for Filtering #13160', true);
+
+-- 2024-11-18 Add New Influenza Disease Types and Modify Display for SORMAS-LuxembourgAdd #13183
+INSERT INTO customizableenumvalue(id, uuid, changedate, creationdate, datatype, value, caption, diseases, properties)
+VALUES (nextval('entity_seq'), generate_base32_uuid(), now(), now(), 'DISEASE_VARIANT', 'A', 'Type A',
+        'INFLUENZA', jsonb_build_object('hasDetails', true));
+INSERT INTO customizableenumvalue(id, uuid, changedate, creationdate, datatype, value, caption, diseases)
+VALUES (nextval('entity_seq'), generate_base32_uuid(), now(), now(), 'DISEASE_VARIANT', 'B', 'Type B',
+        'INFLUENZA');
+INSERT INTO customizableenumvalue(id, uuid, changedate, creationdate, datatype, value, caption, diseases, properties)
+VALUES (nextval('entity_seq'), generate_base32_uuid(), now(), now(), 'DISEASE_VARIANT', 'AB', 'Type A+B',
+        'INFLUENZA', jsonb_build_object('hasDetails', true));
+
+INSERT INTO schema_version (version_number, comment) VALUES (710, 'Add New Influenza Disease Types and Modify Display for SORMAS-LuxembourgAdd #13183');
+
+-- 2024-12-12 RSV disease variants #13204
+INSERT INTO customizableenumvalue(id, uuid, changedate, creationdate, datatype, value, caption, diseases)
+VALUES (nextval('entity_seq'), generate_base32_uuid(), now(), now(), 'DISEASE_VARIANT', 'A', 'Type A',
+        'RESPIRATORY_SYNCYTIAL_VIRUS');
+INSERT INTO customizableenumvalue(id, uuid, changedate, creationdate, datatype, value, caption, diseases)
+VALUES (nextval('entity_seq'), generate_base32_uuid(), now(), now(), 'DISEASE_VARIANT', 'B', 'Type B',
+        'RESPIRATORY_SYNCYTIAL_VIRUS');
+INSERT INTO customizableenumvalue(id, uuid, changedate, creationdate, datatype, value, caption, diseases)
+VALUES (nextval('entity_seq'), generate_base32_uuid(), now(), now(), 'DISEASE_VARIANT', 'AB', 'Type A+B',
+        'RESPIRATORY_SYNCYTIAL_VIRUS');
+
+INSERT INTO schema_version (version_number, comment) VALUES (711, 'RSV disease variants #13204');
+
+-- 2024-12-12 Additional lab message fields #13203
+ALTER TABLE externalmessage
+    ADD COLUMN vaccinationstatus varchar(255),
+    ADD COLUMN admittedtohealthfacility varchar(255);
+ALTER TABLE externalmessage_history
+    ADD COLUMN vaccinationstatus varchar(255),
+    ADD COLUMN admittedtohealthfacility varchar(255);
+
+INSERT INTO schema_version (version_number, comment) VALUES (712, 'Additional lab message fields #13203');
+
+
+-- 2025-01-10 Add information about legal guardian for "minor / incapacitated" to person entity #13205
+ALTER TABLE person ADD column incapacitated boolean default false;
+ALTER TABLE person ADD column emancipated boolean default false;
+ALTER TABLE person_history ADD COLUMN incapacitated boolean default false;
+ALTER TABLE person_history ADD COLUMN emancipated boolean default false;
+
+INSERT INTO schema_version (version_number, comment) VALUES (713, 'Add information about legal guardian for "minor / incapacitated" to person entity #13205');
+
 -- *** Insert new sql commands BEFORE this line. Remember to always consider _history tables. ***

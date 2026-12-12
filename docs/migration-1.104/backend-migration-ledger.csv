@@ -2673,3 +2673,79 @@ ALTER TABLE documenttemplates_history OWNER TO sormas_user;
 
 INSERT INTO schema_version (version_number, comment, upgradeneeded) VALUES (553, 'Add ""Disease"" Attribute to Document Templates for Filtering #13160', true);
 ",documenttemplates; documenttemplates_history; schema_version,Ghana deployed versions 550-553 have different operations,Yes,No,No,Additive schema and scoped grants; validate against realistic snapshot,"Check constraints, triggers, role grants and document template migration",Port as Ghana 709 after 705,709,"Disposable PostgreSQL 15 fixture passed: Ghana 550-553 preserved; Ghana 706-709 applied; nine AEFI-prefix tables and documenttemplates created; two columns and 14 Admin/National grants verified, none for Hospital. Trigger functions stubbed; realistic snapshot pending.",Source reconciled; isolated PostgreSQL fixture passed; realistic snapshot pending,Source merge authorized; no production application,"Forward block after Ghana 705, upstream 553",bc55d9b6b48a37079271d16d5d9b12f9852108a5773919c0315fb59c59c4287a
+Upstream 1.100,710,Influenza disease variants,"-- 2024-11-18 Add New Influenza Disease Types and Modify Display for SORMAS-LuxembourgAdd #13183
+INSERT INTO customizableenumvalue(id, uuid, changedate, creationdate, datatype, value, caption, diseases, properties)
+VALUES (nextval('entity_seq'), generate_base32_uuid(), now(), now(), 'DISEASE_VARIANT', 'A', 'Type A',
+        'INFLUENZA', jsonb_build_object('hasDetails', true));
+INSERT INTO customizableenumvalue(id, uuid, changedate, creationdate, datatype, value, caption, diseases)
+VALUES (nextval('entity_seq'), generate_base32_uuid(), now(), now(), 'DISEASE_VARIANT', 'B', 'Type B',
+        'INFLUENZA');
+INSERT INTO customizableenumvalue(id, uuid, changedate, creationdate, datatype, value, caption, diseases, properties)
+VALUES (nextval('entity_seq'), generate_base32_uuid(), now(), now(), 'DISEASE_VARIANT', 'AB', 'Type A+B',
+        'INFLUENZA', jsonb_build_object('hasDetails', true));
+
+INSERT INTO schema_version (version_number, comment) VALUES (710, 'Add New Influenza Disease Types and Modify Display for SORMAS-LuxembourgAdd #13183');",v1.100.1,f5539bb07d3e5ff8da2a145722ae5c5655d96a99,554,2024-11-18 Add New Influenza,"-- 2024-11-18 Add New Influenza Disease Types and Modify Display for SORMAS-LuxembourgAdd #13183
+INSERT INTO customizableenumvalue(id, uuid, changedate, creationdate, datatype, value, caption, diseases, properties)
+VALUES (nextval('entity_seq'), generate_base32_uuid(), now(), now(), 'DISEASE_VARIANT', 'A', 'Type A',
+        'INFLUENZA', jsonb_build_object('hasDetails', true));
+INSERT INTO customizableenumvalue(id, uuid, changedate, creationdate, datatype, value, caption, diseases)
+VALUES (nextval('entity_seq'), generate_base32_uuid(), now(), now(), 'DISEASE_VARIANT', 'B', 'Type B',
+        'INFLUENZA');
+INSERT INTO customizableenumvalue(id, uuid, changedate, creationdate, datatype, value, caption, diseases, properties)
+VALUES (nextval('entity_seq'), generate_base32_uuid(), now(), now(), 'DISEASE_VARIANT', 'AB', 'Type A+B',
+        'INFLUENZA', jsonb_build_object('hasDetails', true));
+
+INSERT INTO schema_version (version_number, comment) VALUES (554, 'Add New Influenza Disease Types and Modify Display for SORMAS-LuxembourgAdd #13183');",customizableenumvalue; schema_version,Ghana deployed versions 554-557 have different operations,Yes,No,No,Additive inserts or columns; validate duplicate values and existing records,"Check enum values, history columns and realistic Ghana snapshot",Port as Ghana 710 after 709,710,Disposable PostgreSQL 15 fixture passed: Ghana 554-557 retained; forward 710-713 applied; three influenza and three RSV variant rows; lab/person old rows retained and new guardian defaults false,Source reconciled; isolated PostgreSQL fixture passed; realistic Ghana snapshot pending,Source merge authorized; no production application,Upstream lines 13702-13714; Ghana forward lines 17041-17053,5c0bbb2fa7befa6132b4f0572b8c3c2b4791490b8781b9c02fb0660d23c6b021
+Upstream 1.100,711,RSV disease variants,"-- 2024-12-12 RSV disease variants #13204
+INSERT INTO customizableenumvalue(id, uuid, changedate, creationdate, datatype, value, caption, diseases)
+VALUES (nextval('entity_seq'), generate_base32_uuid(), now(), now(), 'DISEASE_VARIANT', 'A', 'Type A',
+        'RESPIRATORY_SYNCYTIAL_VIRUS');
+INSERT INTO customizableenumvalue(id, uuid, changedate, creationdate, datatype, value, caption, diseases)
+VALUES (nextval('entity_seq'), generate_base32_uuid(), now(), now(), 'DISEASE_VARIANT', 'B', 'Type B',
+        'RESPIRATORY_SYNCYTIAL_VIRUS');
+INSERT INTO customizableenumvalue(id, uuid, changedate, creationdate, datatype, value, caption, diseases)
+VALUES (nextval('entity_seq'), generate_base32_uuid(), now(), now(), 'DISEASE_VARIANT', 'AB', 'Type A+B',
+        'RESPIRATORY_SYNCYTIAL_VIRUS');
+
+INSERT INTO schema_version (version_number, comment) VALUES (711, 'RSV disease variants #13204');",v1.100.1,f5539bb07d3e5ff8da2a145722ae5c5655d96a99,555,2024-12-12 RSV disease variants,"-- 2024-12-12 RSV disease variants #13204
+INSERT INTO customizableenumvalue(id, uuid, changedate, creationdate, datatype, value, caption, diseases)
+VALUES (nextval('entity_seq'), generate_base32_uuid(), now(), now(), 'DISEASE_VARIANT', 'A', 'Type A',
+        'RESPIRATORY_SYNCYTIAL_VIRUS');
+INSERT INTO customizableenumvalue(id, uuid, changedate, creationdate, datatype, value, caption, diseases)
+VALUES (nextval('entity_seq'), generate_base32_uuid(), now(), now(), 'DISEASE_VARIANT', 'B', 'Type B',
+        'RESPIRATORY_SYNCYTIAL_VIRUS');
+INSERT INTO customizableenumvalue(id, uuid, changedate, creationdate, datatype, value, caption, diseases)
+VALUES (nextval('entity_seq'), generate_base32_uuid(), now(), now(), 'DISEASE_VARIANT', 'AB', 'Type A+B',
+        'RESPIRATORY_SYNCYTIAL_VIRUS');
+
+INSERT INTO schema_version (version_number, comment) VALUES (555, 'RSV disease variants #13204');",customizableenumvalue; schema_version,Ghana deployed versions 554-557 have different operations,Yes,No,No,Additive inserts or columns; validate duplicate values and existing records,"Check enum values, history columns and realistic Ghana snapshot",Port as Ghana 711 after 709,711,Disposable PostgreSQL 15 fixture passed: Ghana 554-557 retained; forward 710-713 applied; three influenza and three RSV variant rows; lab/person old rows retained and new guardian defaults false,Source reconciled; isolated PostgreSQL fixture passed; realistic Ghana snapshot pending,Source merge authorized; no production application,Upstream lines 13715-13727; Ghana forward lines 17054-17066,a4bfd57a4d704ece1e1a948c50f9ba588df4dcf577b8b96f9b1ecab179346cd0
+Upstream 1.100,712,Additional lab message fields,"-- 2024-12-12 Additional lab message fields #13203
+ALTER TABLE externalmessage
+    ADD COLUMN vaccinationstatus varchar(255),
+    ADD COLUMN admittedtohealthfacility varchar(255);
+ALTER TABLE externalmessage_history
+    ADD COLUMN vaccinationstatus varchar(255),
+    ADD COLUMN admittedtohealthfacility varchar(255);
+
+INSERT INTO schema_version (version_number, comment) VALUES (712, 'Additional lab message fields #13203');",v1.100.1,f5539bb07d3e5ff8da2a145722ae5c5655d96a99,556,2024-12-12 Additional lab message fields,"-- 2024-12-12 Additional lab message fields #13203
+ALTER TABLE externalmessage
+    ADD COLUMN vaccinationstatus varchar(255),
+    ADD COLUMN admittedtohealthfacility varchar(255);
+ALTER TABLE externalmessage_history
+    ADD COLUMN vaccinationstatus varchar(255),
+    ADD COLUMN admittedtohealthfacility varchar(255);
+
+INSERT INTO schema_version (version_number, comment) VALUES (556, 'Additional lab message fields #13203');",externalmessage; externalmessage_history; schema_version,Ghana deployed versions 554-557 have different operations,Yes,No,No,Additive inserts or columns; validate duplicate values and existing records,"Check enum values, history columns and realistic Ghana snapshot",Port as Ghana 712 after 709,712,Disposable PostgreSQL 15 fixture passed: Ghana 554-557 retained; forward 710-713 applied; three influenza and three RSV variant rows; lab/person old rows retained and new guardian defaults false,Source reconciled; isolated PostgreSQL fixture passed; realistic Ghana snapshot pending,Source merge authorized; no production application,Upstream lines 13728-13737; Ghana forward lines 17067-17076,2d151fdd7ac96ad333b649471f705f56f10fcd1d21140df91b39f937c8968509
+Upstream 1.100,713,Legal guardian flags,"-- 2025-01-10 Add information about legal guardian for ""minor / incapacitated"" to person entity #13205
+ALTER TABLE person ADD column incapacitated boolean default false;
+ALTER TABLE person ADD column emancipated boolean default false;
+ALTER TABLE person_history ADD COLUMN incapacitated boolean default false;
+ALTER TABLE person_history ADD COLUMN emancipated boolean default false;
+
+INSERT INTO schema_version (version_number, comment) VALUES (713, 'Add information about legal guardian for ""minor / incapacitated"" to person entity #13205');",v1.100.1,f5539bb07d3e5ff8da2a145722ae5c5655d96a99,557,2025-01-10 Add information about legal guardian,"-- 2025-01-10 Add information about legal guardian for ""minor / incapacitated"" to person entity #13205
+ALTER TABLE person ADD column incapacitated boolean default false;
+ALTER TABLE person ADD column emancipated boolean default false;
+ALTER TABLE person_history ADD COLUMN incapacitated boolean default false;
+ALTER TABLE person_history ADD COLUMN emancipated boolean default false;
+
+INSERT INTO schema_version (version_number, comment) VALUES (557, 'Add information about legal guardian for ""minor / incapacitated"" to person entity #13205');",person; person_history; schema_version,Ghana deployed versions 554-557 have different operations,Yes,No,No,Additive inserts or columns; validate duplicate values and existing records,"Check enum values, history columns and realistic Ghana snapshot",Port as Ghana 713 after 709,713,Disposable PostgreSQL 15 fixture passed: Ghana 554-557 retained; forward 710-713 applied; three influenza and three RSV variant rows; lab/person old rows retained and new guardian defaults false,Source reconciled; isolated PostgreSQL fixture passed; realistic Ghana snapshot pending,Source merge authorized; no production application,Upstream lines 13739-13745; Ghana forward lines 17078-17085,c82f9a5f3dff90b338f756d77f000295445bd062c2b5582f9d9000da2db93a48

@@ -468,6 +468,7 @@ public class CaseDataDto extends SormasToSormasShareableDto implements IsCase, S
 		Disease.ANTHRAX,
 		Disease.CORONAVIRUS,
 		Disease.CHOLERA,
+		Disease.RESPIRATORY_SYNCYTIAL_VIRUS,
 		Disease.OTHER })
 	@Outbreaks
 	private VaccinationStatus vaccinationStatus;

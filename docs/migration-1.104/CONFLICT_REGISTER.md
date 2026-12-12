@@ -14,6 +14,7 @@ This is the review index for conflicts encountered while merging SORMAS Foundati
 | 1.97 | [1.97 conflict sheet](release-1.97-conflicts.csv) | 37 textual conflicts and ten integration decisions resolved. Builds, REST contract, Android compilation, localization and PostgreSQL 700-705 fixture pass; four focused existing tests pass; merge committed as `82abb1b6aa3` and pushed. |
 | 1.98 | [1.98 conflict sheet](release-1.98-conflicts.csv) | Six textual conflicts and three integration decisions resolved. Source/REST builds, API/Android locale audit and Swagger operation check pass; Android app/test-source compilation passes; merge committed as `cb08c4a5f30` and pushed. |
 | 1.99 | [1.99 conflict sheet](release-1.99-conflicts.csv) | 41 textual conflicts and fourteen integration decisions source-resolved. Source/REST/Android builds, localization and isolated PostgreSQL 706-709 pass; 42 of 43 focused backend tests pass (one inherited export configuration failure); merge committed as `cf9ce7bfe3f` and pushed. |
+| 1.100 | [1.100 conflict sheet](release-1.100-conflicts.csv) | 34 textual conflicts and seven additional decisions source-resolved. Reactor and REST builds, localization and isolated PostgreSQL 710-713 pass; Android compilation and six focused existing backend tests pass; merge uncommitted. |
 
 Each CSV row records the module, path, feature, Ghana customization, conflict class, database and Android impact, proposed deletion, and resolution status. The row remains in the sheet after resolution so the final review includes the complete conflict history. Proposed deletions are also reviewed separately for each release: [1.88](release-1.88-proposed-deletions.txt) and [1.89](release-1.89-proposed-deletions.md).
 
@@ -81,3 +82,8 @@ The [1.93 conflict sheet](release-1.93-conflicts.csv) records every textual conf
 ## 1.99 checkpoint
 
 [All 55 path-specific decisions](release-1.99-conflicts.csv) cover the original 41 conflicts and fourteen integration findings. AEFI, document templates and country-aware access are integrated with Ghana EBS, sample, disease-form and privacy behavior. Upstream schemas 550-553 are Ghana forward schemas 706-709; the isolated fixture passed. [Management decisions G65-G72](MANAGEMENT_DECISIONS.md) explain access and data implications. The focused backend gate passed 42 of 43 tests; the one export configuration failure is also present on unmodified pushed v1.98. Live gates remain open.
+
+
+## 1.100 checkpoint
+
+[All 40 path-specific decisions](release-1.100-conflicts.csv) cover the 34 original conflicts, three integration adapters, one reviewed deletion, one restored caption and one existing fixture adaptation. Ghana disease, sample, form, permission and branding behavior remains alongside upstream influenza, RSV, guardian and national-ID additions. Upstream schema versions 554-557 are Ghana forward versions 710-713; the isolated fixture passed. [Management decisions G73-G78](MANAGEMENT_DECISIONS.md) explain the later change and reversal paths. Android and live gates remain open.

@@ -23,6 +23,7 @@ import java.util.stream.Collectors;
 import de.symeda.sormas.api.caze.*;
 import de.symeda.sormas.backend.common.*;
 
+import javax.annotation.Nullable;
 import javax.ejb.EJB;
 import javax.ejb.LocalBean;
 import javax.ejb.Stateless;
@@ -167,6 +168,7 @@ import de.symeda.sormas.backend.travelentry.services.TravelEntryService;
 import de.symeda.sormas.backend.user.User;
 import de.symeda.sormas.backend.user.UserRole;
 import de.symeda.sormas.backend.user.UserService;
+import de.symeda.sormas.backend.util.BirthdateRangeFilterPredicate;
 import de.symeda.sormas.backend.util.ExternalDataUtil;
 import de.symeda.sormas.backend.util.IterableHelper;
 import de.symeda.sormas.backend.util.JurisdictionHelper;
@@ -705,7 +707,7 @@ public class CaseService extends AbstractCoreAdoService<Case, CaseJoins> {
 			filter = CriteriaBuilderHelper.and(cb, filter, cb.equal(from.get(Case.DISEASE), caseCriteria.getDisease()));
 		}
 		if (caseCriteria.getDiseaseVariant() != null) {
-			filter = CriteriaBuilderHelper.and(cb, filter, cb.equal(from.get(Case.DISEASE_VARIANT), caseCriteria.getDiseaseVariant()));
+			filter = CriteriaBuilderHelper.and(cb, filter, cb.equal(from.get(Case.DISEASE_VARIANT_VALUE), caseCriteria.getDiseaseVariant().getValue()));
 		}
 		if (caseCriteria.getOutcome() != null) {
 			filter = CriteriaBuilderHelper.and(cb, filter, cb.equal(from.get(Case.OUTCOME), caseCriteria.getOutcome()));
@@ -947,6 +949,15 @@ public class CaseService extends AbstractCoreAdoService<Case, CaseJoins> {
 				filter = CriteriaBuilderHelper.and(cb, filter, likeFilters);
 			}
 		}
+
+		filter = BirthdateRangeFilterPredicate.createBirthdateRangeFilter(
+			caseCriteria.getBirthdateFrom(),
+			caseCriteria.getBirthdateTo(),
+			caseCriteria.isIncludePartialMatch(),
+			cb,
+			joins.getPerson(),
+			filter);
+
 		if (caseCriteria.getBirthdateYYYY() != null) {
 			filter = CriteriaBuilderHelper.and(cb, filter, cb.equal(joins.getPerson().get(Person.BIRTHDATE_YYYY), caseCriteria.getBirthdateYYYY()));
 		}
@@ -2501,11 +2512,12 @@ return filter;
 		Join<Case, Symptoms> symptomsJoin = root.join(Case.SYMPTOMS, JoinType.LEFT);
 
 		cq.multiselect(
-				root.get(AbstractDomainObject.UUID),
-				root.get(Case.REPORT_DATE),
-				root.get(Case.EXTERNAL_TOKEN),
-				root.get(Case.DISEASE_VARIANT),
-				symptomsJoin.get(Symptoms.ONSET_DATE));
+			root.get(AbstractDomainObject.UUID),
+			root.get(Case.REPORT_DATE),
+			root.get(Case.EXTERNAL_TOKEN),
+			root.get(Case.DISEASE),
+			root.get(Case.DISEASE_VARIANT_VALUE),
+			symptomsJoin.get(Symptoms.ONSET_DATE));
 
 		cq.where(
 				CriteriaBuilderHelper.and(
@@ -3107,7 +3119,9 @@ return filter;
 		return super.getDeleteReferenceField(deletionReference);
 	}
 
-	public String getCaseUuidForAutomaticSampleAssignment(Set<String> uuids, Disease disease, int threshold) {
+	public String getCaseUuidForAutomaticSampleAssignment(Set<String> uuids, Disease disease, @Nullable Date sampleDateTime, int threshold) {
+		Date dateToCompareTo = sampleDateTime != null ? sampleDateTime : new Date();
+
 		CriteriaBuilder cb = em.getCriteriaBuilder();
 		CriteriaQuery<String> cq = cb.createQuery(String.class);
 		Root<Case> caseRoot = cq.from(Case.class);
@@ -3128,7 +3142,7 @@ return filter;
 						ExtendedPostgreSQL94Dialect.DATE,
 						Date.class,
 						CriteriaBuilderHelper.coalesce(cb, Date.class, earliestSampleSq, caseRoot.get(Case.REPORT_DATE))),
-					cb.function(ExtendedPostgreSQL94Dialect.DATE, Date.class, cb.literal(new Date()))),
+					cb.function(ExtendedPostgreSQL94Dialect.DATE, Date.class, cb.literal(dateToCompareTo))),
 				Long.valueOf(TimeUnit.DAYS.toSeconds(threshold)).doubleValue()));
 		cq.orderBy(cb.desc(caseRoot.get(Case.REPORT_DATE)));
 

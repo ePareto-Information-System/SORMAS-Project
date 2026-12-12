@@ -10,7 +10,7 @@ info:
     name: GPL v3
     url: https://www.gnu.org/licenses/gpl-3.0.html
   title: SORMAS REST API
-  version: 1.99.0
+  version: 1.100.1
 servers:
 - url: /sormas-rest
 paths:
@@ -2459,6 +2459,7 @@ paths:
                   - UNSPECIFIED_VHF
                   - SARI
                   - FOODBORNE_ILLNESS
+                  - INFLUENZA
                   - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
           description: default response
       tags:
@@ -4616,6 +4617,7 @@ paths:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
       requestBody:
         content:
@@ -4946,6 +4948,7 @@ paths:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
       responses:
         default:
@@ -9214,6 +9217,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         districtId:
           type: integer
@@ -9341,6 +9345,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         district:
           $ref: '#/components/schemas/DistrictReferenceDto'
@@ -9442,6 +9447,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         district:
           $ref: '#/components/schemas/DistrictReferenceDto'
@@ -9748,9 +9754,15 @@ components:
         birthdateDD:
           type: integer
           format: int32
+        birthdateFrom:
+          type: string
+          format: date-time
         birthdateMM:
           type: integer
           format: int32
+        birthdateTo:
+          type: string
+          format: date-time
         birthdateYYYY:
           type: integer
           format: int32
@@ -9865,6 +9877,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         diseaseVariant:
           $ref: '#/components/schemas/DiseaseVariant'
@@ -9982,6 +9995,8 @@ components:
         includeCasesFromOtherJurisdictions:
           type: boolean
         includeNotACaseClassification:
+          type: boolean
+        includePartialMatch:
           type: boolean
         investigationStatus:
           type: string
@@ -10350,6 +10365,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         diseaseDetails:
           type: string
@@ -11049,9 +11065,15 @@ components:
         birthdateDD:
           type: integer
           format: int32
+        birthdateFrom:
+          type: string
+          format: date-time
         birthdateMM:
           type: integer
           format: int32
+        birthdateTo:
+          type: string
+          format: date-time
         birthdateYYYY:
           type: integer
           format: int32
@@ -11166,6 +11188,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         diseaseVariant:
           $ref: '#/components/schemas/DiseaseVariant'
@@ -11283,6 +11306,8 @@ components:
         includeCasesFromOtherJurisdictions:
           type: boolean
         includeNotACaseClassification:
+          type: boolean
+        includePartialMatch:
           type: boolean
         interval:
           type: integer
@@ -11513,6 +11538,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         firstName:
           type: string
@@ -11654,6 +11680,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         diseaseDetails:
           type: string
@@ -11938,6 +11965,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         diseaseDetails:
           type: string
@@ -12436,6 +12464,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         inJurisdiction:
           type: boolean
@@ -12560,9 +12589,15 @@ components:
         birthdateDD:
           type: integer
           format: int32
+        birthdateFrom:
+          type: string
+          format: date-time
         birthdateMM:
           type: integer
           format: int32
+        birthdateTo:
+          type: string
+          format: date-time
         birthdateYYYY:
           type: integer
           format: int32
@@ -12690,6 +12725,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         diseaseVariant:
           $ref: '#/components/schemas/DiseaseVariant'
@@ -12729,6 +12765,8 @@ components:
           type: string
           format: date-time
         includeContactsFromOtherJurisdictions:
+          type: boolean
+        includePartialMatch:
           type: boolean
         lastContactDateFrom:
           type: string
@@ -13022,6 +13060,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         diseaseDetails:
           type: string
@@ -13416,6 +13455,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         diseaseDetails:
           type: string
@@ -13665,6 +13705,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         diseaseDetails:
           type: string
@@ -14542,6 +14583,7 @@ components:
             - UNSPECIFIED_VHF
             - SARI
             - FOODBORNE_ILLNESS
+            - INFLUENZA
             - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
           uniqueItems: true
         properties:
@@ -14878,6 +14920,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         district:
           $ref: '#/components/schemas/DistrictReferenceDto'
@@ -15002,6 +15045,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         diseaseDetails:
           type: string
@@ -15168,6 +15212,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         eventCount:
           type: integer
@@ -15287,6 +15332,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         notACaseCriteria:
           $ref: '#/components/schemas/ClassificationCriteriaDto'
@@ -15392,6 +15438,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         eventParticipantFollowUpDuration:
           type: integer
@@ -16600,6 +16647,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         domesticTravel:
           type: string
@@ -17014,6 +17062,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         eventDiseaseDetails:
           type: string
@@ -17183,6 +17232,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         diseaseVariant:
           $ref: '#/components/schemas/DiseaseVariant'
@@ -17474,6 +17524,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         diseaseDetails:
           type: string
@@ -17966,6 +18017,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         diseaseDetails:
           type: string
@@ -18181,6 +18233,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         event:
           $ref: '#/components/schemas/EventReferenceDto'
@@ -18792,6 +18845,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         diseaseVariant:
           $ref: '#/components/schemas/DiseaseVariant'
@@ -18826,6 +18880,12 @@ components:
     ExternalMessageDto:
       type: object
       properties:
+        admittedToHealthFacility:
+          type: string
+          enum:
+          - "YES"
+          - "NO"
+          - UNKNOWN
         assignee:
           $ref: '#/components/schemas/UserReferenceDto'
         automaticProcessingPossible:
@@ -18907,6 +18967,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         diseaseVariant:
           $ref: '#/components/schemas/DiseaseVariant'
@@ -19064,6 +19125,12 @@ components:
           maxLength: 36
           minLength: 20
           pattern: "^[0-9a-zA-Z-]*$"
+        vaccinationStatus:
+          type: string
+          enum:
+          - VACCINATED
+          - UNVACCINATED
+          - UNKNOWN
     ExternalMessageIndexDto:
       type: object
       properties:
@@ -19137,6 +19204,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         diseaseVariant:
           $ref: '#/components/schemas/DiseaseVariant'
@@ -19256,6 +19324,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         personUuid:
           type: string
@@ -19372,6 +19441,7 @@ components:
             - UNSPECIFIED_VHF
             - SARI
             - FOODBORNE_ILLNESS
+            - INFLUENZA
             - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         district:
           $ref: '#/components/schemas/DistrictReferenceDto'
@@ -19812,6 +19882,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         district:
           $ref: '#/components/schemas/DistrictReferenceDto'
@@ -19974,6 +20045,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         district:
           $ref: '#/components/schemas/DistrictReferenceDto'
@@ -20138,6 +20210,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         districtName:
           type: string
@@ -20479,6 +20552,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         formFields:
           type: array
@@ -21110,6 +21184,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         district:
           $ref: '#/components/schemas/DistrictReferenceDto'
@@ -21357,6 +21432,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         diseaseDetails:
           type: string
@@ -21651,6 +21727,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         district:
           type: string
@@ -22086,6 +22163,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         district:
           $ref: '#/components/schemas/DistrictReferenceDto'
@@ -22308,6 +22386,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         districtLatitude:
           type: number
@@ -22620,6 +22699,7 @@ components:
             - UNSPECIFIED_VHF
             - SARI
             - FOODBORNE_ILLNESS
+            - INFLUENZA
             - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
           uniqueItems: true
         district:
@@ -22709,6 +22789,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         district:
           $ref: '#/components/schemas/DistrictReferenceDto'
@@ -23830,6 +23911,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         serotype:
           type: string
@@ -23985,6 +24067,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         testedDiseaseDetails:
           type: string
@@ -24175,9 +24258,15 @@ components:
         birthdateDD:
           type: integer
           format: int32
+        birthdateFrom:
+          type: string
+          format: date-time
         birthdateMM:
           type: integer
           format: int32
+        birthdateTo:
+          type: string
+          format: date-time
         birthdateYYYY:
           type: integer
           format: int32
@@ -24185,6 +24274,8 @@ components:
           $ref: '#/components/schemas/CommunityReferenceDto'
         district:
           $ref: '#/components/schemas/DistrictReferenceDto'
+        includePartialMatch:
+          type: boolean
         nameAddressPhoneEmailLike:
           type: string
         personAssociation:
@@ -24385,6 +24476,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         changeDate:
           type: string
@@ -24491,6 +24583,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         durationDays:
           type: string
@@ -24524,6 +24617,8 @@ components:
         emailAddress:
           type: string
           readOnly: true
+        emancipated:
+          type: boolean
         ethnicity:
           type: string
         externalId:
@@ -24556,6 +24651,8 @@ components:
         homeAddressRecreational:
           type: string
         inJurisdiction:
+          type: boolean
+        incapacitated:
           type: boolean
         internalToken:
           type: string
@@ -24918,6 +25015,8 @@ components:
         birthdateYYYY:
           type: integer
           format: int32
+        checkOnlyForNationalHealthId:
+          type: boolean
         firstName:
           type: string
         ghanaCard:
@@ -25972,6 +26071,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         district:
           $ref: '#/components/schemas/DistrictReferenceDto'
@@ -26318,6 +26418,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         districtNotificationDate:
           type: string
@@ -27081,6 +27182,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         telNumber:
           type: string
@@ -27219,6 +27321,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         diseaseDetails:
           type: string
@@ -27993,6 +28096,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         diseaseDetails:
           type: string
@@ -28219,6 +28323,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         diseaseDetails:
           type: string
@@ -28356,6 +28461,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         diseaseDetails:
           type: string
@@ -28735,6 +28841,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         district:
           $ref: '#/components/schemas/DistrictReferenceDto'
@@ -30766,6 +30873,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         district:
           $ref: '#/components/schemas/DistrictReferenceDto'
@@ -31205,6 +31313,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         diseaseDetails:
           type: string
@@ -31867,6 +31976,7 @@ components:
             - UNSPECIFIED_VHF
             - SARI
             - FOODBORNE_ILLNESS
+            - INFLUENZA
             - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
           uniqueItems: true
         name:
@@ -32517,6 +32627,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         inJurisdiction:
           type: boolean
@@ -32640,6 +32751,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         id:
           type: integer
@@ -32816,6 +32928,7 @@ components:
           - UNSPECIFIED_VHF
           - SARI
           - FOODBORNE_ILLNESS
+          - INFLUENZA
           - IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS
         numberOfCases:
           type: integer

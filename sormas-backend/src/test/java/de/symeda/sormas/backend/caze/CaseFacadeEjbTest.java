@@ -978,7 +978,7 @@ public class CaseFacadeEjbTest extends AbstractBeanTest {
 	@Test
 	public void testCaseExportWithSamples() {
 
-		PersonDto cazePerson = creator.createPerson("Case", "Person");
+		PersonDto cazePerson = creator.createPerson("Case", "Person", Sex.MALE, 1980, 1, 1);
 		CaseDataDto caze = creator.createCase(surveillanceSupervisor.toReference(), cazePerson.toReference(), rdcf);
 		cazePerson.getAddress().setCity("City");
 		getPersonFacade().save(cazePerson);
@@ -3346,7 +3346,9 @@ public class CaseFacadeEjbTest extends AbstractBeanTest {
 
 		DiseaseVariant diseaseVariant = creator.createDiseaseVariant("BF.1.2", Disease.CORONAVIRUS);
 		Mockito
-			.when(MockProducer.getCustomizableEnumFacadeForConverter().getEnumValue(CustomizableEnumType.DISEASE_VARIANT, diseaseVariant.getValue()))
+			.when(
+				MockProducer.getCustomizableEnumFacadeForConverter()
+					.getEnumValue(CustomizableEnumType.DISEASE_VARIANT, Disease.CORONAVIRUS, diseaseVariant.getValue()))
 			.thenReturn(diseaseVariant);
 
 		CaseBulkEditData bulkEditData = new CaseBulkEditData();
@@ -3379,7 +3381,9 @@ public class CaseFacadeEjbTest extends AbstractBeanTest {
 	public void testBulkUpdateBulkEditDiseaseClearVariantOfChangedDisease() {
 		DiseaseVariant diseaseVariant = creator.createDiseaseVariant("BF.1.2", Disease.CORONAVIRUS);
 		Mockito
-			.when(MockProducer.getCustomizableEnumFacadeForConverter().getEnumValue(CustomizableEnumType.DISEASE_VARIANT, diseaseVariant.getValue()))
+			.when(
+				MockProducer.getCustomizableEnumFacadeForConverter()
+					.getEnumValue(CustomizableEnumType.DISEASE_VARIANT, Disease.CORONAVIRUS, diseaseVariant.getValue()))
 			.thenReturn(diseaseVariant);
 		CaseDataDto caze = creator.createCase(surveillanceSupervisor.toReference(), creator.createPerson().toReference(), rdcf, c -> {
 			c.setDisease(Disease.CORONAVIRUS);

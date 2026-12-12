@@ -42,14 +42,18 @@ public enum SampleMaterial {
 	})
 	ORO_NASO,
 	@Diseases(value = {
+		Disease.RESPIRATORY_SYNCYTIAL_VIRUS
 	}, hide = true)
 	BLOOD,
 	@Diseases(value = {
 			MEASLES,
+		Disease.RESPIRATORY_SYNCYTIAL_VIRUS
 	}, hide = true)
 	SERA,
 	@Diseases(value = {
-		Disease.CORONAVIRUS, MEASLES }, hide = true)
+		Disease.CORONAVIRUS, MEASLES,
+		Disease.RESPIRATORY_SYNCYTIAL_VIRUS
+	}, hide = true)
 	STOOL,
 	@Diseases(value = {
 			MEASLES,
@@ -60,56 +64,76 @@ public enum SampleMaterial {
 	THROAT_SWAB,
 //	NP_SWAB,
 	@Diseases(value = {
-		Disease.CORONAVIRUS, MEASLES }, hide = true)
+		Disease.CORONAVIRUS, MEASLES,
+		Disease.RESPIRATORY_SYNCYTIAL_VIRUS
+	}, hide = true)
 	RECTAL_SWAB,
 	@Diseases(value = {
 			MEASLES,
+		Disease.RESPIRATORY_SYNCYTIAL_VIRUS
 	}, hide = true)
 	CEREBROSPINAL_FLUID,
 	@Diseases(value = {
-		Disease.CORONAVIRUS, MEASLES }, hide = true)
+		Disease.CORONAVIRUS, MEASLES,
+		Disease.RESPIRATORY_SYNCYTIAL_VIRUS
+	}, hide = true)
 	CRUST,
 	@Diseases(value = {
 			MEASLES,
+		Disease.RESPIRATORY_SYNCYTIAL_VIRUS
 	}, hide = true)
 	TISSUE,
 	@Diseases(value = {
-		Disease.CORONAVIRUS }, hide = true)
+		Disease.CORONAVIRUS, Disease.RESPIRATORY_SYNCYTIAL_VIRUS }, hide = true)
 	URINE,
 	@Diseases(value = {
-		Disease.CORONAVIRUS, MEASLES }, hide = true)
+		Disease.CORONAVIRUS, MEASLES,
+		Disease.RESPIRATORY_SYNCYTIAL_VIRUS
+	}, hide = true)
 	CORNEA_PM,
 	@Diseases(value = {
 			MEASLES,
+		Disease.RESPIRATORY_SYNCYTIAL_VIRUS
 	}, hide = true)
 	SALIVA,
 	@Diseases(value = {
-		Disease.CORONAVIRUS, MEASLES }, hide = true)
+		Disease.CORONAVIRUS, MEASLES,
+		Disease.RESPIRATORY_SYNCYTIAL_VIRUS
+	}, hide = true)
 	URINE_PM,
 	@Diseases(value = {
-		Disease.CORONAVIRUS, MEASLES }, hide = true)
+		Disease.CORONAVIRUS, MEASLES,
+		Disease.RESPIRATORY_SYNCYTIAL_VIRUS
+	}, hide = true)
 	NUCHAL_SKIN_BIOPSY,
 	@Diseases(value = {
 			MEASLES,
+		Disease.RESPIRATORY_SYNCYTIAL_VIRUS
 	}, hide = true)
 	SPUTUM,
 	@Diseases(value = {
 			MEASLES,
+		Disease.RESPIRATORY_SYNCYTIAL_VIRUS
 	}, hide = true)
 	ENDOTRACHEAL_ASPIRATE,
 	@Diseases(value = {
 			MEASLES,
+		Disease.RESPIRATORY_SYNCYTIAL_VIRUS
 	}, hide = true)
 	BRONCHOALVEOLAR_LAVAGE,
 	@Diseases(value = {
-		Disease.CORONAVIRUS, MEASLES }, hide = true)
+		Disease.CORONAVIRUS, MEASLES,
+		Disease.RESPIRATORY_SYNCYTIAL_VIRUS
+	}, hide = true)
 	BRAIN_TISSUE,
 	@Diseases(value = {
 			MEASLES,
+		Disease.RESPIRATORY_SYNCYTIAL_VIRUS
 	}, hide = true)
 	ANTERIOR_NARES_SWAB,
 	@Diseases(value = {
 			MEASLES,
+		Disease.RESPIRATORY_SYNCYTIAL_VIRUS
 	}, hide = true)
 	OP_ASPIRATE,
 	@Diseases(value = {
@@ -118,6 +142,7 @@ public enum SampleMaterial {
 	NP_ASPIRATE,
 	@Diseases(value = {
 			MEASLES,
+		Disease.RESPIRATORY_SYNCYTIAL_VIRUS
 	}, hide = true)
 	PLEURAL_FLUID,
 	@Diseases(value = {

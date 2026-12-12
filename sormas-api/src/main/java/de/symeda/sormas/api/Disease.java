@@ -99,6 +99,7 @@ public enum Disease
 	UNSPECIFIED_VHF(true, true, true, true, true,21, true, false, false),
 	SARI(true, false, true, true, false,17, true, false, false),
 	FOODBORNE_ILLNESS(true, true, true, true, true,17, true, false, false),
+	INFLUENZA(true, true, true, false, false, 0, true, false, false),
 	IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS(true, true, true, false, true,14, true, false, false);
 
 

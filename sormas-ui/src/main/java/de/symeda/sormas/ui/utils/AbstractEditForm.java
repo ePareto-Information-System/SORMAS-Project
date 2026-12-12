@@ -15,6 +15,8 @@
 
 package de.symeda.sormas.ui.utils;
 
+import static com.vaadin.v7.data.fieldgroup.DefaultFieldGroupFieldFactory.CAPTION_PROPERTY_ID;
+
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -312,8 +314,8 @@ public abstract class AbstractEditForm<DTO> extends AbstractForm<DTO> implements
 		super.discard();
 	}
 
-	protected ComboBox addDiseaseField(String fieldId, boolean showNonPrimaryDiseases) {
-		return addDiseaseField(fieldId, showNonPrimaryDiseases, false);
+	protected ComboBox addDiseaseField(String fieldId, boolean showNonPrimaryDiseases, boolean setServerDiseaseAsDefault) {
+		return addDiseaseField(fieldId, showNonPrimaryDiseases, setServerDiseaseAsDefault, false);
 	}
 
 	/**
@@ -328,10 +330,19 @@ public abstract class AbstractEditForm<DTO> extends AbstractForm<DTO> implements
 	 *            If only a single diseases is active on the server, set it as the default value
 	 */
 	@SuppressWarnings("unchecked")
-	protected ComboBox addDiseaseField(String fieldId, boolean showNonPrimaryDiseases, boolean setServerDiseaseAsDefault) {
+	protected ComboBox addDiseaseField(
+		String fieldId,
+		boolean showNonPrimaryDiseases,
+		boolean setServerDiseaseAsDefault,
+		boolean hideFollowUpDisabledDiseases) {
 
 		diseaseField = addField(fieldId, ComboBox.class);
 		this.setServerDiseaseAsDefault = setServerDiseaseAsDefault;
+
+		if (hideFollowUpDisabledDiseases) {
+			removeFollowUpDisabledDiseases(diseaseField);
+		}
+
 		if (showNonPrimaryDiseases) {
 			addNonPrimaryDiseasesTo(diseaseField);
 		}
@@ -346,11 +357,12 @@ public abstract class AbstractEditForm<DTO> extends AbstractForm<DTO> implements
 			if (value != null && !diseaseField.containsId(value)) {
 
 				Item newItem = diseaseField.addItem(value);
-				newItem.getItemProperty(SormasFieldGroupFieldFactory.CAPTION_PROPERTY_ID).setValue(value.toString());
+				newItem.getItemProperty(CAPTION_PROPERTY_ID).setValue(value.toString());
 			}
             assert value != null;
             this.disease= (Disease) value;
 		});
+
 		return diseaseField;
 	}
 
@@ -625,7 +637,16 @@ public abstract class AbstractEditForm<DTO> extends AbstractForm<DTO> implements
 			}
 
 			Item newItem = diseaseField.addItem(disease);
-			newItem.getItemProperty(SormasFieldGroupFieldFactory.CAPTION_PROPERTY_ID).setValue(disease.toString());
+			newItem.getItemProperty(CAPTION_PROPERTY_ID).setValue(disease.toString());
+		}
+	}
+
+	protected void removeFollowUpDisabledDiseases(ComboBox diseaseField) {
+		List<Disease> allDiseasesWithFollowUp = FacadeProvider.getDiseaseConfigurationFacade().getAllDiseasesWithFollowUp(true, true, true);
+		diseaseField.removeAllItems();
+		for (Object r : allDiseasesWithFollowUp) {
+			Item newItem = diseaseField.addItem(r);
+			newItem.getItemProperty(CAPTION_PROPERTY_ID).setValue(r.toString());
 		}
 	}
 

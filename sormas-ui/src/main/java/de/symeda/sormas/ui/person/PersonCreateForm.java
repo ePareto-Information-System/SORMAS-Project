@@ -35,6 +35,7 @@ import org.apache.commons.lang3.StringUtils;
 import com.vaadin.icons.VaadinIcons;
 import com.vaadin.ui.Button;
 import com.vaadin.ui.Label;
+import com.vaadin.ui.Window;
 import com.vaadin.v7.data.validator.EmailValidator;
 import com.vaadin.v7.ui.AbstractSelect.ItemCaptionMode;
 
@@ -59,6 +60,7 @@ import de.symeda.sormas.ui.utils.CssStyles;
 import de.symeda.sormas.ui.utils.FieldHelper;
 import de.symeda.sormas.ui.utils.PhoneNumberValidator;
 import de.symeda.sormas.ui.utils.VaadinUiUtil;
+import de.symeda.sormas.ui.utils.components.SormasTextField;
 
 public class PersonCreateForm extends AbstractEditForm<PersonDto> {
 
@@ -91,6 +93,8 @@ public class PersonCreateForm extends AbstractEditForm<PersonDto> {
 	private final boolean showPersonSearchButton;
 	private ComboBox presentCondition;
 	private TextField otherId;
+	private SormasTextField nationalHealthIdField;
+	private Window warningSimilarPersons;
 
 	private static final String HTML_LAYOUT =
 		"%s" + fluidRow(fluidRowLocs(PersonDto.BIRTH_DATE_YYYY, PersonDto.BIRTH_DATE_MM, PersonDto.BIRTH_DATE_DD), fluidRowLocs(PersonDto.APPROXIMATE_AGE, PersonDto.APPROXIMATE_AGE_TYPE, PersonDto.SEX))
@@ -213,7 +217,9 @@ public class PersonCreateForm extends AbstractEditForm<PersonDto> {
 
 		addField(PersonDto.GHANA_CARD, TextField.class);
 		addField(PersonDto.PASSPORT_NUMBER, TextField.class);
-		addField(PersonDto.NATIONAL_HEALTH_ID, TextField.class);
+
+		nationalHealthIdField = addField(PersonDto.NATIONAL_HEALTH_ID, SormasTextField.class);
+		nationalHealthIdField.setNullRepresentation("");
 		otherId = addField(PersonDto.OTHER_ID, TextField.class);
 		otherId.setVisible(false);
 
@@ -722,5 +728,11 @@ public class PersonCreateForm extends AbstractEditForm<PersonDto> {
 		setVisible(true, PersonDto.APPROXIMATE_AGE_TYPE, PersonDto.APPROXIMATE_AGE);
 		setVisible(false, PersonDto.PRESENT_CONDITION, PersonDto.EMAIL_ADDRESS, PersonDto.PHONE, PersonDto.NATIONAL_HEALTH_ID, PersonDto.GHANA_CARD);
 	}
+	public Window getWarningSimilarPersons() {
+		return warningSimilarPersons;
+	}
 
+	public SormasTextField getNationalHealthIdField() {
+		return nationalHealthIdField;
+	}
 }

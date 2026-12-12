@@ -22,6 +22,7 @@ import java.time.Month;
 import java.util.*;
 
 import com.vaadin.v7.ui.*;
+import de.symeda.sormas.api.caze.CaseClassification;
 import de.symeda.sormas.api.caze.IdsrType;
 import de.symeda.sormas.api.infrastructure.facility.*;
 import de.symeda.sormas.api.person.Sex;
@@ -31,6 +32,7 @@ import org.apache.commons.collections4.CollectionUtils;
 
 import com.google.common.collect.Sets;
 import com.vaadin.ui.Label;
+import com.vaadin.ui.Window;
 import com.vaadin.ui.themes.ValoTheme;
 import com.vaadin.v7.data.util.converter.Converter;
 import com.vaadin.v7.ui.AbstractSelect.ItemCaptionMode;
@@ -60,6 +62,7 @@ import de.symeda.sormas.api.utils.fieldvisibility.FieldVisibilityCheckers;
 import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.location.LocationEditForm;
 import de.symeda.sormas.ui.person.PersonCreateForm;
+import de.symeda.sormas.ui.person.PersonFormHelper;
 import de.symeda.sormas.ui.utils.AbstractEditForm;
 import de.symeda.sormas.ui.utils.ComboBoxHelper;
 import de.symeda.sormas.ui.utils.CssStyles;
@@ -101,6 +104,7 @@ public class CaseCreateForm extends AbstractEditForm<CaseDataDto> {
     private NullableOptionGroup ogCaseOrigin;
     private DateField investigated;
     private PersonCreateForm personCreateForm;
+    private Window warningSimilarPersons;
     private DateField reportDate;
 
     private final boolean showHomeAddressForm;
@@ -212,6 +216,11 @@ public class CaseCreateForm extends AbstractEditForm<CaseDataDto> {
         personCreateForm = new PersonCreateForm(false, true, true, false);
         personCreateForm.setWidth(100, Unit.PERCENTAGE);
         getContent().addComponent(personCreateForm, CaseDataDto.PERSON);
+
+        personCreateForm.getNationalHealthIdField().addTextFieldValueChangeListener(e -> {
+            warningSimilarPersons = PersonFormHelper.warningSimilarPersons(
+                personCreateForm.getNationalHealthIdField().getValue(), null, () -> warningSimilarPersons = null);
+        });
 
         differentPlaceOfStayJurisdiction = addCustomField(DIFFERENT_PLACE_OF_STAY_JURISDICTION, Boolean.class, CheckBox.class);
         differentPlaceOfStayJurisdiction.addStyleName(VSPACE_3);
@@ -707,6 +716,11 @@ public class CaseCreateForm extends AbstractEditForm<CaseDataDto> {
         FieldHelper.updateItems(diseaseVariantField, diseaseVariants);
         diseaseVariantField
                 .setVisible(disease != null && isVisibleAllowed(CaseDataDto.DISEASE_VARIANT) && CollectionUtils.isNotEmpty(diseaseVariants));
+        if (disease == Disease.INFLUENZA) {
+            facilityOrHome.setValue(Sets.newHashSet(TypeOfPlace.HOME));
+            facilityOrHome.select(TypeOfPlace.HOME);
+            getValue().setCaseClassification(CaseClassification.CONFIRMED);
+        }
     }
 
     private void setNoneFacility() {
@@ -891,6 +905,10 @@ public class CaseCreateForm extends AbstractEditForm<CaseDataDto> {
         if (UiUtil.enabled(FeatureType.HIDE_JURISDICTION_FIELDS)) {
             hideAndFillJurisdictionFields();
         }
+    }
+
+    public Window getWarningSimilarPersons() {
+        return warningSimilarPersons;
     }
 
     public void setSearchedPerson(PersonDto searchedPerson) {

@@ -131,6 +131,8 @@ public class PersonDto extends PseudonymizableDto implements IsPerson {
 	public static final String CITIZENSHIP = "citizenship";
 	public static final String ADDITIONAL_DETAILS = "additionalDetails";
 	public static final String CADRE = "cadre";
+	public static final String IS_EMANCIPATED = "emancipated";
+	public static final String IS_INCAPACITATED = "incapacitated";
 	private static final long serialVersionUID = -8558187171374254398L;
 	public static final String DISEASE = "disease";
 	public static final String ADDITIONAL_PLACES_STAYED = "additionalPlacesStayed";
@@ -251,6 +253,8 @@ public class PersonDto extends PseudonymizableDto implements IsPerson {
 	@SensitiveData*/
 	private Integer birthdateDD;
 	@Outbreaks
+	@PersonalData
+	@SensitiveData
 	private Integer birthdateMM;
 	@Outbreaks
 	private Integer birthdateYYYY;
@@ -515,6 +519,8 @@ public class PersonDto extends PseudonymizableDto implements IsPerson {
 	private YesNo placeOfResidenceSameAsReportingVillage;
 	private Integer residenceSinceWhenInMonths;
 	private String otherId;
+	private boolean emancipated;
+	private boolean incapacitated;
 
 	@SuppressWarnings("serial")
 	public static class SeveralNonPrimaryContactDetailsException extends RuntimeException {
@@ -1233,6 +1239,22 @@ public class PersonDto extends PseudonymizableDto implements IsPerson {
 
 	public void setDisease(Disease disease) {
 		this.disease = disease;
+	}
+
+	public boolean isEmancipated() {
+		return emancipated;
+	}
+
+	public void setEmancipated(boolean emancipated) {
+		this.emancipated = emancipated;
+	}
+
+	public boolean isIncapacitated() {
+		return incapacitated;
+	}
+
+	public void setIncapacitated(boolean incapacitated) {
+		this.incapacitated = incapacitated;
 	}
 
 	@Override

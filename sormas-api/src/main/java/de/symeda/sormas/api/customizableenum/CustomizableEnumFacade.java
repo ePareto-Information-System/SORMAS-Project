@@ -33,30 +33,37 @@ public interface CustomizableEnumFacade
 
     List<String> getAllUuids();
 
-    /**
-     * Retrieves the cached content of a specific enum value instance. The result is already internationalized based
-     * on the user's language, or the server language as a fallback. If this specific value has not been requested yet,
-     * the cache is extended with it on demand.
-     *
-     * @param type  The type for which to retrieve the enum value
-     * @param value The value used as the identifier in the database, identical to {@link CustomizableEnumValueDto#getValue()}
-     * @param <T>   The specific extension of {@link CustomizableEnum} for type safety
-     * @return The enum instance containing its value, internationalized caption, and optional properties
-     */
-    <T extends CustomizableEnum> T getEnumValue(CustomizableEnumType type, String value);
+	/**
+	 * Retrieves the cached content of a specific enum value instance. The result is already internationalized based
+	 * on the user's language, or the server language as a fallback. If this specific value has not been requested yet,
+	 * the cache is extended with it on demand.
+	 *
+	 * @param type
+	 *            The type for which to retrieve the enum value
+	 * @param value
+	 *            The value used as the identifier in the database, identical to {@link CustomizableEnumValueDto#getValue()}
+	 * @param <T>
+	 *            The specific extension of {@link CustomizableEnum} for type safety
+	 * @return The enum instance containing its value, internationalized caption, and optional properties
+	 */
+	<T extends CustomizableEnum> T getEnumValue(CustomizableEnumType type, Disease disease, String value);
 
-    /**
-     * Works similar to the {@link CustomizableEnumFacade#getEnumValues(CustomizableEnumType, Disease)}, but looks up a specific value.
-     * Unlike the {@link CustomizableEnumFacade#getEnumValue(CustomizableEnumType, String)}, this method does not throw a RuntimeException
-     * when an enum can not be found.
-     *
-     * @param type    The type for which to retrieve the enum value
-     * @param value   The value used as the identifier in the database, identical to {@link CustomizableEnumValueDto#getValue()}
-     * @param disease The disease for which to retrieve the enum values. If null, all enum values that are disease-independent are retrieved
-     * @param <T>     The specific extension of {@link CustomizableEnum} for type safety
-     * @return The enum instance containing its value, internationalized caption, and optional properties
-     */
-    <T extends CustomizableEnum> T getEnumValue(CustomizableEnumType type, String value, Disease disease) throws CustomEnumNotFoundException;
+	/**
+	 * Works similar to the {@link CustomizableEnumFacade#getEnumValues(CustomizableEnumType, Disease)}, but looks up a specific value.
+	 * Unlike the {@link CustomizableEnumFacade#getEnumValue(CustomizableEnumType, Disease, String)}, this method does not throw a RuntimeException
+	 * when an enum can not be found.
+	 *
+	 * @param type
+	 *            The type for which to retrieve the enum value
+	 * @param value
+	 *            The value used as the identifier in the database, identical to {@link CustomizableEnumValueDto#getValue()}
+	 * @param disease
+	 *            The disease for which to retrieve the enum values. If null, all enum values that are disease-independent are retrieved
+	 * @param <T>
+	 *            The specific extension of {@link CustomizableEnum} for type safety
+	 * @return The enum instance containing its value, internationalized caption, and optional properties
+	 */
+	<T extends CustomizableEnum> T getEnumValue(CustomizableEnumType type, String value, Disease disease) throws CustomEnumNotFoundException;
 
     /**
      * Checks if the specified enum value exists for the specified type and disease.
@@ -89,12 +96,12 @@ public interface CustomizableEnumFacade
      */
     boolean hasEnumValues(CustomizableEnumType type, Disease disease);
 
-    /**
-     * Clears the caches and reloads the customizable enum values from the database. Does not load enum values by language
-     * or disease as those are retrieved on demand by using {@link #getEnumValue(CustomizableEnumType, String)} and
-     * {@link #getEnumValues(CustomizableEnumType, Disease)}. Exposed to this facade to allow reloading the caches without
-     * having to restart the server.
-     */
-    void loadData();
+	/**
+	 * Clears the caches and reloads the customizable enum values from the database. Does not load enum values by language
+	 * or disease as those are retrieved on demand by using {@link #getEnumValue(CustomizableEnumType, Disease, String)} and
+	 * {@link #getEnumValues(CustomizableEnumType, Disease)}. Exposed to this facade to allow reloading the caches without
+	 * having to restart the server.
+	 */
+	void loadData();
 
 }
