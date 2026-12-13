@@ -49,6 +49,8 @@ import de.symeda.sormas.api.common.Page;
 import de.symeda.sormas.api.environment.environmentsample.EnvironmentSampleReferenceDto;
 import de.symeda.sormas.api.i18n.I18nProperties;
 import de.symeda.sormas.api.i18n.Validations;
+
+
 import de.symeda.sormas.api.user.NotificationType;
 import de.symeda.sormas.api.user.UserRight;
 import de.symeda.sormas.api.utils.DataHelper;
@@ -79,6 +81,7 @@ import de.symeda.sormas.backend.infrastructure.facility.FacilityFacadeEjb;
 import de.symeda.sormas.backend.infrastructure.facility.FacilityService;
 import de.symeda.sormas.backend.infrastructure.region.Region;
 import de.symeda.sormas.backend.specialcaseaccess.SpecialCaseAccessService;
+import de.symeda.sormas.backend.therapy.DrugSusceptibilityMapper;
 import de.symeda.sormas.backend.user.User;
 import de.symeda.sormas.backend.user.UserFacadeEjb;
 import de.symeda.sormas.backend.user.UserService;
@@ -123,6 +126,8 @@ public class PathogenTestFacadeEjb implements PathogenTestFacade {
 	private SpecialCaseAccessService specialCaseAccessService;
 	@EJB
 	private ConfigFacadeEjbLocal configFacade;
+	@EJB
+	private DrugSusceptibilityMapper drugSusceptibilityMapper;
 
 	@Override
 	public List<String> getAllActiveUuids() {
@@ -370,7 +375,6 @@ public class PathogenTestFacadeEjb implements PathogenTestFacade {
 		target.setLaboratorySerotypeResults(source.getLaboratorySerotypeResults());
 		target.setLaboratoryFinalResults(source.getLaboratoryFinalResults());
 		target.setLaboratoryObservations(source.getLaboratoryObservations());
-		target.setLaboratoryObservations(source.getLaboratoryObservations());
 		target.setLaboratoryDateResultsSentHealthFacility(source.getLaboratoryDateResultsSentHealthFacility());
 		target.setLaboratoryDateResultsSentDSD(source.getLaboratoryDateResultsSentDSD());
 		target.setLaboratoryFinalClassification(source.getLaboratoryFinalClassification());
@@ -406,6 +410,19 @@ public class PathogenTestFacadeEjb implements PathogenTestFacade {
 		target.setThirdPathogenTested(source.getThirdPathogenTested());
 		target.setTestResultForThirdPathogen(source.getTestResultForThirdPathogen());
 		target.setPositiveSubtypes(source.getPositiveSubtypes());
+		target.setRifampicinResistant(source.getRifampicinResistant());
+		target.setIsoniazidResistant(source.getIsoniazidResistant());
+		target.setSpecie(source.getSpecie());
+		target.setPatternProfile(source.getPatternProfile());
+		target.setStrainCallStatus(source.getStrainCallStatus());
+		target.setTestScale(source.getTestScale());
+		target.setDrugSusceptibility(DrugSusceptibilityMapper.toDto(source.getDrugSusceptibility()));
+
+		target.setSeroTypingMethod(source.getSeroTypingMethod());
+		target.setSeroTypingMethodText(source.getSeroTypingMethodText());
+		target.setSeroGroupSpecification(source.getSeroGroupSpecification());
+		target.setSeroGroupSpecificationText(source.getSeroGroupSpecificationText());
+
 		return target;
 	}
 
@@ -599,6 +616,11 @@ public class PathogenTestFacadeEjb implements PathogenTestFacade {
 					Validations.required,
 					I18nProperties.getPrefixCaption(PathogenTestDto.I18N_PREFIX, PathogenTestDto.TEST_RESULT_VERIFIED)));
 		}
+		// susceptibility is applicable for only LUX TB and all counties of IMI and IPI
+		if (pathogenTest.getDrugSusceptibility() != null && pathogenTest.getTestType() == PathogenTestType.ANTIBIOTIC_SUSCEPTIBILITY
+				&& !DrugSusceptibilityMapper.hasData(pathogenTest.getDrugSusceptibility())) {
+			throw new ValidationRuntimeException(I18nProperties.getValidationError(Validations.pathogenTestValidDrugSusceptibility));
+		}
 	}
 
 	private PathogenTestDto convertToDto(PathogenTest source) {
@@ -772,6 +794,22 @@ public class PathogenTestFacadeEjb implements PathogenTestFacade {
 		target.setThirdPathogenTested(source.getThirdPathogenTested());
 		target.setTestResultForThirdPathogen(source.getTestResultForThirdPathogen());
 		target.setPositiveSubtypes(source.getPositiveSubtypes());
+		target.setRifampicinResistant(source.getRifampicinResistant());
+		target.setIsoniazidResistant(source.getIsoniazidResistant());
+		target.setSpecie(source.getSpecie());
+		target.setPatternProfile(source.getPatternProfile());
+		target.setStrainCallStatus(source.getStrainCallStatus());
+		target.setTestScale(source.getTestScale());
+		if (source.getDrugSusceptibility() !=null && source.getTestType() == PathogenTestType.ANTIBIOTIC_SUSCEPTIBILITY) {
+			target.setDrugSusceptibility(
+				drugSusceptibilityMapper.fillOrBuildEntity(source.getDrugSusceptibility(), target.getDrugSusceptibility(), checkChangeDate));
+		}
+
+		target.setSeroTypingMethod(source.getSeroTypingMethod());
+		target.setSeroTypingMethodText(source.getSeroTypingMethodText());
+		target.setSeroGroupSpecification(source.getSeroGroupSpecification());
+		target.setSeroGroupSpecificationText(source.getSeroGroupSpecificationText());
+
 		return target;
 	}
 

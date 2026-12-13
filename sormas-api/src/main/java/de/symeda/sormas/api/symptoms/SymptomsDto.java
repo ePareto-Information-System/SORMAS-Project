@@ -17,6 +17,77 @@
  *******************************************************************************/
 package de.symeda.sormas.api.symptoms;
 
+import static de.symeda.sormas.api.CountryHelper.COUNTRY_CODE_GERMANY;
+import static de.symeda.sormas.api.CountryHelper.COUNTRY_CODE_SWITZERLAND;
+import static de.symeda.sormas.api.Disease.ACUTE_VIRAL_HEPATITIS;
+import static de.symeda.sormas.api.Disease.ADENOVIRUS;
+import static de.symeda.sormas.api.Disease.AFP;
+import static de.symeda.sormas.api.Disease.ANTHRAX;
+import static de.symeda.sormas.api.Disease.ARI;
+import static de.symeda.sormas.api.Disease.BURULI_ULCER;
+import static de.symeda.sormas.api.Disease.CHIKUNGUNYA;
+import static de.symeda.sormas.api.Disease.CHOLERA;
+import static de.symeda.sormas.api.Disease.CONGENITAL_RUBELLA;
+import static de.symeda.sormas.api.Disease.CORONAVIRUS;
+import static de.symeda.sormas.api.Disease.CSM;
+import static de.symeda.sormas.api.Disease.C_PNEUMONIAE;
+import static de.symeda.sormas.api.Disease.DENGUE;
+import static de.symeda.sormas.api.Disease.DIARRHEA_BLOOD;
+import static de.symeda.sormas.api.Disease.DIARRHEA_DEHYDRATION;
+import static de.symeda.sormas.api.Disease.DIPHTERIA;
+import static de.symeda.sormas.api.Disease.ENTEROVIRUS;
+import static de.symeda.sormas.api.Disease.EVD;
+import static de.symeda.sormas.api.Disease.FHA;
+import static de.symeda.sormas.api.Disease.GUINEA_WORM;
+import static de.symeda.sormas.api.Disease.HIV;
+import static de.symeda.sormas.api.Disease.H_METAPNEUMOVIRUS;
+import static de.symeda.sormas.api.Disease.INFLUENZA;
+import static de.symeda.sormas.api.Disease.INFLUENZA_A;
+import static de.symeda.sormas.api.Disease.INFLUENZA_B;
+import static de.symeda.sormas.api.Disease.INVASIVE_MENINGOCOCCAL_INFECTION;
+import static de.symeda.sormas.api.Disease.INVASIVE_PNEUMOCOCCAL_INFECTION;
+import static de.symeda.sormas.api.Disease.LASSA;
+import static de.symeda.sormas.api.Disease.LEPROSY;
+import static de.symeda.sormas.api.Disease.LYMPHATIC_FILARIASIS;
+import static de.symeda.sormas.api.Disease.MALARIA;
+import static de.symeda.sormas.api.Disease.MATERNAL_DEATHS;
+import static de.symeda.sormas.api.Disease.MEASLES;
+import static de.symeda.sormas.api.Disease.MONKEYPOX;
+import static de.symeda.sormas.api.Disease.M_PNEUMONIAE;
+import static de.symeda.sormas.api.Disease.NEONATAL_TETANUS;
+import static de.symeda.sormas.api.Disease.NEW_INFLUENZA;
+import static de.symeda.sormas.api.Disease.NON_NEONATAL_TETANUS;
+import static de.symeda.sormas.api.Disease.ONCHOCERCIASIS;
+import static de.symeda.sormas.api.Disease.OTHER;
+import static de.symeda.sormas.api.Disease.PARAINFLUENZA_1_4;
+import static de.symeda.sormas.api.Disease.PERINATAL_DEATHS;
+import static de.symeda.sormas.api.Disease.PERTUSSIS;
+import static de.symeda.sormas.api.Disease.PLAGUE;
+import static de.symeda.sormas.api.Disease.PNEUMONIA;
+import static de.symeda.sormas.api.Disease.POLIO;
+import static de.symeda.sormas.api.Disease.POST_IMMUNIZATION_ADVERSE_EVENTS_MILD;
+import static de.symeda.sormas.api.Disease.POST_IMMUNIZATION_ADVERSE_EVENTS_SEVERE;
+import static de.symeda.sormas.api.Disease.RABIES;
+import static de.symeda.sormas.api.Disease.RESPIRATORY_SYNCYTIAL_VIRUS;
+import static de.symeda.sormas.api.Disease.RHINOVIRUS;
+import static de.symeda.sormas.api.Disease.RUBELLA;
+import static de.symeda.sormas.api.Disease.SCHISTOSOMIASIS;
+import static de.symeda.sormas.api.Disease.SNAKE_BITE;
+import static de.symeda.sormas.api.Disease.SOIL_TRANSMITTED_HELMINTHS;
+import static de.symeda.sormas.api.Disease.TRACHOMA;
+import static de.symeda.sormas.api.Disease.TRYPANOSOMIASIS;
+import static de.symeda.sormas.api.Disease.TUBERCULOSIS;
+import static de.symeda.sormas.api.Disease.TYPHOID_FEVER;
+import static de.symeda.sormas.api.Disease.UNDEFINED;
+import static de.symeda.sormas.api.Disease.UNSPECIFIED_VHF;
+import static de.symeda.sormas.api.Disease.WEST_NILE_FEVER;
+import static de.symeda.sormas.api.Disease.YAWS_ENDEMIC_SYPHILIS;
+import static de.symeda.sormas.api.Disease.YELLOW_FEVER;
+
+import java.util.Date;
+
+import javax.validation.constraints.Size;
+
 import de.symeda.sormas.api.CountryHelper;
 import de.symeda.sormas.api.ImportIgnore;
 import de.symeda.sormas.api.caze.CaseOutcome;
@@ -54,6 +125,7 @@ public class SymptomsDto extends PseudonymizableDto {
 	public static final String AGITATION = "agitation";
 	public static final String ANOREXIA_APPETITE_LOSS = "anorexiaAppetiteLoss";
 	public static final String ANXIETY_STATES = "anxietyStates";
+	public static final String APNOEA = "apnoea";
 	public static final String ASCENDING_FLACCID_PARALYSIS = "ascendingFlaccidParalysis";
 	public static final String BACKACHE = "backache";
 	public static final String BEDRIDDEN = "bedridden";
@@ -79,6 +151,8 @@ public class SymptomsDto extends PseudonymizableDto {
 	public static final String CONVULSION = "convulsion";
 	public static final String COUGH = "cough";
 	public static final String COUGHING_BLOOD = "coughingBlood";
+	public static final String COUGHING_BOUTS = "coughingBouts";
+	public static final String COUGHS_PROVOKE_VOMITING = "coughsProvokeVomiting";
 	public static final String COUGH_WITH_HEAMOPTYSIS = "coughWithHeamoptysis";
 	public static final String COUGH_WITH_SPUTUM = "coughWithSputum";
 	public static final String DARK_URINE = "darkUrine";
@@ -211,6 +285,8 @@ public class SymptomsDto extends PseudonymizableDto {
 	public static final String UPROARIOUSNESS = "uproariousness";
 	public static final String VOMITING = "vomiting";
 	public static final String WHEEZING = "wheezing";
+	public static final String WHOOP_SOUND = "whoopSound";
+	public static final String NOCTURNAL_COUGH = "nocturnalCough";
 	public static final String RESPIRATORY_DISEASE_VENTILATION = "respiratoryDiseaseVentilation";
 	public static final String FEELING_ILL = "feelingIll";
 	public static final String SHIVERING = "shivering";
@@ -347,6 +423,23 @@ public class SymptomsDto extends PseudonymizableDto {
     public static final String CANCER = "cancer";
 	public static final  String HEALTH_CONDITIONS_HEADINGS_LOC = "healthConditionsHeadingLoc";
 	public static final String OTHER_CONDITIONS = "otherConditions";
+	// clinical
+    public static final String ASYMPTOMATIC = "asymptomatic";
+	public static final String HEMORRHAGIC_RASH = "hemorrhagicRash";
+	public static final String ARTHRITIS = "arthritis";
+	public static final String MENINGITIS = "meningitis";
+	public static final String SEPTICAEMIA = "septicaemia";
+	public static final String OTHER_CLINICAL_PRESENTATION = "otherClinicalPresentation";
+	public static final String OTHER_CLINICAL_PRESENTATION_TEXT = "otherClinicalPresentationText";
+
+	public static final String DIAGNOSIS = "diagnosis";
+	public static final String MAJOR_SITE = "majorSite";
+	public static final String OTHER_MAJOR_SITE_DETAILS = "otherMajorSiteDetails";
+	public static final String MINOR_SITE = "minorSite";
+	public static final String OTHER_MINOR_SITE_DETAILS = "otherMinorSiteDetails";
+	public static final String DATE_OF_ONSET_KNOWN = "dateOfOnsetKnown";
+	public static final String CLINICAL_PRESENTATION_STATUS = "clinicalPresentationStatus";
+
 
 	// Fields are declared in the order they should appear in the import template
 
@@ -772,6 +865,8 @@ public class SymptomsDto extends PseudonymizableDto {
 		UNDEFINED,
 		FOODBORNE_ILLNESS,
 		CHOLERA,
+		PERTUSSIS,
+
 		OTHER })
 	@Outbreaks
 	@SymptomGrouping(SymptomGroup.GENERAL)
@@ -1233,7 +1328,10 @@ public class SymptomsDto extends PseudonymizableDto {
 		MEASLES,
 		CORONAVIRUS,
 		NEONATAL_TETANUS,
-		MONKEYPOX
+		MONKEYPOX,
+		INVASIVE_MENINGOCOCCAL_INFECTION,
+		INVASIVE_PNEUMOCOCCAL_INFECTION,
+		PERTUSSIS
 	})
 	@Outbreaks
 	private Date onsetDate;
@@ -1293,6 +1391,9 @@ public class SymptomsDto extends PseudonymizableDto {
 		CONGENITAL_RUBELLA,
 		POLIO,
 		RABIES,
+		CORONAVIRUS,
+		PERTUSSIS,
+
 		UNDEFINED,
 		OTHER })
 	@Outbreaks
@@ -1309,6 +1410,7 @@ public class SymptomsDto extends PseudonymizableDto {
 		UNSPECIFIED_VHF,
 		CONGENITAL_RUBELLA,
 		CORONAVIRUS,
+		PERTUSSIS,
 		UNDEFINED,
 		OTHER })
 	@Outbreaks
@@ -1932,6 +2034,14 @@ public class SymptomsDto extends PseudonymizableDto {
 	private SymptomState convulsion;
 
 	@Diseases({
+		PERTUSSIS })
+	@HideForCountries
+	@SymptomGrouping(SymptomGroup.RESPIRATORY)
+	private SymptomState apnoea;
+
+	@Diseases({
+		CORONAVIRUS,
+
 		UNDEFINED,
 		OTHER })
 	@HideForCountries(countries = {
@@ -1970,6 +2080,20 @@ public class SymptomsDto extends PseudonymizableDto {
 	private SymptomState conjunctivalInjection;
 
 	@Diseases({
+		PERTUSSIS })
+	@HideForCountries
+	@SymptomGrouping(SymptomGroup.RESPIRATORY)
+	private SymptomState coughingBouts;
+
+	@Diseases({
+		PERTUSSIS })
+	@HideForCountries
+	@SymptomGrouping(SymptomGroup.RESPIRATORY)
+	private SymptomState coughsProvokeVomiting;
+
+	@Diseases({
+		CORONAVIRUS,
+
 		UNDEFINED,
 		OTHER })
 	@HideForCountries(countries = CountryHelper.COUNTRY_CODE_SWITZERLAND)
@@ -1977,6 +2101,10 @@ public class SymptomsDto extends PseudonymizableDto {
 	private SymptomState acuteRespiratoryDistressSyndrome;
 
 	@Diseases({
+		CORONAVIRUS,
+		INVASIVE_MENINGOCOCCAL_INFECTION,
+		INVASIVE_PNEUMOCOCCAL_INFECTION,
+
 		UNDEFINED,
 		OTHER })
 	@HideForCountries(countries = CountryHelper.COUNTRY_CODE_SWITZERLAND)
@@ -1984,6 +2112,20 @@ public class SymptomsDto extends PseudonymizableDto {
 	private SymptomState pneumoniaClinicalOrRadiologic;
 
 	@Diseases({
+		PERTUSSIS })
+	@HideForCountries
+	@SymptomGrouping(SymptomGroup.RESPIRATORY)
+	private SymptomState whoopSound;
+
+	@Diseases({
+			PERTUSSIS })
+	@HideForCountries
+	@SymptomGrouping(SymptomGroup.RESPIRATORY)
+	private SymptomState nocturnalCough;
+
+	@Diseases({
+		CORONAVIRUS,
+
 		UNDEFINED,
 		OTHER })
 	@SymptomGrouping(SymptomGroup.GENERAL)
@@ -2146,6 +2288,7 @@ public class SymptomsDto extends PseudonymizableDto {
 		POLIO,
 		DENGUE,
 		RABIES,
+		INVASIVE_MENINGOCOCCAL_INFECTION,
 		UNDEFINED,
 		OTHER })
 	@Outbreaks
@@ -2237,6 +2380,9 @@ public class SymptomsDto extends PseudonymizableDto {
 		ANTHRAX,
 		POLIO,
 		DENGUE,
+		UNSPECIFIED_VHF,
+		INVASIVE_MENINGOCOCCAL_INFECTION,
+
 		UNDEFINED,
 		OTHER })
 	@Outbreaks
@@ -2634,6 +2780,44 @@ public class SymptomsDto extends PseudonymizableDto {
 			CORONAVIRUS,
 			OTHER })
 	private String otherConditions;
+	@Diseases({INVASIVE_MENINGOCOCCAL_INFECTION,
+			INVASIVE_PNEUMOCOCCAL_INFECTION,
+			PERTUSSIS})
+	private SymptomState asymptomatic;
+	@Diseases({
+		INVASIVE_MENINGOCOCCAL_INFECTION })
+	private SymptomState hemorrhagicRash;
+
+	@Diseases({
+		INVASIVE_MENINGOCOCCAL_INFECTION })
+	private SymptomState arthritis;
+
+	@Diseases({
+		INVASIVE_PNEUMOCOCCAL_INFECTION })
+	private SymptomState meningitis;
+
+	@Diseases({
+		INVASIVE_PNEUMOCOCCAL_INFECTION })
+	private SymptomState septicaemia;
+
+	@Diseases({
+		INVASIVE_PNEUMOCOCCAL_INFECTION,
+		INVASIVE_MENINGOCOCCAL_INFECTION })
+	private SymptomState otherClinicalPresentation;
+
+	@Diseases({
+		INVASIVE_PNEUMOCOCCAL_INFECTION,
+		INVASIVE_MENINGOCOCCAL_INFECTION })
+	private String otherClinicalPresentationText;
+
+	private DiagnosisType diagnosis;
+	private InfectionSite majorSite;
+	private String otherMajorSiteDetails;
+	private InfectionSite minorSite;
+	private String otherMinorSiteDetails;
+	private YesNoUnknown dateOfOnsetKnown;
+	private ClinicalPresentationStatus clinicalPresentationStatus;
+
 
 	@Order(0)
 	public Float getTemperature() {
@@ -5059,5 +5243,162 @@ public class SymptomsDto extends PseudonymizableDto {
 
 	public void setOtherConditions(String otherConditions) {
 		this.otherConditions = otherConditions;
+	}
+
+	@Order(360)
+	public SymptomState getApnoea() {
+		return apnoea;
+	}
+
+	public void setApnoea(SymptomState apnoea) {
+		this.apnoea = apnoea;
+	}
+
+	@Order(361)
+	public SymptomState getWhoopSound() {
+		return whoopSound;
+	}
+
+	public void setWhoopSound(SymptomState whoopSound) {
+		this.whoopSound = whoopSound;
+	}
+
+	@Order(362)
+	public SymptomState getCoughingBouts() {
+		return coughingBouts;
+	}
+
+	public void setCoughingBouts(SymptomState coughingBouts) {
+		this.coughingBouts = coughingBouts;
+	}
+
+	@Order(363)
+	public SymptomState getCoughsProvokeVomiting() {
+		return coughsProvokeVomiting;
+	}
+
+	public void setCoughsProvokeVomiting(SymptomState coughsProvokeVomiting) {
+		this.coughsProvokeVomiting = coughsProvokeVomiting;
+	}
+
+	public SymptomState getAsymptomatic() {
+		return asymptomatic;
+	}
+
+	public void setAsymptomatic(SymptomState asymptomatic) {
+		this.asymptomatic = asymptomatic;
+	}
+
+	public SymptomState getHemorrhagicRash() {
+		return hemorrhagicRash;
+	}
+
+	public void setHemorrhagicRash(SymptomState hemorrhagicRash) {
+		this.hemorrhagicRash = hemorrhagicRash;
+	}
+
+	public SymptomState getArthritis() {
+		return arthritis;
+	}
+
+	public void setArthritis(SymptomState arthritis) {
+		this.arthritis = arthritis;
+	}
+
+	public SymptomState getMeningitis() {
+		return meningitis;
+	}
+
+	public void setMeningitis(SymptomState meningitis) {
+		this.meningitis = meningitis;
+	}
+
+	public SymptomState getOtherClinicalPresentation() {
+		return otherClinicalPresentation;
+	}
+
+	public void setOtherClinicalPresentation(SymptomState otherClinicalPresentation) {
+		this.otherClinicalPresentation = otherClinicalPresentation;
+	}
+
+	public String getOtherClinicalPresentationText() {
+		return otherClinicalPresentationText;
+	}
+
+	public void setOtherClinicalPresentationText(String otherClinicalPresentationText) {
+		this.otherClinicalPresentationText = otherClinicalPresentationText;
+	}
+
+	public SymptomState getSepticaemia() {
+		return septicaemia;
+	}
+
+	public void setSepticaemia(SymptomState septicaemia) {
+		this.septicaemia = septicaemia;
+	}
+
+	public DiagnosisType getDiagnosis() {
+		return diagnosis;
+	}
+
+	public void setDiagnosis(DiagnosisType diagnosis) {
+		this.diagnosis = diagnosis;
+	}
+
+	public InfectionSite getMajorSite() {
+		return majorSite;
+	}
+
+	public void setMajorSite(InfectionSite majorSite) {
+		this.majorSite = majorSite;
+	}
+
+	public String getOtherMajorSiteDetails() {
+		return otherMajorSiteDetails;
+	}
+
+	public void setOtherMajorSiteDetails(String otherMajorSiteDetails) {
+		this.otherMajorSiteDetails = otherMajorSiteDetails;
+	}
+
+	public InfectionSite getMinorSite() {
+		return minorSite;
+	}
+
+	public void setMinorSite(InfectionSite minorSite) {
+		this.minorSite = minorSite;
+	}
+
+	public String getOtherMinorSiteDetails() {
+		return otherMinorSiteDetails;
+	}
+
+	public void setOtherMinorSiteDetails(String otherMinorSiteDetails) {
+		this.otherMinorSiteDetails = otherMinorSiteDetails;
+	}
+
+	public YesNoUnknown getDateOfOnsetKnown() {
+		return dateOfOnsetKnown;
+	}
+
+	public void setDateOfOnsetKnown(YesNoUnknown dateOfOnsetKnown) {
+		this.dateOfOnsetKnown = dateOfOnsetKnown;
+	}
+
+	public ClinicalPresentationStatus getClinicalPresentationStatus() {
+		return clinicalPresentationStatus;
+	}
+
+	public void setClinicalPresentationStatus(ClinicalPresentationStatus clinicalPresentationStatus) {
+		this.clinicalPresentationStatus = clinicalPresentationStatus;
+	}
+
+	public SymptomState getNocturnalCough() {
+		return nocturnalCough;
+	}
+
+	public void setNocturnalCough(SymptomState nocturnalCough) {
+		this.nocturnalCough = nocturnalCough;
+
 	}
 }

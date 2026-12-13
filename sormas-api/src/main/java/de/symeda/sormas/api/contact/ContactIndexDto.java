@@ -26,6 +26,7 @@ import de.symeda.sormas.api.caze.CaseReferenceDto;
 import de.symeda.sormas.api.caze.VaccinationStatus;
 import de.symeda.sormas.api.common.DeletionReason;
 import de.symeda.sormas.api.person.SymptomJournalStatus;
+import de.symeda.sormas.api.therapy.Drug;
 import de.symeda.sormas.api.utils.PersonalData;
 import de.symeda.sormas.api.utils.pseudonymization.PseudonymizableIndexDto;
 import de.symeda.sormas.api.uuid.HasUuid;
@@ -63,6 +64,9 @@ public class ContactIndexDto extends PseudonymizableIndexDto implements IsContac
 	public static final String REGION_UUID = "regionUuid";
 	public static final String DISTRICT_UUID = "districtUuid";
 	public static final String COMMUNITY_UUID = "communityUuid";
+	public static final String PROPHYLAXIS_PRESCRIBED = "prophylaxisPrescribed";
+	public static final String PRESCRIBED_DRUG = "prescribedDrug";
+	public static final String PRESCRIBED_DRUG_TEXT = "prescribedDrugText";
 	private String personUuid;
 	@PersonalData
 	private String firstName;
@@ -100,6 +104,9 @@ public class ContactIndexDto extends PseudonymizableIndexDto implements IsContac
 	private String caseDistrictName;
 	private DeletionReason deletionReason;
 	private String otherDeletionReason;
+	private Boolean prophylaxisPrescribed;
+	private Drug prescribedDrug;
+	private String prescribedDrugText;
 
 	private ContactJurisdictionFlagsDto contactJurisdictionFlagsDto;
 
@@ -153,7 +160,7 @@ public class ContactIndexDto extends PseudonymizableIndexDto implements IsContac
 						   CaseClassification caseClassification, String caseRegionName, String caseDistrictName,
 						   Date changeDate, // XXX: unused, only here for TypedQuery mapping
 						   String externalID, String externalToken, String internalToken, String caseReferenceNumber, DeletionReason deletionReason, String otherDeletionReason, boolean isInJurisdiction, boolean isCaseInJurisdiction,
-						   int visitCount,
+						   int visitCount, Boolean prophylaxisPrescribed, Drug prescribedDrug, String prescribedDrugText,
 						   Date latestChangedDate // unused, only here for TypedQuery mapping
 	) {
 		//@formatter:on
@@ -198,6 +205,9 @@ public class ContactIndexDto extends PseudonymizableIndexDto implements IsContac
 		this.otherDeletionReason = otherDeletionReason;
 
 		this.contactJurisdictionFlagsDto = new ContactJurisdictionFlagsDto(isInJurisdiction, isCaseInJurisdiction);
+		this.prophylaxisPrescribed = prophylaxisPrescribed;
+		this.prescribedDrug = prescribedDrug;
+		this.prescribedDrugText = prescribedDrugText;
 	}
 
     public ContactIndexDto(String uuid, String personUuid, String personFirstName, String personLastName, String personOtherName, String cazeUuid, Disease disease, String diseaseDetails, String caseFirstName, String caseLastName, String caseOtherName, String regionName, String districtName, Date lastContactDate, ContactCategory contactCategory, ContactProximity contactProximity, ContactClassification contactClassification, ContactStatus contactStatus, Float completeness, FollowUpStatus followUpStatus, Date followUpUntil, SymptomJournalStatus symptomJournalStatus, VaccinationStatus vaccinationStatus, String contactOfficerUuid, String reportingUserUuid, Date reportDateTime, CaseClassification caseClassification, String caseRegionName, String caseDistrictName, Date changeDate, String externalID, String externalToken, String internalToken, boolean isInJurisdiction, boolean isCaseInJurisdiction, int visitCount, Date latestChangedDate) {
@@ -483,6 +493,30 @@ public class ContactIndexDto extends PseudonymizableIndexDto implements IsContac
 
 	public void setOtherDeletionReason(String otherDeletionReason) {
 		this.otherDeletionReason = otherDeletionReason;
+	}
+
+	public Boolean getProphylaxisPrescribed() {
+		return prophylaxisPrescribed;
+	}
+
+	public void setProphylaxisPrescribed(Boolean prophylaxisPrescribed) {
+		this.prophylaxisPrescribed = prophylaxisPrescribed;
+	}
+
+	public Drug getPrescribedDrug() {
+		return prescribedDrug;
+	}
+
+	public void setPrescribedDrug(Drug prescribedDrug) {
+		this.prescribedDrug = prescribedDrug;
+	}
+
+	public String getPrescribedDrugText() {
+		return prescribedDrugText;
+	}
+
+	public void setPrescribedDrugText(String prescribedDrugText) {
+		this.prescribedDrugText = prescribedDrugText;
 	}
 
 	@Override

@@ -217,6 +217,7 @@ public class EnvironmentService extends AbstractCoreAdoService<SignalVerificatio
 					CriteriaBuilderHelper.ilike(cb, from.get(SignalVerification.UUID), textFilter),
 					CriteriaBuilderHelper.unaccentedIlike(cb, from.get(SignalVerification.EXTERNAL_ID), textFilter),
 					CriteriaBuilderHelper.unaccentedIlike(cb, from.get(SignalVerification.ENVIRONMENT_NAME), textFilter),
+					CriteriaBuilderHelper.unaccentedIlike(cb, from.get(SignalVerification.ENVIRONMENT_MEDIA), textFilter),
 					CriteriaBuilderHelper.unaccentedIlike(cb, from.get(SignalVerification.DESCRIPTION), textFilter));
 				filter = CriteriaBuilderHelper.and(cb, filter, likeFilters);
 			}

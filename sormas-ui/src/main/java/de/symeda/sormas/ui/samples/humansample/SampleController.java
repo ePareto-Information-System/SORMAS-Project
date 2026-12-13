@@ -116,6 +116,7 @@ import de.symeda.sormas.ui.utils.components.page.title.TitleLayout;
 
 public class SampleController {
 
+	private Disease disease;
 	public SampleController() {
 	}
 
@@ -165,6 +166,7 @@ public class SampleController {
 	}
 
 	private void createSample(SampleDto sampleDto, Disease disease, Runnable callback) {
+		this.disease = disease;
 		final CommitDiscardWrapperComponent<SampleCreateForm> editView = getSampleCreateComponent(sampleDto, disease, callback);
 		// add option to create additional pathogen tests
 
@@ -237,7 +239,7 @@ public class SampleController {
 		separator.setVisible(addSeparator);
 		sampleComponent.addComponent(separator, sampleComponent.getComponentCount() - 1);
 
-		PathogenTestForm pathogenTestForm = new PathogenTestForm(sampleComponent.getWrappedComponent(), true, caseSampleCount, false, true);  // Valid because jurisdiction doesn't matter for entities that are about to be created
+		PathogenTestForm pathogenTestForm = new PathogenTestForm(sampleComponent.getWrappedComponent(), true, caseSampleCount, false, true, disease);  // Valid because jurisdiction doesn't matter for entities that are about to be created
 		// prefill fields
 		if (pathogenTest != null) {
 			pathogenTestForm.setValue(pathogenTest);
@@ -252,7 +254,8 @@ public class SampleController {
 			pathogenTestResultField.removeItem(PathogenTestResultType.NOT_DONE);
 			pathogenTestResultField.setValue(PathogenTestResultType.PENDING);
 			ComboBox testDiseaseField = pathogenTestForm.getField(PathogenTestDto.TESTED_DISEASE);
-			testDiseaseField.setValue(FacadeProvider.getDiseaseConfigurationFacade().getDefaultDisease());
+			// setting the disease field value is only necessary if the disease is not null
+			testDiseaseField.setValue(disease);
 
 		}
 		// setup field updates

@@ -7,6 +7,7 @@ import javax.persistence.criteria.JoinType;
 import de.symeda.sormas.backend.common.QueryJoins;
 import de.symeda.sormas.backend.environment.environmentsample.EnvironmentSample;
 import de.symeda.sormas.backend.environment.environmentsample.EnvironmentSampleJoins;
+import de.symeda.sormas.backend.event.Event;
 import de.symeda.sormas.backend.infrastructure.community.Community;
 import de.symeda.sormas.backend.infrastructure.country.Country;
 import de.symeda.sormas.backend.infrastructure.district.District;
@@ -23,6 +24,7 @@ public class EnvironmentJoins extends QueryJoins<SignalVerification> {
 	private From<?, EnvironmentSample> environmentSamples;
 	private LocationJoins locationJoins;
 	private EnvironmentSampleJoins environmentSampleJoins;
+	private Join<SignalVerification, Event> events;
 
 	public EnvironmentJoins(From<?, SignalVerification> root) {
 		super(root);
@@ -93,5 +95,13 @@ public class EnvironmentJoins extends QueryJoins<SignalVerification> {
 
 	private void setEnvironmentSamples(From<?, EnvironmentSample> environmentSamples) {
 		this.environmentSamples = environmentSamples;
+	}
+
+	public Join<SignalVerification, Event> getEvents() {
+		return getOrCreate(events, SignalVerification.EVENTS, JoinType.LEFT, this::setEvents);
+	}
+
+	public void setEvents(Join<SignalVerification, Event> events) {
+		this.events = events;
 	}
 }

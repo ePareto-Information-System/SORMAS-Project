@@ -84,6 +84,7 @@ import de.symeda.sormas.api.infrastructure.facility.FacilityReferenceDto;
 import de.symeda.sormas.api.infrastructure.facility.FacilityType;
 import de.symeda.sormas.api.infrastructure.facility.FacilityTypeGroup;
 import de.symeda.sormas.api.person.PersonDto;
+import de.symeda.sormas.api.sample.PathogenTestDto;
 import de.symeda.sormas.api.sample.SampleDto;
 import de.symeda.sormas.api.symptoms.SymptomsDto;
 import de.symeda.sormas.api.user.JurisdictionLevel;
@@ -92,6 +93,7 @@ import de.symeda.sormas.api.utils.DataHelper;
 import de.symeda.sormas.api.utils.DateHelper;
 import de.symeda.sormas.api.utils.ExtendedReduced;
 import de.symeda.sormas.api.utils.YesNoUnknown;
+import de.symeda.sormas.api.utils.fieldaccess.UiFieldAccessCheckers;
 import de.symeda.sormas.api.utils.fieldvisibility.FieldVisibilityCheckers;
 import de.symeda.sormas.api.utils.fieldvisibility.checkers.CountryFieldVisibilityChecker;
 import de.symeda.sormas.api.utils.fieldvisibility.checkers.FeatureTypeFieldVisibilityChecker;
@@ -151,6 +153,8 @@ public class CaseDataForm extends AbstractEditForm<CaseDataDto> {
     private static final String CASE_CLASSIFICATION_CALCULATE_BTN_LOC = "caseClassificationCalculateBtnLoc";
     public static final String REINFECTION_INFO_LOC = "reinfectionInfoLoc";
     public static final String CASE_REFER_POINT_OF_ENTRY_BTN_LOC = "caseReferFromPointOfEntryBtnLoc";
+    public static final String DIAGNOSIS_CRITERIA_HEADING_LOC = "diagnosisCriteriaHeadingLoc";
+    public static final String DIAGNOSIS_CRITERIA_LAB_TEST_PANEL_LOC = "diagnosisCriteriaLoc";
     public static final String PERSON_WHO_COMPLETED_THIS_FORM_HEADING_LOC = "personWhoCompletedThisFormHeadingLoc";
     private static final String INVESTIGATE_INTO_RISK_FACTORS_NAVIGATION_LINK_LOC = "investigateIntoRiskFactorsNavigationLink";
     private static final String INVESTIGATING_OFFICER_INFO = "investigatingOfficerInfoLoc";
@@ -212,7 +216,7 @@ public class CaseDataForm extends AbstractEditForm<CaseDataDto> {
 							fluidColumnLoc(4, 0, CaseDataDto.PREVIOUS_INFECTION_DATE)
 					) +
 					fluidRowLocs(CaseDataDto.REINFECTION_DETAILS) +
-					//fluidRowLocs(9, CaseDataDto.OUTCOME, 3, CaseDataDto.OUTCOME_DATE) +
+					fluidRowLocs(6, CaseDataDto.OUTCOME, 3, CaseDataDto.OUTCOME_DATE, 3, CaseDataDto.POST_MORTEM) +
 					fluidRowLocs(3, CaseDataDto.SEQUELAE, 9, CaseDataDto.SEQUELAE_DETAILS) +
 					fluidRowLocs(CaseDataDto.CASE_IDENTIFICATION_SOURCE, CaseDataDto.SCREENING_TYPE) +
 					fluidRowLocs(4, CaseDataDto.CASE_ORIGIN, 8, CaseDataDto.CASE_TRANSMISSION_CLASSIFICATION) +
@@ -229,6 +233,7 @@ public class CaseDataForm extends AbstractEditForm<CaseDataDto> {
 					fluidRowLocs(6,TYPE_GROUP_LOC) +
 //					fluidRowLocs(CaseDataDto.FACILITY_TYPE, CaseDataDto.HEALTH_FACILITY) +
 					fluidRowLocs(6, CaseDataDto.HEALTH_FACILITY, 6,CaseDataDto.HEALTH_FACILITY_DETAILS) +
+                    fluidRow(fluidColumnLoc(6, 0, CaseDataDto.DEPARTMENT)) +
                     fluidRowLocs(CaseDataDto.PERSON) +
                     fluidRowLocs(CaseDataDto.ADDRESS_MPOX, CaseDataDto.VILLAGE, CaseDataDto.CITY)
                     + fluidRowLocs(MPOX_COORDINATE_LABEL)
@@ -256,6 +261,10 @@ public class CaseDataForm extends AbstractEditForm<CaseDataDto> {
 					fluidRowLocs(CaseDataDto.QUARANTINE_REASON_BEFORE_ISOLATION, CaseDataDto.QUARANTINE_REASON_BEFORE_ISOLATION_DETAILS) +
 					fluidRowLocs(CaseDataDto.END_OF_ISOLATION_REASON, CaseDataDto.END_OF_ISOLATION_REASON_DETAILS) +
 					fluidRowLocs(CaseDataDto.HEALTH_CONDITIONS) +
+                    loc(DIAGNOSIS_CRITERIA_HEADING_LOC) +
+                    fluidRowLocs(DIAGNOSIS_CRITERIA_LAB_TEST_PANEL_LOC) +
+                    fluidRowLocs(8, CaseDataDto.RADIOGRAPHY_COMPATIBILITY) +
+                    fluidRowLocs(CaseDataDto.OTHER_DIAGNOSTIC_CRITERIA) +
 					loc(MEDICAL_INFORMATION_LOC) +
 					fluidRowLocs(CaseDataDto.BLOOD_ORGAN_OR_TISSUE_DONATED) +
 					fluidRowLocs(CaseDataDto.PREGNANT, CaseDataDto.POSTPARTUM) + fluidRowLocs(CaseDataDto.TRIMESTER, "") +
@@ -374,6 +383,8 @@ public class CaseDataForm extends AbstractEditForm<CaseDataDto> {
     private ComboBox facilityTypeCombo;
     private ComboBox facilityCombo;
     private TextField facilityDetails;
+    private TextField tfDepartment;
+    private CheckBox postMortemCB;
     private boolean quarantineChangedByFollowUpUntilChange = false;
     private OptionGroup caseOutcome;
     private TextField otherCaseOutComeDetails;
@@ -565,6 +576,8 @@ public class CaseDataForm extends AbstractEditForm<CaseDataDto> {
         externalTokenWarningLabel.addStyleNames(VSPACE_3, LABEL_WHITE_SPACE_NORMAL);
         getContent().addComponent(externalTokenWarningLabel, EXTERNAL_TOKEN_WARNING_LOC);
 
+        tfDepartment = addField(CaseDataDto.DEPARTMENT, TextField.class);
+        tfDepartment.setCaption(I18nProperties.getPrefixCaption(CaseDataDto.I18N_PREFIX, CaseDataDto.DEPARTMENT));
         TextField internaltoken = addField(CaseDataDto.INTERNAL_TOKEN, TextField.class);
         addField(CaseDataDto.CASE_REFERENCE_NUMBER, TextField.class);
 
@@ -581,6 +594,8 @@ public class CaseDataForm extends AbstractEditForm<CaseDataDto> {
         addField(CaseDataDto.SEQUELAE, NullableOptionGroup.class);
 
         addFields(CaseDataDto.INVESTIGATED_DATE, CaseDataDto.OUTCOME_DATE, CaseDataDto.SEQUELAE_DETAILS);
+        postMortemCB = addField(CaseDataDto.POST_MORTEM, CheckBox.class);
+        postMortemCB.setValue(false);
         TextField homeaddrecreational = addField(CaseDataDto.HOME_ADDRESS_RECREATIONAL, TextField.class);
         addField(CaseDataDto.CASE_IDENTIFICATION_SOURCE);
         addField(CaseDataDto.SCREENING_TYPE);
@@ -993,6 +1008,7 @@ public class CaseDataForm extends AbstractEditForm<CaseDataDto> {
                     facilityCombo.setRequired(true);
                 }
                 updateFacilityDetails(facilityCombo, facilityDetails);
+                tfDepartment.setVisible(true);
             } else {
                 // switched from facility to home
                 if (!facilityCombo.isReadOnly()) {
@@ -1002,6 +1018,8 @@ public class CaseDataForm extends AbstractEditForm<CaseDataDto> {
                 }
                 facilityTypeGroup.clear();
                 facilityTypeCombo.clear();
+                tfDepartment.setVisible(false);
+                tfDepartment.clear();
             }
         });
         facilityTypeGroup.addValueChangeListener(
@@ -1108,6 +1126,7 @@ public class CaseDataForm extends AbstractEditForm<CaseDataDto> {
         Label generalCommentLabel = new Label(I18nProperties.getPrefixCaption(CaseDataDto.I18N_PREFIX, CaseDataDto.ADDITIONAL_DETAILS));
         generalCommentLabel.addStyleName(H3);
         getContent().addComponent(generalCommentLabel, GENERAL_COMMENT_LOC);
+        generalCommentLabel.setVisible(disease != Disease.TUBERCULOSIS);
 
         cardDateField = addField(CaseDataDto.VACCINATION_DATE, DateField.class);
 
@@ -1495,7 +1514,27 @@ public class CaseDataForm extends AbstractEditForm<CaseDataDto> {
             List<String> medicalInformationFields =
                     Arrays.asList(CaseDataDto.PREGNANT, CaseDataDto.VACCINATION_STATUS, CaseDataDto.SMALLPOX_VACCINATION_RECEIVED);
 
-            healthConditionsField = addField(CaseDataDto.HEALTH_CONDITIONS, HealthConditionsForm.class);
+            if (isLuxTuberculosisDisease()) {
+                healthConditionsField = addField(CaseDataDto.HEALTH_CONDITIONS,
+                    new HealthConditionsForm(disease,
+                        FieldVisibilityCheckers.withDisease(disease)
+                            .add(new CountryFieldVisibilityChecker(FacadeProvider.getConfigFacade().getCountryLocale())),
+                        UiFieldAccessCheckers.getDefault(true, FacadeProvider.getConfigFacade().getCountryLocale())));
+                Label diagnosisCriteriaHeadingLabel = new Label(I18nProperties.getString(Strings.headingDiagnosisCriteria));
+                diagnosisCriteriaHeadingLabel.addStyleName(H3);
+                getContent().addComponent(diagnosisCriteriaHeadingLabel, DIAGNOSIS_CRITERIA_HEADING_LOC);
+                if (UiUtil.permitted(UserRight.SAMPLE_VIEW)) {
+                    List<SampleDto> samples = FacadeProvider.getSampleFacade().getByCaseUuids(Collections.singletonList(caseUuid));
+                    List<String> sampleUuids = samples == null ? Collections.emptyList()
+                        : samples.stream().map(SampleDto::getUuid).collect(Collectors.toList());
+                    List<PathogenTestDto> pathogenTests = FacadeProvider.getPathogenTestFacade().getBySampleUuids(sampleUuids);
+                    getContent().addComponent(new DiagnosisCriteriaLabTestPanel(disease, pathogenTests), DIAGNOSIS_CRITERIA_LAB_TEST_PANEL_LOC);
+                }
+                addField(CaseDataDto.RADIOGRAPHY_COMPATIBILITY, ComboBox.class);
+                addField(CaseDataDto.OTHER_DIAGNOSTIC_CRITERIA, TextField.class);
+            } else {
+                healthConditionsField = addField(CaseDataDto.HEALTH_CONDITIONS, HealthConditionsForm.class);
+            }
             healthConditionsField.setVisible(false);
 
             if (disease == Disease.CORONAVIRUS) {
@@ -1536,7 +1575,7 @@ public class CaseDataForm extends AbstractEditForm<CaseDataDto> {
             }
 
             for (String medicalInformationField : medicalInformationFields) {
-                if (getFieldGroup().getField(medicalInformationField).isVisible()) {
+                if (!isLuxTuberculosisDisease() && getFieldGroup().getField(medicalInformationField).isVisible()) {
                     medicalInformationCaptionLabel = new Label(I18nProperties.getString(Strings.headingMedicalInformation));
                     medicalInformationCaptionLabel.addStyleName(H3);
                     getContent().addComponent(medicalInformationCaptionLabel, MEDICAL_INFORMATION_LOC);
@@ -1558,7 +1597,7 @@ public class CaseDataForm extends AbstractEditForm<CaseDataDto> {
             }
         }
 
-        if (!shouldHidePaperFormDates()) {
+        if (!isConfiguredServer(CountryHelper.COUNTRY_CODE_LUXEMBOURG) && !shouldHidePaperFormDates()) {
             Label paperFormDatesLabel = new Label(I18nProperties.getString(Strings.headingPaperFormDates));
             paperFormDatesLabel.addStyleName(H3);
             paperFormDatesLabel.setVisible(false);
@@ -1572,7 +1611,7 @@ public class CaseDataForm extends AbstractEditForm<CaseDataDto> {
         setVisible(false, CaseDataDto.DELETION_REASON, CaseDataDto.OTHER_DELETION_REASON);
 
         addValueChangeListener(e -> {
-            diseaseField.addValueChangeListener(new DiseaseChangeListener(diseaseField, getValue().getDisease()));
+            diseaseField.addValueChangeListener(new DiseaseChangeListener(diseaseField, getValue().getDisease(), postMortemCB));
 
             FieldHelper.updateOfficersField(surveillanceOfficerField, getValue(), UserRight.CASE_RESPONSIBLE);
 
@@ -1611,6 +1650,7 @@ public class CaseDataForm extends AbstractEditForm<CaseDataDto> {
             // Set health facility/point of entry visibility based on case origin
             if (getValue().getCaseOrigin() == CaseOrigin.POINT_OF_ENTRY) {
                 setVisible(true, CaseDataDto.POINT_OF_ENTRY);
+                setVisibleClear(TypeOfPlace.FACILITY == facilityOrHome.getValue(), CaseDataDto.DEPARTMENT);
                 setVisible(diseaseField.getValue() == Disease.CORONAVIRUS, CaseDataDto.POINT_OF_ENTRY);
 
                 if (getValue().getPointOfEntry() != null) {
@@ -1898,6 +1938,12 @@ public class CaseDataForm extends AbstractEditForm<CaseDataDto> {
             }
 
         });
+        setVisible(!isLuxTuberculosisDisease(), CaseDataDto.POSTPARTUM, CaseDataDto.PREGNANT, CaseDataDto.SURVEILLANCE_OFFICER,
+            CaseDataDto.CLINICIAN_NAME, CaseDataDto.CLINICIAN_PHONE, CaseDataDto.CLINICIAN_EMAIL, CaseDataDto.ADDITIONAL_DETAILS);
+    }
+
+    private boolean isLuxTuberculosisDisease() {
+        return isConfiguredServer(CountryHelper.COUNTRY_CODE_LUXEMBOURG) && disease == Disease.TUBERCULOSIS;
     }
 
     private void hideJurisdictionFields() {
@@ -2229,6 +2275,7 @@ public class CaseDataForm extends AbstractEditForm<CaseDataDto> {
         facilityDetails.setValue(healthFacilityDetails);
         facilityCombo.setReadOnly(readOnlyFacility);
         facilityDetails.setReadOnly(readOnlyFacilityDetails);
+        postMortemCB.setVisible(isLuxTuberculosisDisease());
     }
 
     private void updateVisibilityDifferentPlaceOfStayJurisdiction(CaseDataDto newFieldValue) {
@@ -2351,10 +2398,12 @@ public class CaseDataForm extends AbstractEditForm<CaseDataDto> {
         private final AbstractSelect diseaseField;
 
         private final Disease currentDisease;
+        private final List<Field> fields;
 
-        DiseaseChangeListener(AbstractSelect diseaseField, Disease currentDisease) {
+        DiseaseChangeListener(AbstractSelect diseaseField, Disease currentDisease, Field... fields) {
             this.diseaseField = diseaseField;
             this.currentDisease = currentDisease;
+            this.fields = Arrays.asList(fields);
         }
 
         @Override
@@ -2368,6 +2417,10 @@ public class CaseDataForm extends AbstractEditForm<CaseDataDto> {
                     @Override
                     protected void onConfirm() {
                         diseaseField.removeValueChangeListener(DiseaseChangeListener.this);
+                        if (FacadeProvider.getConfigFacade().isConfiguredCountry(CountryHelper.COUNTRY_CODE_LUXEMBOURG)) {
+                            fields.forEach(field -> field.setVisible(
+                                diseaseField.getValue() == Disease.TUBERCULOSIS && CaseDataDto.POST_MORTEM.equals(field.getId())));
+                        }
                     }
 
                     @Override

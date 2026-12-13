@@ -69,6 +69,7 @@ import javax.validation.Valid;
 import javax.validation.constraints.Min;
 import javax.validation.constraints.NotNull;
 
+import de.symeda.sormas.api.CountryHelper;
 import de.symeda.sormas.api.externalsurveillancetool.ExternalSurveillanceToolException;
 import org.apache.commons.collections4.CollectionUtils;
 import org.hibernate.annotations.SourceType;
@@ -734,8 +735,8 @@ public class ContactFacadeEjb
 			joins.getPerson().get(Person.UUID),
 			joins.getPerson().get(Person.FIRST_NAME),
 			joins.getPerson().get(Person.LAST_NAME),
-						joins.getPerson().get(Person.OTHER_NAME),
 			joins.getPerson().get(Person.OTHER_NAME),
+			joins.getPerson().get(Person.NATIONAL_HEALTH_ID),
 			joins.getPerson().get(Person.SALUTATION),
 			joins.getPerson().get(Person.OTHER_SALUTATION),
 			joins.getPerson().get(Person.SEX),
@@ -1705,6 +1706,9 @@ public class ContactFacadeEjb
 		target.setDeletionReason(source.getDeletionReason());
 		target.setOtherDeletionReason(source.getOtherDeletionReason());
 		target.setContactTransmissionClassification(source.getContactTransmissionClassification());
+		target.setProphylaxisPrescribed(source.getProphylaxisPrescribed());
+		target.setPrescribedDrug(source.getPrescribedDrug());
+		target.setPrescribedDrugText(source.getPrescribedDrugText());
 
 		return target;
 	}
@@ -2076,6 +2080,9 @@ public class ContactFacadeEjb
 		target.setOtherDeletionReason(source.getOtherDeletionReason());
 		target.setContactTransmissionClassification(source.getContactTransmissionClassification());
 
+		target.setProphylaxisPrescribed(source.getProphylaxisPrescribed());
+		target.setPrescribedDrug(source.getPrescribedDrug());
+		target.setPrescribedDrugText(source.getPrescribedDrugText());
 		return target;
 	}
 

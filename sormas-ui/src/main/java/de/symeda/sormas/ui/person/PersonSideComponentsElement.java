@@ -185,7 +185,8 @@ public interface PersonSideComponentsElement {
 										isEditAllowed)),
 						TRAVEL_ENTRIES_LOC);
 			}
-			if (personDataView == null || !personDataView.name().equals("UNSPECIFIED_VHF")) {
+			if ((personDataView == null || !personDataView.name().equals("UNSPECIFIED_VHF"))
+				&& !FacadeProvider.getConfigFacade().isConfiguredCountry(CountryHelper.COUNTRY_CODE_LUXEMBOURG)) {
 				if (UiUtil.enabled(FeatureType.IMMUNIZATION_MANAGEMENT)
 						&& currentUser != null
 						&& currentUser.hasUserRight(UserRight.IMMUNIZATION_VIEW)) {

@@ -139,6 +139,7 @@ public class CaseCreateForm extends AbstractEditForm<CaseDataDto> {
 			+ fluidRowLocs(6,FACILITY_TYPE_GROUP_LOC)
 //			+ fluidRowLocs(CaseDataDto.FACILITY_TYPE, CaseDataDto.HEALTH_FACILITY)
 			+ fluidRowLocs(6, CaseDataDto.HEALTH_FACILITY, 6,CaseDataDto.HEALTH_FACILITY_DETAILS)
+			+ fluidRowLocs(6, CaseDataDto.DEPARTMENT)
 			+ fluidRowLocs(6, CaseDataDto.HOME_ADDRESS_RECREATIONAL)
 			+ fluidRowLocs(CaseDataDto.ADDRESS_MPOX, CaseDataDto.VILLAGE, CaseDataDto.CITY)
 			+ fluidRowLocs(MPOX_COORDINATE_LABEL)
@@ -337,6 +338,8 @@ public class CaseCreateForm extends AbstractEditForm<CaseDataDto> {
         cbPointOfEntry.setImmediate(true);
         TextField tfPointOfEntryDetails = addField(CaseDataDto.POINT_OF_ENTRY_DETAILS, TextField.class);
         tfPointOfEntryDetails.setVisible(false);
+        TextField tfDepartment = addField(CaseDataDto.DEPARTMENT, TextField.class);
+        tfDepartment.setVisible(false);
 
 
         if (convertedTravelEntry != null) {
@@ -431,10 +434,13 @@ public class CaseCreateForm extends AbstractEditForm<CaseDataDto> {
                         facilityCombo.setRequired(true);
                     }
                     updateFacilityFields(facilityCombo, facilityDetails);
+                    tfDepartment.setVisible(true);
                 } else if (TypeOfPlace.HOME.equals(facilityOrHome.getValue())
                         || ((facilityOrHome.getValue() instanceof java.util.Set) && TypeOfPlace.HOME.equals(facilityOrHome.getNullableValue()))) {
                     setNoneFacility();
                     facilityCombo.setVisible(false);
+                    tfDepartment.setVisible(false);
+                    tfDepartment.clear();
                 } else {
                     facilityCombo.removeAllItems();
                     facilityCombo.setValue(null);
@@ -913,6 +919,9 @@ public class CaseCreateForm extends AbstractEditForm<CaseDataDto> {
         String personUuid = casePersonReference == null ? null : casePersonReference.getUuid();
         PersonDto personByUuid = personUuid == null ? null : FacadeProvider.getPersonFacade().getByUuid(personUuid);
         personCreateForm.setPerson(personByUuid);
+        if (caseDataDto.getSymptoms() != null) {
+            personCreateForm.setSymptoms(caseDataDto.getSymptoms());
+        }
         if (UiUtil.enabled(FeatureType.HIDE_JURISDICTION_FIELDS)) {
             hideAndFillJurisdictionFields();
         }

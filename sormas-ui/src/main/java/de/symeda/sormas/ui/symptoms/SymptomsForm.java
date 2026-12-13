@@ -45,8 +45,17 @@ import com.vaadin.ui.VerticalLayout;
 import com.vaadin.ui.themes.ValoTheme;
 import com.vaadin.v7.data.fieldgroup.FieldGroup;
 import com.vaadin.v7.data.util.converter.Converter.ConversionException;
+import com.vaadin.v7.ui.AbstractField;
+import com.vaadin.v7.ui.ComboBox;
+import com.vaadin.v7.ui.DateField;
+import com.vaadin.v7.ui.Field;
+import com.vaadin.v7.ui.OptionGroup;
+import com.vaadin.v7.ui.TextField;
 
+
+import de.symeda.sormas.api.CountryHelper;
 import de.symeda.sormas.api.Disease;
+import de.symeda.sormas.api.DiseaseHelper;
 import de.symeda.sormas.api.FacadeProvider;
 import de.symeda.sormas.api.caze.CaseDataDto;
 import de.symeda.sormas.api.hospitalization.HospitalizationDto;
@@ -61,7 +70,10 @@ import de.symeda.sormas.api.person.PersonDto;
 import de.symeda.sormas.api.riskfactor.RiskFactorDto;
 import de.symeda.sormas.api.sample.IpSampleTestType;
 import de.symeda.sormas.api.sample.PathogenTestType;
+import de.symeda.sormas.api.symptoms.ClinicalPresentationStatus;
+
 import de.symeda.sormas.api.symptoms.CongenitalHeartDiseaseType;
+import de.symeda.sormas.api.symptoms.InfectionSite;
 import de.symeda.sormas.api.symptoms.SymptomState;
 import de.symeda.sormas.api.symptoms.SymptomsContext;
 import de.symeda.sormas.api.symptoms.SymptomsDto;
@@ -72,6 +84,7 @@ import de.symeda.sormas.api.utils.DateComparator;
 import de.symeda.sormas.api.utils.InjectionSite;
 import de.symeda.sormas.api.utils.SymptomGroup;
 import de.symeda.sormas.api.utils.SymptomGrouping;
+import de.symeda.sormas.api.utils.YesNoUnknown;
 import de.symeda.sormas.api.utils.fieldaccess.UiFieldAccessCheckers;
 import de.symeda.sormas.api.utils.fieldvisibility.FieldVisibilityCheckers;
 import de.symeda.sormas.api.visit.VisitStatus;
@@ -82,6 +95,7 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
 
     private static final long serialVersionUID = 1L;
 
+	private static final String LOCALISATION_HEADING_LOC = "localisationHeadingLoc";
 	private static final String CLINICAL_MEASUREMENTS_HEADING_LOC = "clinicalMeasurementsHeadingLoc";
 	private static final String FOOD_HISTORY_HEADING_LOC = "foodHistoryHeadingLoc";
 	private static final String CLINICAL_HISTORY_HEADING_LOC = "clinicalHistoryHeadingLoc";
@@ -110,11 +124,19 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
 	private static final String PLACE_DEATH_HEADING_LOC = " placeDeathsHeading";
     private static Map<String, List<String>> symptomGroupMap = new HashMap<>();
 	private static final String PATIENT_STATUS = "patientStatusLoc";
+	private static final String CLINICAL_PRESENTATION_HEADING = "clinicalPresentationHeading";
+	private static final String TUBERCULOSIS_ONSET_DATE_LOC = "tuberculosisOnsetDateLoc";
+	private static final String TUBERCULOSIS_CLINICAL_PRESENTATION_DETAILS_LOC = "tuberculosisClinicalPresentationDetailsLoc";
+
 
     //@formatter:off
 	private static final String HTML_LAYOUT =
-			loc(CLINICAL_MEASUREMENTS_HEADING_LOC) +
-					fluidRowLocs(6,FEVER_BODY_TEMP_GREATER) +
+			loc(LOCALISATION_HEADING_LOC) +
+					fluidRowLocs(DIAGNOSIS, MAJOR_SITE, MINOR_SITE) +
+					fluidRowLocs("", OTHER_MAJOR_SITE_DETAILS, OTHER_MINOR_SITE_DETAILS) +
+					loc(CLINICAL_MEASUREMENTS_HEADING_LOC) +
+					fluidRowLocs(6, FEVER_BODY_TEMP_GREATER) +
+
 					fluidRowLocs(TEMPERATURE, TEMPERATURE_SOURCE) +
 					fluidRowLocs(BLOOD_PRESSURE_SYSTOLIC, BLOOD_PRESSURE_DIASTOLIC, HEART_RATE, RESPIRATORY_RATE) +
 					fluidRowLocs(GLASGOW_COMA_SCALE, WEIGHT, HEIGHT, MID_UPPER_ARM_CIRCUMFERENCE) +
@@ -198,6 +220,11 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
 					fluidRowLocs(SYMPTOMS_ONGOING, DURATION_HOURS, YES_NAME_OF_HEALTH_FACILITY)+
 					fluidRowLocs(PROVISONAL_DIAGNOSIS)+
 					fluidRowLocs(6, TRUEAFP)+
+										loc(CLINICAL_PRESENTATION_HEADING) +
+					fluidRowLocs(DATE_OF_ONSET_KNOWN, TUBERCULOSIS_ONSET_DATE_LOC, "") +
+					fluidRowLocs(CLINICAL_PRESENTATION_STATUS, TUBERCULOSIS_CLINICAL_PRESENTATION_DETAILS_LOC) +
+					fluidRowLocs(ASYMPTOMATIC, HEMORRHAGIC_RASH, ARTHRITIS, MENINGITIS) +
+					fluidRowLocs(SEPTICAEMIA, OTHER_CLINICAL_PRESENTATION, OTHER_CLINICAL_PRESENTATION_TEXT) +
 					loc(FOOD_HISTORY_HEADING_LOC);
 
 			private static final String CHOLERA_LAYOUT =
@@ -400,6 +427,9 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
 		skinSymptomsHeadingLabel.setVisible(false);
 		final Label otherSymptomsHeadingLabel = createLabel(SymptomGroup.OTHER.toString(), H4, OTHER_SIGNS_AND_SYMPTOMS_HEADING_LOC);
 		otherSymptomsHeadingLabel.setVisible(false);
+		Label clinicalPresentationHeadingLabel =
+			createLabel(I18nProperties.getString(Strings.headingClinicalPresentation), H3, CLINICAL_PRESENTATION_HEADING);
+
 
         Label foodHistoryHeadingLabel =
                 createLabel(I18nProperties.getString(Strings.headingFoodHistory), H3, FOOD_HISTORY_HEADING_LOC);
@@ -546,6 +576,8 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
 			RED_BLOOD_VOMIT,
 			DIGESTED_BLOOD_VOMIT,
 			COUGHING_BLOOD,
+			COUGHING_BOUTS,
+			COUGHS_PROVOKE_VOMITING,
 			BLEEDING_VAGINA,
 			SKIN_BRUISING,
 			BLOOD_URINE,
@@ -607,6 +639,7 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
 			HYDROPHOBIA,
 			OPISTHOTONUS,
 			ANXIETY_STATES,
+			APNOEA,
 			DELIRIUM,
 			UPROARIOUSNESS,
 			PARASTHESIA_AROUND_WOUND,
@@ -634,6 +667,8 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
 			LOSS_OF_TASTE,
 			LOSS_OF_SMELL,
 			WHEEZING,
+			WHOOP_SOUND,
+			NOCTURNAL_COUGH,
 			SKIN_ULCERS,
 			INABILITY_TO_WALK,
 			IN_DRAWING_OF_CHEST_WALL,
@@ -743,6 +778,17 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
                 SHOCK};
 
         addFields(complicationsFieldIds);
+		// Clinical presentation
+		String[] clinicalPresentationFieldIds = {
+			ASYMPTOMATIC,
+			HEMORRHAGIC_RASH,
+			ARTHRITIS,
+			MENINGITIS,
+			SEPTICAEMIA,
+			OTHER_CLINICAL_PRESENTATION,
+			OTHER_CLINICAL_PRESENTATION_TEXT };
+		addFields(clinicalPresentationFieldIds);
+
 
         monkeypoxImageFieldIds = Arrays.asList(LESIONS_RESEMBLE_IMG1, LESIONS_RESEMBLE_IMG2, LESIONS_RESEMBLE_IMG3, LESIONS_RESEMBLE_IMG4);
         for (String propertyId : monkeypoxImageFieldIds) {
@@ -768,6 +814,12 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
                     MID_UPPER_ARM_CIRCUMFERENCE,
                     GLASGOW_COMA_SCALE);
         }
+		// Hide clinical measurements heading if no clinical measurements are visible
+		clinicalMeasurementsHeadingLabel.setVisible(
+			Set.of(TEMPERATURE_SOURCE, BLOOD_PRESSURE_SYSTOLIC, BLOOD_PRESSURE_DIASTOLIC, HEART_RATE, RESPIRATORY_RATE, WEIGHT, GLASGOW_COMA_SCALE)
+				.stream()
+				.anyMatch(e -> getFieldGroup().getField(e).isVisible()));
+
 
         // Initialize lists
 
@@ -800,142 +852,10 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
 			VESICULAR_RASH,
 			OTHER_LESION_AREAS);
 
-        unconditionalSymptomFieldIds = Arrays.asList(
-                FEVER,
-                ABNORMAL_LUNG_XRAY_FINDINGS,
-                CONJUNCTIVAL_INJECTION,
-                ACUTE_RESPIRATORY_DISTRESS_SYNDROME,
-                PNEUMONIA_CLINICAL_OR_RADIOLOGIC,
-                VOMITING,
-                DIARRHEA,
-                BLOOD_IN_STOOL,
-                NAUSEA,
-                ABDOMINAL_PAIN,
-                HEADACHE,
-                MUSCLE_PAIN,
-                FATIGUE_WEAKNESS,
-                SKIN_RASH,
-                NECK_STIFFNESS,
-                SORE_THROAT,
-                COUGH,
-                COUGH_WITH_SPUTUM,
-                COUGH_WITH_HEAMOPTYSIS,
-                RUNNY_NOSE,
-                DIFFICULTY_BREATHING,
-				DIFFICULTY_SWALLOWING,
-				SKIN_RASH_NEW,
-                CHEST_PAIN,
-                CONJUNCTIVITIS,
-                EYE_PAIN_LIGHT_SENSITIVE,
-                KOPLIKS_SPOTS,
-                THROBOCYTOPENIA,
-                OTITIS_MEDIA,
-                HEARINGLOSS,
-                DEHYDRATION,
-                ANOREXIA_APPETITE_LOSS,
-                REFUSAL_FEEDOR_DRINK,
-                JOINT_PAIN,
-                HICCUPS,
-                BACKACHE,
-                JAUNDICE,
-                DARK_URINE,
-                RAPID_BREATHING,
-                SWOLLEN_GLANDS,
-                UNEXPLAINED_BLEEDING,
-                OTHER_NON_HEMORRHAGIC_SYMPTOMS,
-                LESIONS,
-                LYMPHADENOPATHY,
-                LYMPHADENOPATHY_AXILLARY,
-                LYMPHADENOPATHY_CERVICAL,
-                LYMPHADENOPATHY_INGUINAL,
-                CHILLS_SWEATS,
-                BEDRIDDEN,
-                ORAL_ULCERS,
-                PAINFUL_LYMPHADENITIS,
-                BLACKENING_DEATH_OF_TISSUE,
-                BUBOES_GROIN_ARMPIT_NECK,
-                BULGING_FONTANELLE,
-                PHARYNGEAL_ERYTHEMA,
-                PHARYNGEAL_EXUDATE,
-                OEDEMA_FACE_NECK,
-                OEDEMA_LOWER_EXTREMITY,
-                LOSS_SKIN_TURGOR,
-                PALPABLE_LIVER,
-                PALPABLE_SPLEEN,
-                MALAISE,
-                SUNKEN_EYES_FONTANELLE,
-                SIDE_PAIN,
-                FLUID_IN_LUNG_CAVITY,
-                FLUID_IN_LUNG_CAVITY_AUSCULTATION,
-                FLUID_IN_LUNG_CAVITY_XRAY,
-                TREMOR,
-                BILATERAL_CATARACTS,
-                UNILATERAL_CATARACTS,
-                CONGENITAL_GLAUCOMA,
-                CONGENITAL_HEART_DISEASE,
-                RADIOLUCENT_BONE_DISEASE,
-                SPLENOMEGALY,
-                MICROCEPHALY,
-                MENINGOENCEPHALITIS,
-                DEVELOPMENTAL_DELAY,
-                PURPURIC_RASH,
-                PIGMENTARY_RETINOPATHY,
-                CONVULSION,
-                AEROPHOBIA,
-                AGITATION,
-                ANXIETY_STATES,
-                ASCENDING_FLACCID_PARALYSIS,
-                COMA,
-                DELIRIUM,
-                DYSPHAGIA,
-                ERRATIC_BEHAVIOUR,
-                EXCESS_SALIVATION,
-                EXCITATION,
-                HYDROPHOBIA,
-                HYPERACTIVITY,
-                INSOMNIA,
-                OPISTHOTONUS,
-                PARALYSIS,
-                PARASTHESIA_AROUND_WOUND,
-                PARESIS,
-                UPROARIOUSNESS,
-                LOSS_OF_TASTE,
-                LOSS_OF_SMELL,
-                WHEEZING,
-                SKIN_ULCERS,
-                INABILITY_TO_WALK,
-                IN_DRAWING_OF_CHEST_WALL,
-                OTHER_COMPLICATIONS,
-                FEELING_ILL,
-                SHIVERING,
-                RESPIRATORY_DISEASE_VENTILATION,
-                FAST_HEART_RATE,
-                OXYGEN_SATURATION_LOWER_94,
-                FEVERISHFEELING,
-                WEAKNESS,
-                FATIGUE,
-                COUGH_WITHOUT_SPUTUM,
-                BREATHLESSNESS,
-                CHEST_PRESSURE,
-                BLUE_LIPS,
-                BLOOD_CIRCULATION_PROBLEMS,
-                PALPITATIONS,
-                DIZZINESS_STANDING_UP,
-                HIGH_OR_LOW_BLOOD_PRESSURE,
-                URINARY_RETENTION,
-                ALTERED_CONSCIOUSNESS,
-                CONFUSED_DISORIENTED,
-                HEMORRHAGIC_SYNDROME,
-                HYPERGLYCEMIA,
-                HYPOGLYCEMIA,
-                MENINGEAL_SIGNS,
-                SEIZURES,
-                SEPSIS,
-                SHOCK,
-                BODY_ACHE,
-				DIARRHOEA,
-				ABDOMINAL_CRAMPS,
-				HEADACHES);
+		unconditionalSymptomFieldIds = Arrays.asList(
+			FEVER, ABNORMAL_LUNG_XRAY_FINDINGS, CONJUNCTIVAL_INJECTION, ACUTE_RESPIRATORY_DISTRESS_SYNDROME, PNEUMONIA_CLINICAL_OR_RADIOLOGIC, VOMITING, DIARRHEA, BLOOD_IN_STOOL, NAUSEA, ABDOMINAL_PAIN, HEADACHE, MUSCLE_PAIN, FATIGUE_WEAKNESS, SKIN_RASH, NECK_STIFFNESS, SORE_THROAT, COUGH, COUGH_WITH_SPUTUM, COUGH_WITH_HEAMOPTYSIS, RUNNY_NOSE, DIFFICULTY_BREATHING, DIFFICULTY_SWALLOWING, SKIN_RASH_NEW, CHEST_PAIN, CONJUNCTIVITIS, EYE_PAIN_LIGHT_SENSITIVE, KOPLIKS_SPOTS, THROBOCYTOPENIA, OTITIS_MEDIA, HEARINGLOSS, DEHYDRATION, ANOREXIA_APPETITE_LOSS, REFUSAL_FEEDOR_DRINK, JOINT_PAIN, HICCUPS, BACKACHE, JAUNDICE, DARK_URINE, RAPID_BREATHING, SWOLLEN_GLANDS, UNEXPLAINED_BLEEDING, OTHER_NON_HEMORRHAGIC_SYMPTOMS, LESIONS, LYMPHADENOPATHY, LYMPHADENOPATHY_AXILLARY, LYMPHADENOPATHY_CERVICAL, LYMPHADENOPATHY_INGUINAL, CHILLS_SWEATS, BEDRIDDEN, ORAL_ULCERS, PAINFUL_LYMPHADENITIS, BLACKENING_DEATH_OF_TISSUE, BUBOES_GROIN_ARMPIT_NECK, BULGING_FONTANELLE, PHARYNGEAL_ERYTHEMA, PHARYNGEAL_EXUDATE, OEDEMA_FACE_NECK, OEDEMA_LOWER_EXTREMITY, LOSS_SKIN_TURGOR, PALPABLE_LIVER, PALPABLE_SPLEEN, MALAISE, SUNKEN_EYES_FONTANELLE, SIDE_PAIN, FLUID_IN_LUNG_CAVITY, FLUID_IN_LUNG_CAVITY_AUSCULTATION, FLUID_IN_LUNG_CAVITY_XRAY, TREMOR, BILATERAL_CATARACTS, UNILATERAL_CATARACTS, CONGENITAL_GLAUCOMA, CONGENITAL_HEART_DISEASE, RADIOLUCENT_BONE_DISEASE, SPLENOMEGALY, MICROCEPHALY, MENINGOENCEPHALITIS, DEVELOPMENTAL_DELAY, PURPURIC_RASH, PIGMENTARY_RETINOPATHY, CONVULSION, AEROPHOBIA, AGITATION, ANXIETY_STATES, ASCENDING_FLACCID_PARALYSIS, COMA, DELIRIUM, DYSPHAGIA, ERRATIC_BEHAVIOUR, EXCESS_SALIVATION, EXCITATION, HYDROPHOBIA, HYPERACTIVITY, INSOMNIA, OPISTHOTONUS, PARALYSIS, PARASTHESIA_AROUND_WOUND, PARESIS, UPROARIOUSNESS, LOSS_OF_TASTE, LOSS_OF_SMELL, WHEEZING, SKIN_ULCERS, INABILITY_TO_WALK, IN_DRAWING_OF_CHEST_WALL, OTHER_COMPLICATIONS, FEELING_ILL, SHIVERING, RESPIRATORY_DISEASE_VENTILATION, FAST_HEART_RATE, FEVERISHFEELING, WEAKNESS, FATIGUE, COUGH_WITHOUT_SPUTUM, BREATHLESSNESS, CHEST_PRESSURE, BLUE_LIPS, BLOOD_CIRCULATION_PROBLEMS, PALPITATIONS, DIZZINESS_STANDING_UP, HIGH_OR_LOW_BLOOD_PRESSURE, URINARY_RETENTION, ALTERED_CONSCIOUSNESS, CONFUSED_DISORIENTED, HEMORRHAGIC_SYNDROME, HYPERGLYCEMIA, HYPOGLYCEMIA, MENINGEAL_SIGNS, SEIZURES, SEPSIS, SHOCK, BODY_ACHE, DIARRHOEA, ABDOMINAL_CRAMPS, HEADACHES, APNOEA, WHOOP_SOUND, NOCTURNAL_COUGH, COUGHING_BOUTS, COUGHS_PROVOKE_VOMITING, ASYMPTOMATIC, HEMORRHAGIC_RASH, ARTHRITIS, MENINGITIS, SEPTICAEMIA, OTHER_CLINICAL_PRESENTATION
+		);
+
 
         Label placeDeathHeadingLabel = new Label(I18nProperties.getString(Strings.headingPlaceOfDeath));
         placeDeathHeadingLabel.addStyleName(H3);
@@ -1112,6 +1032,27 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
             clinicalMeasurementsHeadingLabel.setVisible(false);
 			setVisible(false, ONSET_DATE);
             FieldHelper.setVisibleWhen(feverBodytemp, Arrays.asList(temperature, temperatureSource), Arrays.asList(YesNo.YES), true);
+        }
+
+		FieldHelper.setVisibleWhen(getFieldGroup(), CONGENITAL_HEART_DISEASE_TYPE, CONGENITAL_HEART_DISEASE, Arrays.asList(SymptomState.YES), true);
+		FieldHelper.setVisibleWhen(
+			getFieldGroup(),
+			CONGENITAL_HEART_DISEASE_DETAILS,
+			CONGENITAL_HEART_DISEASE_TYPE,
+			Arrays.asList(CongenitalHeartDiseaseType.OTHER),
+			true);
+
+		if (disease != Disease.TUBERCULOSIS) {
+			FieldHelper.setVisibleWhen(
+				getFieldGroup(),
+				OTHER_CLINICAL_PRESENTATION_TEXT,
+				OTHER_CLINICAL_PRESENTATION,
+				Arrays.asList(SymptomState.YES),
+				true);
+		}
+
+		if (isVisibleAllowed(getFieldGroup().getField(JAUNDICE_WITHIN_24_HOURS_OF_BIRTH))) {
+			FieldHelper.setVisibleWhen(getFieldGroup(), JAUNDICE_WITHIN_24_HOURS_OF_BIRTH, JAUNDICE, Arrays.asList(SymptomState.YES), true);
 
 		}
 
@@ -1328,6 +1269,19 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
 		}
 		Set<Disease> includedDiseases = new HashSet<>(Arrays.asList(Disease.YELLOW_FEVER, Disease.UNSPECIFIED_VHF, Disease.CSM, Disease.NEW_INFLUENZA, Disease.CORONAVIRUS));
 
+		if (disease != Disease.TUBERCULOSIS) {
+			if (isEditableAllowed(OTHER_CLINICAL_PRESENTATION)) {
+				FieldHelper.setRequiredWhen(
+					getFieldGroup(),
+					getFieldGroup().getField(OTHER_CLINICAL_PRESENTATION),
+					Arrays.asList(OTHER_CLINICAL_PRESENTATION_TEXT),
+					Arrays.asList(SymptomState.YES),
+					disease);
+			}
+		}
+
+		FieldHelper.setRequiredWhen(getFieldGroup(), getFieldGroup().getField(LESIONS), lesionsFieldIds, Arrays.asList(SymptomState.YES), disease);
+
 		FieldHelper
 			.setRequiredWhen(getFieldGroup(), getFieldGroup().getField(LESIONS_ALL_OVER_BODY), lesionsFieldIds, Arrays.asList(Boolean.TRUE), disease);
 
@@ -1368,8 +1322,6 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
 			getContent().addComponent(complicationsHeading, COMPLICATIONS_HEADING);
 		}
 
-		getContent().addComponent(complicationsHeading, COMPLICATIONS_HEADING);
-
 		HorizontalLayout buttonsLayout = new HorizontalLayout();
 		buttonsLayout.addStyleName("move-to-left");
 		buttonsLayout.addComponent(clearAllButton);
@@ -1395,6 +1347,66 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
 			}
 		}
 		complicationsHeading.setVisible(isComplicationsHeadingVisible);
+
+		// checking the disease is invasive bacterial disease(IMI/IPI)
+		boolean lablesVisible = false;
+
+		if(caze!=null) {
+			lablesVisible = DiseaseHelper.checkDiseaseIsInvasiveBacterialDiseases(caze.getDisease()) || disease == Disease.PERTUSSIS;
+		}
+		
+		clinicalMeasurementsHeadingLabel.setVisible(!lablesVisible);
+		signsAndSymptomsHeadingLabel.setVisible(!lablesVisible);
+		respiratorySymptomsHeadingLabel.setVisible(!lablesVisible);
+		complicationsHeading.setVisible(!lablesVisible && isComplicationsHeadingVisible);
+		clinicalPresentationHeadingLabel.setVisible(lablesVisible);
+
+		if (Disease.INVASIVE_MENINGOCOCCAL_INFECTION == disease) {
+			getField(SHOCK).setCaption(I18nProperties.getCaption(Captions.Symptoms_imi_shock));
+			getField(PNEUMONIA_CLINICAL_OR_RADIOLOGIC).setCaption(I18nProperties.getCaption(Captions.Symptoms_imi_pneumoniaClinicalOrRadiologic));
+		} else if (Disease.INVASIVE_PNEUMOCOCCAL_INFECTION == disease) {
+			getField(PNEUMONIA_CLINICAL_OR_RADIOLOGIC).setCaption(I18nProperties.getCaption(Captions.Symptoms_ipi_pneumoniaClinicalOrRadiologic));
+		}
+
+		if (FacadeProvider.getConfigFacade().isConfiguredCountry(CountryHelper.COUNTRY_CODE_LUXEMBOURG) && disease == Disease.TUBERCULOSIS) {
+			Label localisationHeadingLabel = createLabel(I18nProperties.getString(Strings.headingLocalisation), H3, LOCALISATION_HEADING_LOC);
+
+			clinicalPresentationHeadingLabel.setVisible(true);
+			clinicalMeasurementsHeadingLabel.setVisible(false);
+			signsAndSymptomsHeadingLabel.setVisible(false);
+			respiratorySymptomsHeadingLabel.setVisible(false);
+			symptomsHint.setVisible(false);
+			clearAllButton.setVisible(false);
+			setEmptyToNoButton.setVisible(false);
+			onsetSymptom.setVisible(false);
+
+			addField(DIAGNOSIS, ComboBox.class);
+
+			ComboBox majorSiteField = new ComboBox();
+			majorSiteField.addItems(InfectionSite.filter(disease, true, false));
+			majorSiteField.setCaption(I18nProperties.getCaption(Captions.Symptoms_majorSite));
+			addField(MAJOR_SITE, majorSiteField);
+
+			ComboBox minorSiteField = new ComboBox();
+			minorSiteField.addItems(InfectionSite.filter(disease, false, true));
+			minorSiteField.setCaption(I18nProperties.getCaption(Captions.Symptoms_minorSite));
+			addField(MINOR_SITE, minorSiteField);
+
+			addField(OTHER_MAJOR_SITE_DETAILS, TextField.class);
+			addField(OTHER_MINOR_SITE_DETAILS, TextField.class);
+
+			FieldHelper.setVisibleWhen(getFieldGroup(), OTHER_MAJOR_SITE_DETAILS, MAJOR_SITE, Arrays.asList(InfectionSite.OTHER), true);
+			FieldHelper.setVisibleWhen(getFieldGroup(), OTHER_MINOR_SITE_DETAILS, MINOR_SITE, Arrays.asList(InfectionSite.OTHER), true);
+
+			addField(DATE_OF_ONSET_KNOWN, OptionGroup.class);
+
+			FieldHelper.setEnabledWhen(getFieldGroup(), DATE_OF_ONSET_KNOWN, YesNoUnknown.YES, ONSET_DATE, true);
+
+			ComboBox clinicalPresentationStatusField = addField(CLINICAL_PRESENTATION_STATUS, ComboBox.class);
+			clinicalPresentationStatusField
+				.setItemCaption(ClinicalPresentationStatus.COMPATIBLE, ClinicalPresentationStatus.COMPATIBLE.buildCaption(disease.toShortString()));
+			getFieldGroup().getField(OTHER_CLINICAL_PRESENTATION_TEXT).setVisible(true);
+		}
 	}
 
 
@@ -1484,7 +1496,17 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
 					break;
 			}
 
+			if (FacadeProvider.getConfigFacade().isConfiguredCountry(CountryHelper.COUNTRY_CODE_LUXEMBOURG)
+				&& disease == Disease.TUBERCULOSIS) {
+				SELECTED_HTML_LAYOUT = SELECTED_HTML_LAYOUT
+					.replace("location='" + ONSET_DATE + "'", "location=''")
+					.replace("location='" + TUBERCULOSIS_ONSET_DATE_LOC + "'", "location='" + ONSET_DATE + "'")
+					.replace("location='" + OTHER_CLINICAL_PRESENTATION_TEXT + "'", "location=''")
+					.replace("location='" + TUBERCULOSIS_CLINICAL_PRESENTATION_DETAILS_LOC + "'", "location='" + OTHER_CLINICAL_PRESENTATION_TEXT + "'")
+					.replace("class='vspace-3'", "");
+			}
 			return SELECTED_HTML_LAYOUT;
+
 	}
 
 	public void initializeSymptomRequirementsForVisit(NullableOptionGroup visitStatus) {
@@ -1664,6 +1686,10 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
 		return false;
 	}
 
+	public boolean isAnySymptomVisible(FieldGroup fieldGroup, List<String> sourcePropertyIds, List<Object> sourceValues) {
+		return true;
+	}
+
 	@SuppressWarnings("rawtypes")
 	private void addListenerForOnsetFields(ComboBox onsetSymptom, DateField onsetDateField) {
 		List<String> allPropertyIds =
@@ -1678,9 +1704,9 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
 					onsetDateField.setEnabled(true);
 				} else {
 					onsetSymptom.removeItem(sourceField.getCaption());
+					final Date onsetDate = getValue().getOnsetDate();
 					boolean isOnsetDateFieldEnabled = isAnySymptomSetToYes(getFieldGroup(), allPropertyIds, Arrays.asList(SymptomState.YES));
-					onsetDateField.setEnabled(isOnsetDateFieldEnabled);
-					Date onsetDate = getValue().getOnsetDate();
+					onsetDateField.setEnabled(isOnsetDateFieldEnabled || !onsetSymptom.isVisible());
 					if (onsetDate != null) {
 						onsetDateField.setValue(onsetDate);
 					} else if (!isOnsetDateFieldEnabled) {
@@ -1690,9 +1716,19 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
 				onsetSymptom.setVisible(!onsetSymptom.getItemIds().isEmpty());
 			});
 		}
+		if (disease == Disease.TUBERCULOSIS || disease == Disease.PERTUSSIS
+			|| disease == Disease.INVASIVE_MENINGOCOCCAL_INFECTION
+			|| disease == Disease.INVASIVE_PNEUMOCOCCAL_INFECTION) {
+		onsetSymptom.setEnabled(false); // will be updated by listener if needed
+
+		// make onsetDate editable for diseases that have no symptoms (a.k. no first symptom)
+		onsetDateField.setEnabled(!onsetSymptom.isVisible());
+		} else {
 		onsetSymptom.setEnabled(true); // will be updated by listener if needed
 		boolean anySymptomYes = isAnySymptomSetToYes(getFieldGroup(), allPropertyIds, Arrays.asList(SymptomState.YES));
 		onsetDateField.setEnabled(anySymptomYes); // will be updated by listener if needed
+		}
+
 	}
 
 

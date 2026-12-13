@@ -36,6 +36,8 @@ import static de.symeda.sormas.ui.utils.LayoutUtil.*;
 import java.time.Month;
 import java.util.*;
 import java.util.Calendar;
+
+
 import java.util.stream.Collectors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -132,7 +134,7 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 					) +
 					fluidRowLocs(2, PersonDto.SEX, 5, PersonDto.LOCATION_OF_BIRTH, 5, PersonDto.BIRTH_IN_INSTITUTION) +
 					fluidRowLocs(PersonDto.PLACE_OF_BIRTH_REGION, PersonDto.PLACE_OF_BIRTH_DISTRICT, PersonDto.PLACE_OF_BIRTH_COMMUNITY) +
-					fluidRowLocs(PersonDto.PLACE_OF_BIRTH_FACILITY, PersonDto.PLACE_OF_BIRTH_FACILITY_DETAILS) +
+					fluidRowLocs(PersonDto.PLACE_OF_BIRTH_FACILITY_TYPE, PersonDto.PLACE_OF_BIRTH_FACILITY, PersonDto.PLACE_OF_BIRTH_FACILITY_DETAILS) +
 					fluidRowLocs(PersonDto.GESTATION_AGE_AT_BIRTH, PersonDto.BIRTH_WEIGHT) +
 					loc(BIRTH_OF_INFANT_HEADING_LOC) +
 					fluidRowLocs(6, PersonDto.PRESENT_CONDITION) +
@@ -146,6 +148,7 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 					fluidRowLocs(PersonDto.PROFESSION_OF_PATIENT, PersonDto.PROFESSION_OF_PATIENT_OTHER)+
 					loc(HEALTH_STAFF_DETAILS_LOC) +
 					fluidRowLocs(PersonDto.NAME_HEALTH_FACILITY, PersonDto.SERVICE, PersonDto.QUALIFICATION)+
+
 					fluidRow(
 							oneOfFourCol(PersonDto.DEATH_DATE),
 							oneOfFourCol(PersonDto.CAUSE_OF_DEATH),
@@ -164,9 +167,11 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 					fluidRowLocs(PersonDto.NATIONAL_HEALTH_ID, PersonDto.GHANA_CARD) +
 					fluidRowLocs("", NATIONAL_HEALTH_ID_WARNING_LABEL) +
 					fluidRowLocs(PersonDto.PASSPORT_NUMBER, PersonDto.OTHER_ID) +
+					fluidRowLocs(PersonDto.LIVING_STATUS, PersonDto.ENTRY_DATE) +
 					fluidRowLocs(PersonDto.NUMBER_OF_PEOPLE, PersonDto.NUMBER_OF_OTHER_CONTACTS) +
 					//fluidRowLocs(PersonDto.EXTERNAL_ID, PersonDto.EXTERNAL_TOKEN) +
 					//fluidRowLocs(PersonDto.INTERNAL_TOKEN, EXTERNAL_TOKEN_WARNING_LOC) +
+
 					fluidRowLocs(PersonDto.HAS_COVID_APP, PersonDto.COVID_CODE_DELIVERED) +
 					loc(OCCUPATION_HEADER) +
 					divsCss(VSPACE_3,
@@ -283,6 +288,7 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 	private Label headingBirthOfInfant = new Label(I18nProperties.getString(Strings.headingBirthOfInfant));
 	public Label personInformationHeadingLabel;
 	public Label occupationTitleHeadingLabel;
+
 	private TextField firstNameField;
 	private TextField lastNameField;
 	private TextField otherNameField;
@@ -600,10 +606,31 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 		addField(PersonDto.ARMED_FORCES_RELATION_TYPE);
 
 		List<CountryReferenceDto> countries = FacadeProvider.getCountryFacade().getAllActiveAsReference();
-		addInfrastructureField(PersonDto.BIRTH_COUNTRY).addItems(countries);
+		ComboBox birthCountryCB = addInfrastructureField(PersonDto.BIRTH_COUNTRY);
 		addInfrastructureField(PersonDto.CITIZENSHIP).addItems(countries);
-
 		passport = addField(PersonDto.PASSPORT_NUMBER, TextField.class);
+		birthCountryCB.addItems(countries);
+
+		addField(PersonDto.LIVING_STATUS, ComboBox.class);
+		DateField entryDateDF = addField(PersonDto.ENTRY_DATE, DateField.class);
+		entryDateDF.setVisible(false);
+		// Entry date is only required for foreigners in Luxembourg with the TB+IMI+IPI diseases only.
+		if (isConfiguredServer(CountryHelper.COUNTRY_CODE_LUXEMBOURG)) {
+			boolean isEntryDateAllowedDisease = Arrays.asList(Disease.INVASIVE_PNEUMOCOCCAL_INFECTION, Disease.INVASIVE_MENINGOCOCCAL_INFECTION, Disease.TUBERCULOSIS).contains(disease);
+			birthCountryCB.addValueChangeListener(e -> {
+				CountryReferenceDto countryRef = (CountryReferenceDto) e.getProperty().getValue();
+				boolean isForeigner = false;
+				if (countryRef != null) {
+					isForeigner = FacadeProvider.getConfigFacade().isConfiguredCountry(CountryHelper.COUNTRY_CODE_LUXEMBOURG)
+							&& Arrays.asList(CountryHelper.COUNTRY_CODE_LUXEMBOURG, "LUX")
+							.stream().filter(Objects::nonNull)
+							.noneMatch(country -> StringUtils.equalsIgnoreCase(country, countryRef.getIsoCode()));
+				}
+				setVisibleClear(isEntryDateAllowedDisease && isForeigner, PersonDto.ENTRY_DATE);
+				setRequired(isEntryDateAllowedDisease && isForeigner, PersonDto.ENTRY_DATE);
+			});
+		}
+
 		nationalHealthIdField = addField(PersonDto.NATIONAL_HEALTH_ID, SormasTextField.class);
 		nationalHealthIdField.setNullRepresentation("");
 		nationalHealthId = nationalHealthIdField;

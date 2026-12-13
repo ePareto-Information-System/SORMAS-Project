@@ -30,9 +30,9 @@ public class DiseaseConfiguration extends InfrastructureAdo {
 
 	public static final String UUID = "uuid";
 	public static final String DISEASE = "disease";
+	public static final String ACTIVE = "active";
 	public static final String PRIMARY_DISEASE = "primaryDisease";
 	public static final String CASE_SURVEILLANCE_ENABLED = "caseSurveillanceEnabled";
-	public static final String ACTIVE = "active";
 	public static final String CASE_BASED = "caseBased";
 	public static final String FOLLOW_UP_ENABLED = "followUpEnabled";
 	public static final String FOLLOW_UP_DURATION = "followUpDuration";
@@ -42,6 +42,8 @@ public class DiseaseConfiguration extends InfrastructureAdo {
 	public static final String EXTENDED_CLASSIFICATION_MULTI = "extendedClassificationMulti";
 	public static final String AGE_GROUPS = "ageGroups";
 	public static final String DISEASE_NAME = "diseaseName";
+
+	public static final String AGGREGATE_REPORTING_ENABLED = "aggregateReportingEnabled";
 
 	private Disease disease;
 	private Boolean active;

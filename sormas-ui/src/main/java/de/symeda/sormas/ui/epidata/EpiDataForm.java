@@ -44,6 +44,8 @@ import de.symeda.sormas.ui.contaminationsource.ContaminationSourcesField;
 import de.symeda.sormas.ui.utils.CssStyles;
 import de.symeda.sormas.api.utils.*;
 import de.symeda.sormas.ui.utils.*;
+import de.symeda.sormas.api.utils.fieldaccess.UiFieldAccessCheckers;
+import de.symeda.sormas.api.utils.fieldvisibility.checkers.CountryFieldVisibilityChecker;
 import org.apache.commons.collections4.CollectionUtils;
 
 
@@ -289,7 +291,10 @@ public class EpiDataForm extends AbstractEditForm<EpiDataDto> {
 		setFieldsVisible(false, contactDeadWildAnimals, ifYesSpecifySickDomestic, ifYesSpecifyDeadWild, ifYesWildAnimalLocation, ifYesWildAnimalDate);
 
 		NullableOptionGroup ogExposureDetailsKnown = addField(EpiDataDto.EXPOSURE_DETAILS_KNOWN, NullableOptionGroup.class);
-		ExposuresField exposuresField = addField(EpiDataDto.EXPOSURES, ExposuresField.class);
+		ExposuresField exposuresField = addField(EpiDataDto.EXPOSURES, new ExposuresField(disease,
+            FieldVisibilityCheckers.withDisease(disease)
+                .add(new CountryFieldVisibilityChecker(FacadeProvider.getConfigFacade().getCountryLocale())),
+            UiFieldAccessCheckers.getDefault(false, FacadeProvider.getConfigFacade().getCountryLocale()), true));
 		exposuresField.setEpiDataParentClass(parentClass);
 		exposuresField.setWidthFull();
 		exposuresField.setPseudonymized(isPseudonymized);

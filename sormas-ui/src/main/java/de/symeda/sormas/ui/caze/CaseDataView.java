@@ -44,6 +44,7 @@ import de.symeda.sormas.ui.SormasUI;
 import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.UserProvider;
 import de.symeda.sormas.ui.caze.messaging.SmsListComponent;
+import de.symeda.sormas.ui.caze.notifier.CaseNotifierSideViewComponent;
 import de.symeda.sormas.ui.caze.surveillancereport.SurveillanceReportListComponent;
 import de.symeda.sormas.ui.docgeneration.QuarantineOrderDocumentsComponent;
 import de.symeda.sormas.ui.document.DocumentListComponent;
@@ -91,6 +92,7 @@ public class CaseDataView extends AbstractCaseView implements HasName {
 	public static final String SPECIAL_ACCESSES_LOC = "specialAccesses";
 	public static final String SELF_REPORT_LOC = "selfReport";
 	public static final String SURVEYS_LOC = "surveys";
+	public static final String CASE_NOTIFIER_LOC = "caseNotifier";
 	private static final long serialVersionUID = -1L;
 	private CommitDiscardWrapperComponent<CaseDataForm> editComponent;
 	public static final String CASE_MAP = "map";
@@ -121,6 +123,7 @@ public class CaseDataView extends AbstractCaseView implements HasName {
 
 		LayoutWithSidePanel layout = new LayoutWithSidePanel(
 				editComponent,
+				CASE_NOTIFIER_LOC,
 				TASKS_LOC,
 				EVENTS_LOC,
 				IMMUNIZATION_LOC,
@@ -135,14 +138,23 @@ public class CaseDataView extends AbstractCaseView implements HasName {
 				SELF_REPORT_LOC,
 				SURVEYS_LOC);
 
+
 		container.addComponent(layout);
 
 		final String uuid = caze.getUuid();
 		final EditPermissionType caseEditAllowed = FacadeProvider.getCaseFacade().getEditPermissionType(uuid);
 		boolean isEditAllowed = isEditAllowed();
 
+		if (UiUtil.enabled(FeatureType.SURVEILLANCE_REPORTS)) {
+			CaseNotifierSideViewComponent notifierSideViewComponent =
+				new CaseNotifierSideViewComponent(caze);
+			notifierSideViewComponent.addStyleNames(CssStyles.SIDE_COMPONENT);
+			layout.addSidePanelComponent(notifierSideViewComponent, CASE_NOTIFIER_LOC);
+		}
+
 		// Hide sidebar cards by not adding them to the layout
 		// Commented out: Tasks, Events, Immunization, Reports, Documents, Document Templates
+
 
 		// if(disease != Disease.FOODBORNE_ILLNESS) {
 		// 	if(disease != Disease.MONKEYPOX) {
@@ -257,6 +269,7 @@ public class CaseDataView extends AbstractCaseView implements HasName {
 
 		// 	QuarantineOrderDocumentsComponent.addComponentToLayout(layout, caze, documentList);
 
+
 		// 	final boolean deleted = FacadeProvider.getCaseFacade().isDeleted(uuid);
 		// 	layout.disableIfNecessary(deleted, caseEditAllowed);
 		// }
@@ -269,6 +282,7 @@ public class CaseDataView extends AbstractCaseView implements HasName {
 			SelfReportListComponent selfReportListComponent =
 				new SelfReportListComponent(SelfReportType.CASE, new SelfReportCriteria().setCaze(new CaseReferenceDto(caze.getUuid())));
 			layout.addSidePanelComponent(new SelfReportListComponentLayout(selfReportListComponent), SELF_REPORT_LOC);
+
 		}
 		if (UiUtil.permitted(FeatureType.SURVEYS)) {
 			PersonDto casePerson = FacadeProvider.getPersonFacade().getByUuid(caze.getPerson().getUuid());

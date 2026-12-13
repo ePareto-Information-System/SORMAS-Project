@@ -40,6 +40,9 @@ import de.symeda.sormas.api.caze.Trimester;
 import de.symeda.sormas.api.hospitalization.SymptomsList;
 import de.symeda.sormas.api.symptoms.CongenitalHeartDiseaseType;
 import de.symeda.sormas.api.symptoms.GuineaWormFirstSymptom;
+import de.symeda.sormas.api.symptoms.ClinicalPresentationStatus;
+import de.symeda.sormas.api.symptoms.DiagnosisType;
+import de.symeda.sormas.api.symptoms.InfectionSite;
 import de.symeda.sormas.api.symptoms.SymptomState;
 import de.symeda.sormas.api.symptoms.TemperatureSource;
 import de.symeda.sormas.api.utils.BodyPart;
@@ -102,6 +105,49 @@ public class Symptoms extends PseudonymizableAdo {
 	private Integer midUpperArmCircumference;
 	@Column
 	private Integer glasgowComaScale;
+
+	@Enumerated(EnumType.STRING)
+	private SymptomState apnoea;
+	@Enumerated(EnumType.STRING)
+	private SymptomState arthritis;
+	@Enumerated(EnumType.STRING)
+	private SymptomState asymptomatic;
+
+	@Enumerated(EnumType.STRING)
+	private SymptomState coughingBouts;
+	@Enumerated(EnumType.STRING)
+	private SymptomState coughsProvokeVomiting;
+	@Enumerated(EnumType.STRING)
+	private YesNoUnknown dateOfOnsetKnown;
+	@Enumerated(EnumType.STRING)
+	private DiagnosisType diagnosis;
+	@Enumerated(EnumType.STRING)
+	private SymptomState hemorrhagicRash;
+	@Enumerated(EnumType.STRING)
+	private InfectionSite majorSite;
+	@Enumerated(EnumType.STRING)
+	private SymptomState meningitis;
+	@Enumerated(EnumType.STRING)
+	private InfectionSite minorSite;
+	@Enumerated(EnumType.STRING)
+	private SymptomState nocturnalCough;
+	@Enumerated(EnumType.STRING)
+	private SymptomState otherClinicalPresentation;
+	@Enumerated(EnumType.STRING)
+	private SymptomState septicaemia;
+	@Enumerated(EnumType.STRING)
+	private SymptomState whoopSound;
+
+	@Column
+	private String otherClinicalPresentationText;
+
+	@Column
+	private String otherMajorSiteDetails;
+
+	@Column
+	private String otherMinorSiteDetails;
+
+
 
 	@Enumerated(EnumType.STRING)
 	private SymptomState fever;
@@ -705,6 +751,8 @@ public class Symptoms extends PseudonymizableAdo {
 	private YesNoUnknown cancer;
 	@Column(length = CHARACTER_LIMIT_DEFAULT)
 	private String otherConditions;
+	@Enumerated(EnumType.STRING)
+	private ClinicalPresentationStatus clinicalPresentationStatus;
 
 	@Override
 	public String getI18nPrefix() {
@@ -757,6 +805,125 @@ public class Symptoms extends PseudonymizableAdo {
 
 	public void setHeartRate(Integer heartRate) {
 		this.heartRate = heartRate;
+	}
+
+	public SymptomState getApnoea() { 
+		return apnoea; 
+	}
+	
+	public void setApnoea(SymptomState apnoea) { 
+		this.apnoea = apnoea; 
+	}
+
+	public SymptomState getArthritis() { 
+		return arthritis; 
+	}
+
+	public void setArthritis(SymptomState arthritis) { 
+		this.arthritis = arthritis; 
+	}
+
+	public SymptomState getAsymptomatic() { 
+		return asymptomatic; 
+	}
+
+	public void setAsymptomatic(SymptomState asymptomatic) { 
+		this.asymptomatic = asymptomatic; 
+	}
+
+	public SymptomState getCoughingBouts() {
+		return coughingBouts;
+	}
+	public void setCoughingBouts(SymptomState coughingBouts) {
+		this.coughingBouts = coughingBouts;
+	}
+
+	public SymptomState getCoughsProvokeVomiting() {
+		return coughsProvokeVomiting;
+	}
+
+	public void setCoughsProvokeVomiting(SymptomState coughsProvokeVomiting) {
+		this.coughsProvokeVomiting = coughsProvokeVomiting;
+	}
+
+	public YesNoUnknown getDateOfOnsetKnown() {
+		return dateOfOnsetKnown;
+	}
+
+	public void setDateOfOnsetKnown(YesNoUnknown dateOfOnsetKnown) {
+		this.dateOfOnsetKnown = dateOfOnsetKnown;
+	}
+
+	public DiagnosisType getDiagnosis() {
+		return diagnosis;
+	}
+
+	public void setDiagnosis(DiagnosisType diagnosis) {
+		this.diagnosis = diagnosis;
+	}
+
+	public SymptomState getHemorrhagicRash() {
+		return hemorrhagicRash;
+	}
+
+	public void setHemorrhagicRash(SymptomState hemorrhagicRash) {
+		this.hemorrhagicRash = hemorrhagicRash;
+	}
+
+	public InfectionSite getMajorSite() {
+		return majorSite;
+	}
+
+	public void setMajorSite(InfectionSite majorSite) {
+		this.majorSite = majorSite;
+	}
+
+	public SymptomState getMeningitis() {
+		return meningitis;
+	}
+
+	public void setMeningitis(SymptomState meningitis) {
+		this.meningitis = meningitis;
+	}
+
+	public InfectionSite getMinorSite() {
+		return minorSite;
+	}
+
+	public void setMinorSite(InfectionSite minorSite) {
+		this.minorSite = minorSite;
+	}
+
+	public void getNocturnalCough(SymptomState nocturnalCough) {
+		this.nocturnalCough = nocturnalCough;
+	}
+
+	public SymptomState getNocturnalCough() {
+		return nocturnalCough;
+	}
+
+	public SymptomState getOtherClinicalPresentation() {
+		return otherClinicalPresentation;
+	}
+
+	public void setOtherClinicalPresentation(SymptomState otherClinicalPresentation) {
+		this.otherClinicalPresentation = otherClinicalPresentation;
+	}
+
+	public SymptomState getSepticaemia() {
+		return septicaemia;
+	}
+
+	public void setSepticaemia(SymptomState septicaemia) {
+		this.septicaemia = septicaemia;
+	}
+
+	public SymptomState getWhoopSound() {
+		return whoopSound;
+	}
+
+	public void setWhoopSound(SymptomState whoopSound) {
+		this.whoopSound = whoopSound;
 	}
 
 	public SymptomState getFever() {
@@ -3140,5 +3307,13 @@ public class Symptoms extends PseudonymizableAdo {
 
 	public void setOtherConditions(String otherConditions) {
 		this.otherConditions = otherConditions;
+	}
+
+	public ClinicalPresentationStatus getClinicalPresentationStatus() {
+		return clinicalPresentationStatus;
+	}
+
+	public void setClinicalPresentationStatus(ClinicalPresentationStatus clinicalPresentationStatus) {
+		this.clinicalPresentationStatus = clinicalPresentationStatus;
 	}
 }

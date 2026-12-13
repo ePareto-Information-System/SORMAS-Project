@@ -91,6 +91,9 @@ public class ContactListCriteriaBuilder {
 
 		List<Selection<?>> selections = new ArrayList<>(selectionProvider.apply(contact, contactQueryContext));
 		selections.add(cb.size(contact.get(Contact.VISITS)));
+		selections.add(contact.get(Contact.PROPHYLAXIS_PRESCRIBED));
+		selections.add(contact.get(Contact.PRESCRIBED_DRUG));
+		selections.add(contact.get(Contact.PRESCRIBED_DRUG_TEXT));
 		// This is needed in selection because of the combination of distinct and orderBy clauses - every operator in the orderBy has to be part of the select IF distinct is used
 		Expression<Date> latestChangedDateFunction = cb
 				.function(ExtendedPostgreSQL94Dialect.GREATEST, Date.class, contact.get(Contact.CHANGE_DATE), joins.getPerson().get(Person.CHANGE_DATE));
@@ -287,6 +290,9 @@ public class ContactListCriteriaBuilder {
 		case ContactIndexDto.DISEASE:
 		case ContactIndexDto.CASE_CLASSIFICATION:
 		case ContactIndexDto.VACCINATION_STATUS:
+		case ContactIndexDto.PROPHYLAXIS_PRESCRIBED:
+		case ContactIndexDto.PRESCRIBED_DRUG:
+		case ContactIndexDto.PRESCRIBED_DRUG_TEXT:
 			expressions.add(contact.get(sortProperty.propertyName));
 			break;
 		case ContactIndexDto.EXTERNAL_ID:
@@ -418,6 +424,9 @@ public class ContactListCriteriaBuilder {
 		} else {
 			selections.addAll(selectionProvider.apply(contact, contactQueryContext));
 			selections.add(cb.size(contact.get(Contact.VISITS)));
+			selections.add(contact.get(Contact.PROPHYLAXIS_PRESCRIBED));
+			selections.add(contact.get(Contact.PRESCRIBED_DRUG));
+			selections.add(contact.get(Contact.PRESCRIBED_DRUG_TEXT));
 			// This is needed in selection because of the combination of distinct and orderBy clauses - every operator in the orderBy has to be part of the select IF distinct is used
 		}
 

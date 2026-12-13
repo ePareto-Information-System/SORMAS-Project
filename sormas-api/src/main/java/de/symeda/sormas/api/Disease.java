@@ -100,7 +100,10 @@ public enum Disease
 	SARI(true, false, true, true, false,17, true, false, false),
 	FOODBORNE_ILLNESS(true, true, true, true, true,17, true, false, false),
 	INFLUENZA(true, true, true, false, false, 0, true, false, false),
-	IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS(true, true, true, false, true,14, true, false, false);
+	IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS(true, true, true, false, true,14, true, false, false),
+	LATENT_TUBERCULOSIS(true, true, true, true, false, 0, true, false, false),
+	INVASIVE_PNEUMOCOCCAL_INFECTION(true, true, true, false, false, 0, false, false, false),
+	INVASIVE_MENINGOCOCCAL_INFECTION(true, true, true, false, true, 7, false, false, false);
 
 
 	private final boolean defaultActive;

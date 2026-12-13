@@ -78,6 +78,7 @@ import de.symeda.sormas.ui.dashboard.DashboardCssStyles;
 import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.dashboard.DashboardDataProvider;
 import de.symeda.sormas.ui.dashboard.DashboardType;
+import de.symeda.sormas.ui.dashboard.HasDashboardCasePopupGrid;
 import de.symeda.sormas.ui.map.*;
 import de.symeda.sormas.ui.utils.ButtonHelper;
 import de.symeda.sormas.ui.utils.CssStyles;
@@ -87,7 +88,7 @@ import com.vaadin.ui.themes.ValoTheme;
 
 
 @SuppressWarnings("serial")
-public class DashboardMapComponent extends VerticalLayout {
+public class DashboardMapComponent extends VerticalLayout implements HasDashboardCasePopupGrid {
 
 	private static final String CASES_GROUP_ID = "cases";
 	private static final String CONTACTS_GROUP_ID = "contacts";
@@ -668,7 +669,8 @@ public class DashboardMapComponent extends VerticalLayout {
 					disease,
 					fromDate,
 					toDate,
-					showCurrentEpiSituation ? null : dashboardDataProvider.getNewCaseDateType());
+					showCurrentEpiSituation ? null : dashboardDataProvider.getNewCaseDateType(),
+					null);
 		}
 
 		if (count < maxCount && showContacts) {
@@ -698,7 +700,8 @@ public class DashboardMapComponent extends VerticalLayout {
 						disease,
 						fromDate,
 						toDate,
-						showCurrentEpiSituation ? null : dashboardDataProvider.getNewCaseDateType()));
+						showCurrentEpiSituation ? null : dashboardDataProvider.getNewCaseDateType(),
+						null));
 		}
 		if (showContacts) {
 			showContactMarkers(FacadeProvider.getContactFacade().getContactsForMap(region, district, disease, fromDate, toDate));

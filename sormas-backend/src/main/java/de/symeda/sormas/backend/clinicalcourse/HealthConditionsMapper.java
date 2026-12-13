@@ -64,6 +64,9 @@ public class HealthConditionsMapper {
 		target.setStroke(source.getStroke());
 		target.setCancer(source.getCancer());
 
+		target.setPreviousTuberculosisTreatment(source.getPreviousTuberculosisTreatment());
+		target.setTuberculosisInfectionYear(source.getTuberculosisInfectionYear());
+		target.setComplianceWithTreatment(source.getComplianceWithTreatment());
 		return target;
 	}
 
@@ -100,6 +103,9 @@ public class HealthConditionsMapper {
 		target.setLungDisease(source.getLungDisease());
 		target.setStroke(source.getStroke());
 		target.setCancer(source.getCancer());
+		target.setPreviousTuberculosisTreatment(source.getPreviousTuberculosisTreatment());
+		target.setTuberculosisInfectionYear(source.getTuberculosisInfectionYear());
+		target.setComplianceWithTreatment(source.getComplianceWithTreatment());
 
 		return target;
 	}

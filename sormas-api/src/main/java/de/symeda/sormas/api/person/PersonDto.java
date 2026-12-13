@@ -133,6 +133,8 @@ public class PersonDto extends PseudonymizableDto implements IsPerson {
 	public static final String CADRE = "cadre";
 	public static final String IS_EMANCIPATED = "emancipated";
 	public static final String IS_INCAPACITATED = "incapacitated";
+	public static final String ENTRY_DATE = "entryDate";
+	public static final String LIVING_STATUS = "livingStatus";
 	private static final long serialVersionUID = -8558187171374254398L;
 	public static final String DISEASE = "disease";
 	public static final String ADDITIONAL_PLACES_STAYED = "additionalPlacesStayed";
@@ -447,10 +449,12 @@ public class PersonDto extends PseudonymizableDto implements IsPerson {
 	@Size(max = FieldConstraints.CHARACTER_LIMIT_TEXT, message = Validations.textTooLong)
 	private String internalToken;
 
-	@HideForCountriesExcept(countries = {})
+	@HideForCountriesExcept(countries = {
+		CountryHelper.COUNTRY_CODE_LUXEMBOURG })
 	@SensitiveData
 	private CountryReferenceDto birthCountry;
-	@HideForCountriesExcept(countries = {})
+	@HideForCountriesExcept(countries = {
+		CountryHelper.COUNTRY_CODE_LUXEMBOURG })
 	@SensitiveData
 	private CountryReferenceDto citizenship;
 	@SensitiveData
@@ -521,6 +525,16 @@ public class PersonDto extends PseudonymizableDto implements IsPerson {
 	private String otherId;
 	private boolean emancipated;
 	private boolean incapacitated;
+	@HideForCountriesExcept(countries = {
+		CountryHelper.COUNTRY_CODE_LUXEMBOURG })
+	@SensitiveData
+	@Diseases(value = {Disease.TUBERCULOSIS, Disease.INVASIVE_PNEUMOCOCCAL_INFECTION, Disease.INVASIVE_MENINGOCOCCAL_INFECTION})
+	private Date entryDate;
+	@HideForCountriesExcept(countries = {
+		CountryHelper.COUNTRY_CODE_LUXEMBOURG })
+	@SensitiveData
+	@Diseases(value = {Disease.TUBERCULOSIS, Disease.INVASIVE_PNEUMOCOCCAL_INFECTION, Disease.INVASIVE_MENINGOCOCCAL_INFECTION})
+	private LivingStatus livingStatus;
 
 	@SuppressWarnings("serial")
 	public static class SeveralNonPrimaryContactDetailsException extends RuntimeException {
@@ -1269,6 +1283,22 @@ public class PersonDto extends PseudonymizableDto implements IsPerson {
 
 	public PersonReferenceDto toReference() {
 		return new PersonReferenceDto(getUuid(), firstName, lastName, otherName);
+	}
+
+	public Date getEntryDate() {
+		return entryDate;
+	}
+
+	public void setEntryDate(Date entryDate) {
+		this.entryDate = entryDate;
+	}
+
+	public LivingStatus getLivingStatus() {
+		return livingStatus;
+	}
+
+	public void setLivingStatus(LivingStatus livingStatus) {
+		this.livingStatus = livingStatus;
 	}
 
 	@Override

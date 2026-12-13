@@ -30,10 +30,14 @@ import org.apache.commons.lang3.StringUtils;
 import java.util.Collection;
 import java.util.Date;
 
+import java.util.Arrays;
+import java.util.List;
+
 @SuppressWarnings("serial")
 public class PathogenTestListEntry extends SideComponentField {
 
 	private final PathogenTestDto pathogenTest;
+	List<PathogenTestType> seroGrpTests = Arrays.asList(PathogenTestType.SEROGROUPING, PathogenTestType.MULTILOCUS_SEQUENCE_TYPING, PathogenTestType.SLIDE_AGGLUTINATION, PathogenTestType.WHOLE_GENOME_SEQUENCING, PathogenTestType.SEQUENCING);
 
 	public PathogenTestListEntry(PathogenTestDto pathogenTest, boolean showTestResultText) {
 
@@ -99,8 +103,12 @@ public class PathogenTestListEntry extends SideComponentField {
 				bottomLabelLayout.setComponentAlignment(labelBottomRight, Alignment.TOP_RIGHT);
 			}
 		}
-
-		Label labelResult = new Label(DataHelper.toStringNullable(pathogenTest.getTestResult()));
+		// For serogroup test types(IMI/IPI), need to display serogroup specification not the result.
+		// If IMI, serogroup specification, otherwise(IPI) serotype should display.
+		Object resultText = seroGrpTests.contains(pathogenTest.getTestType()) ?
+				pathogenTest.getSeroGroupSpecification() !=null ?pathogenTest.getSeroGroupSpecification() : pathogenTest.getSerotype() :
+				pathogenTest.getTestResult();
+		Label labelResult = new Label(DataHelper.toStringNullable(resultText));
 		CssStyles.style(labelResult, CssStyles.LABEL_BOLD, CssStyles.LABEL_UPPERCASE);
 
 		if (pathogenTest.getTestResult() == PathogenTestResultType.POSITIVE) {
