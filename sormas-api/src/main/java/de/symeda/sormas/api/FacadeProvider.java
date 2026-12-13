@@ -127,6 +127,8 @@ import de.symeda.sormas.api.sormastosormas.share.outgoing.SormasToSormasShareInf
 //import de.symeda.sormas.api.sormastosormas.sharerequest.SormasToSormasShareRequestFacade;
 //import de.symeda.sormas.api.sormastosormas.entities.ebs.SormasToSormasEbsFacade;
 import de.symeda.sormas.api.specialcaseaccess.SpecialCaseAccessFacade;
+import de.symeda.sormas.api.survey.SurveyFacade;
+import de.symeda.sormas.api.survey.SurveyTokenFacade;
 import de.symeda.sormas.api.symptoms.SymptomsFacade;
 import de.symeda.sormas.api.systemevents.SystemEventFacade;
 import de.symeda.sormas.api.systemevents.sync.SyncFacade;
@@ -633,6 +635,14 @@ public class FacadeProvider {
 
 	public static SelfReportImportFacade getSelfReportImportFacade() {
 		return get().lookupEjbRemote(SelfReportImportFacade.class);
+	}
+
+	public static SurveyFacade getSurveyFacade() {
+		return get().lookupEjbRemote(SurveyFacade.class);
+	}
+
+	public static SurveyTokenFacade getSurveyTokenFacade() {
+		return get().lookupEjbRemote(SurveyTokenFacade.class);
 	}
 
 	@SuppressWarnings("unchecked")

@@ -14,6 +14,8 @@
  */
 package de.symeda.sormas.ui.caze;
 
+import org.apache.commons.collections4.CollectionUtils;
+
 import com.vaadin.ui.Component;
 import com.vaadin.ui.VerticalLayout;
 
@@ -28,6 +30,7 @@ import de.symeda.sormas.api.document.DocumentRelatedEntityType;
 import de.symeda.sormas.api.feature.FeatureType;
 import de.symeda.sormas.api.feature.FeatureTypeProperty;
 import de.symeda.sormas.api.immunization.ImmunizationListCriteria;
+import de.symeda.sormas.api.person.PersonDto;
 import de.symeda.sormas.api.sample.SampleAssociationType;
 import de.symeda.sormas.api.sample.SampleCriteria;
 import de.symeda.sormas.api.selfreport.SelfReportCriteria;
@@ -55,6 +58,7 @@ import de.symeda.sormas.ui.selfreport.selfreportLink.SelfReportListComponent;
 import de.symeda.sormas.ui.selfreport.selfreportLink.SelfReportListComponentLayout;
 import de.symeda.sormas.ui.sormastosormas.SormasToSormasListComponent;
 import de.symeda.sormas.ui.specialcaseaccess.SpecialCaseAccessSideComponent;
+import de.symeda.sormas.ui.survey.SurveyListComponentLayout;
 import de.symeda.sormas.ui.task.TaskListComponent;
 import de.symeda.sormas.ui.utils.CommitDiscardWrapperComponent;
 import de.symeda.sormas.ui.utils.CssStyles;
@@ -86,6 +90,7 @@ public class CaseDataView extends AbstractCaseView implements HasName {
 	public static final String EXTERNAL_EMAILS_LOC = "externalEmails";
 	public static final String SPECIAL_ACCESSES_LOC = "specialAccesses";
 	public static final String SELF_REPORT_LOC = "selfReport";
+	public static final String SURVEYS_LOC = "surveys";
 	private static final long serialVersionUID = -1L;
 	private CommitDiscardWrapperComponent<CaseDataForm> editComponent;
 	public static final String CASE_MAP = "map";
@@ -127,7 +132,8 @@ public class CaseDataView extends AbstractCaseView implements HasName {
 				DOCUMENTS_LOC,
 				QuarantineOrderDocumentsComponent.QUARANTINE_LOC,
 				SPECIAL_ACCESSES_LOC,
-				SELF_REPORT_LOC);
+				SELF_REPORT_LOC,
+				SURVEYS_LOC);
 
 		container.addComponent(layout);
 
@@ -263,6 +269,19 @@ public class CaseDataView extends AbstractCaseView implements HasName {
 			SelfReportListComponent selfReportListComponent =
 				new SelfReportListComponent(SelfReportType.CASE, new SelfReportCriteria().setCaze(new CaseReferenceDto(caze.getUuid())));
 			layout.addSidePanelComponent(new SelfReportListComponentLayout(selfReportListComponent), SELF_REPORT_LOC);
+		}
+		if (UiUtil.permitted(FeatureType.SURVEYS)) {
+			PersonDto casePerson = FacadeProvider.getPersonFacade().getByUuid(caze.getPerson().getUuid());
+			boolean isSendEmailAllowed = CollectionUtils.isNotEmpty(casePerson.getAllEmailAddresses());
+			SurveyListComponentLayout surveyList = new SurveyListComponentLayout(
+				caze.toReference(),
+				caze.getDisease(),
+				casePerson,
+				isEditAllowed,
+				isSendEmailAllowed,
+				this::showUnsavedChangesPopup,
+				SormasUI::refreshView);
+			layout.addSidePanelComponent(surveyList, SURVEYS_LOC);
 		}
 	}
 

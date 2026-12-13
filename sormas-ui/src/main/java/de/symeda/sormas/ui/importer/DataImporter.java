@@ -130,6 +130,7 @@ public abstract class DataImporter {
     private CSVWriter errorReportCsvWriter;
 
     private final EnumCaptionCache enumCaptionCache;
+    private final boolean singleColumnImport;
 
     protected ArrayList<ImportLineResult> lineResultList;
     protected Consumer<ImportResultStatus> onRunImportComplete;
@@ -141,10 +142,15 @@ public abstract class DataImporter {
 
 
     public DataImporter(File inputFile, boolean hasEntityClassRow, UserDto currentUser, ValueSeparator csvSeparator) throws IOException {
+        this(inputFile, hasEntityClassRow, currentUser, csvSeparator, false);
+    }
+
+    public DataImporter(File inputFile, boolean hasEntityClassRow, UserDto currentUser, ValueSeparator csvSeparator, boolean singleColumnImport) throws IOException {
         this.inputFile = inputFile;
         this.hasEntityClassRow = hasEntityClassRow;
         this.currentUser = currentUser;
         this.enumCaptionCache = new EnumCaptionCache(currentUser.getLanguage());
+        this.singleColumnImport = singleColumnImport;
         this.caseImportFacade = FacadeProvider.getCaseImportFacade();
         Path exportDirectory = getErrorReportFolderPath();
         if (!exportDirectory.toFile().exists() || !exportDirectory.toFile().canWrite()) {
@@ -291,7 +297,7 @@ public abstract class DataImporter {
             errorReportCsvWriter.writeNext(columnNames);
 
             // validate headers
-            if (entityClasses != null && entityClasses.length <= 1 || entityProperties.length <= 1) {
+            if (!singleColumnImport && (entityClasses != null && entityClasses.length <= 1 || entityProperties.length <= 1)) {
                 writeImportError(new String[0], I18nProperties.getValidationError(Validations.importProbablyInvalidSeparator));
                 return ImportResult.withStatus(ImportResultStatus.CANCELED_WITH_ERRORS, false);
             }
@@ -376,7 +382,7 @@ public abstract class DataImporter {
             errorReportCsvWriter.writeNext(columnNames);
 
             // validate headers
-            if (entityClasses != null && entityClasses.length <= 1 || entityProperties.length <= 1) {
+            if (!singleColumnImport && (entityClasses != null && entityClasses.length <= 1 || entityProperties.length <= 1)) {
                 writeImportError(new String[0], I18nProperties.getValidationError(Validations.importProbablyInvalidSeparator));
                 return ImportResultStatus.CANCELED_WITH_ERRORS;
             }

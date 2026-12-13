@@ -124,6 +124,7 @@ public class CaseCreateForm extends AbstractEditForm<CaseDataDto> {
 			+ fluidRowLocs(CaseDataDto.CASE_TRANSMISSION_CLASSIFICATION) +
 			fluidRowLocs(CaseDataDto.CASE_ORIGIN, CaseDataDto.EPID_NUMBER)
 			+ fluidRowLocs(CaseDataDto.REPORT_DATE, CaseDataDto.INVESTIGATED_DATE)
+			+ fluidRowLocs(CaseDataDto.CASE_CLASSIFICATION)
 			+ fluidRowLocs(6,CaseDataDto.EXTERNAL_ID)
 			+ fluidRowLocs(CaseDataDto.CASE_REFERENCE_NUMBER)
 			+ fluidRowLocs(CaseDataDto.DISEASE_VARIANT, CaseDataDto.DISEASE_VARIANT_DETAILS)
@@ -195,6 +196,9 @@ public class CaseCreateForm extends AbstractEditForm<CaseDataDto> {
 
         addField(CaseDataDto.CASE_REFERENCE_NUMBER, TextField.class);
         reportDate = addField(CaseDataDto.REPORT_DATE, DateField.class);
+        NullableOptionGroup caseClassificationGroup = addField(CaseDataDto.CASE_CLASSIFICATION, NullableOptionGroup.class);
+        caseClassificationGroup.removeItem(CaseClassification.CONFIRMED_NO_SYMPTOMS);
+        caseClassificationGroup.removeItem(CaseClassification.CONFIRMED_UNKNOWN_SYMPTOMS);
         ComboBox diseaseField = addDiseaseField(CaseDataDto.DISEASE, false, true);
         diseaseField.removeItem(Disease.DENGUE);
         diseaseVariantField = addField(CaseDataDto.DISEASE_VARIANT, ComboBox.class);
@@ -716,10 +720,17 @@ public class CaseCreateForm extends AbstractEditForm<CaseDataDto> {
         FieldHelper.updateItems(diseaseVariantField, diseaseVariants);
         diseaseVariantField
                 .setVisible(disease != null && isVisibleAllowed(CaseDataDto.DISEASE_VARIANT) && CollectionUtils.isNotEmpty(diseaseVariants));
+        NullableOptionGroup classificationField = getField(CaseDataDto.CASE_CLASSIFICATION);
         if (disease == Disease.INFLUENZA) {
             facilityOrHome.setValue(Sets.newHashSet(TypeOfPlace.HOME));
             facilityOrHome.select(TypeOfPlace.HOME);
-            getValue().setCaseClassification(CaseClassification.CONFIRMED);
+            classificationField.setValue(Sets.newHashSet(CaseClassification.CONFIRMED));
+            classificationField.select(CaseClassification.CONFIRMED);
+        } else {
+            facilityOrHome.setValue(null);
+            facilityOrHome.unselect(TypeOfPlace.HOME);
+            classificationField.setValue(Sets.newHashSet(getValue().getCaseClassification()));
+            classificationField.select(getValue().getCaseClassification());
         }
     }
 
