@@ -361,7 +361,10 @@ public enum FeatureType {
 					FeatureTypeProperty.SHARE_IMMUNIZATIONS,
 					Boolean.TRUE,
 					FeatureTypeProperty.SHARE_REPORTS,
-					Boolean.TRUE));
+					Boolean.TRUE)),
+
+	// EPIPULSE EXPORT
+	EPIPULSE_EXPORT(true, false, null, null, null);
 
 	public static final FeatureType[] SURVEILLANCE_FEATURE_TYPES = {
 		FeatureType.CASE_SURVEILANCE,

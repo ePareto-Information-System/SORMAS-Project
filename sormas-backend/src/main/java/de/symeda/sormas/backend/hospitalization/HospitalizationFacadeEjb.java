@@ -170,6 +170,11 @@ public class HospitalizationFacadeEjb implements HospitalizationFacade {
 
 		target.setSeenAtAHealthFacility(source.getSeenAtAHealthFacility());
 
+		target.setOxygenPrescribed(source.getOxygenPrescribed());
+		target.setStillHospitalized(source.getStillHospitalized());
+		target.setIcuLengthOfStay(source.getIcuLengthOfStay());
+		target.setCurrentlyHospitalized(source.getCurrentlyHospitalized());
+		target.setDurationOfHospitalization(source.getDurationOfHospitalization());
 
 		return target;
 	}
@@ -195,6 +200,7 @@ public class HospitalizationFacadeEjb implements HospitalizationFacade {
 		target.setCommunity(communityService.getByReferenceDto(source.getCommunity()));
 		target.setHealthFacility(facilityService.getByReferenceDto(source.getHealthFacility()));
 		target.setHealthFacilityDetails(source.getHealthFacilityDetails());
+		target.setHealthFacilityDepartment(source.getHealthFacilityDepartment());
 		target.setIsolated(source.getIsolated());
 		target.setIsolationDate(source.getIsolationDate());
 		target.setDescription(source.getDescription());
@@ -206,6 +212,9 @@ public class HospitalizationFacadeEjb implements HospitalizationFacade {
 		target.setIntensiveCareUnitEnd(source.getIntensiveCareUnitEnd());
 		target.setWasPatientAdmitted(source.getWasPatientAdmitted());
 		target.setSeenAtAHealthFacility(source.getSeenAtAHealthFacility());
+		target.setIcuLengthOfStay(source.getIcuLengthOfStay());
+		target.setOxygenPrescribed(source.getOxygenPrescribed());
+		target.setStillHospitalized(source.getStillHospitalized());
 
 		return target;
 	}
@@ -290,6 +299,11 @@ public class HospitalizationFacadeEjb implements HospitalizationFacade {
 		target.setSoughtDistrict(DistrictFacadeEjb.toReferenceDto(source.getSoughtDistrict()));
 		target.setSoughtCommunity(CommunityFacadeEjb.toReferenceDto(source.getSoughtCommunity()));
 
+		target.setOxygenPrescribed(source.getOxygenPrescribed());
+		target.setStillHospitalized(source.getStillHospitalized());
+		target.setIcuLengthOfStay(source.getIcuLengthOfStay());
+		target.setCurrentlyHospitalized(source.getCurrentlyHospitalized());
+		target.setDurationOfHospitalization(source.getDurationOfHospitalization());
 
 		return target;
 	}
@@ -312,6 +326,7 @@ public class HospitalizationFacadeEjb implements HospitalizationFacade {
 		target.setCommunity(CommunityFacadeEjb.toReferenceDto(source.getCommunity()));
 		target.setHealthFacility(FacilityFacadeEjb.toReferenceDto(source.getHealthFacility()));
 		target.setHealthFacilityDetails(source.getHealthFacilityDetails());
+		target.setHealthFacilityDepartment(source.getHealthFacilityDepartment());
 		target.setIsolated(source.getIsolated());
 		target.setIsolationDate(source.getIsolationDate());
 		target.setDescription(source.getDescription());
@@ -364,6 +379,9 @@ public class HospitalizationFacadeEjb implements HospitalizationFacade {
 		target.setDescription(source.getDescription());
 		target.setHealthFacilityRecordNumber(source.getHealthFacilityRecordNumber());
 		target.setSeenAtAHealthFacility(source.getSeenAtAHealthFacility());
+		target.setIcuLengthOfStay(source.getIcuLengthOfStay());
+		target.setOxygenPrescribed(source.getOxygenPrescribed());
+		target.setStillHospitalized(source.getStillHospitalized());
 
 		return target;
 	}

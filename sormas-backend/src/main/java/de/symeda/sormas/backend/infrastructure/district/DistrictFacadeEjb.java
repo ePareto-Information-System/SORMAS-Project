@@ -153,6 +153,7 @@ public class DistrictFacadeEjb
 				case District.DISTRICT_LATITUDE:
 				case District.DISTRICT_LONGITUDE:
 				case District.EXTERNAL_ID:
+				case District.NUTS_CODE:
 					expression = cb.lower(district.get(sortProperty.propertyName));
 					break;
 				case District.DEFAULT_INFRASTRUCTURE:
@@ -298,6 +299,7 @@ public class DistrictFacadeEjb
 		dto.setGrowthRate(entity.getGrowthRate());
 		dto.setRegion(RegionFacadeEjb.toReferenceDto(entity.getRegion()));
 		dto.setExternalID(entity.getExternalID());
+		dto.setNutsCode(entity.getNutsCode());
 		applyToDtoInheritance(dto, entity);
 
 		dto.setDistrictLatitude(entity.getDistrictLatitude());
@@ -327,6 +329,7 @@ public class DistrictFacadeEjb
 		dto.setRegion(RegionFacadeEjb.toReferenceDto(entity.getRegion()));
 		dto.setExternalID(entity.getExternalID());
 		dto.setDefaultInfrastructure(entity.isDefaultInfrastructure());
+		dto.setNutsCode(entity.getNutsCode());
 
 		dto.setDistrictLatitude(entity.getDistrictLatitude());
 		dto.setDistrictLongitude(entity.getDistrictLongitude());
@@ -344,6 +347,7 @@ public class DistrictFacadeEjb
 		target.setGrowthRate(source.getGrowthRate());
 		target.setRegion(regionService.getByReferenceDto(source.getRegion()));
 		target.setExternalID(source.getExternalID());
+		target.setNutsCode(source.getNutsCode());
 		applyFillOrBuildEntityInheritance(target, source);
 
 		target.setDistrictLatitude(source.getDistrictLatitude());

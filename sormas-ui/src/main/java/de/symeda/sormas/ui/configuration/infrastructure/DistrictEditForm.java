@@ -38,7 +38,7 @@ public class DistrictEditForm extends AbstractEditForm<DistrictDto> {
 	private static final String HTML_LAYOUT =
 		fluidRowLocs(DistrictDto.NAME, DistrictDto.EPID_CODE)
 				+ fluidRowLocs(DistrictDto.REGION)
-				+ fluidRowLocs(RegionDto.EXTERNAL_ID)
+				+ fluidRowLocs(RegionDto.EXTERNAL_ID, DistrictDto.NUTS_CODE)
 				+ fluidRowLocs(DistrictDto.DISTRICT_LATITUDE, DistrictDto.DISTRICT_LONGITUDE)
 				+ fluidRowLocs(InfrastructureDtoWithDefault.DEFAULT_INFRASTRUCTURE); // ,DistrictDto.GROWTH_RATE);
 
@@ -65,6 +65,7 @@ public class DistrictEditForm extends AbstractEditForm<DistrictDto> {
 
 		ComboBox region = addInfrastructureField(DistrictDto.REGION);
 		addField(RegionDto.EXTERNAL_ID, TextField.class);
+		addField(DistrictDto.NUTS_CODE, TextField.class);
 
 		addField(DistrictDto.DISTRICT_LATITUDE, TextField.class);
 		addField(DistrictDto.DISTRICT_LONGITUDE, TextField.class);

@@ -260,7 +260,7 @@ public abstract class AbstractSampleForm extends AbstractEditForm<SampleDto> {
 				fluidRowLocs(SampleDto.REMARKS) +
 				fluidRowLocs(SampleDto.CONFIRMED_AS_GUINEA_WORM) +
 				fluidRowLocs(SampleDto.PATHOGEN_TEST_RESULT);
-				
+
 	protected static final String MEASLES_LAYOUT =
 			fluidRowLocs(SampleDto.UUID, REPORT_INFO_LABEL_LOC, SampleDto.REPORTING_USER) +
 			fluidRowLocs(SampleDto.SAMPLE_DATE_TIME) +
@@ -273,7 +273,7 @@ public abstract class AbstractSampleForm extends AbstractEditForm<SampleDto> {
 			locCss(VSPACE_TOP_3, SampleDto.RECEIVED) +
 			fluidRowLocs(SampleDto.RECEIVED_DATE,SampleDto.LAB_SAMPLE_ID, SampleDto.SPECIMEN_CONDITION) +
 			fluidRowLocs(SampleDto.NO_TEST_POSSIBLE_REASON, SampleDto.PATHOGEN_TEST_RESULT);
-			
+
 	protected static final String CHOLERA_HTML_LAYOUT =
 					fluidRowLocs(SampleDto.UUID, REPORT_INFO_LABEL_LOC, SampleDto.REPORTING_USER) +
 					fluidRowLocs(SampleDto.SAMPLE_DATE_TIME) +
@@ -313,6 +313,7 @@ public abstract class AbstractSampleForm extends AbstractEditForm<SampleDto> {
 			FieldVisibilityCheckers.withDisease(disease).andWithCountry(FacadeProvider.getConfigFacade().getCountryLocale()),
 			fieldAccessCheckers,
 			disease);
+		this.disease = disease;
 	}
 
     protected void addCommonFields() {
@@ -331,7 +332,7 @@ public abstract class AbstractSampleForm extends AbstractEditForm<SampleDto> {
 
 		final NullableOptionGroup samplePurpose = addField(SampleDto.SAMPLE_PURPOSE, NullableOptionGroup.class);
 		addField(SampleDto.UUID).setReadOnly(true);
-		
+
 		samplePurpose.addValueChangeListener(e -> updateRequestedTestFields());
 		labSampleId = addField(SampleDto.LAB_SAMPLE_ID, TextField.class);
 		labSampleId.setVisible(false);
@@ -1410,5 +1411,10 @@ public abstract class AbstractSampleForm extends AbstractEditForm<SampleDto> {
 
 
 
+	}
+
+
+	public Disease getDisease() {
+		return disease;
 	}
 }

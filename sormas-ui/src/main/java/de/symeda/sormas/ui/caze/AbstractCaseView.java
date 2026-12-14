@@ -18,6 +18,11 @@
 
 package de.symeda.sormas.ui.caze;
 
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
+
 import com.vaadin.navigator.ViewChangeListener.ViewChangeEvent;
 import com.vaadin.ui.Alignment;
 import com.vaadin.ui.Button;
@@ -28,8 +33,8 @@ import com.vaadin.v7.data.Property;
 import com.vaadin.v7.ui.OptionGroup;
 
 import de.symeda.sormas.api.CoreFacade;
+import de.symeda.sormas.api.CountryHelper;
 import de.symeda.sormas.api.Disease;
-import de.symeda.sormas.api.DiseaseHelper;
 import de.symeda.sormas.api.FacadeProvider;
 import de.symeda.sormas.api.caze.CaseDataDto;
 import de.symeda.sormas.api.caze.CaseOrigin;
@@ -64,6 +69,21 @@ public abstract class AbstractCaseView extends AbstractEditAllowedDetailView<Cas
 
 	public static final String ROOT_VIEW_NAME = CasesView.VIEW_NAME;
 	public static final String NEXT_BUTTON_LOC = "nextButtonLoc";
+
+	public static final Set<Disease> CLINICAL_COURSE_DISABLED_DISEASES = Collections.unmodifiableSet(
+		new HashSet<>(
+			Arrays.asList(
+				Disease.MEASLES,
+				Disease.INVASIVE_MENINGOCOCCAL_INFECTION,
+				Disease.INVASIVE_PNEUMOCOCCAL_INFECTION,
+				Disease.GIARDIASIS,
+				Disease.CRYPTOSPORIDIOSIS)));
+
+	public static final Set<Disease> THERAPY_DISABLED_DISEASES =
+		Collections.unmodifiableSet(new HashSet<>(Arrays.asList(Disease.MEASLES, Disease.GIARDIASIS, Disease.CRYPTOSPORIDIOSIS)));
+
+	public static final Set<Disease> SYMPTOMS_DISABLED_DISEASES =
+		Collections.unmodifiableSet(new HashSet<>(Arrays.asList(Disease.INFLUENZA, Disease.LATENT_TUBERCULOSIS)));
 
 	private Boolean hasOutbreak;
 	private boolean caseFollowupEnabled;
@@ -196,7 +216,8 @@ public abstract class AbstractCaseView extends AbstractEditAllowedDetailView<Cas
 					I18nProperties.getPrefixCaption(CaseDataDto.I18N_PREFIX, CaseDataDto.PORT_HEALTH_INFO),
 					params);
 			}
-			if(caze.getDisease() != Disease.FOODBORNE_ILLNESS && UiUtil.enabled(FeatureType.VIEW_TAB_CASES_SYMPTOMS)) {
+			if(caze.getDisease() != Disease.FOODBORNE_ILLNESS && UiUtil.enabled(FeatureType.VIEW_TAB_CASES_SYMPTOMS)
+				&& !SYMPTOMS_DISABLED_DISEASES.contains(caze.getDisease())) {
 					menu.addView(CaseSymptomsView.VIEW_NAME, I18nProperties.getPrefixCaption(CaseDataDto.I18N_PREFIX, CaseDataDto.SYMPTOMS), params);
 				}
 
@@ -227,6 +248,18 @@ public abstract class AbstractCaseView extends AbstractEditAllowedDetailView<Cas
 			if(caze.getDisease() != Disease.MONKEYPOX && UiUtil.enabled(FeatureType.VIEW_TAB_CASES_EPIDEMIOLOGICAL_DATA)
 					&& caze.getDisease() != Disease.CONGENITAL_RUBELLA && caze.getDisease() != Disease.NEONATAL_TETANUS) {
 				menu.addView(CaseEpiDataView.VIEW_NAME, I18nProperties.getPrefixCaption(CaseDataDto.I18N_PREFIX, CaseDataDto.EPI_DATA), params);
+			}
+			if (caze.getDisease() == Disease.CORONAVIRUS
+				&& UiUtil.permitted(FeatureType.VIEW_TAB_CASES_THERAPY, UserRight.THERAPY_VIEW)
+				&& !caze.checkIsUnreferredPortHealthCase()
+				&& UiUtil.enabled(FeatureType.CLINICAL_MANAGEMENT)
+				&& (!(FacadeProvider.getConfigFacade().isConfiguredCountry(CountryHelper.COUNTRY_CODE_LUXEMBOURG)
+					&& THERAPY_DISABLED_DISEASES.contains(caze.getDisease())))
+				&& Disease.INFLUENZA != caze.getDisease()) {
+				// Therapy view is not available for Luxembourg for Measles, IMI, IPI, Gradiastis & Cryptosporidiosis cases.
+				// But for other countries, it should be available for the above diseases
+				// Therapy view is not available for all countries Influenza cases. #13708
+				menu.addView(TherapyView.VIEW_NAME, I18nProperties.getPrefixCaption(CaseDataDto.I18N_PREFIX, CaseDataDto.THERAPY), params);
 			}
 
 			if (UiUtil.enabled(FeatureType.CASE_SURVEILANCE)
@@ -261,15 +294,6 @@ public abstract class AbstractCaseView extends AbstractEditAllowedDetailView<Cas
 			}
 
 
-			if (caze.getDisease() == Disease.CORONAVIRUS) {
-				if (UiUtil.enabled(FeatureType.VIEW_TAB_CASES_THERAPY)
-						&& UiUtil.permitted(UserRight.THERAPY_VIEW)
-						&& !caze.checkIsUnreferredPortHealthCase()
-						&& !UiUtil.disabled(FeatureType.CLINICAL_MANAGEMENT)) {
-
-					menu.addView(TherapyView.VIEW_NAME, I18nProperties.getPrefixCaption(CaseDataDto.I18N_PREFIX, CaseDataDto.THERAPY), params);
-				}
-			}
 		}
 
 //		if (caze.getDisease() != Disease.MONKEYPOX) {

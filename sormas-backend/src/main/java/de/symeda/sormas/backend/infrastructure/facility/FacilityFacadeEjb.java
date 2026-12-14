@@ -14,6 +14,33 @@
  */
 package de.symeda.sormas.backend.infrastructure.facility;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+
+import javax.annotation.security.PermitAll;
+import javax.ejb.EJB;
+import javax.ejb.LocalBean;
+import javax.ejb.Stateless;
+import javax.inject.Inject;
+import javax.persistence.criteria.CriteriaBuilder;
+import javax.persistence.criteria.CriteriaQuery;
+import javax.persistence.criteria.Expression;
+import javax.persistence.criteria.Join;
+import javax.persistence.criteria.JoinType;
+import javax.persistence.criteria.Order;
+import javax.persistence.criteria.Predicate;
+import javax.persistence.criteria.Root;
+import javax.validation.Valid;
+import javax.validation.constraints.NotNull;
+
+import org.apache.commons.collections4.CollectionUtils;
 
 import de.symeda.sormas.api.ReferenceDto;
 import de.symeda.sormas.api.common.Page;
@@ -43,18 +70,6 @@ import de.symeda.sormas.backend.user.UserService;
 import de.symeda.sormas.backend.util.DtoHelper;
 import de.symeda.sormas.backend.util.QueryHelper;
 import de.symeda.sormas.backend.util.RightsAllowed;
-import org.apache.commons.collections4.CollectionUtils;
-
-import javax.annotation.security.PermitAll;
-import javax.ejb.EJB;
-import javax.ejb.LocalBean;
-import javax.ejb.Stateless;
-import javax.inject.Inject;
-import javax.persistence.criteria.*;
-import javax.validation.Valid;
-import javax.validation.constraints.NotNull;
-import java.util.*;
-import java.util.stream.Collectors;
 
 @Stateless(name = "FacilityFacade")
 @RightsAllowed(UserRight._INFRASTRUCTURE_VIEW)
@@ -88,6 +103,34 @@ public class FacilityFacadeEjb
 	}
 
 	@Override
+	@PermitAll
+	public List<FacilityReferenceDto> getActiveFacilitiesByType(FacilityType type, boolean includeOtherFacility, boolean includeNoneFacility) {
+
+		List<Facility> facilities = service.getActiveFacilitiesByType(type, includeOtherFacility, includeNoneFacility);
+		return facilities.stream().map(FacilityFacadeEjb::toReferenceDto).collect(Collectors.toList());
+	}
+
+	@Override
+	@PermitAll
+	public List<FacilityReferenceDto> getActiveFacilitiesNameMatching(
+		FacilityType type,
+		Pattern pattern,
+		boolean includeOtherFacility,
+		boolean includeNoneFacility) {
+
+		if (pattern == null) {
+			return getActiveFacilitiesByType(type, includeOtherFacility, includeNoneFacility);
+		}
+
+		final List<Facility> facilities = service.getActiveFacilitiesByType(type, includeOtherFacility, includeNoneFacility);
+		return facilities.stream()
+			.filter(facility -> facility.getName() != null && pattern.matcher(facility.getName()).find())
+			.map(FacilityFacadeEjb::toReferenceDto)
+			.collect(Collectors.toList());
+	}
+
+	@Override
+	@PermitAll
 	public List<FacilityReferenceDto> getActiveFacilitiesByCommunityAndType(
 			CommunityReferenceDto communityRef,
 			FacilityType type,

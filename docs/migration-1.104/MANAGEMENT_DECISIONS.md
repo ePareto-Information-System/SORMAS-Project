@@ -136,6 +136,14 @@ Each CSV row identifies the affected path, Ghana customization, conflict type, d
 
 | G91 | 1.102 full schema replay | Remove an inherited duplicate version 553 insertion from the schema source after its equivalent operation is already recorded as forward version 709. | Disposable PostgreSQL baseline then loaded through 716; the 18 forward versions 717-734 applied. Existing deployed versions are untouched. |
 
+| G92 | 1.103 backend migration numbering | Keep deployed Ghana versions through 734. Append upstream 579-602 as forward Ghana 735-758. | Original SQL and hashes are in the ledger; all 24 versions passed a fresh isolated PostgreSQL 15 schema fixture. Production-like data and history checks remain pending. |
+
+| G93 | 1.103 database data retention | Preserve original symptom time-off-work text before numeric conversion and retain legacy health-condition immunodepression and person birth-weight source columns. | Forward 751 adds main/history backup text columns; forward 755 copies useful birth-weight values without dropping the old columns. Later cleanup requires a new reviewed forward migration. |
+
+| G94 | 1.103 Android offline symptoms | Keep Ghana cases through 422 and oldVersion dispatch. Port upstream case 360 as Ghana case 423 and target 424. | An isolated SQLite fixture applied 16 new columns and retained an existing row. Android app and existing test-source compiles passed; on-device synchronization remains pending. |
+
+| G95 | 1.103 case navigation | Keep Ghana food history, risk factors, AFP and port-health tabs, COVID-only therapy, and hidden clinical-course navigation. Add upstream exclusions for influenza and latent tuberculosis symptom tabs. | The merged UI compiles. Browser permission and disease-specific navigation checks remain pending. |
+
 ## Change and reversal rule
 
 For a source-only choice, make a later reviewed commit on the upgrade branch or a later maintenance branch, naming the decision ID and affected workflow. For a deployed database or Android change, use a new numbered forward migration; inspect existing records and history before changing constraints or ownership. For permissions and API signatures, coordinate affected users and clients. A blanket Git revert of an upstream merge would also remove unrelated upstream fixes and is not a safe reversal method.

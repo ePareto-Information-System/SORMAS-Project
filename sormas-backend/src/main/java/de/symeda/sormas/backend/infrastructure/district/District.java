@@ -58,6 +58,7 @@ public class District extends InfrastructureAdoWithDefault {
 	public static final String FEATURE_CONFIGURATIONS = "featureConfigurations";
 	public static final String DISTRICT_LATITUDE = "districtLatitude";
 	public static final String DISTRICT_LONGITUDE = "districtLongitude";
+	public static final String NUTS_CODE = "nutsCode";
 
 	private String name;
 	private Region region;
@@ -65,6 +66,7 @@ public class District extends InfrastructureAdoWithDefault {
 	private List<Community> communities;
 	private Float growthRate;
 	private String externalID;
+	private String nutsCode;
 
 	private Double districtLatitude;
 	private Double districtLongitude;
@@ -153,5 +155,13 @@ public class District extends InfrastructureAdoWithDefault {
 
 	public void setDistrictLongitude(Double districtLongitude) {
 		this.districtLongitude = districtLongitude;
+	}
+
+	public String getNutsCode() {
+		return nutsCode;
+	}
+
+	public void setNutsCode(String nutsCode) {
+		this.nutsCode = nutsCode;
 	}
 }

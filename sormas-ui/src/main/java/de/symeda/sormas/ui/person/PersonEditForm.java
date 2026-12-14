@@ -23,14 +23,6 @@ import static de.symeda.sormas.ui.utils.LayoutUtil.fluidRowLocs;
 import static de.symeda.sormas.ui.utils.LayoutUtil.loc;
 import static de.symeda.sormas.ui.utils.LayoutUtil.oneOfFourCol;
 import static de.symeda.sormas.ui.utils.LayoutUtil.oneOfTwoCol;
-import static de.symeda.sormas.ui.utils.CssStyles.*;
-import static de.symeda.sormas.ui.utils.LayoutUtil.divsCss;
-import static de.symeda.sormas.ui.utils.LayoutUtil.fluidColumnLocCss;
-import static de.symeda.sormas.ui.utils.LayoutUtil.fluidRow;
-import static de.symeda.sormas.ui.utils.LayoutUtil.fluidRowLocs;
-import static de.symeda.sormas.ui.utils.LayoutUtil.loc;
-import static de.symeda.sormas.ui.utils.LayoutUtil.oneOfFourCol;
-import static de.symeda.sormas.ui.utils.LayoutUtil.oneOfTwoCol;
 import static de.symeda.sormas.ui.utils.LayoutUtil.*;
 
 import java.time.Month;
@@ -55,10 +47,10 @@ import com.vaadin.shared.ui.ErrorLevel;
 import com.vaadin.ui.CustomLayout;
 import com.vaadin.ui.Label;
 import com.vaadin.ui.Window;
-import com.vaadin.ui.Window;
 import com.vaadin.v7.data.Item;
 import com.vaadin.v7.data.Property;
 import com.vaadin.v7.ui.AbstractSelect.ItemCaptionMode;
+import com.vaadin.v7.ui.CheckBox;
 import com.vaadin.v7.ui.ComboBox;
 import com.vaadin.v7.ui.DateField;
 import com.vaadin.v7.ui.Field;
@@ -97,12 +89,12 @@ import de.symeda.sormas.ui.utils.CssStyles;
 import de.symeda.sormas.ui.utils.DateComparisonValidator;
 import de.symeda.sormas.ui.utils.FieldAccessHelper;
 import de.symeda.sormas.ui.utils.FieldHelper;
+import de.symeda.sormas.ui.utils.LayoutUtil;
 import de.symeda.sormas.ui.utils.OutbreakFieldVisibilityChecker;
 import de.symeda.sormas.ui.utils.ResizableTextAreaWrapper;
 import de.symeda.sormas.ui.utils.SormasFieldGroupFieldFactory;
 import de.symeda.sormas.ui.utils.ValidationUtils;
 import de.symeda.sormas.ui.utils.ViewMode;
-import de.symeda.sormas.ui.utils.components.SormasTextField;
 import de.symeda.sormas.ui.utils.components.SormasTextField;
 
 public class PersonEditForm extends AbstractEditForm<PersonDto> {
@@ -112,6 +104,7 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 	public static final String OCCUPATION_HEADER = "occupationHeader";
 	public static final String OCCUPATION_TITLE = "occupationTitle";
 	private static final String BIRTH_OF_INFANT_HEADING_LOC = "headingBirthOfInfant";
+	private static final String PERINATAL_DETAILS_HEADER = "perinatalDetailsHeader";
 	public static final String ADDRESS_HEADER = "addressHeader";
 	private static final String ADDRESSES_HEADER = "addressesHeader";
 	public static final String CONTACT_INFORMATION_HEADER = "contactInformationHeader";
@@ -122,6 +115,9 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 	public static final String HEALTH_STAFF_DETAILS_LOC = "healthStaffDetailsLoc";
 	private static final String NATIONAL_HEALTH_ID_WARNING_LABEL = "nationalHealthIdWarningLoc";
 	public static final String HAS_GUARDIAN = "hasGuardian";
+	public static final Set<Disease> PERINATAL_DISEASES =
+		Collections.unmodifiableSet(new HashSet<>(Arrays.asList(Disease.CONGENITAL_RUBELLA, Disease.RESPIRATORY_SYNCYTIAL_VIRUS)));
+
 	//@formatter:off
 	private static final String HTML_LAYOUT =
 			loc(PERSON_INFORMATION_HEADING_LOC) +
@@ -191,6 +187,9 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 					) +
 //					line and space
 
+					loc(PERINATAL_DETAILS_HEADER) +
+					divsCss(VSPACE_3, fluidRowLocs(PersonDto.GESTATIONAL_AGE_CATEGORY, PersonDto.BIRTH_WEIGHT_CATEGORY) +
+						fluidRowLocs(PersonDto.MULTIPLE_BIRTH, "")) +
 					loc(CONTACT_INFORMATION_HEADER) +
 					divsCss(
 							VSPACE_3,
@@ -286,6 +285,7 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 	public final Label addressesHeader = new Label(I18nProperties.getPrefixCaption(PersonDto.I18N_PREFIX, PersonDto.ADDRESSES));
 	final Label contactInformationHeader = new Label(I18nProperties.getString(Strings.headingContactInformation));
 	private Label headingBirthOfInfant = new Label(I18nProperties.getString(Strings.headingBirthOfInfant));
+	private final Label perinatalDetailsHeader = new Label(I18nProperties.getString(Strings.headingPerinatalDetails));
 	public Label personInformationHeadingLabel;
 	public Label occupationTitleHeadingLabel;
 
@@ -354,9 +354,10 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 		this.diseaseDetails = diseaseDetails;
 		this.isPseudonymized = isPseudonymized;
 		this.caseOrigin = caseOrigin;
-		CssStyles.style(CssStyles.H3, occupationHeader, addressHeader, addressesHeader, contactInformationHeader, headingBirthOfInfant);
+		CssStyles.style(CssStyles.H3, occupationHeader, perinatalDetailsHeader, addressHeader, addressesHeader, contactInformationHeader, headingBirthOfInfant);
 		getContent().addComponent(occupationHeader, OCCUPATION_HEADER);
 		getContent().addComponent(headingBirthOfInfant, BIRTH_OF_INFANT_HEADING_LOC);
+		getContent().addComponent(perinatalDetailsHeader, PERINATAL_DETAILS_HEADER);
 		getContent().addComponent(addressHeader, ADDRESS_HEADER);
 		getContent().addComponent(addressesHeader, ADDRESSES_HEADER);
 		getContent().addComponent(contactInformationHeader, CONTACT_INFORMATION_HEADER);
@@ -382,8 +383,9 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 		this.diseaseDetails = diseaseDetails;
 		this.isPseudonymized = isPseudonymized;
 		this.caseOrigin = caseOrigin;
-		CssStyles.style(CssStyles.H3, occupationHeader, addressHeader, addressesHeader, contactInformationHeader);
+		CssStyles.style(CssStyles.H3, occupationHeader, perinatalDetailsHeader, addressHeader, addressesHeader, contactInformationHeader);
 		getContent().addComponent(occupationHeader, OCCUPATION_HEADER);
+		getContent().addComponent(perinatalDetailsHeader, PERINATAL_DETAILS_HEADER);
 		getContent().addComponent(addressHeader, ADDRESS_HEADER);
 		getContent().addComponent(addressesHeader, ADDRESSES_HEADER);
 		getContent().addComponent(contactInformationHeader, CONTACT_INFORMATION_HEADER);
@@ -399,8 +401,9 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 			FieldAccessHelper.getFieldAccessCheckers(inJurisdiction, isPseudonymized),
 			isEditAllowed);
 
-		CssStyles.style(CssStyles.H3, occupationHeader, addressHeader, addressesHeader, contactInformationHeader);
+		CssStyles.style(CssStyles.H3, occupationHeader, perinatalDetailsHeader, addressHeader, addressesHeader, contactInformationHeader);
 		getContent().addComponent(occupationHeader, OCCUPATION_HEADER);
+		getContent().addComponent(perinatalDetailsHeader, PERINATAL_DETAILS_HEADER);
 		getContent().addComponent(addressHeader, ADDRESS_HEADER);
 		getContent().addComponent(addressesHeader, ADDRESSES_HEADER);
 		getContent().addComponent(contactInformationHeader, CONTACT_INFORMATION_HEADER);
@@ -427,8 +430,9 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 		this.disease = disease;
 		this.diseaseDetails = diseaseDetails;
 		this.isPseudonymized = isPseudonymized;
-		CssStyles.style(CssStyles.H3, occupationHeader, addressHeader, addressesHeader, contactInformationHeader);
+		CssStyles.style(CssStyles.H3, occupationHeader, perinatalDetailsHeader, addressHeader, addressesHeader, contactInformationHeader);
 		getContent().addComponent(occupationHeader, OCCUPATION_HEADER);
+		getContent().addComponent(perinatalDetailsHeader, PERINATAL_DETAILS_HEADER);
 		getContent().addComponent(addressHeader, ADDRESS_HEADER);
 		getContent().addComponent(addressesHeader, ADDRESSES_HEADER);
 		getContent().addComponent(contactInformationHeader, CONTACT_INFORMATION_HEADER);
@@ -538,6 +542,11 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 		TextField tfBirthWeight = addField(PersonDto.BIRTH_WEIGHT, TextField.class);
 
 		tfBirthWeight.setConversionError(I18nProperties.getValidationError(Validations.onlyIntegerNumbersAllowed, tfBirthWeight.getCaption()));
+		// RSV Perinatal Details
+		ComboBox gestationalAgeCategory = addField(PersonDto.GESTATIONAL_AGE_CATEGORY, ComboBox.class);
+		ComboBox birthWeightCategory = addField(PersonDto.BIRTH_WEIGHT_CATEGORY, ComboBox.class);
+		ComboBox multipleBirth = addField(PersonDto.MULTIPLE_BIRTH, ComboBox.class);
+
 		AbstractSelect deathPlaceType = addField(PersonDto.DEATH_PLACE_TYPE, ComboBox.class);
 		deathPlaceType.setNullSelectionAllowed(true);
 		TextField deathPlaceDesc = addField(PersonDto.DEATH_PLACE_DESCRIPTION, TextField.class);
@@ -616,14 +625,24 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 		entryDateDF.setVisible(false);
 		// Entry date is only required for foreigners in Luxembourg with the TB+IMI+IPI diseases only.
 		if (isConfiguredServer(CountryHelper.COUNTRY_CODE_LUXEMBOURG)) {
-			boolean isEntryDateAllowedDisease = Arrays.asList(Disease.INVASIVE_PNEUMOCOCCAL_INFECTION, Disease.INVASIVE_MENINGOCOCCAL_INFECTION, Disease.TUBERCULOSIS).contains(disease);
+			boolean isEntryDateAllowedDisease =
+				Arrays
+					.asList(
+						Disease.INVASIVE_PNEUMOCOCCAL_INFECTION,
+						Disease.INVASIVE_MENINGOCOCCAL_INFECTION,
+						Disease.TUBERCULOSIS,
+						Disease.MEASLES,
+						Disease.GIARDIASIS,
+						Disease.CRYPTOSPORIDIOSIS)
+					.contains(disease);
 			birthCountryCB.addValueChangeListener(e -> {
 				CountryReferenceDto countryRef = (CountryReferenceDto) e.getProperty().getValue();
 				boolean isForeigner = false;
 				if (countryRef != null) {
 					isForeigner = FacadeProvider.getConfigFacade().isConfiguredCountry(CountryHelper.COUNTRY_CODE_LUXEMBOURG)
-							&& Arrays.asList(CountryHelper.COUNTRY_CODE_LUXEMBOURG, "LUX")
-							.stream().filter(Objects::nonNull)
+						&& Arrays.asList(CountryHelper.COUNTRY_CODE_LUXEMBOURG, "LUX")
+							.stream()
+							.filter(Objects::nonNull)
 							.noneMatch(country -> StringUtils.equalsIgnoreCase(country, countryRef.getIsoCode()));
 				}
 				setVisibleClear(isEntryDateAllowedDisease && isForeigner, PersonDto.ENTRY_DATE);
@@ -648,6 +667,10 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 		externalTokenWarningLabel.addStyleNames(VSPACE_3, LABEL_WHITE_SPACE_NORMAL);
 		getContent().addComponent(externalTokenWarningLabel, EXTERNAL_TOKEN_WARNING_LOC);
 		addField(PersonDto.INTERNAL_TOKEN);
+
+		addField(PersonDto.WORK_PLACE);
+		addField(PersonDto.WORK_PLACE_TEXT);
+
 		AtomicBoolean nationalHealthIdFirstLoading = new AtomicBoolean(true);
 		nationalHealthIdField.addTextFieldValueChangeListener(e -> {
 			String currentPersonUuid = this.getValue().getUuid();
@@ -761,6 +784,7 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 				burialDate,
 				burialPlaceDesc,
 				burialConductor);
+		FieldHelper.setVisibleWhen(getFieldGroup(), PersonDto.WORK_PLACE_TEXT, PersonDto.WORK_PLACE, WorkPlace.OTHER, true);
 
 		// Set initial visibilities
 
@@ -1034,13 +1058,17 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 		nameOfGuardians.setVisible(true);
 		minimumAdultAge = FacadeProvider.getConfigFacade().getMinimumAdultAge();
 		minimumEmancipatedAge = FacadeProvider.getConfigFacade().getMinimumEmancipatedAge();
+
+		if (disease != null && !PERINATAL_DISEASES.contains(disease)) {
+			perinatalDetailsHeader.setVisible(false);
+		}
 	}
 
 	private int getApproximateAgeInYears() {
 		Date birthDate = calcBirthDateValue();
 		if (birthDate != null) {
 			Pair<Integer, ApproximateAgeType> pair =
-					ApproximateAgeHelper.getApproximateAge(birthDate, (Date) getFieldGroup().getField(PersonDto.DEATH_DATE).getValue());
+				ApproximateAgeHelper.getApproximateAge(birthDate, (Date) getFieldGroup().getField(PersonDto.DEATH_DATE).getValue());
 			if ((pair.getElement0() != null) && (pair.getElement1() == ApproximateAgeType.YEARS)) {
 				return pair.getElement0();
 			}
@@ -1051,7 +1079,7 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 	private void onEmancipatedChange() {
 		boolean isEmancipatedChecked = (isEmancipated != null) && (isEmancipated.getValue());
 		hasGuardian.setValue(!isEmancipatedChecked);
-		if(isEmancipatedChecked) {
+		if (isEmancipatedChecked) {
 			nameOfGuardians.setValue("");
 		}
 		updateHasGuardianCheckBox(isEmancipatedChecked);
@@ -1064,7 +1092,7 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 		boolean canBeEmancipated = personCanBeEmancipated(approximateAge, isEmancipatedChecked);
 		isEmancipated.setVisible(!isIncapacitatedChecked && canBeEmancipated);
 		hasGuardian.setValue(isIncapacitatedChecked || approximateAge < minimumAdultAge);
-		if(getApproximateAgeInYears() < minimumAdultAge) {
+		if (getApproximateAgeInYears() < minimumAdultAge) {
 			nameOfGuardians.setValue(getValue().getNamesOfGuardians());
 		}
 		updateHasGuardianCheckBox(false);
@@ -1073,14 +1101,14 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 
 	private boolean personCanBeEmancipated(int approximateAge, boolean change) {
 		boolean canBeEmancipated;
-		if(approximateAge == -1 && (approximateAgeField).getValue() != null) {
+		if (approximateAge == -1 && (approximateAgeField).getValue() != null) {
 			canBeEmancipated = false;
 		} else {
 			canBeEmancipated = approximateAge >= minimumEmancipatedAge && approximateAge < minimumAdultAge;
 		}
-		if(!canBeEmancipated && (approximateAgeField).getValue() != null){
-			int age = Integer.parseInt(approximateAgeField.getValue());
-			if(approximateAgeTypeField.getValue() == ApproximateAgeType.YEARS){
+		if (!canBeEmancipated && (approximateAgeField).getValue() != null) {
+			Integer age = parseApproximateAge(approximateAgeField.getValue());
+			if (age != null && approximateAgeTypeField.getValue() == ApproximateAgeType.YEARS) {
 				canBeEmancipated = age >= minimumEmancipatedAge && age < minimumAdultAge;
 				if (change) {
 					isEmancipated.setValue(canBeEmancipated);
@@ -1088,6 +1116,19 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 			}
 		}
 		return canBeEmancipated;
+	}
+
+	private Integer parseApproximateAge(String ageString) {
+		if (ageString == null || ageString.trim().isEmpty()) {
+			return null;
+		}
+		try {
+			// Remove any formatting characters (commas, spaces) and parse only digits
+			String cleanedAge = ageString.replaceAll("[^0-9]", "");
+			return cleanedAge.isEmpty() ? null : Integer.parseInt(cleanedAge);
+		} catch (NumberFormatException e) {
+			return null;
+		}
 	}
 
 	private void hardResetNameOfGuardians(boolean isInitialized) {
@@ -1101,12 +1142,12 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 		boolean isIncapacitatedChecked = (isIncapacitated != null) && (isIncapacitated.getValue());
 		boolean isEmancipatedChecked = (isEmancipated != null) && (isEmancipated.getValue());
 		boolean canBe = personCanBeEmancipated(getApproximateAgeInYears(), onEmancipatedChange);
-		if((!canBe || isIncapacitatedChecked) && isEmancipatedChecked) {
+		if ((!canBe || isIncapacitatedChecked) && isEmancipatedChecked) {
 			isEmancipatedChecked = false;
 			isEmancipated.setValue(Boolean.FALSE);
 			isIncapacitated.setVisible(true);
 		}
-		if(isEmancipatedChecked){
+		if (isEmancipatedChecked) {
 			hasGuardian.setVisible(false);
 			nameOfGuardians.setVisible(false);
 			isIncapacitated.setVisible(false);
@@ -1119,7 +1160,7 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 		boolean isChildOrUnknownDate = getApproximateAgeInYears() < minimumAdultAge;
 		nameOfGuardians.setVisible(isChildOrUnknownDate || isIncapacitatedChecked);
 		hasGuardian.setVisible(isChildOrUnknownDate || isIncapacitatedChecked);
-		if((birthDate == null) || isChildOrUnknownDate ){
+		if ((birthDate == null) || isChildOrUnknownDate) {
 			hasGuardian.setValue(Boolean.TRUE);
 		}
 	}

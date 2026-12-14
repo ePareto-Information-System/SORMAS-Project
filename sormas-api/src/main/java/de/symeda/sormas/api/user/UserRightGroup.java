@@ -46,11 +46,11 @@ public enum UserRightGroup {
 	DOCUMENT,
 	EXTERNAL_EMAILS,
 	SURVEY,
-
 	EXPORT,
 	CONFIGURATION,
 	EXTERNAL,
-	EBS;
+	EBS,
+	EPIPULSE;
 
 	@Override
 	public String toString() {

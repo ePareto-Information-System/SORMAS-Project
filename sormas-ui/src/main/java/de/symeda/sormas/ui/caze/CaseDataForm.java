@@ -63,6 +63,7 @@ import com.vaadin.v7.shared.ui.datefield.Resolution;
 import com.vaadin.v7.ui.*;
 import de.symeda.sormas.api.CountryHelper;
 import de.symeda.sormas.api.Disease;
+import de.symeda.sormas.api.DiseaseHelper;
 import de.symeda.sormas.api.EntityDto;
 import de.symeda.sormas.api.FacadeProvider;
 import de.symeda.sormas.api.caze.classification.DiseaseClassificationCriteriaDto;
@@ -152,8 +153,11 @@ public class CaseDataForm extends AbstractEditForm<CaseDataDto> {
     private static final String DONT_SHARE_WARNING_LOC = "dontShareWarning";
     private static final String CASE_CLASSIFICATION_CALCULATE_BTN_LOC = "caseClassificationCalculateBtnLoc";
     public static final String REINFECTION_INFO_LOC = "reinfectionInfoLoc";
+    private static final String REINFECTION_DETAILS_COL_1_LOC = "reinfectionDetailsCol1Loc";
+    private static final String REINFECTION_DETAILS_COL_2_LOC = "reinfectionDetailsCol2Loc";
     public static final String CASE_REFER_POINT_OF_ENTRY_BTN_LOC = "caseReferFromPointOfEntryBtnLoc";
     public static final String DIAGNOSIS_CRITERIA_HEADING_LOC = "diagnosisCriteriaHeadingLoc";
+    private static final String DIAGNOSIS_CRITERIA_SUBHEADING_LOC = "diagnosisCriteriaSubheadingLoc";
     public static final String DIAGNOSIS_CRITERIA_LAB_TEST_PANEL_LOC = "diagnosisCriteriaLoc";
     public static final String PERSON_WHO_COMPLETED_THIS_FORM_HEADING_LOC = "personWhoCompletedThisFormHeadingLoc";
     private static final String INVESTIGATE_INTO_RISK_FACTORS_NAVIGATION_LINK_LOC = "investigateIntoRiskFactorsNavigationLink";
@@ -262,6 +266,7 @@ public class CaseDataForm extends AbstractEditForm<CaseDataDto> {
 					fluidRowLocs(CaseDataDto.END_OF_ISOLATION_REASON, CaseDataDto.END_OF_ISOLATION_REASON_DETAILS) +
 					fluidRowLocs(CaseDataDto.HEALTH_CONDITIONS) +
                     loc(DIAGNOSIS_CRITERIA_HEADING_LOC) +
+                    loc(DIAGNOSIS_CRITERIA_SUBHEADING_LOC) +
                     fluidRowLocs(DIAGNOSIS_CRITERIA_LAB_TEST_PANEL_LOC) +
                     fluidRowLocs(8, CaseDataDto.RADIOGRAPHY_COMPATIBILITY) +
                     fluidRowLocs(CaseDataDto.OTHER_DIAGNOSTIC_CRITERIA) +
@@ -613,6 +618,10 @@ public class CaseDataForm extends AbstractEditForm<CaseDataDto> {
         TextField diseaseVariantDetailsField = addField(CaseDataDto.DISEASE_VARIANT_DETAILS, TextField.class);
         diseaseVariantDetailsField.setVisible(false);
         diseaseVariantField.setNullSelectionAllowed(true);
+        if (DiseaseHelper.SUBTYPE_ALLOWED_DISEASES.contains(disease)) {
+            diseaseVariantField.setCaption(I18nProperties.getCaption(Captions.PathogenTest_rsv_testedDiseaseVariant));
+            diseaseVariantDetailsField.setCaption(I18nProperties.getCaption(Captions.PathogenTest_rsv_testedDiseaseVariantDetails));
+        }
         addField(CaseDataDto.DISEASE_DETAILS, TextField.class);
         addField(CaseDataDto.PLAGUE_TYPE, NullableOptionGroup.class);
         addField(CaseDataDto.DENGUE_FEVER_TYPE, NullableOptionGroup.class);
@@ -1523,6 +1532,9 @@ public class CaseDataForm extends AbstractEditForm<CaseDataDto> {
                 Label diagnosisCriteriaHeadingLabel = new Label(I18nProperties.getString(Strings.headingDiagnosisCriteria));
                 diagnosisCriteriaHeadingLabel.addStyleName(H3);
                 getContent().addComponent(diagnosisCriteriaHeadingLabel, DIAGNOSIS_CRITERIA_HEADING_LOC);
+                Label diagnosisCriteriaSubheadingLabel = new Label(I18nProperties.getString(Strings.subheadingDiagnosisCriteria));
+                diagnosisCriteriaSubheadingLabel.addStyleName(VSPACE_2);
+                getContent().addComponent(diagnosisCriteriaSubheadingLabel, DIAGNOSIS_CRITERIA_SUBHEADING_LOC);
                 if (UiUtil.permitted(UserRight.SAMPLE_VIEW)) {
                     List<SampleDto> samples = FacadeProvider.getSampleFacade().getByCaseUuids(Collections.singletonList(caseUuid));
                     List<String> sampleUuids = samples == null ? Collections.emptyList()

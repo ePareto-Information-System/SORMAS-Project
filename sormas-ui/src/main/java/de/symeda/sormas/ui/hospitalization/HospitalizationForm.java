@@ -49,6 +49,7 @@ import com.vaadin.v7.ui.OptionGroup;
 import com.vaadin.v7.ui.TextArea;
 import com.vaadin.v7.ui.TextField;
 
+import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.FacadeProvider;
 import de.symeda.sormas.api.caze.CaseDataDto;
 import de.symeda.sormas.api.caze.CaseOutcome;
@@ -65,6 +66,7 @@ import de.symeda.sormas.api.infrastructure.facility.FacilityType;
 import de.symeda.sormas.api.symptoms.SymptomsDto;
 import de.symeda.sormas.api.user.UserRight;
 import de.symeda.sormas.api.utils.DateComparator;
+import de.symeda.sormas.api.utils.DateHelper;
 import de.symeda.sormas.api.utils.YesNoUnknown;
 import de.symeda.sormas.api.utils.fieldvisibility.FieldVisibilityCheckers;
 import de.symeda.sormas.ui.UserProvider;
@@ -129,11 +131,13 @@ public class HospitalizationForm extends AbstractEditForm<HospitalizationDto> {
 	private static final String HTML_LAYOUT =
 			loc(HOSPITALIZATION_HEADING_LOC) +
 			fluidRowLocs(HospitalizationDto.ADMITTED_TO_HEALTH_FACILITY, HospitalizationDto.SEEN_AT_A_HEALTH_FACILITY, HospitalizationDto.WAS_PATIENT_ADMITTED) +
+			fluidRowLocs(HospitalizationDto.CURRENTLY_HOSPITALIZED, HospitalizationDto.STILL_HOSPITALIZED) +
 					fluidRowLocs(HEALTH_FACILITY, HEALTH_FACILITY_DEPARTMENT, HEALTH_FACILITY_REGION, HEALTH_FACILITY_DISTRICT, HEALTH_FACILITY_COMMUNITY) +
 					fluidRowLocs(6,HospitalizationDto.HOSPITAL_RECORD_NUMBER) +
 					fluidRowLocs(6,HospitalizationDto.ADMITTED_TO_HEALTH_FACILITY_NEW) +
 					fluidRowLocs(6,HospitalizationDto.MEMBER_FAMILY_HELPING_PATIENT) +
 					fluidRowLocs(HospitalizationDto.ADMISSION_DATE, HospitalizationDto.DISCHARGE_DATE, HospitalizationDto.DATE_OF_DEATH) +
+					fluidRowLocs(HospitalizationDto.DURATION_OF_HOSPITALIZATION, HospitalizationDto.OXYGEN_PRESCRIBED) +
 					fluidRowLocs(6,HospitalizationDto.TERMINATION_DATE_HOSPITAL_STAY) +
 					fluidRowLocs(6,HospitalizationDto.SELECT_INPATIENT_OUTPATIENT) +
 					fluidRowLocs(6,HospitalizationDto.DATE_FIRST_SEEN_HOSPITAL_FOR_DISEASE) +
@@ -145,6 +149,7 @@ public class HospitalizationForm extends AbstractEditForm<HospitalizationDto> {
 							HospitalizationDto.INTENSIVE_CARE_UNIT_START,
 							3,
 							HospitalizationDto.INTENSIVE_CARE_UNIT_END)
+					+ fluidRowLocs(HospitalizationDto.ICU_LENGTH_OF_STAY, "")
 					+ fluidRowLocs(HospitalizationDto.ISOLATED, HospitalizationDto.ISOLATION_DATE, "")
 					+ fluidRowLocs(HospitalizationDto.PATIENT_VENTILATED)
 					+ fluidRowLocs(HospitalizationDto.DESCRIPTION) +
@@ -294,6 +299,7 @@ public class HospitalizationForm extends AbstractEditForm<HospitalizationDto> {
 		}
 
 		final NullableOptionGroup admittedToHealthFacilityField = addField(HospitalizationDto.ADMITTED_TO_HEALTH_FACILITY, NullableOptionGroup.class);
+		final NullableOptionGroup currentlyHospitalizedField = addField(HospitalizationDto.CURRENTLY_HOSPITALIZED, NullableOptionGroup.class);
 		// final OptionGroup admittedToHealthFacilityField = addField(HospitalizationDto.ADMITTED_TO_HEALTH_FACILITY, OptionGroup.class);
 		final OptionGroup patienConditionOnAdmission = addField(HospitalizationDto.PATIENT_CONDITION_ON_ADMISSION, OptionGroup.class);
 		admittedToHealthFacilityField.setVisible(false);
@@ -329,6 +335,9 @@ public class HospitalizationForm extends AbstractEditForm<HospitalizationDto> {
 		intensiveCareUnitEnd = addField(HospitalizationDto.INTENSIVE_CARE_UNIT_END, DateField.class);
 		FieldHelper
 				.setVisibleWhen(intensiveCareUnit, Arrays.asList(intensiveCareUnitStart, intensiveCareUnitEnd), Arrays.asList(YesNo.YES), true);
+		final TextField icuLengthOfStayField = addField(HospitalizationDto.ICU_LENGTH_OF_STAY, TextField.class);
+		final NullableOptionGroup oxygenPrescribedField = addField(HospitalizationDto.OXYGEN_PRESCRIBED, NullableOptionGroup.class);
+		final NullableOptionGroup stillHospitalizedField = addField(HospitalizationDto.STILL_HOSPITALIZED, NullableOptionGroup.class);
 		final Field isolationDateField = addField(HospitalizationDto.ISOLATION_DATE);
 		final TextArea descriptionField = addField(HospitalizationDto.DESCRIPTION, TextArea.class);
 		descriptionField.setRows(4);
@@ -337,6 +346,7 @@ public class HospitalizationForm extends AbstractEditForm<HospitalizationDto> {
 
 		ComboBox hospitalizationReason = addField(HospitalizationDto.HOSPITALIZATION_REASON);
 		TextField otherHospitalizationReason = addField(HospitalizationDto.OTHER_HOSPITALIZATION_REASON, TextField.class);
+		final TextField durationOfHospitalization = addField(HospitalizationDto.DURATION_OF_HOSPITALIZATION, TextField.class);
 		NullableOptionGroup hospitalizedPreviouslyField = addField(HospitalizationDto.HOSPITALIZED_PREVIOUSLY, NullableOptionGroup.class);
 		CssStyles.style(hospitalizedPreviouslyField, CssStyles.ERROR_COLOR_PRIMARY);
 		PreviousHospitalizationsField previousHospitalizationsField =
@@ -393,6 +403,54 @@ public class HospitalizationForm extends AbstractEditForm<HospitalizationDto> {
 		previousHospitalizationsHeadingLabel.setVisible(false);
 
 		setFieldsVisible(false, admissionDateField, dischargeDateField, hospitalRecordNumber, dateFirstSeen, intensiveCareUnit, isolatedField, descriptionField, terminationDateHospitalStay, leftAgainstAdviceField, hospitalizationReason, hospitalizedPreviouslyField);
+		boolean hasNewHospitalizationFields = List.of(
+			Disease.RESPIRATORY_SYNCYTIAL_VIRUS,
+			Disease.GIARDIASIS,
+			Disease.CRYPTOSPORIDIOSIS).contains(caze.getDisease());
+		setFieldsVisible(
+			hasNewHospitalizationFields,
+			currentlyHospitalizedField,
+			oxygenPrescribedField,
+			stillHospitalizedField,
+			icuLengthOfStayField,
+			durationOfHospitalization);
+		if (hasNewHospitalizationFields) {
+			setFieldsVisible(true, admittedToHealthFacilityField, admissionDateField, dischargeDateField, intensiveCareUnit, hospitalizationReason);
+			FieldHelper.setVisibleWhen(
+				intensiveCareUnit,
+				Collections.singletonList(icuLengthOfStayField),
+				Arrays.asList(YesNo.YES),
+				true);
+			FieldHelper.setEnabledWhen(
+				currentlyHospitalizedField,
+				Arrays.asList(YesNoUnknown.YES),
+				Arrays.asList(dischargeDateField, durationOfHospitalization, hospitalizationReason, otherHospitalizationReason),
+				true);
+			if (caze.getDisease() == Disease.RESPIRATORY_SYNCYTIAL_VIRUS && hospitalizationReason.getValue() == null) {
+				hospitalizationReason.setValue(HospitalizationReasonType.REPORTED_DISEASE);
+			}
+			intensiveCareUnitStart.addValueChangeListener(event -> {
+				if (intensiveCareUnitStart.getValue() != null && intensiveCareUnitEnd.getValue() != null) {
+					icuLengthOfStayField.setValue("" + DateHelper.getDaysBetween(intensiveCareUnitStart.getValue(), intensiveCareUnitEnd.getValue()));
+				}
+			});
+			intensiveCareUnitEnd.addValueChangeListener(event -> {
+				if (intensiveCareUnitStart.getValue() != null && intensiveCareUnitEnd.getValue() != null) {
+					icuLengthOfStayField.setValue("" + DateHelper.getDaysBetween(intensiveCareUnitStart.getValue(), intensiveCareUnitEnd.getValue()));
+				}
+			});
+			dischargeDateField.addValueChangeListener(event -> {
+				boolean hasDischargeDate = dischargeDateField.getValue() != null;
+				stillHospitalizedField.setVisible(!hasDischargeDate);
+				stillHospitalizedField.setEnabled(!hasDischargeDate);
+				if (hasDischargeDate) {
+					stillHospitalizedField.setValue(null);
+					if (admissionDateField.getValue() != null) {
+						durationOfHospitalization.setValue("" + DateHelper.getDaysBetween(admissionDateField.getValue(), dischargeDateField.getValue()));
+					}
+				}
+			});
+		}
 
 		if (caze.getDisease() == Disease.MEASLES) {
 
@@ -428,6 +486,19 @@ public class HospitalizationForm extends AbstractEditForm<HospitalizationDto> {
 		initializeVisibilitiesAndAllowedVisibilities();
 		initializeAccessAndAllowedAccesses();
 		addressForm.hideForHospitalizationForm();
+
+		if (List.of(Disease.GIARDIASIS, Disease.CRYPTOSPORIDIOSIS).contains(caze.getDisease())) {
+			// Make hospitalization reason required when admitted to health facility or currently hospitalized
+			admittedToHealthFacilityField.addValueChangeListener(e -> {
+				YesNoUnknown value = (YesNoUnknown) admittedToHealthFacilityField.getNullableValue();
+				hospitalizationReason.setRequired(value == YesNoUnknown.YES);
+			});
+			currentlyHospitalizedField.addValueChangeListener(e -> {
+				YesNoUnknown value = (YesNoUnknown) currentlyHospitalizedField.getNullableValue();
+				hospitalizationReason.setRequired(value == YesNoUnknown.YES);
+			});
+			durationOfHospitalization.setVisible(true);
+		}
 
 		if (isVisibleAllowed(HospitalizationDto.ISOLATION_DATE)) {
 			FieldHelper.setVisibleWhen(

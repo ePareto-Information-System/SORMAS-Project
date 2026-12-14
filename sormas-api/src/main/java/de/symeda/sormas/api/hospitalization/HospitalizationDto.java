@@ -35,10 +35,17 @@ import java.util.Set;
 import javax.validation.Valid;
 import javax.validation.constraints.Size;
 
+import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.EntityDto;
 import de.symeda.sormas.api.ImportIgnore;
+import de.symeda.sormas.api.feature.FeatureType;
 import de.symeda.sormas.api.i18n.Validations;
-
+import de.symeda.sormas.api.utils.DataHelper;
+import de.symeda.sormas.api.utils.DependingOnFeatureType;
+import de.symeda.sormas.api.utils.Diseases;
+import de.symeda.sormas.api.utils.FieldConstraints;
+import de.symeda.sormas.api.utils.Outbreaks;
+import de.symeda.sormas.api.utils.YesNoUnknown;
 
 @DependingOnFeatureType(featureType = FeatureType.CASE_SURVEILANCE)
 public class HospitalizationDto extends EntityDto {
@@ -110,6 +117,11 @@ public class HospitalizationDto extends EntityDto {
 	public static final String MEMBER_FAMILY_HELPING_PATIENT = "memberFamilyHelpingPatient";
 	public static final String DATE_OF_DEATH = "dateOfDeath";
 
+	public static final String OXYGEN_PRESCRIBED = "oxygenPrescribed";
+	public static final String STILL_HOSPITALIZED = "stillHospitalized";
+	public static final String ICU_LENGTH_OF_STAY = "icuLengthOfStay";
+	public static final String CURRENTLY_HOSPITALIZED = "currentlyHospitalized";
+	public static final String DURATION_OF_HOSPITALIZATION = "durationOfHospitalization";
 
 	// Fields are declared in the order they should appear in the import template
 
@@ -132,10 +144,38 @@ public class HospitalizationDto extends EntityDto {
 	private YesNo hospitalizedPreviously;
 	@Valid
 	private List<PreviousHospitalizationDto> previousHospitalizations = new ArrayList<>();
+
+	@Diseases({
+		Disease.RESPIRATORY_SYNCYTIAL_VIRUS,
+		Disease.GIARDIASIS,
+		Disease.CRYPTOSPORIDIOSIS })
 	private YesNo intensiveCareUnit;
+	@Diseases({
+		Disease.RESPIRATORY_SYNCYTIAL_VIRUS,
+		Disease.GIARDIASIS,
+		Disease.CRYPTOSPORIDIOSIS })
 	private Date intensiveCareUnitStart;
+	@Diseases({
+		Disease.RESPIRATORY_SYNCYTIAL_VIRUS,
+		Disease.GIARDIASIS,
+		Disease.CRYPTOSPORIDIOSIS })
 	private Date intensiveCareUnitEnd;
 	private MildModerateSevereCritical patientConditionOnAdmission;
+
+	@Diseases({
+		Disease.RESPIRATORY_SYNCYTIAL_VIRUS })
+	private YesNoUnknown oxygenPrescribed;
+	@Diseases({
+		Disease.RESPIRATORY_SYNCYTIAL_VIRUS,
+		Disease.GIARDIASIS,
+		Disease.CRYPTOSPORIDIOSIS })
+	private YesNoUnknown stillHospitalized;
+	@Diseases({
+		Disease.RESPIRATORY_SYNCYTIAL_VIRUS,
+		Disease.GIARDIASIS,
+		Disease.CRYPTOSPORIDIOSIS })
+	private Integer icuLengthOfStay;
+
 	private HospitalizationReasonType hospitalizationReason;
 	@Size(max = FieldConstraints.CHARACTER_LIMIT_TEXT, message = Validations.textTooLong)
 	private String otherHospitalizationReason;
@@ -188,6 +228,12 @@ public class HospitalizationDto extends EntityDto {
 	private DistrictReferenceDto soughtDistrict;
 	private CommunityReferenceDto soughtCommunity;
 
+	private YesNoUnknown currentlyHospitalized;
+
+	@Diseases({
+		Disease.GIARDIASIS,
+		Disease.CRYPTOSPORIDIOSIS })
+	private Integer durationOfHospitalization;
 
 	public static HospitalizationDto build() {
 		HospitalizationDto hospitalization = new HospitalizationDto();
@@ -682,5 +728,45 @@ public class HospitalizationDto extends EntityDto {
 
 	public void setSoughtCommunity(CommunityReferenceDto soughtCommunity) {
 		this.soughtCommunity = soughtCommunity;
+	}
+
+	public YesNoUnknown getCurrentlyHospitalized() {
+		return currentlyHospitalized;
+	}
+
+	public void setCurrentlyHospitalized(YesNoUnknown currentlyHospitalized) {
+		this.currentlyHospitalized = currentlyHospitalized;
+	}
+
+	public YesNoUnknown getOxygenPrescribed() {
+		return oxygenPrescribed;
+	}
+
+	public void setOxygenPrescribed(YesNoUnknown oxygenPrescribed) {
+		this.oxygenPrescribed = oxygenPrescribed;
+	}
+
+	public YesNoUnknown getStillHospitalized() {
+		return stillHospitalized;
+	}
+
+	public void setStillHospitalized(YesNoUnknown stillHospitalized) {
+		this.stillHospitalized = stillHospitalized;
+	}
+
+	public Integer getIcuLengthOfStay() {
+		return icuLengthOfStay;
+	}
+
+	public void setIcuLengthOfStay(Integer icuLengthOfStay) {
+		this.icuLengthOfStay = icuLengthOfStay;
+	}
+
+	public Integer getDurationOfHospitalization() {
+		return durationOfHospitalization;
+	}
+
+	public void setDurationOfHospitalization(Integer durationOfHospitalization) {
+		this.durationOfHospitalization = durationOfHospitalization;
 	}
 }

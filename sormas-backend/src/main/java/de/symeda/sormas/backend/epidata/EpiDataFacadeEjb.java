@@ -48,6 +48,8 @@ import de.symeda.sormas.backend.infrastructure.district.DistrictFacadeEjb;
 import de.symeda.sormas.backend.infrastructure.district.DistrictService;
 import de.symeda.sormas.backend.infrastructure.region.RegionFacadeEjb;
 import de.symeda.sormas.backend.infrastructure.region.RegionService;
+import de.symeda.sormas.backend.infrastructure.country.CountryFacadeEjb;
+import de.symeda.sormas.backend.infrastructure.country.CountryService;
 import de.symeda.sormas.backend.location.LocationFacadeEjb;
 import de.symeda.sormas.backend.location.LocationFacadeEjb.LocationFacadeEjbLocal;
 import de.symeda.sormas.backend.persontravelhistory.PersonTravelHistory;
@@ -89,6 +91,8 @@ public class EpiDataFacadeEjb implements EpiDataFacade {
 
 
 
+	@EJB
+	private CountryService countryService;
 
 	public EpiData fillOrBuildEntity(EpiDataDto source, EpiData target, boolean checkChangeDate) {
 		if (source == null) {
@@ -278,6 +282,16 @@ public class EpiDataFacadeEjb implements EpiDataFacade {
 		target.setWaterUsedForDrinking(source.getWaterUsedForDrinking());
 		target.setWaterUsedNotForDrinking(source.getWaterUsedNotForDrinking());
 		target.setFoodItems(source.getFoodItems());
+		target.setClusterType(source.getClusterType());
+		target.setCaseImportedStatus(source.getCaseImportedStatus());
+		target.setClusterTypeText(source.getClusterTypeText());
+		target.setClusterRelated(source.isClusterRelated());
+		target.setModeOfTransmission(source.getModeOfTransmission());
+		target.setModeOfTransmissionType(source.getModeOfTransmissionType());
+		target.setInfectionSource(source.getInfectionSource());
+		target.setInfectionSourceText(source.getInfectionSourceText());
+		target.setImportedCountry(countryService.getByReferenceDto(source.getImportedCountry()));
+		target.setImportedCase(source.getImportedCase());
 
 		return target;
 	}
@@ -298,6 +312,8 @@ public class EpiDataFacadeEjb implements EpiDataFacade {
 		target.setAnimalCondition(source.getAnimalCondition());
 		target.setTypeOfAnimal(source.getTypeOfAnimal());
 		target.setTypeOfAnimalDetails(source.getTypeOfAnimalDetails());
+		target.setTypeOfChildcareFacility(source.getTypeOfChildcareFacility());
+		target.setChildcareFacilityDetails(source.getChildcareFacilityDetails());
 		target.setAnimalContactType(source.getAnimalContactType());
 		target.setAnimalContactTypeDetails(source.getAnimalContactTypeDetails());
 		target.setAnimalMarket(source.getAnimalMarket());
@@ -348,6 +364,20 @@ public class EpiDataFacadeEjb implements EpiDataFacade {
 		target.setRiskArea(source.getRiskArea());
 		target.setExposureRole(source.getExposureRole());
 		target.setLargeAttendanceNumber(source.getLargeAttendanceNumber());
+		target.setTravelAccommodation(source.getTravelAccommodation());
+		target.setTravelAccommodationType(source.getTravelAccommodationType());
+		target.setSwimmingLocation(source.getSwimmingLocation());
+		target.setSwimmingLocationType(source.getSwimmingLocationType());
+
+		target.setAnimalLocation(source.getAnimalLocation());
+		target.setAnimalLocationText(source.getAnimalLocationText());
+		target.setDomesticSwimming(source.getDomesticSwimming());
+		target.setInternationalSwimming(source.getInternationalSwimming());
+		target.setSexualExposureText(source.getSexualExposureText());
+
+		target.setRawFoodContact(source.getRawFoodContact());
+		target.setRawFoodContactText(source.getRawFoodContactText());
+		target.setSymptomaticIndividualText(source.getSymptomaticIndividualText());
 
 		return target;
 	}
@@ -595,6 +625,16 @@ public class EpiDataFacadeEjb implements EpiDataFacade {
 		target.setHistoryOfTravelDistrict(DistrictFacadeEjb.toReferenceDto(source.getHistoryOfTravelDistrict()));
 		target.setHistoryOfTravelSubDistrict(CommunityFacadeEjb.toReferenceDto(source.getHistoryOfTravelSubDistrict()));
 		target.setHistoryOfTravelVillage(source.getHistoryOfTravelVillage());
+		target.setClusterType(source.getClusterType());
+		target.setCaseImportedStatus(source.getCaseImportedStatus());
+		target.setClusterTypeText(source.getClusterTypeText());
+		target.setClusterRelated(source.isClusterRelated());
+		target.setModeOfTransmission(source.getModeOfTransmission());
+		target.setModeOfTransmissionType(source.getModeOfTransmissionType());
+		target.setInfectionSource(source.getInfectionSource());
+		target.setInfectionSourceText(source.getInfectionSourceText());
+		target.setImportedCountry(CountryFacadeEjb.toReferenceDto(source.getImportedCountry()));
+		target.setImportedCase(source.getImportedCase());
 		return target;
 	}
 
@@ -611,6 +651,8 @@ public class EpiDataFacadeEjb implements EpiDataFacade {
 		target.setAnimalCondition(source.getAnimalCondition());
 		target.setTypeOfAnimal(source.getTypeOfAnimal());
 		target.setTypeOfAnimalDetails(source.getTypeOfAnimalDetails());
+		target.setTypeOfChildcareFacility(source.getTypeOfChildcareFacility());
+		target.setChildcareFacilityDetails(source.getChildcareFacilityDetails());
 		target.setAnimalContactType(source.getAnimalContactType());
 		target.setAnimalContactTypeDetails(source.getAnimalContactTypeDetails());
 		target.setAnimalMarket(source.getAnimalMarket());
@@ -661,6 +703,18 @@ public class EpiDataFacadeEjb implements EpiDataFacade {
 		target.setRiskArea(source.getRiskArea());
 		target.setExposureRole(source.getExposureRole());
 		target.setLargeAttendanceNumber(source.getLargeAttendanceNumber());
+		target.setTravelAccommodation(source.getTravelAccommodation());
+		target.setTravelAccommodationType(source.getTravelAccommodationType());
+		target.setSwimmingLocation(source.getSwimmingLocation());
+		target.setSwimmingLocationType(source.getSwimmingLocationType());
+		target.setAnimalLocation(source.getAnimalLocation());
+		target.setAnimalLocationText(source.getAnimalLocationText());
+		target.setDomesticSwimming(source.getDomesticSwimming());
+		target.setInternationalSwimming(source.getInternationalSwimming());
+		target.setSexualExposureText(source.getSexualExposureText());
+		target.setRawFoodContact(source.getRawFoodContact());
+		target.setRawFoodContactText(source.getRawFoodContactText());
+		target.setSymptomaticIndividualText(source.getSymptomaticIndividualText());
 
 		return target;
 	}

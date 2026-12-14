@@ -432,6 +432,7 @@ public class PersonCreateForm extends AbstractEditForm<PersonDto> {
 		person.setOtherId(personCreated.getOtherId());
 		person.setApproximateAge(personCreated.getApproximateAge());
 		person.setApproximateAgeType(personCreated.getApproximateAgeType());
+		person.setDeathDate(personCreated.getDeathDate());
 
 		if (StringUtils.isNotEmpty(getPhone())) {
 			person.setPhone(getPhone());

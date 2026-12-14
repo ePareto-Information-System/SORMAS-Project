@@ -61,7 +61,7 @@ public class ContactIndexDetailedDto extends ContactIndexDto {
 	private ContactRelation relationToCase;
 
 	//@formatter:off
-	public ContactIndexDetailedDto(String uuid, String personUuid, String personFirstName, String personLastName, String personOtherName,
+	public ContactIndexDetailedDto(String uuid, String personUuid, String nationalHealthId, String personFirstName, String personLastName, String personOtherName,
 								   String cazeUuid,
 								   Disease disease, String diseaseDetails, String caseFirstName, String caseLastName, String caseOtherName,String regionName,
 								   String districtName, Date lastContactDate, ContactCategory contactCategory,
@@ -81,8 +81,8 @@ public class ContactIndexDetailedDto extends ContactIndexDto {
 	//@formatter:on
 
 		//@formatter:off
-		super(uuid, personUuid, personFirstName, personLastName, personOtherName, cazeUuid, disease, diseaseDetails, caseFirstName, caseLastName, caseOtherName,
-				regionName, districtName, lastContactDate, contactCategory, contactProximity, contactClassification, contactStatus,
+		super(uuid, personUuid, nationalHealthId, personFirstName, personLastName, personOtherName, cazeUuid, disease, diseaseDetails, caseFirstName, caseLastName, caseOtherName,
+			regionName, districtName, lastContactDate, contactCategory, contactProximity, contactClassification, contactStatus,
 				completeness, followUpStatus, followUpUntil, symptomJournalStatus, vaccinationStatus, contactOfficerUuid, reportingUserUuid, reportDateTime, caseClassification,
 			caseRegionName, caseDistrictName, changeDate, externalID, externalToken, internalToken, caseReferenceNumber, deletionReason, otherDeleteReason,
 			isInJurisdiction, isCaseInJurisdiction, visitCount, prophylaxisPrescribed, prescribedDrug, prescribedDrugText, latestChangedDate);

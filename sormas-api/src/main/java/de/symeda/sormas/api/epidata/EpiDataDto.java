@@ -25,18 +25,30 @@ import java.util.Set;
 import javax.persistence.EnumType;
 import javax.persistence.Enumerated;
 import javax.validation.Valid;
+import javax.validation.constraints.Size;
 
+import de.symeda.sormas.api.CountryHelper;
 import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.ImportIgnore;
 import de.symeda.sormas.api.activityascase.ActivityAsCaseDto;
 import de.symeda.sormas.api.caze.CaseOutcome;
 import de.symeda.sormas.api.exposure.ExposureDto;
+import de.symeda.sormas.api.exposure.InfectionSource;
+import de.symeda.sormas.api.exposure.ModeOfTransmission;
 import de.symeda.sormas.api.feature.FeatureType;
 import de.symeda.sormas.api.riskfactor.DrinkingWaterSource;
 import de.symeda.sormas.api.infrastructure.community.CommunityReferenceDto;
 import de.symeda.sormas.api.infrastructure.district.DistrictReferenceDto;
 import de.symeda.sormas.api.infrastructure.region.RegionReferenceDto;
 import de.symeda.sormas.api.utils.*;
+import de.symeda.sormas.api.i18n.Validations;
+import de.symeda.sormas.api.infrastructure.country.CountryReferenceDto;
+import de.symeda.sormas.api.utils.DataHelper;
+import de.symeda.sormas.api.utils.DependingOnFeatureType;
+import de.symeda.sormas.api.utils.Diseases;
+import de.symeda.sormas.api.utils.FieldConstraints;
+import de.symeda.sormas.api.utils.HideForCountriesExcept;
+import de.symeda.sormas.api.utils.YesNoUnknown;
 import de.symeda.sormas.api.utils.pseudonymization.PseudonymizableDto;
 
 @DependingOnFeatureType(featureType = {
@@ -63,6 +75,16 @@ public class EpiDataDto extends PseudonymizableDto {
 	public static final String HIGH_TRANSMISSION_RISK_AREA = "highTransmissionRiskArea";
 	public static final String LARGE_OUTBREAKS_AREA = "largeOutbreaksArea";
 	public static final String CHILD_COME_IN_CONTACT_WITH_SYMPTOMS = "childComeInContactWithSymptoms";
+	public static final String CASE_IMPORTED_STATUS = "caseImportedStatus";
+	public static final String CLUSTER_TYPE = "clusterType";
+	public static final String CLUSTER_TYPE_TEXT = "clusterTypeText";
+	public static final String CLUSTER_RELATED = "clusterRelated";
+	public static final String MODE_OF_TRANSMISSION = "modeOfTransmission";
+	public static final String MODE_OF_TRANSMISSION_TYPE = "modeOfTransmissionType";
+	public static final String INFECTION_SOURCE = "infectionSource";
+	public static final String INFECTION_SOURCE_TEXT = "infectionSourceText";
+	public static final String IMPORTED_CASE = "importedCase";
+	public static final String IMPORTED_COUNTRY = "importedCountry";
 
 	public static final String PREVIOUSLY_VACCINATED_AGAINST_INFLUENZA = "previouslyVaccinatedAgainstInfluenza";
 	public static final String YEAR_OF_VACCINATION = "yearOfVaccination";
@@ -164,6 +186,32 @@ public class EpiDataDto extends PseudonymizableDto {
 	private YesNo highTransmissionRiskArea;
 	private YesNo largeOutbreaksArea;
 	@Diseases({
+		Disease.MEASLES })
+	private CaseImportedStatus caseImportedStatus;
+
+	@Diseases({
+		Disease.GIARDIASIS })
+	private YesNoUnknown importedCase;
+
+	@HideForCountriesExcept(countries = {
+		CountryHelper.COUNTRY_CODE_LUXEMBOURG })
+	@Diseases({
+		Disease.MEASLES })
+	private ClusterType clusterType;
+
+	@HideForCountriesExcept(countries = {
+		CountryHelper.COUNTRY_CODE_LUXEMBOURG })
+	@Diseases({
+		Disease.MEASLES })
+	private boolean clusterRelated;
+
+	@HideForCountriesExcept(countries = {
+		CountryHelper.COUNTRY_CODE_LUXEMBOURG })
+	@Diseases({
+		Disease.MEASLES })
+	private String clusterTypeText;
+
+	@Diseases({
 		Disease.AFP,
 		Disease.GUINEA_WORM,
 		Disease.NEW_INFLUENZA,
@@ -231,6 +279,30 @@ public class EpiDataDto extends PseudonymizableDto {
 	private String ifYesWildAnimalLocation;
 	private Date ifYesWildAnimalDate;
 
+
+	@Diseases({
+		Disease.GIARDIASIS,
+		Disease.CRYPTOSPORIDIOSIS })
+	private ModeOfTransmission modeOfTransmission;
+
+	@Diseases({
+		Disease.GIARDIASIS,
+		Disease.CRYPTOSPORIDIOSIS })
+	@Size(max = FieldConstraints.CHARACTER_LIMIT_DEFAULT, message = Validations.textTooLong)
+	private String modeOfTransmissionType;
+
+	@Diseases({
+		Disease.GIARDIASIS,
+		Disease.CRYPTOSPORIDIOSIS })
+	private InfectionSource infectionSource;
+	@Diseases({
+		Disease.GIARDIASIS,
+		Disease.CRYPTOSPORIDIOSIS })
+	private String infectionSourceText;
+
+	@Diseases({
+		Disease.GIARDIASIS })
+	private CountryReferenceDto importedCountry;
 
 	@Valid
 	private List<ExposureDto> exposures = new ArrayList<>();
@@ -640,6 +712,86 @@ public class EpiDataDto extends PseudonymizableDto {
 		EpiDataDto epiData = new EpiDataDto();
 		epiData.setUuid(DataHelper.createUuid());
 		return epiData;
+	}
+
+	public CaseImportedStatus getCaseImportedStatus() {
+		return caseImportedStatus;
+	}
+
+	public void setCaseImportedStatus(CaseImportedStatus caseImportedStatus) {
+		this.caseImportedStatus = caseImportedStatus;
+	}
+
+	public ClusterType getClusterType() {
+		return clusterType;
+	}
+
+	public void setClusterType(ClusterType clusterType) {
+		this.clusterType = clusterType;
+	}
+
+	public String getClusterTypeText() {
+		return clusterTypeText;
+	}
+
+	public void setClusterTypeText(String clusterTypeText) {
+		this.clusterTypeText = clusterTypeText;
+	}
+
+	public boolean isClusterRelated() {
+		return clusterRelated;
+	}
+
+	public void setClusterRelated(boolean clusterRelated) {
+		this.clusterRelated = clusterRelated;
+	}
+
+	public InfectionSource getInfectionSource() {
+		return infectionSource;
+	}
+
+	public void setInfectionSource(InfectionSource infectionSource) {
+		this.infectionSource = infectionSource;
+	}
+
+	public String getInfectionSourceText() {
+		return infectionSourceText;
+	}
+
+	public void setInfectionSourceText(String infectionSourceText) {
+		this.infectionSourceText = infectionSourceText;
+	}
+
+	public ModeOfTransmission getModeOfTransmission() {
+		return modeOfTransmission;
+	}
+
+	public void setModeOfTransmission(ModeOfTransmission modeOfTransmission) {
+		this.modeOfTransmission = modeOfTransmission;
+	}
+
+	public String getModeOfTransmissionType() {
+		return modeOfTransmissionType;
+	}
+
+	public void setModeOfTransmissionType(String modeOfTransmissionType) {
+		this.modeOfTransmissionType = modeOfTransmissionType;
+	}
+
+	public YesNoUnknown getImportedCase() {
+		return importedCase;
+	}
+
+	public void setImportedCase(YesNoUnknown importedCase) {
+		this.importedCase = importedCase;
+	}
+
+	public CountryReferenceDto getImportedCountry() {
+		return importedCountry;
+	}
+
+	public void setImportedCountry(CountryReferenceDto importedCountry) {
+		this.importedCountry = importedCountry;
 	}
 
 	@Override

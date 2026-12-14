@@ -103,8 +103,9 @@ public enum Disease
 	IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS(true, true, true, false, true,14, true, false, false),
 	LATENT_TUBERCULOSIS(true, true, true, true, false, 0, true, false, false),
 	INVASIVE_PNEUMOCOCCAL_INFECTION(true, true, true, false, false, 0, false, false, false),
-	INVASIVE_MENINGOCOCCAL_INFECTION(true, true, true, false, true, 7, false, false, false);
-
+	INVASIVE_MENINGOCOCCAL_INFECTION(true, true, true, false, true, 7, false, false, false),
+	GIARDIASIS(true, true, true, false, true, 14, false, false, false),
+	CRYPTOSPORIDIOSIS(true, true, true, false, true, 14, false, false, false);
 
 	private final boolean defaultActive;
 	private final boolean defaultPrimary;

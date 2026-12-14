@@ -40,6 +40,7 @@ public class DistrictIndexDto extends EntityDto {
 	public static final String DISTRICT_LATITUDE = "districtLatitude";
 	public static final String DISTRICT_LONGITUDE = "districtLongitude";
 	public static final String DEFAULT_INFRASTRUCTURE = "defaultInfrastructure";
+	public static final String NUTS_CODE = "nutsCode";
 
 	private String name;
 	private String epidCode;
@@ -48,6 +49,7 @@ public class DistrictIndexDto extends EntityDto {
 	private RegionReferenceDto region;
 	private String externalID;
 	private boolean defaultInfrastructure;
+	private String nutsCode;
 
 	private Double districtLatitude;
 	private Double districtLongitude;
@@ -120,6 +122,14 @@ public class DistrictIndexDto extends EntityDto {
 
 	public void setDefaultInfrastructure(boolean defaultInfrastructure) {
 		this.defaultInfrastructure = defaultInfrastructure;
+	}
+
+	public String getNutsCode() {
+		return nutsCode;
+	}
+
+	public void setNutsCode(String nutsCode) {
+		this.nutsCode = nutsCode;
 	}
 
 	public DistrictReferenceDto toReference() {

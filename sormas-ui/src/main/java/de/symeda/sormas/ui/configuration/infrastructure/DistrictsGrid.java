@@ -59,7 +59,8 @@ public class DistrictsGrid extends FilteredGrid<DistrictIndexDto, DistrictCriter
 			DistrictIndexDto.DISTRICT_LATITUDE,
 			DistrictIndexDto.DISTRICT_LONGITUDE,
 			DistrictIndexDto.POPULATION,
-			DistrictIndexDto.GROWTH_RATE };
+			DistrictIndexDto.GROWTH_RATE,
+			DistrictIndexDto.NUTS_CODE };
 		if (UiUtil.enabled(FeatureType.HIDE_JURISDICTION_FIELDS)) {
 			columns = ArrayUtils.add(columns, DistrictIndexDto.DEFAULT_INFRASTRUCTURE);
 		}

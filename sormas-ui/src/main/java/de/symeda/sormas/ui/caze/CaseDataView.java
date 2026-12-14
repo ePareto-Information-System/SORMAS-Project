@@ -14,6 +14,8 @@
  */
 package de.symeda.sormas.ui.caze;
 
+import java.util.List;
+
 import org.apache.commons.collections4.CollectionUtils;
 
 import com.vaadin.ui.Component;
@@ -146,8 +148,7 @@ public class CaseDataView extends AbstractCaseView implements HasName {
 		boolean isEditAllowed = isEditAllowed();
 
 		if (UiUtil.enabled(FeatureType.SURVEILLANCE_REPORTS)) {
-			CaseNotifierSideViewComponent notifierSideViewComponent =
-				new CaseNotifierSideViewComponent(caze);
+			CaseNotifierSideViewComponent notifierSideViewComponent = new CaseNotifierSideViewComponent(caze);
 			notifierSideViewComponent.addStyleNames(CssStyles.SIDE_COMPONENT);
 			layout.addSidePanelComponent(notifierSideViewComponent, CASE_NOTIFIER_LOC);
 		}
