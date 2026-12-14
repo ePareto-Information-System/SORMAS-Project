@@ -303,7 +303,7 @@ Three existing backend test classes were run: environment 5/5 and configuration 
 
 ## 1.103 merge checkpoint (2026-12-13)
 
-Upstream v1.103.0 at a21a2e69ca9d4429e2e71403237b17be3ba36b9c follows v1.102.0 in verified ancestry and is merging into Ghana gh-release-1.104. Git reported 65 textual conflicts: 26 API, 14 backend, two Android and 23 UI. All source conflicts are resolved and the [1.103 conflict sheet](release-1.103-conflicts.csv) records their decisions. No v1.103 merge commit or push has been made yet.
+Upstream v1.103.0 at a21a2e69ca9d4429e2e71403237b17be3ba36b9c follows v1.102.0 in verified ancestry and was merged into Ghana gh-release-1.104 as commit f4afec846b7e8cb5eec5bfdf19bc2913544c2d2a, with the upstream tag target as its second parent. Git reported 65 textual conflicts: 26 API, 14 backend, two Android and 23 UI. All source conflicts are resolved and the [1.103 conflict sheet](release-1.103-conflicts.csv) records their decisions. The checkpoint was pushed.
 
 Upstream backend migrations 579-602 overlap deployed Ghana numbers and are mapped to forward Ghana 735-758. Original upstream SQL, comments, line ranges and SHA-256 are in the backend ledger. Forward 751 retains original `timeoffworkdays` text in new main/history backup columns before numeric conversion and keeps the legacy `immunodepression` columns. Forward 755 copies non-null `birthWeightValue` into empty `birthWeight` values while retaining the source columns. A disposable PostgreSQL 15 fixture loaded the committed Ghana schema through 734 and applied all 24 versions; 735-758 were present and the retained columns existed. Realistic Ghana records, trigger behavior and runtime mapping remain pending.
 
