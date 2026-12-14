@@ -16,6 +16,7 @@ package de.symeda.sormas.ui.caze;
 
 import static de.symeda.sormas.ui.caze.CaseCreateForm.*;
 import static de.symeda.sormas.ui.utils.CssStyles.*;
+
 import static de.symeda.sormas.ui.utils.LayoutUtil.fluidColumn;
 import static de.symeda.sormas.ui.utils.LayoutUtil.fluidColumnLoc;
 import static de.symeda.sormas.ui.utils.LayoutUtil.fluidColumnLocCss;
@@ -28,6 +29,9 @@ import static de.symeda.sormas.ui.utils.LayoutUtil.locCss;
 import static de.symeda.sormas.ui.utils.LayoutUtil.locs;
 
 import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
 import java.util.stream.Collectors;
 
 import com.vaadin.v7.data.validator.RegexpValidator;
@@ -36,14 +40,15 @@ import com.vaadin.v7.ui.ComboBox;
 import com.vaadin.v7.ui.DateField;
 import com.vaadin.v7.ui.TextArea;
 import com.vaadin.v7.ui.TextField;
-import com.vaadin.v7.ui.VerticalLayout;
 import de.symeda.sormas.api.caze.*;
 import de.symeda.sormas.api.infrastructure.region.RegionReferenceDto;
 import de.symeda.sormas.api.person.PersonReferenceDto;
 import de.symeda.sormas.api.utils.*;
+import de.symeda.sormas.api.utils.fieldaccess.UiFieldAccessCheckers;
 import de.symeda.sormas.ui.person.PersonEditForm;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.jsoup.safety.Safelist;
 
 import com.vaadin.icons.VaadinIcons;
 import com.vaadin.server.ErrorMessage;
@@ -53,6 +58,7 @@ import com.vaadin.shared.ui.ErrorLevel;
 import com.vaadin.ui.Button;
 import com.vaadin.ui.GridLayout;
 import com.vaadin.ui.Label;
+import com.vaadin.ui.VerticalLayout;
 import com.vaadin.ui.Window;
 import com.vaadin.ui.Window.CloseListener;
 import com.vaadin.ui.themes.ValoTheme;
@@ -61,16 +67,37 @@ import com.vaadin.v7.data.util.converter.Converter.ConversionException;
 import com.vaadin.v7.data.validator.DateRangeValidator;
 import com.vaadin.v7.shared.ui.datefield.Resolution;
 import com.vaadin.v7.ui.*;
+
 import de.symeda.sormas.api.CountryHelper;
 import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.DiseaseHelper;
 import de.symeda.sormas.api.EntityDto;
 import de.symeda.sormas.api.FacadeProvider;
+import de.symeda.sormas.api.caze.CaseClassification;
+import de.symeda.sormas.api.caze.CaseConfirmationBasis;
+import de.symeda.sormas.api.caze.CaseDataDto;
+import de.symeda.sormas.api.caze.CaseIdentificationSource;
+import de.symeda.sormas.api.caze.CaseLogic;
+import de.symeda.sormas.api.caze.CaseOrigin;
+import de.symeda.sormas.api.caze.CaseOutcome;
+import de.symeda.sormas.api.caze.CaseReferenceDto;
+import de.symeda.sormas.api.caze.EndOfIsolationReason;
+import de.symeda.sormas.api.caze.HospitalWardType;
+import de.symeda.sormas.api.caze.InvestigationStatus;
+import de.symeda.sormas.api.caze.PreviousCaseDto;
+import de.symeda.sormas.api.caze.QuarantineReason;
+import de.symeda.sormas.api.caze.ReinfectionDetail;
+import de.symeda.sormas.api.caze.ReinfectionDetailGroup;
+import de.symeda.sormas.api.caze.VaccinationStatus;
 import de.symeda.sormas.api.caze.classification.DiseaseClassificationCriteriaDto;
 import de.symeda.sormas.api.contact.ContactDto;
 import de.symeda.sormas.api.contact.FollowUpStatus;
 import de.symeda.sormas.api.contact.QuarantineType;
 import de.symeda.sormas.api.customizableenum.CustomizableEnumType;
+import de.symeda.sormas.api.customizablefield.CustomizableFieldGroup;
+import de.symeda.sormas.api.customizablefield.CustomizableFieldMetadataDto;
+import de.symeda.sormas.api.customizablefield.CustomizableFieldValueDto;
+import de.symeda.sormas.api.customizablefield.CustomizableFieldVisibilityContext;
 import de.symeda.sormas.api.disease.DiseaseVariant;
 import de.symeda.sormas.api.event.TypeOfPlace;
 import de.symeda.sormas.api.feature.FeatureType;
@@ -85,6 +112,8 @@ import de.symeda.sormas.api.infrastructure.facility.FacilityReferenceDto;
 import de.symeda.sormas.api.infrastructure.facility.FacilityType;
 import de.symeda.sormas.api.infrastructure.facility.FacilityTypeGroup;
 import de.symeda.sormas.api.person.PersonDto;
+import de.symeda.sormas.api.person.PersonReferenceDto;
+import de.symeda.sormas.api.person.Sex;
 import de.symeda.sormas.api.sample.PathogenTestDto;
 import de.symeda.sormas.api.sample.SampleDto;
 import de.symeda.sormas.api.symptoms.SymptomsDto;
@@ -93,8 +122,8 @@ import de.symeda.sormas.api.user.UserRight;
 import de.symeda.sormas.api.utils.DataHelper;
 import de.symeda.sormas.api.utils.DateHelper;
 import de.symeda.sormas.api.utils.ExtendedReduced;
+import de.symeda.sormas.api.utils.HtmlHelper;
 import de.symeda.sormas.api.utils.YesNoUnknown;
-import de.symeda.sormas.api.utils.fieldaccess.UiFieldAccessCheckers;
 import de.symeda.sormas.api.utils.fieldvisibility.FieldVisibilityCheckers;
 import de.symeda.sormas.api.utils.fieldvisibility.checkers.CountryFieldVisibilityChecker;
 import de.symeda.sormas.api.utils.fieldvisibility.checkers.FeatureTypeFieldVisibilityChecker;
@@ -122,11 +151,35 @@ import de.symeda.sormas.ui.utils.UserField;
 import de.symeda.sormas.ui.utils.VaadinUiUtil;
 import de.symeda.sormas.ui.utils.ValidationUtils;
 import de.symeda.sormas.ui.utils.ViewMode;
+import de.symeda.sormas.ui.utils.components.CustomizableFieldsGroup;
 
+@SuppressWarnings({
+	"java:S110", // suppress sonar too many parents warning
+	"java:S2160" // suppress missing equals not relevant for Vaadin components
+})
 public class CaseDataForm extends AbstractEditForm<CaseDataDto> {
 
     private static final long serialVersionUID = 1L;
 
+	private static final String LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_CLASSIFICATION = CustomizableFieldGroup.CASE_DATA_CLASSIFICATION.getKey();
+	private static final String LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_JURISDICTION = CustomizableFieldGroup.CASE_DATA_JURISDICTION.getKey();
+	private static final String LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_PLACE_OF_STAY = CustomizableFieldGroup.CASE_DATA_PLACE_OF_STAY.getKey();
+	private static final String LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_QUARANTINE = CustomizableFieldGroup.CASE_DATA_QUARANTINE.getKey();
+	private static final String LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_REPORT_GEO = CustomizableFieldGroup.CASE_DATA_REPORT_GEO.getKey();
+	private static final String LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_HEALTH_CONDITIONS = CustomizableFieldGroup.CASE_DATA_HEALTH_CONDITIONS.getKey();
+	private static final String LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_DIAGNOSTIC = CustomizableFieldGroup.CASE_DATA_DIAGNOSTIC.getKey();
+	private static final String LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_MEDICAL_INFORMATION = CustomizableFieldGroup.CASE_DATA_MEDICAL_INFORMATION.getKey();
+	private static final String LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_VACCINATION = CustomizableFieldGroup.CASE_DATA_VACCINATION.getKey();
+	private static final String LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_CONTACT_TRACING = CustomizableFieldGroup.CASE_DATA_CONTACT_TRACING.getKey();
+	private static final String LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_GENERAL = CustomizableFieldGroup.CASE_DATA_GENERAL.getKey();
+	private static final String LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_INVESTIGATION = CustomizableFieldGroup.CASE_DATA_INVESTIGATION.getKey();
+	private static final String LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_IDENTIFIERS = CustomizableFieldGroup.CASE_DATA_IDENTIFIERS.getKey();
+	private static final String LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_DISEASE = CustomizableFieldGroup.CASE_DATA_DISEASE.getKey();
+	private static final String LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_REINFECTION = CustomizableFieldGroup.CASE_DATA_REINFECTION.getKey();
+	private static final String LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_OUTCOME = CustomizableFieldGroup.CASE_DATA_OUTCOME.getKey();
+	private static final String LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_SEQUELAE = CustomizableFieldGroup.CASE_DATA_SEQUELAE.getKey();
+	private static final String LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_CLINICIAN_NOTIFICATION =
+		CustomizableFieldGroup.CASE_DATA_CLINICIAN_NOTIFICATION.getKey();
     private static final String CASE_DATA_HEADING_LOC = "caseDataHeadingLoc";
     static final String MEDICAL_INFORMATION_LOC = "medicalInformationLoc";
     public static final String PAPER_FORM_DATES_LOC = "paperFormDatesLoc";
@@ -167,9 +220,14 @@ public class CaseDataForm extends AbstractEditForm<CaseDataDto> {
     private Label medicalInformationCaptionLabel;
 
     //@formatter:off
+
+	private static final Pattern RICH_TEXT_OR_URL_PATTERN = Pattern.compile(
+		"(<\\/?[a-zA-Z0-9]+(?:\\s+[a-zA-Z0-9\\-]+(?:\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|[^'\\\">\\s]+))?)*\\s*\\/?>)|(https?://[^<\\s]+)",
+		Pattern.CASE_INSENSITIVE);
 	private static final String MAIN_HTML_LAYOUT =
 			loc(CASE_DATA_HEADING_LOC) +
 					fluidRowLocs(4, CaseDataDto.UUID, 3, CaseDataDto.REPORT_DATE, 3, CaseDataDto.REPORTING_USER, 2, "") +
+					loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_GENERAL) +
 					inlineLocs(CaseDataDto.CASE_CLASSIFICATION, CLASSIFICATION_RULES_LOC, CASE_CONFIRMATION_BASIS, CASE_CLASSIFICATION_CALCULATE_BTN_LOC) +
 					fluidRow(fluidColumnLoc(3, 0, CaseDataDto.CASE_REFERENCE_DEFINITION)) +
 					fluidRowLocs(4, CaseDataDto.CLINICAL_CONFIRMATION, 4,
@@ -183,7 +241,10 @@ public class CaseDataForm extends AbstractEditForm<CaseDataDto> {
 							fluidColumnLocCss(LAYOUT_COL_HIDE_INVSIBLE, 5, 0, CaseDataDto.CLASSIFICATION_USER),
 							fluidColumnLocCss(LAYOUT_COL_HIDE_INVSIBLE, 4, 0, CLASSIFIED_BY_SYSTEM_LOC)
 					) +
+					loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_CLASSIFICATION) +
+
 					fluidRowLocs(9, CaseDataDto.INVESTIGATION_STATUS, 3, CaseDataDto.INVESTIGATED_DATE) +
+					loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_INVESTIGATION) +
 					fluidRowLocs(6, CaseDataDto.EPID_NUMBER, 3, ASSIGN_NEW_EPID_NUMBER_LOC) +
 					loc(EPID_NUMBER_WARNING_LOC) +
 					loc(NOTIFY_INVESTIGATE) +
@@ -195,6 +256,7 @@ public class CaseDataForm extends AbstractEditForm<CaseDataDto> {
 					fluidRowLocs("", EXTERNAL_TOKEN_WARNING_LOC) +
 					fluidRowLocs(6, CaseDataDto.CASE_ID_ISM, 6, CaseDataDto.INTERNAL_TOKEN) +
 					fluidRowLocs(CaseDataDto.CASE_REFERENCE_NUMBER, "") +
+					loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_IDENTIFIERS) +
 					fluidRow(
 							fluidColumnLoc(6, 0, CaseDataDto.DISEASE),
 							fluidColumn(6, 0, locs(
@@ -212,7 +274,9 @@ public class CaseDataForm extends AbstractEditForm<CaseDataDto> {
 					// 		fluidColumnLoc(6, 0, CaseDataDto.DISEASE_VARIANT) +
 //									CaseDataDto.RABIES_TYPE))) +
 					fluidRowLocs(CaseDataDto.SPECIFY_EVENT_DIAGNOSIS) +
+
 					fluidRowLocs(CaseDataDto.DISEASE_VARIANT, CaseDataDto.DISEASE_VARIANT_DETAILS) +
+					loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_DISEASE) +
 					fluidRow(
 							fluidColumnLoc(4, 0, CaseDataDto.RE_INFECTION),
 							fluidColumnLoc(1, 0, REINFECTION_INFO_LOC),
@@ -220,13 +284,18 @@ public class CaseDataForm extends AbstractEditForm<CaseDataDto> {
 							fluidColumnLoc(4, 0, CaseDataDto.PREVIOUS_INFECTION_DATE)
 					) +
 					fluidRowLocs(CaseDataDto.REINFECTION_DETAILS) +
+					loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_REINFECTION) +
 					fluidRowLocs(6, CaseDataDto.OUTCOME, 3, CaseDataDto.OUTCOME_DATE, 3, CaseDataDto.POST_MORTEM) +
+					loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_OUTCOME) +
 					fluidRowLocs(3, CaseDataDto.SEQUELAE, 9, CaseDataDto.SEQUELAE_DETAILS) +
+					loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_SEQUELAE) +
 					fluidRowLocs(CaseDataDto.CASE_IDENTIFICATION_SOURCE, CaseDataDto.SCREENING_TYPE) +
 					fluidRowLocs(4, CaseDataDto.CASE_ORIGIN, 8, CaseDataDto.CASE_TRANSMISSION_CLASSIFICATION) +
 					fluidRowLocs(RESPONSIBLE_JURISDICTION_HEADING_LOC) +
 					fluidRowLocs(CaseDataDto.RESPONSIBLE_REGION, CaseDataDto.RESPONSIBLE_DISTRICT, CaseDataDto.RESPONSIBLE_COMMUNITY) +
 					fluidRowLocs(6, CaseDataDto.REPORTING_VILLAGE, 6, CaseDataDto.REPORTING_ZONE) +
+					loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_JURISDICTION) +
+
 					fluidRowLocs(CaseDataDto.DONT_SHARE_WITH_REPORTING_TOOL) +
 					fluidRowLocs(DONT_SHARE_WARNING_LOC) +
 					//fluidRowLocs(DIFFERENT_PLACE_OF_STAY_JURISDICTION) +
@@ -237,6 +306,7 @@ public class CaseDataForm extends AbstractEditForm<CaseDataDto> {
 					fluidRowLocs(6,TYPE_GROUP_LOC) +
 //					fluidRowLocs(CaseDataDto.FACILITY_TYPE, CaseDataDto.HEALTH_FACILITY) +
 					fluidRowLocs(6, CaseDataDto.HEALTH_FACILITY, 6,CaseDataDto.HEALTH_FACILITY_DETAILS) +
+					loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_PLACE_OF_STAY) +
                     fluidRow(fluidColumnLoc(6, 0, CaseDataDto.DEPARTMENT)) +
                     fluidRowLocs(CaseDataDto.PERSON) +
                     fluidRowLocs(CaseDataDto.ADDRESS_MPOX, CaseDataDto.VILLAGE, CaseDataDto.CITY)
@@ -246,6 +316,7 @@ public class CaseDataForm extends AbstractEditForm<CaseDataDto> {
                     + fluidRowLocs(CaseDataDto.OCCUPATION, CaseDataDto.DISTRICT_OF_RESIDENCE) +
 					fluidRowLocs(6,CaseDataDto.MOBILE_TEAM_NO) +
 					fluidRowLocs(6,CaseDataDto.NAME_OF_VILLAGE_PERSON_GOT_ILL) +
+
 					inlineLocs(CaseDataDto.POINT_OF_ENTRY, CaseDataDto.POINT_OF_ENTRY_DETAILS, CASE_REFER_POINT_OF_ENTRY_BTN_LOC) +
 					fluidRowLocs(CaseDataDto.NOSOCOMIAL_OUTBREAK, CaseDataDto.INFECTION_SETTING) +
 					locCss(VSPACE_3, CaseDataDto.SHARED_TO_COUNTRY) +
@@ -264,13 +335,18 @@ public class CaseDataForm extends AbstractEditForm<CaseDataDto> {
 					fluidRowLocs(CaseDataDto.WAS_IN_QUARANTINE_BEFORE_ISOLATION) +
 					fluidRowLocs(CaseDataDto.QUARANTINE_REASON_BEFORE_ISOLATION, CaseDataDto.QUARANTINE_REASON_BEFORE_ISOLATION_DETAILS) +
 					fluidRowLocs(CaseDataDto.END_OF_ISOLATION_REASON, CaseDataDto.END_OF_ISOLATION_REASON_DETAILS) +
+					loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_QUARANTINE) +
+					loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_REPORT_GEO) +
 					fluidRowLocs(CaseDataDto.HEALTH_CONDITIONS) +
+					loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_HEALTH_CONDITIONS) +
                     loc(DIAGNOSIS_CRITERIA_HEADING_LOC) +
                     loc(DIAGNOSIS_CRITERIA_SUBHEADING_LOC) +
                     fluidRowLocs(DIAGNOSIS_CRITERIA_LAB_TEST_PANEL_LOC) +
                     fluidRowLocs(8, CaseDataDto.RADIOGRAPHY_COMPATIBILITY) +
                     fluidRowLocs(CaseDataDto.OTHER_DIAGNOSTIC_CRITERIA) +
+					loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_DIAGNOSTIC) +
 					loc(MEDICAL_INFORMATION_LOC) +
+					loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_MEDICAL_INFORMATION) +
 					fluidRowLocs(CaseDataDto.BLOOD_ORGAN_OR_TISSUE_DONATED) +
 					fluidRowLocs(CaseDataDto.PREGNANT, CaseDataDto.POSTPARTUM) + fluidRowLocs(CaseDataDto.TRIMESTER, "") +
 					fluidRowLocs(CaseDataDto.VACCINATION_ROUTINE, CaseDataDto.VACCINATION_ROUTINE_DATE) +
@@ -285,16 +361,22 @@ public class CaseDataForm extends AbstractEditForm<CaseDataDto> {
 					fluidRowLocs(CaseDataDto.SUPPLEMENTAL_IMMUNIZATION_DETAILS) +
 					fluidRowLocs(CaseDataDto.VACCINE_TYPE, CaseDataDto.NUMBER_OF_DOSES, CaseDataDto.VACCINATION_DATE, CaseDataDto.SECOND_VACCINATION_DATE) +
 					fluidRowLocs(6, CaseDataDto.LAST_VACCINATION_DATE) +
+
 					fluidRowLocs(CaseDataDto.SMALLPOX_VACCINATION_RECEIVED, CaseDataDto.SMALLPOX_VACCINATION_SCAR) +
 					fluidRowLocs(SMALLPOX_VACCINATION_SCAR_IMG) +
 					fluidRowLocs(CaseDataDto.SMALLPOX_LAST_VACCINATION_DATE, "") +
+					loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_VACCINATION) +
+
 					fluidRowLocs(6, CaseDataDto.CLINICIAN_NAME) +
 					fluidRowLocs(CaseDataDto.NOTIFYING_CLINIC, CaseDataDto.NOTIFYING_CLINIC_DETAILS) +
 					fluidRowLocs(CaseDataDto.CLINICIAN_PHONE, CaseDataDto.CLINICIAN_EMAIL) +
+					loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_CLINICIAN_NOTIFICATION) +
 					loc(CONTACT_TRACING_FIRST_CONTACT_HEADER_LOC) +
 					fluidRowLocs(CaseDataDto.CONTACT_TRACING_FIRST_CONTACT_TYPE, CaseDataDto.CONTACT_TRACING_FIRST_CONTACT_DATE) +
 					fluidRowLocs(4, CaseDataDto.NUMBER_OF_PEOPLE_IN_SAME_HOUSEHOLD) +
-					fluidRowLocs(CaseDataDto.DATE_LATEST_UPDATE_RECORD, CaseDataDto.OTHER_NOTES_AND_OBSERVATIONS);
+					fluidRowLocs(CaseDataDto.DATE_LATEST_UPDATE_RECORD, CaseDataDto.OTHER_NOTES_AND_OBSERVATIONS) +
+					loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_CONTACT_TRACING);
+
 
 	private static final String FOLLOWUP_LAYOUT =
 			loc(FOLLOW_UP_STATUS_HEADING_LOC) +
@@ -302,7 +384,7 @@ public class CaseDataForm extends AbstractEditForm<CaseDataDto> {
 					fluidRowLocs(CaseDataDto.FOLLOW_UP_STATUS_CHANGE_DATE, CaseDataDto.FOLLOW_UP_STATUS_CHANGE_USER) +
 					fluidRowLocs(CaseDataDto.FOLLOW_UP_UNTIL, EXPECTED_FOLLOW_UP_UNTIL_DATE_LOC, CaseDataDto.OVERWRITE_FOLLOW_UP_UNTIL) +
 					fluidRowLocs(CaseDataDto.FOLLOW_UP_COMMENT);
-	
+
 	private static final String PAPER_FORM_DATES_AND_HEALTH_CONDITIONS_HTML_LAYOUT =
 			fluidRowLocs(6, CaseDataDto.SURVEILLANCE_OFFICER) +
 			fluidRowLocs(6, CaseDataDto.REPORTING_OFFICER_NAME) +
@@ -333,7 +415,25 @@ public class CaseDataForm extends AbstractEditForm<CaseDataDto> {
     + fluidRowLocs(4, CaseDataDto.DATE_OF_INVESTIGATION, 4, CaseDataDto.INVESTIGATION_OFFICER_NAME, 4, CaseDataDto.INVESTIGATION_OFFICER_POSITION)
     + locCss(VSPACE_3, PERSON_WHO_COMPLETED_THIS_FORM_HEADING_LOC)
     + fluidRowLocs(CaseDataDto.FORM_COMPLETED_BY_NAME, CaseDataDto.FORM_COMPLETED_BY_POSITION, CaseDataDto.FORM_COMPLETED_BY_CELL_PHONE_NO)
-    + fluidRowLocs(6, CaseDataDto.SURVEILLANCE_OFFICER);
+    + fluidRowLocs(6, CaseDataDto.SURVEILLANCE_OFFICER) +
+            loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_GENERAL) +
+            loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_CLASSIFICATION) +
+            loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_IDENTIFIERS) +
+            loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_INVESTIGATION) +
+            loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_DISEASE) +
+            loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_REINFECTION) +
+            loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_OUTCOME) +
+            loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_SEQUELAE) +
+            loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_JURISDICTION) +
+            loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_PLACE_OF_STAY) +
+            loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_QUARANTINE) +
+            loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_REPORT_GEO) +
+            loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_HEALTH_CONDITIONS) +
+            loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_DIAGNOSTIC) +
+            loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_MEDICAL_INFORMATION) +
+            loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_VACCINATION) +
+            loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_CLINICIAN_NOTIFICATION) +
+            loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_CONTACT_TRACING);
 
     private static final String MPOX_LAYOUT = loc(CASE_DATA_HEADING_LOC) +
             loc(CASE_DATA_HEADING_LOC) +
@@ -352,7 +452,25 @@ public class CaseDataForm extends AbstractEditForm<CaseDataDto> {
             loc(INVESTIGATING_OFFICER_INFO) +
             fluidRowLocs(6, CaseDataDto.REPORTING_OFFICER_NAME) +
             fluidRowLocs(CaseDataDto.REPORTING_OFFICER_TITLE, CaseDataDto.INVESTIGATION_OFFICER_ADDRESS) +
-            fluidRowLocs(CaseDataDto.REPORTING_OFFICER_CONTACT_PHONE, CaseDataDto.REPORTING_OFFICER_EMAIL);
+            fluidRowLocs(CaseDataDto.REPORTING_OFFICER_CONTACT_PHONE, CaseDataDto.REPORTING_OFFICER_EMAIL) +
+            loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_GENERAL) +
+            loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_CLASSIFICATION) +
+            loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_IDENTIFIERS) +
+            loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_INVESTIGATION) +
+            loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_DISEASE) +
+            loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_REINFECTION) +
+            loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_OUTCOME) +
+            loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_SEQUELAE) +
+            loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_JURISDICTION) +
+            loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_PLACE_OF_STAY) +
+            loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_QUARANTINE) +
+            loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_REPORT_GEO) +
+            loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_HEALTH_CONDITIONS) +
+            loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_DIAGNOSTIC) +
+            loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_MEDICAL_INFORMATION) +
+            loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_VACCINATION) +
+            loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_CLINICIAN_NOTIFICATION) +
+            loc(LOC_CUSTOMIZABLE_FIELDS_CASE_DATA_CONTACT_TRACING);
 
 	//@formatter:on
 
@@ -432,6 +550,25 @@ public class CaseDataForm extends AbstractEditForm<CaseDataDto> {
     TextField investigationOfficerAddress;
 
 
+	private CustomizableFieldsGroup caseDataGeneralPanel;
+	private CustomizableFieldsGroup caseDataClassificationPanel;
+	private CustomizableFieldsGroup caseDataIdentifiersPanel;
+	private CustomizableFieldsGroup caseDataInvestigationPanel;
+	private CustomizableFieldsGroup caseDataDiseasePanel;
+	private CustomizableFieldsGroup caseDataReinfectionPanel;
+	private CustomizableFieldsGroup caseDataOutcomePanel;
+	private CustomizableFieldsGroup caseDataSequelaePanel;
+	private CustomizableFieldsGroup caseDataJurisdictionPanel;
+	private CustomizableFieldsGroup caseDataPlaceOfStayPanel;
+	private CustomizableFieldsGroup caseDataQuarantinePanel;
+	private CustomizableFieldsGroup caseDataReportGeoPanel;
+	private CustomizableFieldsGroup caseDataHealthConditionsPanel;
+	private CustomizableFieldsGroup caseDataDiagnosticPanel;
+	private CustomizableFieldsGroup caseDataMedicalInformationPanel;
+	private CustomizableFieldsGroup caseDataVaccinationPanel;
+	private CustomizableFieldsGroup caseDataClinicianNotificationPanel;
+	private CustomizableFieldsGroup caseDataContactTracingPanel;
+
     public CaseDataForm(
             String caseUuid,
             PersonDto person,
@@ -440,6 +577,19 @@ public class CaseDataForm extends AbstractEditForm<CaseDataDto> {
             ViewMode viewMode,
             boolean isPseudonymized,
             boolean inJurisdiction) {
+        this(caseUuid, person, disease, symptoms, viewMode, isPseudonymized, inJurisdiction, Collections.emptyList(), Collections.emptyMap());
+    }
+
+    public CaseDataForm(
+            String caseUuid,
+            PersonDto person,
+            Disease disease,
+            SymptomsDto symptoms,
+            ViewMode viewMode,
+            boolean isPseudonymized,
+            boolean inJurisdiction,
+            List<CustomizableFieldMetadataDto> customizableFieldsMetadata,
+            Map<CustomizableFieldMetadataDto, CustomizableFieldValueDto> customizableFieldsValues) {
 
         super(
                 CaseDataDto.class,
@@ -458,7 +608,10 @@ public class CaseDataForm extends AbstractEditForm<CaseDataDto> {
         this.symptoms = symptoms;
         this.caseFollowUpEnabled = !Disease.hideFollowUp.contains(disease) && FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.CASE_FOLLOWUP);
 
+        setCustomizableFieldsMetadata(customizableFieldsMetadata);
+        setCustomizableFieldsValues(customizableFieldsValues);
         addFields();
+        initializeCustomizableFieldPanels();
         //addField(SMALLPOX_VACCINATION_SCAR_IMG);
     }
 
@@ -1477,6 +1630,7 @@ public class CaseDataForm extends AbstractEditForm<CaseDataDto> {
 
         /// CLINICIAN FIELDS
 		/*if (isVisibleAllowed(CaseDataDto.CLINICIAN_NAME)) {
+
 			FieldHelper.setVisibleWhen(
 				getFieldGroup(),
 				Arrays.asList(CaseDataDto.CLINICIAN_NAME, CaseDataDto.CLINICIAN_PHONE, CaseDataDto.CLINICIAN_EMAIL),
@@ -1593,19 +1747,17 @@ public class CaseDataForm extends AbstractEditForm<CaseDataDto> {
                     getContent().addComponent(medicalInformationCaptionLabel, MEDICAL_INFORMATION_LOC);
                     break;
                 }
+            }
 
-                // Automatic case classification rules button - invisible for other diseases
-                DiseaseClassificationCriteriaDto diseaseClassificationCriteria = FacadeProvider.getCaseClassificationFacade().getByDisease(disease);
-                if (diseaseClassificationExists()) {
-                    Button classificationRulesButton = ButtonHelper.createIconButton(
-                            Captions.info,
-                            VaadinIcons.INFO_CIRCLE,
-                            e -> ControllerProvider.getCaseController().openClassificationRulesPopup(diseaseClassificationCriteria),
-                            ValoTheme.BUTTON_PRIMARY,
-                            FORCE_CAPTION);
-
-                    getContent().addComponent(classificationRulesButton, CLASSIFICATION_RULES_LOC);
-                }
+            DiseaseClassificationCriteriaDto diseaseClassificationCriteria = FacadeProvider.getCaseClassificationFacade().getByDisease(disease);
+            if (diseaseClassificationExists()) {
+                Button classificationRulesButton = ButtonHelper.createIconButton(
+                    Captions.info, VaadinIcons.INFO_CIRCLE,
+                    e -> ControllerProvider.getCaseController().openClassificationRulesPopup(diseaseClassificationCriteria),
+                    ValoTheme.BUTTON_PRIMARY, FORCE_CAPTION);
+                getContent().addComponent(classificationRulesButton, CLASSIFICATION_RULES_LOC);
+            } else {
+                getManualCaseDefinition();
             }
         }
 
@@ -2514,5 +2666,179 @@ public class CaseDataForm extends AbstractEditForm<CaseDataDto> {
         motherTTDateFive.setVisible(selectedNumberOfDoses >= 5);
         motherLastDoseDate.setVisible(selectedNumberOfDoses >= 6);
     }
+
+
+	private void initializeCustomizableFieldPanels() {
+		caseDataGeneralPanel = createAndAddCustomizablePanel(CustomizableFieldGroup.CASE_DATA_GENERAL);
+		caseDataClassificationPanel = createAndAddCustomizablePanel(CustomizableFieldGroup.CASE_DATA_CLASSIFICATION);
+		caseDataInvestigationPanel = createAndAddCustomizablePanel(CustomizableFieldGroup.CASE_DATA_INVESTIGATION);
+		caseDataIdentifiersPanel = createAndAddCustomizablePanel(CustomizableFieldGroup.CASE_DATA_IDENTIFIERS);
+		caseDataDiseasePanel = createAndAddCustomizablePanel(CustomizableFieldGroup.CASE_DATA_DISEASE);
+		caseDataReinfectionPanel = createAndAddCustomizablePanel(CustomizableFieldGroup.CASE_DATA_REINFECTION);
+		caseDataOutcomePanel = createAndAddCustomizablePanel(CustomizableFieldGroup.CASE_DATA_OUTCOME);
+		caseDataSequelaePanel = createAndAddCustomizablePanel(CustomizableFieldGroup.CASE_DATA_SEQUELAE);
+		caseDataJurisdictionPanel = createAndAddCustomizablePanel(CustomizableFieldGroup.CASE_DATA_JURISDICTION);
+		caseDataPlaceOfStayPanel = createAndAddCustomizablePanel(CustomizableFieldGroup.CASE_DATA_PLACE_OF_STAY);
+		caseDataQuarantinePanel = createAndAddCustomizablePanel(CustomizableFieldGroup.CASE_DATA_QUARANTINE);
+		caseDataReportGeoPanel = createAndAddCustomizablePanel(CustomizableFieldGroup.CASE_DATA_REPORT_GEO);
+		caseDataHealthConditionsPanel = createAndAddCustomizablePanel(CustomizableFieldGroup.CASE_DATA_HEALTH_CONDITIONS);
+		caseDataDiagnosticPanel = createAndAddCustomizablePanel(CustomizableFieldGroup.CASE_DATA_DIAGNOSTIC);
+		caseDataMedicalInformationPanel = createAndAddCustomizablePanel(CustomizableFieldGroup.CASE_DATA_MEDICAL_INFORMATION);
+		caseDataVaccinationPanel = createAndAddCustomizablePanel(CustomizableFieldGroup.CASE_DATA_VACCINATION);
+		caseDataClinicianNotificationPanel = createAndAddCustomizablePanel(CustomizableFieldGroup.CASE_DATA_CLINICIAN_NOTIFICATION);
+		caseDataContactTracingPanel = createAndAddCustomizablePanel(CustomizableFieldGroup.CASE_DATA_CONTACT_TRACING);
+	}
+
+
+	private CustomizableFieldsGroup createAndAddCustomizablePanel(CustomizableFieldGroup group) {
+		CustomizableFieldsGroup panel = new CustomizableFieldsGroup(group);
+		panel.setVisibilityContext(new CustomizableFieldVisibilityContext().withDisease(disease));
+		panel.setFieldsMetadata(getCustomizableFieldsMetadata());
+		panel.setFieldsValues(getCustomizableFieldsValues());
+		panel.updateFieldsDisplay();
+		getContent().addComponent(panel, group.getKey());
+		return panel;
+	}
+
+
+	private List<CustomizableFieldsGroup> getCustomizableFieldPanels() {
+		return Arrays
+			.asList(
+				caseDataGeneralPanel,
+				caseDataClassificationPanel,
+				caseDataInvestigationPanel,
+				caseDataIdentifiersPanel,
+				caseDataDiseasePanel,
+				caseDataReinfectionPanel,
+				caseDataOutcomePanel,
+				caseDataSequelaePanel,
+				caseDataJurisdictionPanel,
+				caseDataPlaceOfStayPanel,
+				caseDataQuarantinePanel,
+				caseDataReportGeoPanel,
+				caseDataHealthConditionsPanel,
+				caseDataDiagnosticPanel,
+				caseDataMedicalInformationPanel,
+				caseDataVaccinationPanel,
+				caseDataClinicianNotificationPanel,
+				caseDataContactTracingPanel)
+			.stream()
+			.filter(Objects::nonNull)
+			.collect(Collectors.toList());
+	}
+
+
+	public void addCustomizableFieldValueChangeListener(com.vaadin.data.HasValue.ValueChangeListener<?> listener) {
+		getCustomizableFieldPanels().forEach(panel -> panel.addValueChangeListener(listener));
+	}
+
+
+	public void resetCustomizableFieldValues() {
+		getCustomizableFieldPanels().forEach(panel -> {
+			panel.setFieldsValues(getCustomizableFieldsValues());
+			panel.updateFieldsDisplay();
+		});
+	}
+
+
+	public List<String> validateCustomizableFieldsAndCollectErrors() {
+		return getCustomizableFieldPanels().stream().flatMap(panel -> panel.validateAndCollectErrors().stream()).collect(Collectors.toList());
+	}
+
+
+	public Map<CustomizableFieldMetadataDto, CustomizableFieldValueDto> collectCurrentFieldValues() {
+		Map<CustomizableFieldMetadataDto, CustomizableFieldValueDto> result = new HashMap<>();
+		getCustomizableFieldPanels().forEach(panel -> panel.getFieldsValues().forEach((metadata, valueDto) -> {
+			if (valueDto != null) {
+				result.put(metadata, valueDto);
+			}
+		}));
+		return result;
+	}
+
+	private void getManualCaseDefinition() {
+		// If a disease has caseDefinitionText, it should display; otherwise criteria will display as it is.
+		String caseDefinitionText = FacadeProvider.getDiseaseConfigurationFacade().getCaseDefinitionText(disease);
+		if (StringUtils.isBlank(caseDefinitionText)) {
+			return;
+		}
+
+		Button caseDefinitionButton = ButtonHelper.createIconButton(Captions.info, VaadinIcons.INFO_CIRCLE, e -> {
+			VerticalLayout classificationRulesLayout = new VerticalLayout();
+			classificationRulesLayout.setMargin(true);
+			String processedCaseDefinition = sanitizeAndLinkify(caseDefinitionText);
+			Label caseDefinitionLabel = new Label();
+			caseDefinitionLabel.setContentMode(ContentMode.HTML);
+			caseDefinitionLabel.setWidth(100, Unit.PERCENTAGE);
+			caseDefinitionLabel.setValue(processedCaseDefinition);
+			classificationRulesLayout.addComponent(caseDefinitionLabel);
+			Window popupWindow = VaadinUiUtil.showPopupWindow(classificationRulesLayout);
+			popupWindow.addCloseListener(e1 -> popupWindow.close());
+			popupWindow.setWidth(860, Unit.PIXELS);
+			popupWindow.setHeight(80, Unit.PERCENTAGE);
+			popupWindow.setCaption(I18nProperties.getString(Strings.caseDefinitionForDisease) + " " + disease);
+		}, ValoTheme.BUTTON_PRIMARY, FORCE_CAPTION);
+
+		getContent().addComponent(caseDefinitionButton, CLASSIFICATION_RULES_LOC);
+	}
+
+	private String sanitizeAndLinkify(String text) {
+		if (text == null || text.isEmpty()) {
+			return "";
+		}
+		String htmlText = unescapeHtml(text);
+		//		Leveraging existing codebase tool to strip ALL unapproved tags,
+		Safelist customizedSafelist = Safelist.relaxed()
+			.addTags("u", "font")
+			.addAttributes("font", "size", "color")
+			.addAttributes("span", "style")
+			.addAttributes("p", "style")
+			.addAttributes("div", "style")
+			.addAttributes("font", "style")
+			.addAttributes("a", "href", "target", "rel", "style")
+			.addEnforcedAttribute("a", "target", "_blank")
+			.addEnforcedAttribute("a", "rel", "noopener noreferrer");
+
+		String sanitizedText = HtmlHelper.cleanHtmlRelaxed(htmlText, customizedSafelist);
+		Matcher matcher = RICH_TEXT_OR_URL_PATTERN.matcher(sanitizedText);
+		StringBuilder result = new StringBuilder();
+		int last = 0;
+
+		while (matcher.find()) {
+			result.append(sanitizedText, last, matcher.start());
+
+			String htmlTag = matcher.group(1);
+			String url = matcher.group(2);
+			if (htmlTag != null) {
+				// This is a rich text tag verified clean by Jsoup. Pass it through safely.
+				result.append(htmlTag);
+			} else if (url != null) {
+				// It's a plain-text URL. Wrap it in your custom blue link styling.
+				String escapedUrl = escapeHtml(url);
+				result.append("<a href=\"")
+					.append(escapedUrl)
+					.append("\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color: #197de1; text-decoration: underline;\">")
+					.append(escapedUrl)
+					.append("</a>");
+			}
+			last = matcher.end();
+		}
+		result.append(sanitizedText.substring(last));
+		return result.toString();
+	}
+
+	private String unescapeHtml(String value) {
+		if (value == null)
+			return "";
+		// First, convert any double-escaped amps (e.g., &amp;lt; becomes &lt;)
+		String step1 = value.replace("&amp;", "&");
+		// Now, safely convert standard HTML entities to real brackets
+		return step1.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'");
+	}
+
+	private static String escapeHtml(String value) {
+		return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;");
+	}
+
 }
 

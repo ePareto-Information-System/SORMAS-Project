@@ -29,6 +29,7 @@ import de.symeda.sormas.api.sample.SampleCriteria;
 import de.symeda.sormas.api.travelentry.TravelEntryListCriteria;
 import de.symeda.sormas.api.user.UserRight;
 import de.symeda.sormas.api.vaccination.VaccinationCriteria;
+import de.symeda.sormas.ui.SormasUI;
 import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.UserProvider;
 import de.symeda.sormas.ui.caze.caselink.CaseListComponent;
@@ -98,6 +99,8 @@ public interface PersonSideComponentsElement {
 		DeletableEntityType entityType,
 		String entityUuid,
 		PersonReferenceDto person,
+		Disease disease,
+		String diseaseDetails,
 		Consumer<Runnable> showUnsavedChangesPopup,
 		boolean isEditAllowed) {
 

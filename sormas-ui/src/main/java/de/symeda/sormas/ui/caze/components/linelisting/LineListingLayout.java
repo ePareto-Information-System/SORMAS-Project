@@ -456,7 +456,6 @@ public class LineListingLayout extends VerticalLayout {
 			community = new ComboBox<>();
 			community.setItemCaptionGenerator(item -> item.buildCaption());
 			community.setId("lineListingCommunity_" + lineIndex);
-			community.addStyleName(CssStyles.SOFT_REQUIRED);
 			community.addValueChangeListener(e -> {
 				FieldHelper.removeItems(facility);
 				CommunityReferenceDto communityDto = e.getValue();
@@ -482,7 +481,6 @@ public class LineListingLayout extends VerticalLayout {
 
 			facilityDetails = new TextField();
 			facilityDetails.setId("lineListingFacilityDetails_" + lineIndex);
-			CssStyles.style(facilityDetails, CssStyles.SOFT_REQUIRED);
 			facilityDetails.setVisible(false);
 			updateFacilityFields(facility, facilityDetails);
 			binder.forField(facilityDetails)
@@ -663,6 +661,10 @@ public class LineListingLayout extends VerticalLayout {
 			facility.setRequiredIndicatorVisible(visible);
 //			firstname.setRequiredIndicatorVisible(visible);
 //			lastname.setRequiredIndicatorVisible(visible);
+			CssStyles.style(dateOfReport, CssStyles.CAPTION_HIDDEN);
+			CssStyles.style(facility, CssStyles.CAPTION_HIDDEN);
+			CssStyles.style(facilityDetails, CssStyles.CAPTION_HIDDEN);
+			person.hideCaptions();
 		}
 
 		private void setItemCaptionsForMonths(ComboBox<Integer> comboBox) {
@@ -676,10 +678,6 @@ public class LineListingLayout extends VerticalLayout {
 			if (daysInMonth.contains(currentlySelected)) {
 				dateOfBirthDay.setValue(currentlySelected);
 			}
-			// CssStyles.style(dateOfReport, CssStyles.SOFT_REQUIRED, CssStyles.CAPTION_HIDDEN);
-			// CssStyles.style(facility, CssStyles.SOFT_REQUIRED, CssStyles.CAPTION_HIDDEN);
-			// CssStyles.style(facilityDetails, CssStyles.SOFT_REQUIRED, CssStyles.CAPTION_HIDDEN);
-			// person.hideCaptions();
 		}
 
 		private void updateFacilityFields(ComboBox<FacilityReferenceDto> cbFacility, TextField tfFacilityDetails) {

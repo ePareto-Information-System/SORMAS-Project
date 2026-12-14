@@ -23,6 +23,7 @@ import static de.symeda.sormas.ui.utils.LayoutUtil.*;
 
 import java.lang.reflect.Member;
 import java.util.*;
+
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -59,7 +60,6 @@ import com.vaadin.v7.ui.TextField;
 
 import de.symeda.sormas.api.CountryHelper;
 import de.symeda.sormas.api.Disease;
-import de.symeda.sormas.api.DiseaseHelper;
 import de.symeda.sormas.api.FacadeProvider;
 import de.symeda.sormas.api.caze.CaseDataDto;
 import de.symeda.sormas.api.caze.PlagueType;
@@ -75,6 +75,7 @@ import de.symeda.sormas.api.person.PersonDto;
 import de.symeda.sormas.api.riskfactor.RiskFactorDto;
 import de.symeda.sormas.api.sample.IpSampleTestType;
 import de.symeda.sormas.api.sample.PathogenTestType;
+
 import de.symeda.sormas.api.symptoms.ClinicalPresentationStatus;
 
 import de.symeda.sormas.api.symptoms.CongenitalHeartDiseaseType;
@@ -97,10 +98,12 @@ import de.symeda.sormas.api.visit.VisitStatus;
 import de.symeda.sormas.ui.clinicalcourse.HealthConditionsForm;
 import de.symeda.sormas.ui.utils.*;
 import de.symeda.sormas.ui.ControllerProvider;
+import de.symeda.sormas.ui.caze.CaseSymptomSideViewComponent;
 import de.symeda.sormas.ui.hospitalization.HospitalizationView;
 import de.symeda.sormas.ui.utils.AbstractEditForm;
 import de.symeda.sormas.ui.utils.ButtonHelper;
 import de.symeda.sormas.ui.utils.CssStyles;
+import de.symeda.sormas.ui.utils.DateComparisonValidator;
 import de.symeda.sormas.ui.utils.FieldHelper;
 import de.symeda.sormas.ui.utils.NullableOptionGroup;
 import de.symeda.sormas.ui.utils.OutbreakFieldVisibilityChecker;
@@ -143,10 +146,20 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
 	private static final String TUBERCULOSIS_ONSET_DATE_LOC = "tuberculosisOnsetDateLoc";
 	private static final String TUBERCULOSIS_CLINICAL_PRESENTATION_DETAILS_LOC = "tuberculosisClinicalPresentationDetailsLoc";
 
-	private static final List<String> YES_NO_UNKNOWN_SYMPTOM_FIELD_IDS =
-		Collections.unmodifiableList(Arrays.asList(PARENT_TIME_OFF_WORK, JAUNDICE_WITHIN_24_HOURS_OF_BIRTH, DATE_OF_ONSET_KNOWN));
+	private static final List<String> YES_NO_UNKNOWN_SYMPTOM_FIELD_IDS = Collections
+		.unmodifiableList(Arrays.asList(PARENT_TIME_OFF_WORK, JAUNDICE_WITHIN_24_HOURS_OF_BIRTH, DATE_OF_ONSET_KNOWN, OTHER_NEUROLOGICAL_SYMPTOMS));
+	private static final List<String> COMBO_BOX_FIELDS = Collections.unmodifiableList(Arrays.asList(CLINICAL_MANIFESTATION));
 
 	public static final String SKIN_RASH_ONSET_DATE_LAYOUT = fluidRowLocs(6, "LBL_SKIN_RASH_ONSET_DATE", 1, "", 5, SKIN_RASH_ONSET_DATE);
+	private static final List<Disease> CLINICAL_SIGNS_AND_SYMPTOMS_HIDE_DISEASES = Arrays.asList(
+		Disease.MALARIA,
+		Disease.INVASIVE_MENINGOCOCCAL_INFECTION,
+		Disease.INVASIVE_PNEUMOCOCCAL_INFECTION,
+		Disease.PERTUSSIS,
+		Disease.SHIGELLOSIS);
+	final boolean isLuxDengue;
+	final boolean isParasiticInfectiousDiseases;
+	final boolean isFoodborneGastrointestinal;
 
     //@formatter:off
 	private static final String HTML_LAYOUT =
@@ -177,6 +190,7 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
 					fluidRowLocs(6, TYPE_OF_RASH)+
 					fluidRowLocs(PATIENT_HAVE_FEVER, DATE_OF_ONSET) +
 					fluidRowLocs(BUTTONS_LOC)+
+
 					createSymptomGroupLayout(SymptomGroup.GENERAL, GENERAL_SIGNS_AND_SYMPTOMS_HEADING_LOC) +
 					fluidRowLocs(FEVER_ONSET_PARALYSIS, PROGRESSIVE_PARALYSIS) +
 					fluidRowLocs(PROGRESSIVE_FLACID_ACUTE, ASSYMETRIC) +
@@ -249,6 +263,16 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
 					loc(COMPLICATIONS_HEADING) +
 					fluidRowLocs(OVERNIGHT_STAY_REQUIRED, REOCCURRENCE) +
 					fluidRowLocs(PARENT_TIME_OFF_WORK, TIME_OFF_WORK_DAYS) +
+					fluidRowLocs(CLAMMY_SKIN, COLD_SKIN, ENCEPHALITIS) +
+					fluidRowLocs(GUILLAIN_BARRE_SYNDROME, LETHARGY, CONFUSION) +
+					fluidRowLocs(PERSISTENT_VOMITING, RESTLESSNESS, ACUTE_BLEEDING) +
+					fluidRowLocs(SEVERE_ORGAN_IMPAIRMENT, PLASMA_LEAKAGE_SIGN, POLYDIPSIA) +
+					fluidRowLocs(SYNDROMIC_FLU, ANEMIA, ALTERED_LEVEL_OF_CONSCIOUSNESS) +
+					fluidRowLocs(SEVERE_ANEMIA, ACUTE_KIDNEY_FAILURE, METABOLIC_ACIDOSIS) +
+					fluidRowLocs(DISSEMINATED_INTRA_VASCULAR_COAGULATION, CEREBRAL_MALARIA, SCANT_HEMORRHAGE) +
+					fluidRowLocs(FATAL_RISK, TENESMUS, BLOODY_DIARRHEA) +
+					fluidRowLocs(HAEMOLYTIC_UREMIC_SYNDROME, OTHER_NEUROLOGICAL_SYMPTOMS, OTHER_NEUROLOGICAL_SYMPTOMS_TEXT) +
+					fluidRowLocs(OFFSET_DATE, CLINICAL_MANIFESTATION, CLINICAL_MANIFESTATION_TEXT) +
 					loc(FOOD_HISTORY_HEADING_LOC);
 
 			private static final String CHOLERA_LAYOUT =
@@ -259,6 +283,7 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
 				+ fluidRowLocs(5, HEADACHES, 5, FATIGUE)
 				+ fluidRowLocsCss(VSPACE_3, ONSET_SYMPTOM, ONSET_DATE)
 				+ fluidRowLocs(6,OUTCOME);
+
 
 	//@formatter:on
 	public static final String MEASLES_LAYOUT =
@@ -366,6 +391,7 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
 	DateField dateOfOnset;
 	public ComboBox outcome;
 	private boolean isListenerAction = false;
+	private CaseSymptomSideViewComponent caseSymptomSideViewComponent;
 
     public SymptomsForm(
             CaseDataDto caze,
@@ -397,6 +423,9 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
         if (symptomsContext == SymptomsContext.CASE && caze == null) {
             throw new IllegalArgumentException("case cannot be null when symptoms context is case");
         }
+		isLuxDengue = FacadeProvider.getConfigFacade().isConfiguredCountry(CountryHelper.COUNTRY_CODE_LUXEMBOURG) && disease == Disease.DENGUE;
+		isParasiticInfectiousDiseases = ImmutableList.of(Disease.GIARDIASIS, Disease.CRYPTOSPORIDIOSIS).contains(disease);
+		isFoodborneGastrointestinal = disease == Disease.SALMONELLOSIS;
         addFields();
         hideValidationUntilNextCommit();
     }
@@ -418,8 +447,6 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
 		setVisible(false, PREGNANT, POSTPARTUM);
 		FieldHelper.setVisibleWhen(getFieldGroup(), TRIMESTER, PREGNANT, Collections.singletonList(YesNo.YES), true);
 
-
-
 		// Add fields
         Label clinicalMeasurementsHeadingLabel =
                 createLabel(I18nProperties.getString(Strings.headingClinicalMeasurements), H3, CLINICAL_MEASUREMENTS_HEADING_LOC);
@@ -430,6 +457,7 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
 		signsAndSymptomsHeadingLabel.setVisible(false);
 		final Label generalSymptomsHeadingLabel = createLabel(SymptomGroup.GENERAL.toString(), H4, GENERAL_SIGNS_AND_SYMPTOMS_HEADING_LOC);
 		generalSymptomsHeadingLabel.setVisible(false);
+
 		final Label respiratorySymptomsHeadingLabel =
 			createLabel(SymptomGroup.RESPIRATORY.toString(), H4, RESPIRATORY_SIGNS_AND_SYMPTOMS_HEADING_LOC);
 		respiratorySymptomsHeadingLabel.setVisible(false);
@@ -554,12 +582,18 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
         durationHours.setVisible(false);
         nameOfHealthFacility.setVisible(false);
 
+		NullableOptionGroup unexpectedBleeding = addField(UNEXPLAINED_BLEEDING);
+
 		addFields(
 			VOMITING,
 			DIARRHEA,
+			WATERY_DIARRHEA,
 			BLOOD_IN_STOOL,
 			NAUSEA,
 			ABDOMINAL_PAIN,
+			CONSTIPATION,
+			DYSURIA,
+			EYE_IRRITATION,
 			HEADACHE,
 			MUSCLE_PAIN,
 			CHILLS_SWEATS,
@@ -594,7 +628,7 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
 			STOMACH_BLEEDING,
 			RAPID_BREATHING,
 			SWOLLEN_GLANDS,
-			UNEXPLAINED_BLEEDING,
+
 			GUMS_BLEEDING,
 			INJECTION_SITE_BLEEDING,
 			NOSE_BLEEDING,
@@ -778,7 +812,9 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
 		healthConditionsHeadingLabel.setVisible(false);
 		getContent().addComponent(healthConditionsHeadingLabel, HEALTH_CONDITIONS_HEADINGS_LOC);
 		addFields(BLOATING, REOCCURRENCE, WEIGHT_LOSS, WEIGHT_LOSS_AMOUNT, EGGY_BURPS,
-			SYMPTOM_CURRENT_STATUS, DIFFICULTY_BREATHING_DURING_MEALS, PARADOXICAL_BREATHING, RESPIRATORY_FATIGUE);
+			SYMPTOM_CURRENT_STATUS, DIFFICULTY_BREATHING_DURING_MEALS, PARADOXICAL_BREATHING, RESPIRATORY_FATIGUE,
+			CLAMMY_SKIN, COLD_SKIN, ENCEPHALITIS, GUILLAIN_BARRE_SYNDROME, LETHARGY, CONFUSION, PERSISTENT_VOMITING, RESTLESSNESS, ACUTE_BLEEDING, SEVERE_ORGAN_IMPAIRMENT, PLASMA_LEAKAGE_SIGN, POLYDIPSIA, SYNDROMIC_FLU, ANEMIA, ALTERED_LEVEL_OF_CONSCIOUSNESS, SEVERE_ANEMIA, ACUTE_KIDNEY_FAILURE, METABOLIC_ACIDOSIS, DISSEMINATED_INTRA_VASCULAR_COAGULATION, OFFSET_DATE, CLINICAL_MANIFESTATION_TEXT, CEREBRAL_MALARIA, SCANT_HEMORRHAGE, OTHER_NEUROLOGICAL_SYMPTOMS, OTHER_NEUROLOGICAL_SYMPTOMS_TEXT, FATAL_RISK, TENESMUS, BLOODY_DIARRHEA, HAEMOLYTIC_UREMIC_SYNDROME);
+
 
 		addField(AGE_AT_DEATH_DAYS, TextField.class);
 		addField(AGE_AT_ONSET_DAYS, TextField.class);
@@ -819,16 +855,18 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
 		addFields(clinicalPresentationFieldIds);
 
 		NullableOptionGroup asymptomaticNOG = addField(ASYMPTOMATIC);
+		addField(CLINICAL_MANIFESTATION);
 
+		// toggling the onset Symptom and date based on asymptomatic
 		asymptomaticNOG.addValueChangeListener(e -> {
-			boolean isSymptamatic = !SymptomState.YES.equals(asymptomaticNOG.getNullableValue());
+			boolean isSymptomatic = !SymptomState.YES.equals(asymptomaticNOG.getNullableValue());
 			editableAllowedFields().stream().filter(field -> !field.getId().equals(ASYMPTOMATIC)).forEach(field -> {
-				if (!isSymptamatic) {
+				if (!isSymptomatic) {
 					field.clear();
 				}
-				field.setEnabled(isSymptamatic);
-				onsetSymptom.setEnabled(isSymptamatic);
-				onsetDateField.setEnabled(isSymptamatic);
+				field.setEnabled(isSymptomatic);
+				onsetSymptom.setEnabled(isSymptomatic);
+				onsetDateField.setEnabled(isSymptomatic);
 			});
 		});
 
@@ -850,7 +888,8 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
 
 		skinRashDateLabel.setVisible(
 			isConfiguredServer(CountryHelper.COUNTRY_CODE_LUXEMBOURG)
-				&& FieldHelper.getNullableSourceFieldValue(getField(SKIN_RASH)) == YesNoUnknown.YES);
+				&& FieldHelper.getNullableSourceFieldValue(getField(SKIN_RASH)) == YesNoUnknown.YES
+				&& isVisibleAllowed(SKIN_RASH_ONSET_DATE));
 		DateField skinRashOnsetDate = addField(skinRashDateLayout, SKIN_RASH_ONSET_DATE, DateField.class);
 		skinRashOnsetDate.setId(SKIN_RASH_ONSET_DATE);
 		skinRashOnsetDate.addStyleNames(ValoTheme.DATEFIELD_BORDERLESS, CssStyles.VIEW_SECTION_WIDTH_AUTO, VSPACE_3);
@@ -860,7 +899,7 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
 
 		getField(SKIN_RASH).addValueChangeListener(e -> {
 			// Show skin rash onset date field only if skin rash is set to YES
-			if (isConfiguredServer(CountryHelper.COUNTRY_CODE_LUXEMBOURG)) {
+			if (isConfiguredServer(CountryHelper.COUNTRY_CODE_LUXEMBOURG) && isVisibleAllowed(SKIN_RASH_ONSET_DATE)) {
 				Object v = FieldHelper.getNullableSourceFieldValue((Field) e.getProperty());
 				boolean isVisible = v == SymptomState.YES || (v instanceof java.util.Set && ((java.util.Set<?>) v).contains(SymptomState.YES));
 				skinRashDateLabel.setVisible(isVisible);
@@ -896,12 +935,18 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
         }
 		// Hide clinical measurements heading if no clinical measurements are visible
 		clinicalMeasurementsHeadingLabel.setVisible(
-			Set.of(TEMPERATURE_SOURCE, BLOOD_PRESSURE_SYSTOLIC, BLOOD_PRESSURE_DIASTOLIC, HEART_RATE, RESPIRATORY_RATE, WEIGHT, GLASGOW_COMA_SCALE)
+			(Set.of(TEMPERATURE_SOURCE, BLOOD_PRESSURE_SYSTOLIC, BLOOD_PRESSURE_DIASTOLIC, HEART_RATE, RESPIRATORY_RATE, WEIGHT, GLASGOW_COMA_SCALE)
 				.stream()
-				.anyMatch(e -> getFieldGroup().getField(e).isVisible()));
+				.anyMatch(e -> getFieldGroup().getField(e).isVisible()))
+				|| !(isParasiticInfectiousDiseases || isLuxDengue || isFoodborneGastrointestinal));
+		// clinical Measurements HeadingLabel should be hidden for LUX Dengue, Crypto & Giardiasis, and Salmonellosis
+		if ((isParasiticInfectiousDiseases || isLuxDengue || isFoodborneGastrointestinal)) {
+			clinicalMeasurementsHeadingLabel.setVisible(false);
+		}
 
 
         // Initialize lists
+
 
         conditionalBleedingSymptomFieldIds = Arrays.asList(
                 BLOODY_BLACK_STOOL,
@@ -934,7 +979,9 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
 
 		unconditionalSymptomFieldIds = Arrays.asList(
 			FEVER, ABNORMAL_LUNG_XRAY_FINDINGS, CONJUNCTIVAL_INJECTION, ACUTE_RESPIRATORY_DISTRESS_SYNDROME, PNEUMONIA_CLINICAL_OR_RADIOLOGIC, VOMITING, DIARRHEA, BLOOD_IN_STOOL, NAUSEA, ABDOMINAL_PAIN, HEADACHE, MUSCLE_PAIN, FATIGUE_WEAKNESS, SKIN_RASH, NECK_STIFFNESS, SORE_THROAT, COUGH, COUGH_WITH_SPUTUM, COUGH_WITH_HEAMOPTYSIS, RUNNY_NOSE, DIFFICULTY_BREATHING, DIFFICULTY_SWALLOWING, SKIN_RASH_NEW, CHEST_PAIN, CONJUNCTIVITIS, EYE_PAIN_LIGHT_SENSITIVE, KOPLIKS_SPOTS, THROBOCYTOPENIA, OTITIS_MEDIA, HEARINGLOSS, DEHYDRATION, ANOREXIA_APPETITE_LOSS, REFUSAL_FEEDOR_DRINK, JOINT_PAIN, HICCUPS, BACKACHE, JAUNDICE, DARK_URINE, RAPID_BREATHING, SWOLLEN_GLANDS, UNEXPLAINED_BLEEDING, OTHER_NON_HEMORRHAGIC_SYMPTOMS, LESIONS, LYMPHADENOPATHY, LYMPHADENOPATHY_AXILLARY, LYMPHADENOPATHY_CERVICAL, LYMPHADENOPATHY_INGUINAL, CHILLS_SWEATS, BEDRIDDEN, ORAL_ULCERS, PAINFUL_LYMPHADENITIS, BLACKENING_DEATH_OF_TISSUE, BUBOES_GROIN_ARMPIT_NECK, BULGING_FONTANELLE, PHARYNGEAL_ERYTHEMA, PHARYNGEAL_EXUDATE, OEDEMA_FACE_NECK, OEDEMA_LOWER_EXTREMITY, LOSS_SKIN_TURGOR, PALPABLE_LIVER, PALPABLE_SPLEEN, MALAISE, SUNKEN_EYES_FONTANELLE, SIDE_PAIN, FLUID_IN_LUNG_CAVITY, FLUID_IN_LUNG_CAVITY_AUSCULTATION, FLUID_IN_LUNG_CAVITY_XRAY, TREMOR, BILATERAL_CATARACTS, UNILATERAL_CATARACTS, CONGENITAL_GLAUCOMA, CONGENITAL_HEART_DISEASE, RADIOLUCENT_BONE_DISEASE, SPLENOMEGALY, MICROCEPHALY, MENINGOENCEPHALITIS, DEVELOPMENTAL_DELAY, PURPURIC_RASH, PIGMENTARY_RETINOPATHY, CONVULSION, AEROPHOBIA, AGITATION, ANXIETY_STATES, ASCENDING_FLACCID_PARALYSIS, COMA, DELIRIUM, DYSPHAGIA, ERRATIC_BEHAVIOUR, EXCESS_SALIVATION, EXCITATION, HYDROPHOBIA, HYPERACTIVITY, INSOMNIA, OPISTHOTONUS, PARALYSIS, PARASTHESIA_AROUND_WOUND, PARESIS, UPROARIOUSNESS, LOSS_OF_TASTE, LOSS_OF_SMELL, WHEEZING, SKIN_ULCERS, INABILITY_TO_WALK, IN_DRAWING_OF_CHEST_WALL, OTHER_COMPLICATIONS, FEELING_ILL, SHIVERING, RESPIRATORY_DISEASE_VENTILATION, FAST_HEART_RATE, FEVERISHFEELING, WEAKNESS, FATIGUE, COUGH_WITHOUT_SPUTUM, BREATHLESSNESS, CHEST_PRESSURE, BLUE_LIPS, BLOOD_CIRCULATION_PROBLEMS, PALPITATIONS, DIZZINESS_STANDING_UP, HIGH_OR_LOW_BLOOD_PRESSURE, URINARY_RETENTION, ALTERED_CONSCIOUSNESS, CONFUSED_DISORIENTED, HEMORRHAGIC_SYNDROME, HYPERGLYCEMIA, HYPOGLYCEMIA, MENINGEAL_SIGNS, SEIZURES, SEPSIS, SHOCK, BODY_ACHE, DIARRHOEA, ABDOMINAL_CRAMPS, HEADACHES, APNOEA, WHOOP_SOUND, NOCTURNAL_COUGH, COUGHING_BOUTS, COUGHS_PROVOKE_VOMITING, ASYMPTOMATIC, HEMORRHAGIC_RASH, ARTHRITIS, MENINGITIS, SEPTICAEMIA, OTHER_CLINICAL_PRESENTATION
-		, ACUTE_ENCEPHALITIS, BLOATING, DIFFICULTY_BREATHING_DURING_MEALS, DURATION_OF_SYMPTOMS, EGGY_BURPS, OVERNIGHT_STAY_REQUIRED, OXYGEN_SATURATION_LOWER_94, PARADOXICAL_BREATHING, REOCCURRENCE, RESPIRATORY_FATIGUE, SYMPTOM_CURRENT_STATUS, UNKNOWN_SYMPTOM, WEIGHT_LOSS, WEIGHT_LOSS_AMOUNT);
+		, ACUTE_ENCEPHALITIS, BLOATING, DIFFICULTY_BREATHING_DURING_MEALS, DURATION_OF_SYMPTOMS, EGGY_BURPS, OVERNIGHT_STAY_REQUIRED, OXYGEN_SATURATION_LOWER_94, PARADOXICAL_BREATHING, REOCCURRENCE, RESPIRATORY_FATIGUE, SYMPTOM_CURRENT_STATUS, UNKNOWN_SYMPTOM, WEIGHT_LOSS, WEIGHT_LOSS_AMOUNT, WATERY_DIARRHEA, CONSTIPATION, DYSURIA, EYE_IRRITATION,
+			CLAMMY_SKIN, COLD_SKIN, ENCEPHALITIS, GUILLAIN_BARRE_SYNDROME, LETHARGY, CONFUSION, PERSISTENT_VOMITING, RESTLESSNESS, SEVERE_ORGAN_IMPAIRMENT, PLASMA_LEAKAGE_SIGN, POLYDIPSIA, SYNDROMIC_FLU, ANEMIA, ALTERED_LEVEL_OF_CONSCIOUSNESS, SEVERE_ANEMIA, ACUTE_KIDNEY_FAILURE, METABOLIC_ACIDOSIS, DISSEMINATED_INTRA_VASCULAR_COAGULATION, CEREBRAL_MALARIA, SCANT_HEMORRHAGE, OTHER_NEUROLOGICAL_SYMPTOMS, OTHER_NEUROLOGICAL_SYMPTOMS_TEXT, FATAL_RISK, TENESMUS, BLOODY_DIARRHEA, HAEMOLYTIC_UREMIC_SYNDROME);
+
 
 
         Label placeDeathHeadingLabel = new Label(I18nProperties.getString(Strings.headingPlaceOfDeath));
@@ -1138,6 +1185,7 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
 
 		if(disease == Disease.YELLOW_FEVER){
             setVisible(true, TEMPERATURE, TEMPERATURE_SOURCE);
+
 		}
 
 		if(disease == Disease.CSM){
@@ -1323,6 +1371,15 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
 			getFieldGroup().getField(PATIENT_ILL_LOCATION).setVisible(false);
 		}
 
+		symptomGroupVisibility();
+
+		unexpectedBleeding.addValueChangeListener(e -> {
+			// check the group items' visibility
+			// based on unexpectedBleeding selection; depended symptoms should display, according to their group.
+			// To update their group this is required here.
+			symptomGroupVisibility();
+		});
+
 		if (isEditableAllowed(OTHER_HEMORRHAGIC_SYMPTOMS_TEXT)) {
 			FieldHelper.setRequiredWhen(
 				getFieldGroup(),
@@ -1374,6 +1431,7 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
 			lesionsLocationFieldIds.forEach(this::safeClearField);
 			monkeypoxImageFieldIds.forEach(this::safeClearField);
 			YES_NO_UNKNOWN_SYMPTOM_FIELD_IDS.forEach(this::safeClearField);
+			COMBO_BOX_FIELDS.forEach(this::safeClearField);
 		}, ValoTheme.BUTTON_LINK);
 
 		setEmptyToNoButton = createButtonSetClearedToSymptomState(Captions.symptomsSetClearedToNo, SymptomState.NO);
@@ -1419,16 +1477,8 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
 		}
 		complicationsHeading.setVisible(isComplicationsHeadingVisible);
 
-		// checking the disease is invasive bacterial disease(IMI/IPI)
-		boolean lablesVisible = false;
-
-		if (caze != null) {
-			lablesVisible = DiseaseHelper.checkDiseaseIsInvasiveBacterialDiseases(caze.getDisease()) || disease == Disease.PERTUSSIS;
-		}
-
-		clinicalMeasurementsHeadingLabel.setVisible(!lablesVisible);
-		signsAndSymptomsHeadingLabel.setVisible(!lablesVisible);
-		complicationsHeading.setVisible(!lablesVisible && isComplicationsHeadingVisible);
+		// Set signs and symptoms heading visibility based on disease
+		signsAndSymptomsHeadingLabel.setVisible(!CLINICAL_SIGNS_AND_SYMPTOMS_HIDE_DISEASES.contains(disease));
 
 		if (Disease.INVASIVE_MENINGOCOCCAL_INFECTION == disease) {
 			getField(SHOCK).setCaption(I18nProperties.getCaption(Captions.Symptoms_imi_shock));
@@ -1441,7 +1491,7 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
 			getField(CHEST_PAIN).setVisible(PlagueType.PNEUMONIC == caze.getPlagueType());
 		}
 
-		if (isConfiguredServer(CountryHelper.COUNTRY_CODE_LUXEMBOURG)) {
+		if (isConfiguredServer(CountryHelper.COUNTRY_CODE_LUXEMBOURG) && isVisibleAllowed(SKIN_RASH_ONSET_DATE)) {
 			FieldHelper.setVisibleWhen(getFieldGroup(), SKIN_RASH_ONSET_DATE, SKIN_RASH, Arrays.asList(SymptomState.YES), true);
 		}
 		if (FacadeProvider.getConfigFacade().isConfiguredCountry(CountryHelper.COUNTRY_CODE_LUXEMBOURG) && disease == Disease.TUBERCULOSIS) {
@@ -1485,6 +1535,9 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
 			clinicalPresentationStatusField
 				.setItemCaption(ClinicalPresentationStatus.COMPATIBLE, ClinicalPresentationStatus.COMPATIBLE.buildCaption(disease.toShortString()));
 			getFieldGroup().getField(OTHER_CLINICAL_PRESENTATION_TEXT).setVisible(true);
+
+			// #14029: Complications is not relevant for TB
+			complicationsHeading.setVisible(false);
 		}
 
 		parentTimeOffWorkField.addValueChangeListener(e -> {
@@ -1497,13 +1550,19 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
 		});
 
 		// Change captions for giardiasis and Cryptosporidiosis
-		if (ImmutableList.of(Disease.GIARDIASIS, Disease.CRYPTOSPORIDIOSIS).contains(disease)) {
+		if (isParasiticInfectiousDiseases) {
 			parentTimeOffWorkField.setCaption(I18nProperties.getCaption(Captions.Symptoms_timeOffWorkOrSchool));
 			timeOffWorkDaysField.setCaption(I18nProperties.getCaption(Captions.Symptoms_timeOffWorkDays_giardiasis));
 			getField(OTHER_COMPLICATIONS).setCaption(I18nProperties.getCaption(Captions.Symptoms_otherComplications_CryptoGiardia));
 			getField(OTHER_COMPLICATIONS_TEXT).setCaption(I18nProperties.getCaption(Captions.Symptoms_otherComplicationsText_CryptoGiardia));
-			getContent().getComponent(CLINICAL_MEASUREMENTS_HEADING_LOC).setVisible(false);
 		}
+
+		// temperature and its source hide for LUX's Dengue and for Tuberculosis (#14029)
+		boolean hideTemperature = isLuxDengue || disease == Disease.TUBERCULOSIS;
+		temperature.setVisible(!hideTemperature);
+		getField(TEMPERATURE_SOURCE).setVisible(!hideTemperature);
+
+		DateComparisonValidator.addStartEndValidators(onsetDateField, getField(OFFSET_DATE));
 
 		// Navigate to hospitalization view when overnight stay required is set to yes
 		overNightStayRequiredField.addValueChangeListener(e -> {
@@ -1519,6 +1578,32 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
 
 		FieldHelper.setVisibleWhen(getFieldGroup(), WEIGHT_LOSS_AMOUNT, WEIGHT_LOSS, Arrays.asList(SymptomState.YES), true);
 		FieldHelper.setVisibleWhen(getFieldGroup(), DURATION_OF_SYMPTOMS, SYMPTOM_CURRENT_STATUS, Arrays.asList(SymptomState.YES), true);
+		FieldHelper
+			.setVisibleWhen(getFieldGroup(), OTHER_NEUROLOGICAL_SYMPTOMS_TEXT, OTHER_NEUROLOGICAL_SYMPTOMS, Arrays.asList(YesNoUnknown.YES), true);
+		FieldHelper
+			.setVisibleWhen(getFieldGroup(), CLINICAL_MANIFESTATION_TEXT, CLINICAL_MANIFESTATION, Arrays.asList(ClinicalManifestation.OTHER), true);
+	}
+
+	private void symptomGroupVisibility() {
+		// #14029: The TB custom layout renders its @SymptomGrouping(OTHER) fields elsewhere
+		// (glasgowComaScale under Clinical Measurements, otherClinicalPresentationText under Clinical
+		// Presentation), so the OTHER section is always empty for TB - keep its heading hidden.
+		boolean isLuxTuberculosis =
+			FacadeProvider.getConfigFacade().isConfiguredCountry(CountryHelper.COUNTRY_CODE_LUXEMBOURG) && disease == Disease.TUBERCULOSIS;
+		symptomGroupMap.forEach((location, strings) -> {
+			final Component groupLabel = getContent().getComponent(location);
+			if (isLuxTuberculosis && OTHER_SIGNS_AND_SYMPTOMS_HEADING_LOC.equals(location)) {
+				groupLabel.setVisible(false);
+				return;
+			}
+			final Optional<String> groupHasVisibleSymptom =
+				strings.stream().filter(s -> getFieldGroup().getField(s) != null && getFieldGroup().getField(s).isVisible()).findAny();
+			if (!groupHasVisibleSymptom.isPresent()) {
+				groupLabel.setVisible(false);
+			} else {
+				groupLabel.setVisible(true);
+			}
+		});
 	}
 
 
@@ -1622,12 +1707,6 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
 	}
 
 	public void initializeSymptomRequirementsForVisit(NullableOptionGroup visitStatus) {
-		FieldHelper.addSoftRequiredStyleWhen(
-			getFieldGroup(),
-			visitStatus,
-			Arrays.asList(TEMPERATURE, TEMPERATURE_SOURCE),
-			Arrays.asList(VisitStatus.COOPERATIVE),
-			disease);
 		addSoftRequiredStyleWhenSymptomaticAndCooperative(
 			getFieldGroup(),
 			ONSET_DATE,
@@ -1807,7 +1886,8 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
 		List<String> allPropertyIds =
 			Stream.concat(unconditionalSymptomFieldIds.stream(), conditionalBleedingSymptomFieldIds.stream()).collect(Collectors.toList());
 		allPropertyIds.add(LESIONS_THAT_ITCH);
-
+		allPropertyIds.add(OTHER_COMPLICATIONS_TEXT);
+		allPropertyIds.add(OTHER_NEUROLOGICAL_SYMPTOMS_TEXT);
 		for (Object sourcePropertyId : allPropertyIds) {
 			Field sourceField = getFieldGroup().getField(sourcePropertyId);
 			sourceField.addValueChangeListener(event -> {
@@ -1825,7 +1905,24 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
 						onsetDateField.setValue(null);
 					}
 				}
-				onsetSymptom.setVisible(!onsetSymptom.getItemIds().isEmpty());
+				boolean hasOnsetSymptoms = !onsetSymptom.getItemIds().isEmpty();
+				onsetSymptom.setVisible(hasOnsetSymptoms);
+				onsetSymptom.setEnabled(hasOnsetSymptoms);
+				if (caseSymptomSideViewComponent != null) {
+					caseSymptomSideViewComponent.toggleComplicationSymptom(sourceField);
+					caseSymptomSideViewComponent.refreshLayout();
+				}
+				DateField offsetDate = getField(OFFSET_DATE);
+				offsetDate.setEnabled(hasOnsetSymptoms);
+				if (!hasOnsetSymptoms) {
+					offsetDate.clear();
+				} else {
+					ComboBox clinicalManifestation = getField(CLINICAL_MANIFESTATION);
+					if (clinicalManifestation.isVisible() && clinicalManifestation.getValue() == null) {
+						clinicalManifestation.setValue(ClinicalManifestation.SIGN_OF_SEVERITY);
+					}
+				}
+
 			});
 		}
 		if (disease == Disease.TUBERCULOSIS || disease == Disease.PERTUSSIS
@@ -1955,6 +2052,7 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
 				default:
 					yesNoValue = YesNoUnknown.UNKNOWN;
 					break;
+
 			}
 			YES_NO_UNKNOWN_SYMPTOM_FIELD_IDS.forEach(symptomId -> {
 				final Field<Object> field = (Field<Object>) getFieldGroup().getField(symptomId);
@@ -1983,7 +2081,7 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
 				}
 
 				// if we have a set as value, add the new value
-				if(valueSet != null) {
+				if (valueSet != null) {
 					safeSetFieldValue(field, Collections.singleton(yesNoValue));
 					return;
 				}
@@ -2006,5 +2104,10 @@ public class SymptomsForm extends AbstractEditForm<SymptomsDto> {
 		Disease.UNSPECIFIED_VHF,
         Disease.MONKEYPOX
 	));
+
+
+	public void setCaseSymptomSideViewComponent(CaseSymptomSideViewComponent caseSymptomSideViewComponent) {
+		this.caseSymptomSideViewComponent = caseSymptomSideViewComponent;
+	}
 
 }

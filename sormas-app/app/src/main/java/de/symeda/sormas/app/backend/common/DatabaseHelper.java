@@ -255,7 +255,7 @@ public class DatabaseHelper extends OrmLiteSqliteOpenHelper {
 	public static final String DATABASE_NAME = "sormas.db";
 	// any time you make changes to your database objects, you may have to increase the database version
 
-public static final int DATABASE_VERSION = 424;
+public static final int DATABASE_VERSION = 426;
 
 	private static DatabaseHelper instance = null;
 	private final Context context;
@@ -857,7 +857,6 @@ public static final int DATABASE_VERSION = 424;
 	 */
 	@Override
 	public void onUpgrade(SQLiteDatabase db, ConnectionSource connectionSource, int oldVersion, int newVersion) {
-
 		if (oldVersion < 91) {
 			upgradeFromUnupgradableVersion(db, connectionSource, oldVersion);
 			return;
@@ -5015,10 +5014,19 @@ public static final int DATABASE_VERSION = 424;
                 getDao(Symptoms.class).executeRaw("ALTER TABLE symptoms ADD COLUMN skinRashOnsetDate timestamp;");
 
 
-                // ATTENTION: break should only be done after last version
+            // Port upstream v1.104 case 361 after Ghana case 423.
+            case 424:
+                currentVersion = 424;
+                migrateContactProximities();
+
+            // Upstream case 362 retires lab choices that Ghana still uses.
+            // Keep their stored codes and source fields; the shared enum and UI retain them.
+            case 425:
+                currentVersion = 425;
                 break;
 
 			default:
+				// The switch follows oldVersion and falls through each forward case.
 				throw new IllegalStateException("onUpgrade() with unknown oldVersion " + oldVersion);
 			}
 			// Preserve Ghana case 410 exactly; continue its completed upgrade with new versions.
@@ -5191,6 +5199,17 @@ public static final int DATABASE_VERSION = 424;
 		}
 
 		return laboratoryJurisdictionPresent ? JurisdictionLevel.LABORATORY : JurisdictionLevel.NONE;
+	}
+
+	/** Idempotent, so the newest onUpgrade case can re-apply it for a device that never reached case 361. */
+	private void migrateContactProximities() throws SQLException {
+
+		if (columnDoesNotExist("contacts", "contactProximities")) {
+			getDao(Contact.class).executeRaw("ALTER TABLE contacts ADD COLUMN contactProximities varchar(512);");
+		}
+		getDao(Contact.class).executeRaw(
+			"UPDATE contacts SET contactProximities = '[\"' || contactProximity || '\"]' "
+				+ "WHERE (contactProximities IS NULL OR contactProximities = '') " + "AND contactProximity IS NOT NULL AND contactProximity != '';");
 	}
 
 	private boolean columnDoesNotExist(String tableName, String columnName) throws SQLException {
@@ -6675,6 +6694,11 @@ public static final int DATABASE_VERSION = 424;
 			TableUtils.dropTable(connectionSource, SixtyDay.class, true);
 			TableUtils.dropTable(connectionSource, PatientSymptomsPrecedence.class, true);
 			TableUtils.dropTable(connectionSource, EnvironmentSample.class, true);
+			// Introduced after this method was written (cases 234 and 335) but re-created by onCreate, which uses the
+			// strict createTable. Without dropping them the rebuild fails with "table userRoles already exists".
+			TableUtils.dropTable(connectionSource, SormasToSormasOriginInfo.class, true);
+			TableUtils.dropTable(connectionSource, UserUserRole.class, true);
+			TableUtils.dropTable(connectionSource, UserRole.class, true);
 
 			if (oldVersion < 30) {
 				TableUtils.dropTable(connectionSource, Config.class, true);

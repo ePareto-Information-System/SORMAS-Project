@@ -18,11 +18,14 @@
 package de.symeda.sormas.api.symptoms;
 
 import de.symeda.sormas.api.i18n.I18nProperties;
+import de.symeda.sormas.api.patch.mapping.ValueMapperDefault;
 
 public enum SymptomState {
 
 	YES,
-	NO;
+	@ValueMapperDefault
+	NO,
+	UNKNOWN;
 
 	@Override
 	public String toString() {

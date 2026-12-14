@@ -67,6 +67,7 @@ public class EpiData extends AbstractDomainObject {
 	public static final String CONTACT_WITH_SOURCE_CASE_KNOWN = "contactWithSourceCaseKnown";
 	public static final String EXPOSURES = "exposures";
 	public static final String ACTIVITIES_AS_CASE = "activitiesAsCase";
+	public static final String OTHER_DETAILS = "otherDetails";
 
 	private YesNo exposureDetailsKnown;
 	private YesNo activityAsCaseDetailsKnown;
@@ -197,6 +198,13 @@ public class EpiData extends AbstractDomainObject {
 	private Community historyOfTravelSubDistrict;
 	private String historyOfTravelVillage;
 
+
+	private String otherDetails;
+
+	private YesNoUnknown airportWorker;
+	private YesNoUnknown healthcareProfessional;
+	private String placeOfInfection;
+	private String residenceAtOnset;
 
 	@Enumerated(EnumType.STRING)
 	public YesNo getExposureDetailsKnown() {
@@ -1190,5 +1198,50 @@ public class EpiData extends AbstractDomainObject {
 
 	public void setImportedCountry(Country importedCountry) {
 		this.importedCountry = importedCountry;
+	}
+
+	@Column(columnDefinition = "text")
+	public String getOtherDetails() {
+		return otherDetails;
+	}
+
+	public void setOtherDetails(String otherDetails) {
+		this.otherDetails = otherDetails;
+	}
+
+	@Enumerated(EnumType.STRING)
+	public YesNoUnknown getAirportWorker() {
+		return airportWorker;
+	}
+
+	public void setAirportWorker(YesNoUnknown airportWorker) {
+		this.airportWorker = airportWorker;
+	}
+
+	@Enumerated(EnumType.STRING)
+	public YesNoUnknown getHealthcareProfessional() {
+		return healthcareProfessional;
+	}
+
+	public void setHealthcareProfessional(YesNoUnknown healthcareProfessional) {
+		this.healthcareProfessional = healthcareProfessional;
+	}
+
+	@Column(columnDefinition = "text")
+	public String getPlaceOfInfection() {
+		return placeOfInfection;
+	}
+
+	public void setPlaceOfInfection(String placeOfInfection) {
+		this.placeOfInfection = placeOfInfection;
+	}
+
+	@Column(columnDefinition = "text")
+	public String getResidenceAtOnset() {
+		return residenceAtOnset;
+	}
+
+	public void setResidenceAtOnset(String residenceAtOnset) {
+		this.residenceAtOnset = residenceAtOnset;
 	}
 }

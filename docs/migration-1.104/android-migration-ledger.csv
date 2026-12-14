@@ -384,3 +384,161 @@ Upstream 1.94,421,"case 421:
 				getDao(UserRole.class).executeRaw(""ALTER TABLE userroles ADD COLUMN restrictAccessToAssignedEntities boolean NOT NULL DEFAULT false;"");
 
 				",v1.94.0,df4501b86eb1b9a95d1989395de5d1297b1fd294,358,Add userroles.restrictAccessToAssignedEntities,Matches backend schema 692 and restricted user role field,Existing row retained in isolated SQLite fixture,Real device upgrade and sync pending,Port upstream case 358 as forward Ghana case 421; target DATABASE_VERSION 422,422,SQLite fixture retained existing rows and verified new defaults; Android app and test-source compilation passed,Source resolved; fixture and compile passed; device sync pending,Source merge authorized; no production application,c13e69f13799107c457b98e715e01800990ac6f70a587a1964ba2aec77c17121
+Upstream 1.103,422,"			case 422:
+				currentVersion = 422;
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN apnoea varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN arthritis varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN asymptomatic varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN clinicalpresentationstatus varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN coughingbouts varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN coughsprovokevomiting varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN dateofonsetknown varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN diagnosis varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN hemorrhagicrash varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN majorsite varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN meningitis varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN minorsite varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN nocturnalcough varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN otherclinicalpresentation varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN otherclinicalpresentationtext varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN othermajorsitedetails varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN otherminorsitedetails varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN septicaemia varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN whoopsound varchar(255);"");
+
+
+
+			// Port upstream v1.103 case 360 after Ghana case 422.
+",v1.103.0,a21a2e69ca9d4429e2e71403237b17be3ba36b9c,359,"
+			case 359:
+				currentVersion = 359;
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN apnoea varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN arthritis varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN asymptomatic varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN clinicalpresentationstatus varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN coughingbouts varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN coughsprovokevomiting varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN dateofonsetknown varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN diagnosis varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN hemorrhagicrash varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN majorsite varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN meningitis varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN minorsite varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN nocturnalcough varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN otherclinicalpresentation varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN otherclinicalpresentationtext varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN othermajorsitedetails varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN otherminorsitedetails varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN septicaemia varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN whoopsound varchar(255);"");
+",Mapped to merged DTO/entity and forward backend schema,Existing offline rows and Ghana lab codes retained in isolated SQLite fixture,Real device synchronization pending,Port compatible case as Ghana 422; retain Ghana lab codes for case 425,426,Isolated SQLite upgrade fixture and offline Android app/test-source compilation passed,Source reconciled; device upgrade pending,Source merge authorized; no production application,ebee08a4721bebbc8398b90208a4cb03b05716b73a6392824bd7d1c2a9abf0b2
+Upstream 1.103,423,"			case 423:
+				currentVersion = 423;
+                getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN acuteEncephalitis varchar(255);"");
+                getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN eggyBurps varchar(255);"");
+                getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN weightLoss varchar(255);"");
+                getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN weightLossAmount float8;"");
+                getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN reoccurrence varchar(255);"");
+                getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN symptomCurrentStatus varchar(255);"");
+                getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN durationOfSymptoms int;"");
+                getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN overnightStayRequired varchar(255);"");
+                getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN bloating varchar(255);"");
+                getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN difficultyBreathingDuringMeals varchar(255);"");
+                getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN paradoxicalBreathing varchar(255);"");
+                getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN respiratoryFatigue varchar(255);"");
+                getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN parentTimeOffWork varchar(255);"");
+                getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN timeOffWorkDays float8;"");
+                getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN unknownSymptom varchar(255);"");
+                getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN skinRashOnsetDate timestamp;"");
+
+
+            // Port upstream v1.104 case 361 after Ghana case 423.
+",v1.103.0,a21a2e69ca9d4429e2e71403237b17be3ba36b9c,360,"
+			case 360:
+				currentVersion = 360;
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN acuteEncephalitis varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN eggyBurps varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN weightLoss varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN weightLossAmount float8;"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN reoccurrence varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN symptomCurrentStatus varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN durationOfSymptoms int;"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN overnightStayRequired varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN bloating varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN difficultyBreathingDuringMeals varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN paradoxicalBreathing varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN respiratoryFatigue varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN parentTimeOffWork varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN timeOffWorkDays float8;"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN unknownSymptom varchar(255);"");
+				getDao(Symptoms.class).executeRaw(""ALTER TABLE symptoms ADD COLUMN skinRashOnsetDate timestamp;"");
+",Mapped to merged DTO/entity and forward backend schema,Existing offline rows and Ghana lab codes retained in isolated SQLite fixture,Real device synchronization pending,Port compatible case as Ghana 423; retain Ghana lab codes for case 425,426,Isolated SQLite upgrade fixture and offline Android app/test-source compilation passed,Source reconciled; device upgrade pending,Source merge authorized; no production application,11b70dfecef621889a83087f2e3027f216102845cc522de9d0d7e5f58ba58dc4
+Upstream 1.104,424,"            case 424:
+                currentVersion = 424;
+                migrateContactProximities();
+
+            // Upstream case 362 retires lab choices that Ghana still uses.
+            // Keep their stored codes and source fields; the shared enum and UI retain them.
+",v1.104.0,06f0c2d11466fe0175db06e7b803936453357e98,361,"
+			case 361:
+				currentVersion = 361;
+				migrateContactProximities();
+",Mapped to merged DTO/entity and forward backend schema,Existing offline rows and Ghana lab codes retained in isolated SQLite fixture,Real device synchronization pending,Port compatible case as Ghana 424; retain Ghana lab codes for case 425,426,Isolated SQLite upgrade fixture and offline Android app/test-source compilation passed,Source reconciled; device upgrade pending,Source merge authorized; no production application,931b8defe3d0ea458971fa15c4e539771f9da78140fef5c3e84abf5ad75fbf80
+Upstream 1.104,425,"            case 425:
+                currentVersion = 425;
+                break;
+",v1.104.0,06f0c2d11466fe0175db06e7b803936453357e98,362,"
+			case 362:
+				currentVersion = 362;
+				// The switch matches newVersion, so case 361 can never be selected again. A device coming from 360
+				// still needs its migration, and re-running it on a device from 361 is a no-op.
+				migrateContactProximities();
+
+				// Mirrors server schema migration 649. A device that skipped releases may predate these columns
+				// (case 165 rebuilt pathogenTest, case 143 added requestedOtherPathogenTests). Skip rather than
+				// abort the upgrade, as case 361 does -- only the newest case ever runs, so it must be self-sufficient.
+				if (!columnDoesNotExist(""pathogenTest"", ""testTypeText"")) {
+					getDao(PathogenTest.class).executeRaw(
+						""UPDATE pathogenTest SET testTypeText = CASE ""
+							+ ""WHEN testType = 'DIRECT_MICROSCOPY' THEN substr(CASE WHEN testTypeText IS NULL OR testTypeText = '' ""
+							+ ""THEN 'Direct microscopy' ELSE 'Direct microscopy, ' || testTypeText END, 1, 512) ""
+							+ ""WHEN testType = 'RAPID_ANTIBODY_TEST' THEN substr(CASE WHEN testTypeText IS NULL OR testTypeText = '' ""
+							+ ""THEN 'Rapid Antibody Test' ELSE 'Rapid Antibody Test, ' || testTypeText END, 1, 512) "" + ""ELSE testTypeText END, ""
+							+ ""testType = CASE WHEN testType IN ('DIRECT_MICROSCOPY', 'RAPID_ANTIBODY_TEST') THEN 'OTHER' ELSE 'LATERAL_FLOW_ASSAY' END ""
+							+ ""WHERE testType IN ('ANTIGEN_DETECTION', 'RAPID_TEST', 'RAPID_ANTIGEN_DETECTION', 'RDT', ""
+							+ ""'DIRECT_MICROSCOPY', 'RAPID_ANTIBODY_TEST');"");
+				}
+
+				if (!columnDoesNotExist(""samples"", ""requestedOtherPathogenTests"")) {
+					getDao(Sample.class).executeRaw(
+						""UPDATE samples SET requestedOtherPathogenTests = CASE ""
+							+ ""WHEN ',' || requestedPathogenTestsString || ',' LIKE '%,DIRECT_MICROSCOPY,%' ""
+							+ ""OR ',' || requestedPathogenTestsString || ',' LIKE '%,RAPID_ANTIBODY_TEST,%' THEN substr(CASE ""
+							+ ""WHEN coalesce(requestedOtherPathogenTests, '') = '' THEN rtrim(""
+							+ ""(CASE WHEN ',' || requestedPathogenTestsString || ',' LIKE '%,DIRECT_MICROSCOPY,%' THEN 'Direct microscopy, ' ELSE '' END) || ""
+							+ ""(CASE WHEN ',' || requestedPathogenTestsString || ',' LIKE '%,RAPID_ANTIBODY_TEST,%' THEN 'Rapid Antibody Test, ' ELSE '' END), ', ') ""
+							+ ""ELSE ""
+							+ ""(CASE WHEN ',' || requestedPathogenTestsString || ',' LIKE '%,DIRECT_MICROSCOPY,%' THEN 'Direct microscopy, ' ELSE '' END) || ""
+							+ ""(CASE WHEN ',' || requestedPathogenTestsString || ',' LIKE '%,RAPID_ANTIBODY_TEST,%' THEN 'Rapid Antibody Test, ' ELSE '' END) || ""
+							+ ""requestedOtherPathogenTests END, 1, 512) "" + ""ELSE requestedOtherPathogenTests END, ""
+							+ ""requestedPathogenTestsString = trim(trim(replace(replace(replace(replace(replace(replace(replace(""
+							+ ""',' || requestedPathogenTestsString || ',', "" + ""',ANTIGEN_DETECTION,', ','), "" + ""',RAPID_ANTIGEN_DETECTION,', ','), ""
+							+ ""',RAPID_TEST,', ','), "" + ""',RDT,', ','), "" + ""',LATERAL_FLOW_ASSAY,', ','), "" + ""',DIRECT_MICROSCOPY,', ','), ""
+							+ ""',RAPID_ANTIBODY_TEST,', ','), ',') ""
+							+ ""|| CASE WHEN ',' || requestedPathogenTestsString || ',' LIKE '%,ANTIGEN_DETECTION,%' ""
+							+ ""OR ',' || requestedPathogenTestsString || ',' LIKE '%,RAPID_ANTIGEN_DETECTION,%' ""
+							+ ""OR ',' || requestedPathogenTestsString || ',' LIKE '%,RAPID_TEST,%' ""
+							+ ""OR ',' || requestedPathogenTestsString || ',' LIKE '%,RDT,%' ""
+							+ ""OR ',' || requestedPathogenTestsString || ',' LIKE '%,LATERAL_FLOW_ASSAY,%' ""
+							+ ""THEN ',LATERAL_FLOW_ASSAY' ELSE '' END, ',') ""
+							+ ""WHERE ',' || requestedPathogenTestsString || ',' LIKE '%,ANTIGEN_DETECTION,%' ""
+							+ ""OR ',' || requestedPathogenTestsString || ',' LIKE '%,RAPID_ANTIGEN_DETECTION,%' ""
+							+ ""OR ',' || requestedPathogenTestsString || ',' LIKE '%,RAPID_TEST,%' ""
+							+ ""OR ',' || requestedPathogenTestsString || ',' LIKE '%,RDT,%' ""
+							+ ""OR ',' || requestedPathogenTestsString || ',' LIKE '%,DIRECT_MICROSCOPY,%' ""
+							+ ""OR ',' || requestedPathogenTestsString || ',' LIKE '%,RAPID_ANTIBODY_TEST,%';"");
+				}
+
+				// ATTENTION: break should only be done after last version
+				break;
+",Mapped to merged DTO/entity and forward backend schema,Existing offline rows and Ghana lab codes retained in isolated SQLite fixture,Real device synchronization pending,Port compatible case as Ghana 425; retain Ghana lab codes for case 425,426,Isolated SQLite upgrade fixture and offline Android app/test-source compilation passed,Source reconciled; device upgrade pending,Source merge authorized; no production application,f0827548c4e46c7e179e92b3a61db76a85ad960032fcb4f476c65a2153b30b7f

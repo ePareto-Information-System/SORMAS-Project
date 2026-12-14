@@ -36,6 +36,7 @@ import de.symeda.sormas.api.sample.SampleDto;
 import de.symeda.sormas.api.sample.SampleMaterial;
 import de.symeda.sormas.api.utils.InpatOutpat;
 import de.symeda.sormas.api.utils.YesNo;
+import java.util.function.BooleanSupplier;
 
 import org.apache.commons.lang3.StringUtils;
 
@@ -338,6 +339,21 @@ public class HospitalizationForm extends AbstractEditForm<HospitalizationDto> {
 		final TextField icuLengthOfStayField = addField(HospitalizationDto.ICU_LENGTH_OF_STAY, TextField.class);
 		final NullableOptionGroup oxygenPrescribedField = addField(HospitalizationDto.OXYGEN_PRESCRIBED, NullableOptionGroup.class);
 		final NullableOptionGroup stillHospitalizedField = addField(HospitalizationDto.STILL_HOSPITALIZED, NullableOptionGroup.class);
+
+		if (!List.of(Disease.RESPIRATORY_SYNCYTIAL_VIRUS, Disease.GIARDIASIS, Disease.CRYPTOSPORIDIOSIS, Disease.SALMONELLOSIS)
+			.contains(caze.getDisease())) {
+			icuLengthOfStayField.setVisible(false);
+			oxygenPrescribedField.setVisible(false);
+			stillHospitalizedField.setVisible(false);
+		} else if (caze.getDisease() == Disease.SALMONELLOSIS) {
+			// SAL renders only stillHospitalized from the RSV-family block; ICU length-of-stay, oxygen, and ICU dates are not relevant.
+			icuLengthOfStayField.setVisible(false);
+			oxygenPrescribedField.setVisible(false);
+			intensiveCareUnit.setVisible(false);
+			intensiveCareUnitStart.setVisible(false);
+			intensiveCareUnitEnd.setVisible(false);
+		}
+
 		final Field isolationDateField = addField(HospitalizationDto.ISOLATION_DATE);
 		final TextArea descriptionField = addField(HospitalizationDto.DESCRIPTION, TextArea.class);
 		descriptionField.setRows(4);
@@ -482,6 +498,82 @@ public class HospitalizationForm extends AbstractEditForm<HospitalizationDto> {
 			dateFirstSeen.setVisible(true);
 			dateFirstSeen.setCaption("Date of admission to hospital, if applicable:");
 		}
+		// Fields should be enabled if either "admitted to health facility" is YES or "currently hospitalized" is YES
+		final List<Field<?>> fieldsToEnableWhenAdmitted = Arrays.asList(
+			facilityField,
+			admissionDateField,
+			dischargeDateField,
+			intensiveCareUnit,
+			intensiveCareUnitStart,
+			intensiveCareUnitEnd,
+			oxygenPrescribedField,
+			stillHospitalizedField,
+			isolationDateField,
+			descriptionField,
+			isolatedField,
+			leftAgainstAdviceField,
+			hospitalizationReason,
+			icuLengthOfStayField,
+			durationOfHospitalization,
+			otherHospitalizationReason);
+
+		// User-editable fields that should be cleared when disabling (not case-derived like facilityField)
+		final List<Field<?>> userEditableFields = Arrays.asList(
+			admissionDateField,
+			dischargeDateField,
+			intensiveCareUnit,
+			intensiveCareUnitStart,
+			intensiveCareUnitEnd,
+			oxygenPrescribedField,
+			stillHospitalizedField,
+			isolationDateField,
+			descriptionField,
+			isolatedField,
+			leftAgainstAdviceField,
+			hospitalizationReason,
+			icuLengthOfStayField,
+			durationOfHospitalization,
+			otherHospitalizationReason);
+
+		// Helper method to update enabled state based on both fields
+		// clearOnUserAction: true when called from a value change listener (user triggered), false for initial setup
+		final BooleanSupplier updateEnabledState = () -> {
+			boolean shouldEnable = YesNoUnknown.YES.equals(admittedToHealthFacilityField.getNullableValue())
+				|| YesNoUnknown.YES.equals(currentlyHospitalizedField.getNullableValue());
+
+			for (Field<?> field : fieldsToEnableWhenAdmitted) {
+				field.setEnabled(shouldEnable);
+			}
+			return shouldEnable;
+		};
+
+		// Helper method to clear user-editable fields (called on user-triggered disable)
+		final Runnable clearUserEditableFields = () -> {
+			for (Field<?> field : userEditableFields) {
+				// we do not clear read only
+				if (field.isReadOnly()) {
+					continue;
+				}
+				field.clear();
+			}
+		};
+
+		// Initialize enabled state on form load (without clearing data)
+		updateEnabledState.getAsBoolean();
+
+		// Add listeners for user-triggered changes
+		admittedToHealthFacilityField.addValueChangeListener(e -> {
+			boolean shouldEnable = updateEnabledState.getAsBoolean();
+			if (!shouldEnable) {
+				clearUserEditableFields.run();
+			}
+		});
+		currentlyHospitalizedField.addValueChangeListener(e -> {
+			boolean shouldEnable = updateEnabledState.getAsBoolean();
+			if (!shouldEnable) {
+				clearUserEditableFields.run();
+			}
+		});
 
 		initializeVisibilitiesAndAllowedVisibilities();
 		initializeAccessAndAllowedAccesses();

@@ -1,16 +1,15 @@
 package de.symeda.sormas.backend.therapy;
 
-
 import java.util.Date;
 
-import javax.persistence.CascadeType;
 import javax.persistence.Column;
-import javax.persistence.Entity;
-import javax.persistence.EnumType;
 import javax.persistence.Enumerated;
-import javax.persistence.OneToOne;
+import javax.persistence.EnumType;
 import javax.persistence.Temporal;
 import javax.persistence.TemporalType;
+import javax.persistence.CascadeType;
+import javax.persistence.Entity;
+import javax.persistence.OneToOne;
 
 import de.symeda.sormas.api.utils.YesNoUnknown;
 import de.symeda.sormas.backend.caze.Case;
@@ -32,7 +31,6 @@ public class Therapy extends AbstractDomainObject {
 	private boolean mdrXdrTuberculosis;
 	private boolean beijingLineage;
 	private Case caze;
-
 	private YesNoUnknown treatmentStarted;
 	private boolean treatmentNotApplicable;
 	private Date treatmentStartDate;

@@ -37,6 +37,7 @@ import de.symeda.sormas.api.infrastructure.region.RegionReferenceDto;
 import de.symeda.sormas.api.person.PersonReferenceDto;
 import de.symeda.sormas.api.person.PresentCondition;
 import de.symeda.sormas.api.person.SymptomJournalStatus;
+import de.symeda.sormas.api.sample.PathogenTestResultType;
 import de.symeda.sormas.api.share.ExternalShareCriteria;
 import de.symeda.sormas.api.survey.SurveyReferenceDto;
 import de.symeda.sormas.api.user.UserReferenceDto;
@@ -96,10 +97,14 @@ public class CaseCriteria extends CriteriaWithDateType implements ExternalShareC
 	public static final String SURVEY_ASSIGNED_TO = "surveyAssignedTo";
 	public static final String SURVEY_RESPONSE_STATUS = "surveyResponseStatus";
 	public static final String SURVEY = "survey";
+	public static final String PATHOGEN_TEST_RESULT = "pathogenTestResult";
+	public static final String SEROGROUP = "serogroup";
 
 	private UserRoleReferenceDto reportingUserRole;
 	private Disease disease;
 	private DiseaseVariant diseaseVariant;
+	private PathogenTestResultType pathogenTestResult;
+	private String serogroup;
 	private CaseOutcome outcome;
 	private CaseClassification caseClassification;
 	private InvestigationStatus investigationStatus;
@@ -251,6 +256,33 @@ public class CaseCriteria extends CriteriaWithDateType implements ExternalShareC
 
 	public DiseaseVariant getDiseaseVariant() {
 		return diseaseVariant;
+	}
+
+	public void setPathogenTestResult(PathogenTestResultType pathogenTestResult) {
+		this.pathogenTestResult = pathogenTestResult;
+	}
+
+	public CaseCriteria pathogenTestResult(PathogenTestResultType pathogenTestResult) {
+		setPathogenTestResult(pathogenTestResult);
+		return this;
+	}
+
+	public PathogenTestResultType getPathogenTestResult() {
+		return pathogenTestResult;
+	}
+
+	public void setSerogroup(String serogroup) {
+		this.serogroup = serogroup;
+	}
+
+	public CaseCriteria serogroup(String serogroup) {
+		setSerogroup(serogroup);
+		return this;
+	}
+
+	@IgnoreForUrl
+	public String getSerogroup() {
+		return serogroup;
 	}
 
 	public void setJurisdictionType(CaseJurisdictionType jurisdictionType) {

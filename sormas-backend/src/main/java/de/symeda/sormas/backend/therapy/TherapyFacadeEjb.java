@@ -54,9 +54,6 @@ public class TherapyFacadeEjb implements TherapyFacade {
 		entity.setDirectlyObservedTreatment(source.isDirectlyObservedTreatment());
 		entity.setMdrXdrTuberculosis(source.isMdrXdrTuberculosis());
 		entity.setBeijingLineage(source.isBeijingLineage());
-		entity.setTreatmentStarted(source.getTreatmentStarted());
-		entity.setTreatmentNotApplicable(source.isTreatmentNotApplicable());
-		entity.setTreatmentStartDate(source.getTreatmentStartDate());
 
 		return entity;
 	}

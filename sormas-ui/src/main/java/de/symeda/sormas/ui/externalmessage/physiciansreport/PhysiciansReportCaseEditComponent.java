@@ -186,8 +186,9 @@ public class PhysiciansReportCaseEditComponent extends CommitDiscardWrapperCompo
 				Captions.CaseData_hospitalization,
 				() -> ControllerProvider.getCaseController().getHospitalizationComponent(caze.getUuid(), viewMode, true)));
 		configs.add(
-			TabConfig
-				.of(Captions.CaseData_symptoms, () -> ControllerProvider.getCaseController().getSymptomsEditComponent(caze.getUuid(), viewMode)));
+			TabConfig.of(
+				Captions.CaseData_symptoms,
+				() -> ControllerProvider.getCaseController().getSymptomsEditComponent(caze.getUuid(), viewMode, null)));
 		configs.add(TabConfig.of(Captions.CaseData_epiData, () -> ControllerProvider.getCaseController().getEpiDataComponent(caze.getUuid(), null)));
 		configs.add(TabConfig.of(Captions.physiciansReportCaseImmunizations, () -> new PhysiciansReportCaseImmunizationsComponent(caze)));
 

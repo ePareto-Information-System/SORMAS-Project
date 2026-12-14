@@ -74,6 +74,13 @@ import de.symeda.sormas.api.person.PersonDto;
 import de.symeda.sormas.api.person.SimilarPersonDto;
 import de.symeda.sormas.api.user.UserDto;
 import de.symeda.sormas.api.user.UserReferenceDto;
+import de.symeda.sormas.api.utils.CSVCommentLineValidator;
+import de.symeda.sormas.api.utils.CSVUtils;
+import de.symeda.sormas.api.utils.CharsetHelper;
+import de.symeda.sormas.api.utils.ConstraintValidationHelper;
+import de.symeda.sormas.api.utils.DataHelper;
+import de.symeda.sormas.api.utils.DateHelper;
+import de.symeda.sormas.api.utils.LegacyEnumHelper;
 import de.symeda.sormas.ui.person.PersonSelectionField;
 import de.symeda.sormas.ui.utils.CommitDiscardWrapperComponent;
 import de.symeda.sormas.ui.utils.DownloadUtil;
@@ -629,13 +636,8 @@ public abstract class DataImporter {
         Class<?> propertyType = pd.getPropertyType();
 
         if (propertyType.isEnum()) {
-            Enum enumValue = null;
             Class<Enum> enumType = (Class<Enum>) propertyType;
-            try {
-                enumValue = Enum.valueOf(enumType, entry.toUpperCase());
-            } catch (IllegalArgumentException e) {
-                // ignore
-            }
+            Enum enumValue = LegacyEnumHelper.resolveOrNull(enumType, entry.toUpperCase());
 
             if (enumValue == null) {
                 enumValue = enumCaptionCache.getEnumByCaption(enumType, entry);

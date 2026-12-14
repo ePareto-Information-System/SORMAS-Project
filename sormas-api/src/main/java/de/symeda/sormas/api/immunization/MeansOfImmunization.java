@@ -30,8 +30,11 @@ public enum MeansOfImmunization {
 	@Diseases(value = { Disease.RESPIRATORY_SYNCYTIAL_VIRUS })
 	MATERNAL_VACCINATION,
 
-	@Diseases(value = { Disease.RESPIRATORY_SYNCYTIAL_VIRUS })
-	MONOCLONAL_ANTIBODY;
+	@Diseases(value = {
+		Disease.RESPIRATORY_SYNCYTIAL_VIRUS })
+	MONOCLONAL_ANTIBODY,
+
+	NOT_IMMUNIZED;
 
 	public static boolean isVaccination(MeansOfImmunization meansOfImmunization) {
 		return meansOfImmunization == VACCINATION

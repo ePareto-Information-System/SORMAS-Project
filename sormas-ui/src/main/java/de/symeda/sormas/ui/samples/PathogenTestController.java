@@ -31,13 +31,9 @@ import java.util.stream.Collectors;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Collections;
-import java.util.Date;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.Consumer;
-import java.util.stream.Collectors;
 
 import org.apache.commons.collections4.CollectionUtils;
 
@@ -50,12 +46,11 @@ import com.vaadin.ui.Window;
 
 import de.symeda.sormas.api.CountryHelper;
 import de.symeda.sormas.api.Disease;
-import de.symeda.sormas.api.DiseaseHelper;
+import de.symeda.sormas.api.common.DeletionReason;
 import de.symeda.sormas.api.FacadeProvider;
 import de.symeda.sormas.api.caze.CaseClassification;
 import de.symeda.sormas.api.caze.CaseDataDto;
 import de.symeda.sormas.api.caze.CaseReferenceDto;
-import de.symeda.sormas.api.common.DeletionReason;
 import de.symeda.sormas.api.contact.ContactDto;
 import de.symeda.sormas.api.contact.ContactReferenceDto;
 import de.symeda.sormas.api.contact.ContactStatus;
@@ -70,12 +65,14 @@ import de.symeda.sormas.api.feature.FeatureType;
 import de.symeda.sormas.api.i18n.Captions;
 import de.symeda.sormas.api.i18n.I18nProperties;
 import de.symeda.sormas.api.i18n.Strings;
+import de.symeda.sormas.api.i18n.Validations;
 import de.symeda.sormas.api.sample.PathogenTestDto;
 import de.symeda.sormas.api.sample.PathogenTestFacade;
 import de.symeda.sormas.api.sample.PathogenTestResultType;
 import de.symeda.sormas.api.sample.PathogenTestType;
 import de.symeda.sormas.api.sample.SampleDto;
 import de.symeda.sormas.api.sample.SampleIndexDto;
+import de.symeda.sormas.api.sample.SamplePurpose;
 import de.symeda.sormas.api.sample.SampleReferenceDto;
 import de.symeda.sormas.api.sample.*;
 import de.symeda.sormas.api.user.UserRight;
@@ -90,6 +87,10 @@ import de.symeda.sormas.ui.utils.VaadinUiUtil;
 
 public class PathogenTestController {
 	private final PathogenTestFacade facade = FacadeProvider.getPathogenTestFacade();
+
+	// Antibiotic susceptibility test is applicable for TB(Lux), IMI, IPI and Shigellosis. For others it should be null.
+	private static final List<Disease> AST_ALLOWED_DISEASES =
+		Arrays.asList(Disease.INVASIVE_MENINGOCOCCAL_INFECTION, Disease.INVASIVE_PNEUMOCOCCAL_INFECTION, Disease.SHIGELLOSIS);
 
 	public PathogenTestController() {
 	}
@@ -160,10 +161,22 @@ public class PathogenTestController {
 			ContactDto contact = FacadeProvider.getContactFacade().getByUuid(sampleDto.getAssociatedContact().getUuid());
 			associatedEventOrCaseOrContactDisease = contact.getDisease();
 		}
-		PathogenTestForm createForm = new PathogenTestForm(sampleDto, true, caseSampleCount, false, true, associatedEventOrCaseOrContactDisease); // Valid because jurisdiction doesn't matter for entities that are about to be created
-		// Defaulting the case disease as tested disease
+		PathogenTestForm createForm = new PathogenTestForm(sampleDto, true, caseSampleCount, false, true, associatedEventOrCaseOrContactDisease);
 		pathogenTest.setTestedDisease(associatedEventOrCaseOrContactDisease);
 		createForm.setValue(pathogenTest);
+
+		// Lab is mandatory for non-internal samples (consistent with creating a test alongside a new sample)
+		createForm.setLabRequired(!SamplePurpose.INTERNAL.equals(sampleDto.getSamplePurpose()));
+
+		// Trigger the "test date not before sample date" alarm when saving the test itself,
+		// rather than only later when saving the sample
+		createForm.addTestDateAfterSampleDateValidator(
+			sampleDto::getSampleDateTime,
+			I18nProperties.getValidationError(
+				Validations.afterDate,
+				I18nProperties.getPrefixCaption(PathogenTestDto.I18N_PREFIX, PathogenTestDto.TEST_DATE_TIME),
+				I18nProperties.getPrefixCaption(SampleDto.I18N_PREFIX, SampleDto.SAMPLE_DATE_TIME)));
+
 		final CommitDiscardWrapperComponent<PathogenTestForm> editView =
 			new CommitDiscardWrapperComponent<>(createForm, UiUtil.permitted(UserRight.PATHOGEN_TEST_CREATE), createForm.getFieldGroup());
 
@@ -297,10 +310,7 @@ public class PathogenTestController {
 			});
 
 			if (pathogenTest.isDeleted()) {
-				editView.getWrappedComponent().getField(PathogenTestDto.DELETION_REASON).setVisible(true);
-				if (editView.getWrappedComponent().getField(PathogenTestDto.DELETION_REASON).getValue() == DeletionReason.OTHER_REASON) {
-					editView.getWrappedComponent().getField(PathogenTestDto.OTHER_DELETION_REASON).setVisible(true);
-				}
+				editView.getWrappedComponent().showDeletionInfo(pathogenTest.getDeletionReason());
 			}
 			editView.restrictEditableComponentsOnEditView(
 				forHumanSample ? UserRight.SAMPLE_EDIT : UserRight.ENVIRONMENT_SAMPLE_EDIT,
@@ -380,9 +390,8 @@ public class PathogenTestController {
 			p.setSample(sampleRef);
 			boolean luxTB = FacadeProvider.getConfigFacade().isConfiguredCountry(CountryHelper.COUNTRY_CODE_LUXEMBOURG)
 				&& Disease.TUBERCULOSIS == p.getTestedDisease();
-			boolean invasiveDisease = DiseaseHelper.checkDiseaseIsInvasiveBacterialDiseases(p.getTestedDisease());
 			//the susceptibility test is applicable only for LUX TB and all-countries invasive disease
-			if (PathogenTestType.ANTIBIOTIC_SUSCEPTIBILITY == p.getTestType() && !luxTB && !invasiveDisease) {
+			if (PathogenTestType.ANTIBIOTIC_SUSCEPTIBILITY == p.getTestType() && !luxTB && !AST_ALLOWED_DISEASES.contains(p.getTestedDisease())) {
 				p.setDrugSusceptibility(null);
 			}
 			savePathogenTestFromWeb(p);
@@ -401,6 +410,39 @@ public class PathogenTestController {
 			TRAY_NOTIFICATION);
 	}
 
+	/**
+	 * Handles the association of a pathogen test with a case.
+	 * Based on pathogen test results the following logic is applied:
+	 *
+	 * <p>
+	 * Negative test result AND test result verified
+	 * <ol>
+	 * <li>Tested disease == case disease AND test result != sample pathogen test result: Ask user whether to update the sample pathogen
+	 * test result</li>
+	 * <li>Tested disease != case disease: Do nothing</li>
+	 * </ol>
+	 * </p>
+	 * <p>
+	 * Positive test result AND test result verified
+	 * <ol>
+	 * <li>Tested disease == case disease: Ask user whether to update the sample pathogen test result
+	 * <ol>
+	 * <li>Tested disease variant != case disease variant: Ask user to change the case disease variant</li>
+	 * <li>Case classification != confirmed: Ask user whether to confirm the case</li>
+	 * </ol>
+	 * </li>
+	 * <li>Tested disease != case disease: Ask user to create a new case for the tested disease</li>
+	 * </ol>
+	 * </p>
+	 *
+	 * @param pathogenTests
+	 *            the pathogen tests
+	 * @param associatedCase
+	 *            the associated case
+	 * @param suppressNavigateToCase
+	 *            whether to suppress navigation to the case
+	 *
+	 */
 	private void handleAssociatedCase(List<PathogenTestDto> pathogenTests, CaseReferenceDto associatedCase, boolean suppressNavigateToCase) {
 
 		if (!UiUtil.permitted(UserRight.CASE_EDIT)) {
@@ -417,7 +459,7 @@ public class PathogenTestController {
 		// a.2) Case classification != confirmed: Ask user whether to confirm the case
 		// b) Tested disease != case disease: Ask user to create a new case for the tested disease
 
-		CaseDataDto caze = FacadeProvider.getCaseFacade().getCaseDataByUuid(associatedCase.getUuid());
+		final CaseDataDto caze = FacadeProvider.getCaseFacade().getCaseDataByUuid(associatedCase.getUuid());
 
 		Map<Disease, List<PathogenTestDto>> testsByDisease = pathogenTests.stream().collect(Collectors.groupingBy(PathogenTestDto::getTestedDisease));
 		Optional<PathogenTestDto> positiveWithSameDisease = testsByDisease.getOrDefault(caze.getDisease(), Collections.emptyList())
@@ -857,20 +899,7 @@ public class PathogenTestController {
 
 
 
-	public void showConvertContactToCaseDialog(ContactDto contact, Consumer<Boolean> callback) {
-		VaadinUiUtil.showConfirmationPopup(
-				I18nProperties.getCaption(Captions.convertContactToCase),
-				new Label(I18nProperties.getString(Strings.messageConvertContactToCase)),
-				I18nProperties.getString(Strings.yes),
-				I18nProperties.getString(Strings.no),
-				800,
-				confirmed -> {
-					if (confirmed) {
-						ControllerProvider.getCaseController().createFromContact(contact);
-					}
-					callback.accept(confirmed);
-				});
-	}
+
 
 	private void handleAssociatedContact(
 			PathogenTestDto dto,
@@ -925,19 +954,7 @@ public class PathogenTestController {
 		}
 	}
 
-	public void showCreateContactCaseDialog(ContactDto contact, Disease disease) {
-		VaadinUiUtil.showConfirmationPopup(
-				I18nProperties.getCaption(Captions.contactCreateContactCase),
-				new Label(I18nProperties.getString(Strings.messageConvertContactToCaseDifferentDiseases)),
-				I18nProperties.getString(Strings.yes),
-				I18nProperties.getString(Strings.no),
-				800,
-				confirmed -> {
-					if (confirmed) {
-						ControllerProvider.getCaseController().createFromUnrelatedContact(contact, disease);
-					}
-				});
-	}
+
 
 	public void showBulkTestResultComponent(Collection<? extends SampleIndexDto> selectedSamples, Disease disease) {
 
@@ -1350,7 +1367,7 @@ public class PathogenTestController {
 			I18nProperties.getString(Strings.no),
 			800,
 			confirmed -> {
-				if (confirmed) {
+				if (Boolean.TRUE.equals(confirmed)) {
 					if (differentDiseases) {
 						ControllerProvider.getCaseController().createFromEventParticipantDifferentDisease(eventParticipant, testedDisease);
 					} else {
@@ -1358,6 +1375,35 @@ public class PathogenTestController {
 					}
 				}
 				callback.accept(confirmed);
+			});
+	}
+
+	public void showConvertContactToCaseDialog(ContactDto contact, Consumer<Boolean> callback) {
+		VaadinUiUtil.showConfirmationPopup(
+			I18nProperties.getCaption(Captions.convertContactToCase),
+			new Label(I18nProperties.getString(Strings.messageConvertContactToCase)),
+			I18nProperties.getString(Strings.yes),
+			I18nProperties.getString(Strings.no),
+			800,
+			confirmed -> {
+				if (Boolean.TRUE.equals(confirmed)) {
+					ControllerProvider.getCaseController().createFromContact(contact);
+				}
+				callback.accept(confirmed);
+			});
+	}
+
+	public void showCreateContactCaseDialog(ContactDto contact, Disease disease) {
+		VaadinUiUtil.showConfirmationPopup(
+			I18nProperties.getCaption(Captions.contactCreateContactCase),
+			new Label(I18nProperties.getString(Strings.messageConvertContactToCaseDifferentDiseases)),
+			I18nProperties.getString(Strings.yes),
+			I18nProperties.getString(Strings.no),
+			800,
+			confirmed -> {
+				if (Boolean.TRUE.equals(confirmed)) {
+					ControllerProvider.getCaseController().createFromUnrelatedContact(contact, disease);
+				}
 			});
 	}
 
@@ -1483,10 +1529,41 @@ public class PathogenTestController {
 			I18nProperties.getString(Strings.no),
 			800,
 			confirmed -> {
-				if (confirmed) {
+				if (Boolean.TRUE.equals(confirmed)) {
 					CaseDataDto caseDataByUuid = FacadeProvider.getCaseFacade().getCaseDataByUuid(caze.getUuid());
 					caseDataByUuid.setCaseClassification(CaseClassification.SUSPECT);
 					FacadeProvider.getCaseFacade().saveCase(caseDataByUuid);
+				}
+			});
+	}
+
+	/**
+	 * When the test result is negative, the case is not "confirmed" anymore, but the user might want to update the case classification to
+	 * confirmed or not a case for the negative test result. This dialog offers this option to the user.
+	 * If the user accepts the case classification change, then it'll be updated with not a case, otherwise
+	 * no change to the existing classification.
+	 * 
+	 * @param caze
+	 */
+	public void showNegativeCaseDialog(CaseDataDto caze) {
+		//  This is applicable for all countries.
+		// if the case is already not a case, then no need to show the dialog
+		if (caze.getCaseClassification() == CaseClassification.NO_CASE) {
+			return;
+		}
+
+		VaadinUiUtil.showConfirmationPopup(
+			I18nProperties.getCaption(Captions.caseNegativeCase),
+			new Label(I18nProperties.getString(Strings.messageNegativeCaseAfterPathogenTest)),
+			I18nProperties.getString(Strings.yes),
+			I18nProperties.getString(Strings.no),
+			800,
+			confirmed -> {
+				if (Boolean.TRUE.equals(confirmed)) {
+					CaseDataDto caseDataByUuid = FacadeProvider.getCaseFacade().getCaseDataByUuid(caze.getUuid());
+					caseDataByUuid.setCaseClassification(CaseClassification.NO_CASE);
+					FacadeProvider.getCaseFacade().save(caseDataByUuid);
+					ControllerProvider.getCaseController().navigateToCase(caseDataByUuid.getUuid());
 				}
 			});
 	}

@@ -35,14 +35,13 @@ public class TherapyDto extends EntityDto {
 	public static final String DIRECTLY_OBSERVED_TREATMENT = "directlyObservedTreatment";
 	public static final String MDR_XDR_TUBERCULOSIS = "mdrXdrTuberculosis";
 	public static final String BEIJING_LINEAGE = "beijingLineage";
-
 	public static final String TREATMENT_STARTED = "treatmentStarted";
 	public static final String TREATMENT_NOT_APPLICABLE = "treatmentNotApplicable";
+	public static final String TREATMENT_START_DATE = "treatmentStartDate";
 
 	private boolean directlyObservedTreatment;
 	private boolean mdrXdrTuberculosis;
 	private boolean beijingLineage;
-
 	private YesNoUnknown treatmentStarted;
 	private boolean treatmentNotApplicable;
 	private Date treatmentStartDate;

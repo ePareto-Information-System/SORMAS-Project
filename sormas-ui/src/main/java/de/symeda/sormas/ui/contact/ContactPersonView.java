@@ -62,11 +62,15 @@ public class ContactPersonView extends AbstractContactView implements PersonSide
 		DetailSubComponentWrapper componentWrapper = addComponentWrapper(editComponent);
 		CustomLayout layout = addPageLayout(componentWrapper, editComponent);
 		setSubComponent(componentWrapper);
-		addSideComponents(layout, DeletableEntityType.CONTACT, contact.getUuid(), person.toReference(), this::showUnsavedChangesPopup, isEditAllowed());
-		/*setEditPermission(
-				editComponent,
-				UserProvider.getCurrent().hasUserRight(UserRight.PERSON_EDIT),
-				PersonDto.ADDRESSES,
-				PersonDto.PERSON_CONTACT_DETAILS);*/
+		addSideComponents(
+			layout,
+			DeletableEntityType.CONTACT,
+			contact.getUuid(),
+			person.toReference(),
+			contact.getDisease(),
+			contact.getDiseaseDetails(),
+			this::showUnsavedChangesPopup,
+			isEditAllowed());
+		// Ghana retains the existing contact-person edit access behavior.
 	}
 }

@@ -34,6 +34,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import org.apache.commons.collections4.CollectionUtils;
 import org.slf4j.Logger;
@@ -68,6 +69,7 @@ import de.symeda.sormas.api.i18n.Validations;
 import de.symeda.sormas.api.infrastructure.facility.FacilityDto;
 import de.symeda.sormas.api.infrastructure.facility.FacilityReferenceDto;
 import de.symeda.sormas.api.sample.*;
+import de.symeda.sormas.api.common.DeletionReason;
 import de.symeda.sormas.api.user.UserRight;
 import de.symeda.sormas.api.utils.Gram;
 import de.symeda.sormas.api.utils.LabType;
@@ -137,6 +139,8 @@ public class  PathogenTestForm extends AbstractEditForm<PathogenTestDto> {
 			fluidRowLocs(PathogenTestDto.DATE_LAB_RECEIVED_SPECIMEN, PathogenTestDto.SPECIMEN_CONDITION) +
 			fluidRowLocs(4, PathogenTestDto.VIBRIO_CHOLERAE_IDENTIFIED_IN_STOOLS, 4, PathogenTestDto.DRUGS_SENSITIVE_TO_VIBRIO_STRAIN, 4, PathogenTestDto.DRUGS_RESISTANT_TO_VIBRIO_STRAIN) +
 			fluidRowLocs(PathogenTestDto.TEST_RESULT, PathogenTestDto.TEST_RESULT_VERIFIED) +
+			fluidRowLocs(PathogenTestDto.QUANTITATIVE_VALUE, PathogenTestDto.QUANTITATIVE_UNIT) +
+			fluidRowLocs(PathogenTestDto.QUANTITATIVE_BOOLEAN, PathogenTestDto.SMEAR_GRADE, PathogenTestDto.WESTERN_BLOT_INTERPRETATION) +
 			fluidRowLocs(PathogenTestDto.TEST_RESULT_VARIANT, PathogenTestDto.VARIANT_OTHER_SPECIFY) +
 			fluidRowLocs(PathogenTestDto.SECOND_TESTED_DISEASE, PathogenTestDto.TEST_RESULT_FOR_SECOND_DISEASE) +
 			fluidRowLocs(PathogenTestDto.THIRD_PATHOGEN_TESTED, PathogenTestDto.TEST_RESULT_FOR_THIRD_PATHOGEN) +
@@ -161,7 +165,7 @@ public class  PathogenTestForm extends AbstractEditForm<PathogenTestDto> {
 			fluidRowLocs(PathogenTestDto.CT_VALUE_E, PathogenTestDto.CT_VALUE_N) +
 			fluidRowLocs(PathogenTestDto.CT_VALUE_RDRP, PathogenTestDto.CT_VALUE_S) +
 			fluidRowLocs(PathogenTestDto.CT_VALUE_ORF_1, PathogenTestDto.CT_VALUE_RDRP_S) +
-			fluidRowLocs(4, PathogenTestDto.GENOTYPE_RESULT, 6, PathogenTestDto.GENOTYPE_RESULT_TEXT) +
+			fluidRowLocs(4, PathogenTestDto.GENOTYPE, 6, PathogenTestDto.GENOTYPE_TEXT) +
 			fluidRowLocs(PathogenTestDto.TUBE_NIL, PathogenTestDto.TUBE_NIL_GT10) +
 			fluidRowLocs(PathogenTestDto.TUBE_AG_TB1, PathogenTestDto.TUBE_AG_TB1_GT10) +
 			fluidRowLocs(PathogenTestDto.TUBE_AG_TB2, PathogenTestDto.TUBE_AG_TB2_GT10) +
@@ -357,6 +361,11 @@ public class  PathogenTestForm extends AbstractEditForm<PathogenTestDto> {
 	private ComboBox finalClassificationField;
 	private TextArea otherNotesAndObservations;
 	private DateTimeField sampleTestDateField;
+	private TextField quantitativeValueField;
+	private TextField quantitativeUnitField;
+	private ComboBox quantitativeBooleanField;
+	private ComboBox smearGradeField;
+	private ComboBox westernBlotInterpretationField;
 
 
 		public PathogenTestForm(SampleDto sample, boolean create, int caseSampleCount, boolean isPseudonymized) {
@@ -564,6 +573,7 @@ public class  PathogenTestForm extends AbstractEditForm<PathogenTestDto> {
 
 		testResultField = addField(PathogenTestDto.TEST_RESULT, ComboBox.class);
 		testResultField.removeItem(PathogenTestResultType.NOT_DONE);
+		addResultValueFields();
 
 		otherNotesAndObservations = addField(PathogenTestDto.OTHER_NOTES_AND_OBSERVATIONS, TextArea.class);
 		otherNotesAndObservations.setRows(4);
@@ -647,6 +657,7 @@ public class  PathogenTestForm extends AbstractEditForm<PathogenTestDto> {
 
 		initializeAccessAndAllowedAccesses();
 		initializeVisibilitiesAndAllowedVisibilities();
+		wireResultValueVisibility();
 
 		pcrTestSpecification.setVisible(false);
 
@@ -1408,12 +1419,12 @@ public class  PathogenTestForm extends AbstractEditForm<PathogenTestDto> {
 
 		specieField.setValue(newFieldValue.getSpecie());
 		if (!genoTypingCB.isReadOnly()) {
-			genoTypingCB.setValue(newFieldValue.getGenoTypeResult());
+			genoTypingCB.setValue(newFieldValue.getGenoType());
 
 		}
 
 		if (!genoTypingResultTextTF.isReadOnly()) {
-			genoTypingResultTextTF.setValue(newFieldValue.getGenoTypeResultText());
+			genoTypingResultTextTF.setValue(newFieldValue.getGenoTypeText());
 		}
 
 		if (!seroGrpSepcCB.isReadOnly()) {
@@ -1510,9 +1521,9 @@ public class  PathogenTestForm extends AbstractEditForm<PathogenTestDto> {
 			diseaseVariantField.setCaption(I18nProperties.getCaption(Captions.PathogenTest_rsv_testedDiseaseVariant));
 			diseaseVariantDetailsField.setCaption(I18nProperties.getCaption(Captions.PathogenTest_rsv_testedDiseaseVariantDetails));
 		}
-		genoTypingCB = addField(PathogenTestDto.GENOTYPE_RESULT, ComboBox.class);
+		genoTypingCB = addField(PathogenTestDto.GENOTYPE, ComboBox.class);
 		genoTypingCB.setVisible(true);
-		genoTypingResultTextTF = addField(PathogenTestDto.GENOTYPE_RESULT_TEXT, TextField.class);
+		genoTypingResultTextTF = addField(PathogenTestDto.GENOTYPE_TEXT, TextField.class);
 		genoTypingResultTextTF.setVisible(true);
 
 		ComboBox testedPathogenField = addCustomizableEnumField(PathogenTestDto.TESTED_PATHOGEN);
@@ -1546,6 +1557,7 @@ public class  PathogenTestForm extends AbstractEditForm<PathogenTestDto> {
 
 		testResultField = addField(PathogenTestDto.TEST_RESULT, ComboBox.class);
 		testResultField.removeItem(PathogenTestResultType.NOT_DONE);
+		addResultValueFields();
 
 		if (!FacadeProvider.getConfigFacade().isConfiguredCountry(CountryHelper.COUNTRY_CODE_LUXEMBOURG)) {
 			testResultField.removeItem(PathogenTestResultType.NOT_APPLICABLE);
@@ -2099,10 +2111,10 @@ public class  PathogenTestForm extends AbstractEditForm<PathogenTestDto> {
 				put(PathogenTestDto.TEST_RESULT, Arrays.asList(PathogenTestResultType.POSITIVE));
 			}
 		};
-		FieldHelper.setVisibleWhen(getFieldGroup(), PathogenTestDto.GENOTYPE_RESULT, cryptoGenoTypingDependencies, true);
+		FieldHelper.setVisibleWhen(getFieldGroup(), PathogenTestDto.GENOTYPE, cryptoGenoTypingDependencies, true);
 
 		FieldHelper
-			.setVisibleWhen(getFieldGroup(), PathogenTestDto.GENOTYPE_RESULT_TEXT, PathogenTestDto.GENOTYPE_RESULT, GenoTypeResult.OTHER, true);
+			.setVisibleWhen(getFieldGroup(), PathogenTestDto.GENOTYPE_TEXT, PathogenTestDto.GENOTYPE, GenoType.OTHER, true);
 
 		//disease variant specifications for RSV and Influenza
 		Map<Object, List<Object>> diseaseVariantDependencies = new HashMap<>() {
@@ -2209,7 +2221,7 @@ public class  PathogenTestForm extends AbstractEditForm<PathogenTestDto> {
 					PathogenTestDto.TUBE_AG_TB2_GT10,
 					PathogenTestDto.TUBE_MITOGENE,
 					PathogenTestDto.TUBE_MITOGENE_GT10);
-				FieldHelper.updateItems((Disease) diseaseField.getValue(), genoTypingCB, GenoTypeResult.class);
+				FieldHelper.updateItems((Disease) diseaseField.getValue(), genoTypingCB, GenoType.class);
 			} else {
 				setVisibleClear(
 					testTypeField.getValue() != null,
@@ -2271,6 +2283,7 @@ public class  PathogenTestForm extends AbstractEditForm<PathogenTestDto> {
 
 		initializeAccessAndAllowedAccesses();
 		initializeVisibilitiesAndAllowedVisibilities();
+		wireResultValueVisibility();
 
 		// Hide/show prescriber heading after the visibilities have been initialized
 		prescriberHeadingLabel.setVisible(
@@ -2325,10 +2338,84 @@ public class  PathogenTestForm extends AbstractEditForm<PathogenTestDto> {
 		return label;
 	}
 
+	private void addResultValueFields() {
+		quantitativeValueField = addField(FieldConfiguration.withConversionError(PathogenTestDto.QUANTITATIVE_VALUE, Validations.onlyNumbersAllowed));
+		quantitativeUnitField = addField(PathogenTestDto.QUANTITATIVE_UNIT, TextField.class);
+		quantitativeBooleanField = addField(PathogenTestDto.QUANTITATIVE_BOOLEAN, ComboBox.class);
+		smearGradeField = addField(PathogenTestDto.SMEAR_GRADE, ComboBox.class);
+		westernBlotInterpretationField = addField(PathogenTestDto.WESTERN_BLOT_INTERPRETATION, ComboBox.class);
+		setVisible(false,
+			PathogenTestDto.QUANTITATIVE_VALUE,
+			PathogenTestDto.QUANTITATIVE_UNIT,
+			PathogenTestDto.QUANTITATIVE_BOOLEAN,
+			PathogenTestDto.SMEAR_GRADE,
+			PathogenTestDto.WESTERN_BLOT_INTERPRETATION);
+	}
+
+	private void wireResultValueVisibility() {
+		testTypeField.addValueChangeListener(e -> updateResultValueVisibility());
+		testResultField.addValueChangeListener(e -> updateResultValueVisibility());
+		diseaseField.addValueChangeListener(e -> updateResultValueVisibility());
+		updateResultValueVisibility();
+	}
+
+	private void updateResultValueVisibility() {
+		PathogenTestType testType = (PathogenTestType) testTypeField.getValue();
+		Set<ResultValueType> valueTypes = PathogenTestType.getResultValueTypes(testType);
+		boolean qualitative = testType == null || valueTypes.contains(ResultValueType.QUALITATIVE);
+		boolean numeric = valueTypes.contains(ResultValueType.NUMERIC)
+			&& (!qualitative || testResultField.getValue() == PathogenTestResultType.POSITIVE)
+			&& !PathogenTestType.cqInputApplies((Disease) diseaseField.getValue(), testType);
+		setVisible(numeric, PathogenTestDto.QUANTITATIVE_VALUE, PathogenTestDto.QUANTITATIVE_UNIT);
+		setVisible(valueTypes.contains(ResultValueType.BOOLEAN), PathogenTestDto.QUANTITATIVE_BOOLEAN);
+		setVisible(valueTypes.contains(ResultValueType.SMEAR_GRADE), PathogenTestDto.SMEAR_GRADE);
+		setVisible(valueTypes.contains(ResultValueType.WESTERN_BLOT), PathogenTestDto.WESTERN_BLOT_INTERPRETATION);
+		if (!qualitative && testResultField.getValue() == null) {
+			testResultField.addItem(PathogenTestResultType.NOT_APPLICABLE);
+			testResultField.setValue(PathogenTestResultType.NOT_APPLICABLE);
+		}
+		setVisible(qualitative && testType != PathogenTestType.ANTIBIOTIC_SUSCEPTIBILITY, PathogenTestDto.TEST_RESULT);
+	}
+
 	private void removeTestResultTypes(ComboBox comboBox, PathogenTestResultType... typesToRemove) {
 		for (PathogenTestResultType type : typesToRemove) {
 			comboBox.removeItem(type);
 		}
+	}
+
+	public void showTypingIdIfPreset(String typingId) {
+		if (typingId != null && !typingId.isEmpty()) {
+			typingIdField.setVisible(true);
+			typingIdField.setValue(typingId);
+		}
+	}
+
+	public void initializeForNewTest(Disease disease) {
+		testResultField.setValue(PathogenTestResultType.PENDING);
+		if (disease != null) {
+			diseaseField.setValue(disease);
+		}
+	}
+
+	public void setLabRequired(boolean required) {
+		getField(PathogenTestDto.LAB).setRequired(required);
+	}
+
+	public void addTestDateAfterSampleDateValidator(Supplier<Date> sampleDateSupplier, String errorMessage) {
+		DateTimeField testDateField = (DateTimeField) getField(PathogenTestDto.TEST_DATE_TIME);
+		testDateField.addValidator(new DateComparisonValidator(testDateField, sampleDateSupplier, false, false, true, errorMessage));
+	}
+
+	@SuppressWarnings({ "rawtypes", "unchecked" })
+	public void setViaLims(boolean checked) {
+		((com.vaadin.v7.ui.Field) getField(PathogenTestDto.VIA_LIMS)).setValue(checked);
+	}
+
+	public void showDeletionInfo(DeletionReason reason) {
+		setVisible(true, PathogenTestDto.DELETION_REASON);
+		getField(PathogenTestDto.DELETION_REASON).setReadOnly(true);
+		setVisible(reason == DeletionReason.OTHER_REASON, PathogenTestDto.OTHER_DELETION_REASON);
+		getField(PathogenTestDto.OTHER_DELETION_REASON).setReadOnly(true);
 	}
 
 }

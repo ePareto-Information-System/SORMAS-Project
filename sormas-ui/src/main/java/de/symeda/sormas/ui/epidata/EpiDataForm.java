@@ -18,11 +18,13 @@
 package de.symeda.sormas.ui.epidata;
 
 import static de.symeda.sormas.ui.utils.CssStyles.*;
+
 import static de.symeda.sormas.ui.utils.CssStyles.VSPACE_3;
 import static de.symeda.sormas.ui.utils.CssStyles.VSPACE_TOP_3;
 import static de.symeda.sormas.ui.utils.LayoutUtil.*;
 
 import java.util.*;
+
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -47,10 +49,17 @@ import de.symeda.sormas.ui.utils.*;
 import de.symeda.sormas.api.utils.fieldaccess.UiFieldAccessCheckers;
 import de.symeda.sormas.api.utils.fieldvisibility.checkers.CountryFieldVisibilityChecker;
 import org.apache.commons.collections4.CollectionUtils;
-import org.apache.commons.lang3.StringUtils;
 
 
 import com.vaadin.shared.ui.ContentMode;
+import com.vaadin.ui.Component;
+import com.vaadin.ui.CustomLayout;
+import com.vaadin.ui.Label;
+import com.vaadin.v7.ui.ComboBox;
+import com.vaadin.v7.ui.DateField;
+import com.vaadin.v7.ui.Field;
+import com.vaadin.v7.ui.TextArea;
+import com.vaadin.v7.ui.TextField;
 
 import de.symeda.sormas.api.CountryHelper;
 import de.symeda.sormas.api.Disease;
@@ -59,13 +68,24 @@ import de.symeda.sormas.api.FacadeProvider;
 import de.symeda.sormas.api.caze.CaseDataDto;
 import de.symeda.sormas.api.contact.ContactDto;
 import de.symeda.sormas.api.contact.ContactReferenceDto;
+import de.symeda.sormas.api.customizablefield.CustomizableFieldGroup;
+import de.symeda.sormas.api.customizablefield.CustomizableFieldMetadataDto;
+import de.symeda.sormas.api.customizablefield.CustomizableFieldValueDto;
+import de.symeda.sormas.api.customizablefield.CustomizableFieldVisibilityContext;
+import de.symeda.sormas.api.disease.DiseaseConfigurationDto;
 import de.symeda.sormas.api.epidata.ClusterType;
 import de.symeda.sormas.api.epidata.EpiDataDto;
+import de.symeda.sormas.api.exposure.ExposureDto;
+import de.symeda.sormas.api.exposure.ExposureType;
 import de.symeda.sormas.api.exposure.InfectionSource;
 import de.symeda.sormas.api.exposure.ModeOfTransmission;
+import de.symeda.sormas.api.exposure.ProphylaxisAdherence;
+import de.symeda.sormas.api.i18n.Captions;
+import de.symeda.sormas.api.i18n.Descriptions;
 import de.symeda.sormas.api.i18n.I18nProperties;
 import de.symeda.sormas.api.i18n.Strings;
 import de.symeda.sormas.api.infrastructure.country.CountryReferenceDto;
+import de.symeda.sormas.api.utils.DateHelper;
 import de.symeda.sormas.api.utils.YesNoUnknown;
 import de.symeda.sormas.api.utils.fieldaccess.UiFieldAccessCheckers;
 import de.symeda.sormas.api.utils.fieldvisibility.FieldVisibilityCheckers;
@@ -73,17 +93,39 @@ import de.symeda.sormas.api.utils.fieldvisibility.checkers.CountryFieldVisibilit
 import de.symeda.sormas.ui.ActivityAsCase.ActivityAsCaseField;
 import de.symeda.sormas.ui.exposure.ExposuresField;
 import de.symeda.sormas.ui.utils.AbstractEditForm;
+import de.symeda.sormas.ui.utils.CssStyles;
 import de.symeda.sormas.ui.utils.FieldAccessHelper;
 import de.symeda.sormas.ui.utils.FieldHelper;
 import de.symeda.sormas.ui.utils.NullableOptionGroup;
+import de.symeda.sormas.ui.utils.components.CustomizableFieldsGroup;
 import de.symeda.sormas.ui.utils.components.MultilineLabel;
 
+@SuppressWarnings({
+	"java:S110", // suppress sonar too many parents warning
+	"java:S2160" // suppress missing equals not relevant for Vaadin components
+})
 public class EpiDataForm extends AbstractEditForm<EpiDataDto> {
 
+	private static final List<Disease> CONCLUSION_ALLOWED_DISEASES = Collections.unmodifiableList(
+		Arrays.asList(Disease.CRYPTOSPORIDIOSIS, Disease.GIARDIASIS, Disease.MALARIA, Disease.DENGUE, Disease.SALMONELLOSIS, Disease.SHIGELLOSIS));
+
+	private static final String LOC_CUSTOMIZABLE_FIELDS_EXPOSURE_INVESTIGATION = CustomizableFieldGroup.EPIDATA_EXPOSURE_INVESTIGATION.getKey();
+	private static final String LOC_CUSTOMIZABLE_FIELDS_ACTIVITY_AS_CASE = CustomizableFieldGroup.EPIDATA_ACTIVITY_AS_CASE.getKey();
+	private static final String LOC_CUSTOMIZABLE_FIELDS_CONTACT_WITH_SOURCE_CASE = CustomizableFieldGroup.EPIDATA_CONTACT_WITH_SOURCE_CASE.getKey();
+	private static final String LOC_PROPHYLAXIS_STATUS = "locProphylaxisStatus";
+	private static final String LOC_TRANSMISSIBILITY_PERIOD_HEADING = "locTransmissibilityPeriodHeading";
+	private static final String LOC_EXPOSURE_PERIOD_CONSIDER_HEADING = "locExposurePeriodConsiderHeading";
+
+		private static final String EXPOSURE_DATES_LAYOUT =
+		fluidRowLocs(3, "EXPOSURE_START_DATE_LABEL", 3, "EXPOSURE_START_DATE_VALUE", 3, "EXPOSURE_END_DATE_LABEL", 3, "EXPOSURE_END_DATE_VALUE");
+		private static final String ACTIVITY_AS_CASE_DATES_LAYOUT =
+		fluidRowLocs(3, "ACTIVITY_START_DATE_LABEL", 3, "ACTIVITY_START_DATE_VALUE", 3, "ACTIVITY_END_DATE_LABEL", 3, "ACTIVITY_END_DATE_VALUE");
+		private static final String PROPHYLAXIS_LAYOUT = fluidRowLocs(3, "PROPHYLAXIS_LABEL", 3, "PROPHYLAXIS_VALUE", 6, "");
 	private static final long serialVersionUID = 1L;
 
 	private static final String LOC_EXPOSURE_INVESTIGATION_HEADING = "locExposureInvestigationHeading";
 	private static final String LOC_EXPOSURE_TRAVEL_HISTORY_HEADING = "locExposureTravelHistoryHeading";
+
 	private static final String LOC_CONCLUSION_HEADING = "locConclusionHeading";
 	private static final String LOC_CLUSTER_TYPE_HEADING = "locClusterTypeHeading";
 	private static final String LOC_ACTIVITY_AS_CASE_INVESTIGATION_HEADING = "locActivityAsCaseInvestigationHeading";
@@ -93,6 +135,7 @@ public class EpiDataForm extends AbstractEditForm<EpiDataDto> {
 	private static final String EXPOSITION_RISKS_HEADING = "expositionRisksHeading";
 	private static final String INDICATE_PLACES_COUNTRY_HEADING = "indicate";
 	private static final String NAME_OF_PLACE_OF_TRAVEL_HEADING = "headingNameOfPlaceOfTravel";
+
 
 	private static final String TRAVEL_HISTORY_HEADING = "travelHistoryHeadingLoc";
 	private static final String CONTAMINATION_SOURCE_HEADING = "contaminationSourceHeadingLoc";
@@ -131,14 +174,22 @@ public class EpiDataForm extends AbstractEditForm<EpiDataDto> {
 					loc(EpiDataDto.CONTACT_DEAD_WILD_ANIMALS)+
 					fluidRowLocs(EpiDataDto.IF_YES_SPECIFY_DEAD_WILD_ANIMAL, EpiDataDto.IF_YES_WILD_ANIMAL_LOCATION, EpiDataDto.IF_YES_WILD_ANIMAL_DATE)+
 					loc(LOC_EXPOSURE_INVESTIGATION_HEADING) +
+					loc(LOC_CUSTOMIZABLE_FIELDS_EXPOSURE_INVESTIGATION) +
+					loc(LOC_EXPOSURE_PERIOD_CONSIDER_HEADING) +
+					loc("EXP_DATES_LAYOUT") +
 					loc(EpiDataDto.EXPOSURE_DETAILS_KNOWN) +
 					loc(EpiDataDto.EXPOSURES) +
 					loc(LOC_CONCLUSION_HEADING) +
+					loc(LOC_PROPHYLAXIS_STATUS) +
+					loc("PROPHYLAXIS_LAYOUT") +
 					fluidRowLocs(6, EpiDataDto.CASE_IMPORTED_STATUS, 6, "") +
 					fluidRowLocs(6, EpiDataDto.IMPORTED_CASE, 6, EpiDataDto.IMPORTED_COUNTRY) +
 					fluidRowLocs(EpiDataDto.MODE_OF_TRANSMISSION, EpiDataDto.MODE_OF_TRANSMISSION_TYPE) +
 					fluidRowLocs(EpiDataDto.INFECTION_SOURCE, EpiDataDto.INFECTION_SOURCE_TEXT) +
 					loc(LOC_ACTIVITY_AS_CASE_INVESTIGATION_HEADING) +
+					loc(LOC_CUSTOMIZABLE_FIELDS_ACTIVITY_AS_CASE) +
+					loc(LOC_TRANSMISSIBILITY_PERIOD_HEADING) +
+					loc("TRANSMISSIBILITY_DATES_LAYOUT") +
 					loc(EpiDataDto.ACTIVITY_AS_CASE_DETAILS_KNOWN)+
 
 					loc(EpiDataDto.ACTIVITIES_AS_CASE) +
@@ -184,7 +235,8 @@ public class EpiDataForm extends AbstractEditForm<EpiDataDto> {
 
 	private static final String SOURCE_CONTACTS_HTML_LAYOUT =
 			locCss(VSPACE_TOP_3, LOC_SOURCE_CASE_CONTACTS_HEADING) +
-			loc(EpiDataDto.CONTACT_WITH_SOURCE_CASE_KNOWN) + loc(EpiDataDto.CHILD_COME_IN_CONTACT_WITH_SYMPTOMS);
+			loc(EpiDataDto.CONTACT_WITH_SOURCE_CASE_KNOWN) + loc(EpiDataDto.CHILD_COME_IN_CONTACT_WITH_SYMPTOMS) +
+			loc(LOC_CUSTOMIZABLE_FIELDS_CONTACT_WITH_SOURCE_CASE);
 
 	private static final String MEASLES_LAYOUT =
 			fluidRowLocs(EpiDataDto.HISTORY_OF_TRAVEL_OUTSIDE_THE_VILLAGE_TOWN_DISTRICT) +
@@ -192,12 +244,19 @@ public class EpiDataForm extends AbstractEditForm<EpiDataDto> {
 			fluidRowLocs(EpiDataDto.HISTORY_OF_TRAVEL_REGION, EpiDataDto.HISTORY_OF_TRAVEL_DISTRICT) +
 			fluidRowLocs(EpiDataDto.HISTORY_OF_TRAVEL_SUB_DISTRICT, EpiDataDto.HISTORY_OF_TRAVEL_VILLAGE);
 
+
 	//@formatter:on
 
 	private final Disease disease;
 	private final Class<? extends EntityDto> parentClass;
-	private final Consumer<Boolean> sourceContactsToggleCallback;
+	private final transient Consumer<Boolean> sourceContactsToggleCallback;
 	private final boolean isPseudonymized;
+	private final Date symptomOnsetDate;
+	private final boolean caseFollowUpEnabled;
+
+	private CustomizableFieldsGroup exposureInvestigationPanel;
+	private CustomizableFieldsGroup activityAsCasePanel;
+	private CustomizableFieldsGroup contactWithSourceCasePanel;
 
 	private  NullableOptionGroup patientTravelledTwoWeeksPriorYesNoUknownField;
 	private TextField textFieldPatientTravelledInCountryOne;
@@ -272,6 +331,20 @@ public class EpiDataForm extends AbstractEditForm<EpiDataDto> {
 			boolean inJurisdiction,
 			Consumer<Boolean> sourceContactsToggleCallback,
 			boolean isEditAllowed) {
+		this(disease, parentClass, isPseudonymized, inJurisdiction, sourceContactsToggleCallback, isEditAllowed, null, Collections.emptyList(), Collections.emptyMap());
+	}
+
+	public EpiDataForm(
+			Disease disease,
+			Class<? extends EntityDto> parentClass,
+			boolean isPseudonymized,
+			boolean inJurisdiction,
+			Consumer<Boolean> sourceContactsToggleCallback,
+			boolean isEditAllowed,
+			Date date,
+			List<CustomizableFieldMetadataDto> customizableFieldsMetadata,
+			Map<CustomizableFieldMetadataDto, CustomizableFieldValueDto> customizableFieldsValues) {
+
 		super(
 			EpiDataDto.class,
 			EpiDataDto.I18N_PREFIX,
@@ -284,6 +357,10 @@ public class EpiDataForm extends AbstractEditForm<EpiDataDto> {
 		this.parentClass = parentClass;
 		this.sourceContactsToggleCallback = sourceContactsToggleCallback;
 		this.isPseudonymized = isPseudonymized;
+		this.symptomOnsetDate = date;
+		this.caseFollowUpEnabled = disease != null && FacadeProvider.getDiseaseConfigurationFacade().hasFollowUp(disease);
+		setCustomizableFieldsMetadata(customizableFieldsMetadata);
+		setCustomizableFieldsValues(customizableFieldsValues);
 		addFields();
 	}
 
@@ -307,6 +384,13 @@ public class EpiDataForm extends AbstractEditForm<EpiDataDto> {
 
 		setFieldsVisible(false, contactDeadWildAnimals, ifYesSpecifySickDomestic, ifYesSpecifyDeadWild, ifYesWildAnimalLocation, ifYesWildAnimalDate);
 
+		exposureInvestigationPanel = new CustomizableFieldsGroup(CustomizableFieldGroup.EPIDATA_EXPOSURE_INVESTIGATION);
+		exposureInvestigationPanel.setVisibilityContext(new CustomizableFieldVisibilityContext().withDisease(disease));
+		exposureInvestigationPanel.setFieldsMetadata(getCustomizableFieldsMetadata());
+		exposureInvestigationPanel.setFieldsValues(getCustomizableFieldsValues());
+		exposureInvestigationPanel.updateFieldsDisplay();
+		getContent().addComponent(exposureInvestigationPanel, LOC_CUSTOMIZABLE_FIELDS_EXPOSURE_INVESTIGATION);
+
 		NullableOptionGroup ogExposureDetailsKnown = addField(EpiDataDto.EXPOSURE_DETAILS_KNOWN, NullableOptionGroup.class);
 		ExposuresField exposuresField = addField(EpiDataDto.EXPOSURES, new ExposuresField(disease,
             FieldVisibilityCheckers.withDisease(disease)
@@ -324,7 +408,14 @@ public class EpiDataForm extends AbstractEditForm<EpiDataDto> {
 			addPersonTravelHistoryFields();
 			addContaminationSourcesFields();
 			addContainmentMeasuresFields();
+			activityAsCasePanel = new CustomizableFieldsGroup(CustomizableFieldGroup.EPIDATA_ACTIVITY_AS_CASE);
+			activityAsCasePanel.setVisibilityContext(new CustomizableFieldVisibilityContext().withDisease(disease));
+			activityAsCasePanel.setFieldsMetadata(getCustomizableFieldsMetadata());
+			activityAsCasePanel.setFieldsValues(getCustomizableFieldsValues());
+			activityAsCasePanel.updateFieldsDisplay();
+			getContent().addComponent(activityAsCasePanel, LOC_CUSTOMIZABLE_FIELDS_ACTIVITY_AS_CASE);
 		}
+
 
 		addField(EpiDataDto.RECEIVED_HEALTH_EDUCATION, NullableOptionGroup.class);
 		addField(EpiDataDto.PATIENT_ENTERED_WATER_SOURCE, NullableOptionGroup.class);
@@ -390,6 +481,7 @@ public class EpiDataForm extends AbstractEditForm<EpiDataDto> {
 				} else {
 					sourceContactsToggleCallback.accept(YesNo.YES == sourceContactsKnown);
 				}
+
 			});
 		}
 
@@ -532,6 +624,16 @@ public class EpiDataForm extends AbstractEditForm<EpiDataDto> {
 		List<CountryReferenceDto> countries = FacadeProvider.getCountryFacade().getAllActiveAsReference();
 		ComboBox country = addInfrastructureField(EpiDataDto.IMPORTED_COUNTRY);
 		country.addItems(countries);
+		if (Disease.SHIGELLOSIS == disease) {
+			country.setCaption(I18nProperties.getCaption(Captions.EpiData_country_SHIG));
+		}
+
+		includeExposureDates(symptomOnsetDate, disease);
+
+		addField(EpiDataDto.HEALTHCARE_PROFESSIONAL, NullableOptionGroup.class);
+		addField(EpiDataDto.PLACE_OF_INFECTION);
+		addField(EpiDataDto.RESIDENCE_AT_ONSET);
+		includeContagiousDates(symptomOnsetDate, disease);
 
 		TextField clusterTypeTF = addField(EpiDataDto.CLUSTER_TYPE_TEXT);
 		FieldHelper
@@ -541,6 +643,14 @@ public class EpiDataForm extends AbstractEditForm<EpiDataDto> {
 			.setVisibleWhen(getFieldGroup(), EpiDataDto.MODE_OF_TRANSMISSION_TYPE, EpiDataDto.MODE_OF_TRANSMISSION, ModeOfTransmission.OTHER, true);
 		FieldHelper.setVisibleWhen(getFieldGroup(), EpiDataDto.INFECTION_SOURCE_TEXT, EpiDataDto.INFECTION_SOURCE, InfectionSource.OTHER, true);
 		FieldHelper.setVisibleWhen(getFieldGroup(), EpiDataDto.IMPORTED_COUNTRY, EpiDataDto.IMPORTED_CASE, YesNoUnknown.YES, true);
+		if (parentClass == CaseDataDto.class) {
+			contactWithSourceCasePanel = new CustomizableFieldsGroup(CustomizableFieldGroup.EPIDATA_CONTACT_WITH_SOURCE_CASE);
+			contactWithSourceCasePanel.setVisibilityContext(new CustomizableFieldVisibilityContext().withDisease(disease));
+			contactWithSourceCasePanel.setFieldsMetadata(getCustomizableFieldsMetadata());
+			contactWithSourceCasePanel.setFieldsValues(getCustomizableFieldsValues());
+			contactWithSourceCasePanel.updateFieldsDisplay();
+			getContent().addComponent(contactWithSourceCasePanel, LOC_CUSTOMIZABLE_FIELDS_CONTACT_WITH_SOURCE_CASE);
+		}
 		initializeVisibilitiesAndAllowedVisibilities();
 		initializeAccessAndAllowedAccesses();
 
@@ -751,6 +861,7 @@ public class EpiDataForm extends AbstractEditForm<EpiDataDto> {
 			YesNo varField = (YesNo) FieldHelper.getNullableSourceFieldValue((Field) event.getProperty());
 			indicatePlacesheading.setVisible(varField == YesNo.YES);
 		});
+
 	}
 
 	private void addPersonTravelHistoryFields() {
@@ -793,6 +904,7 @@ public class EpiDataForm extends AbstractEditForm<EpiDataDto> {
 				true);
 
 		activityAsCaseField.addValueChangeListener(e -> ogActivityAsCaseDetailsKnown.setEnabled(CollectionUtils.isEmpty(activityAsCaseField.getValue())));
+
 	}
 
 	private void addHeadingsAndInfoTexts() {
@@ -802,8 +914,7 @@ public class EpiDataForm extends AbstractEditForm<EpiDataDto> {
 					+ divsCss(
 						VSPACE_3,
 						I18nProperties.getString(
-							parentClass == ContactDto.class ? Strings.infoExposureInvestigationContacts : Strings.infoExposureInvestigation),
-						disease == Disease.GIARDIASIS ? I18nProperties.getString(Strings.giardiaInfoExposureInvestigation) : StringUtils.EMPTY),
+							parentClass == ContactDto.class ? Strings.infoExposureInvestigationContacts : Strings.infoExposureInvestigation)),
 				ContentMode.HTML),
 			LOC_EXPOSURE_INVESTIGATION_HEADING);
 
@@ -816,11 +927,24 @@ public class EpiDataForm extends AbstractEditForm<EpiDataDto> {
 				new MultilineLabel(h3(I18nProperties.getString(Strings.headingClusterType)) + divsCss(VSPACE_3), ContentMode.HTML),
 				LOC_CLUSTER_TYPE_HEADING);
 		}
+
+		getContent().addComponent(
+			new MultilineLabel(h3(I18nProperties.getString(Strings.headingExposurePeriodConsider)) + divsCss(VSPACE_3), ContentMode.HTML),
+			LOC_EXPOSURE_PERIOD_CONSIDER_HEADING);
+		getContent().addComponent(
+			new MultilineLabel(h3(I18nProperties.getString(Strings.headingTransmissibilityPeriod)) + divsCss(VSPACE_3), ContentMode.HTML),
+			LOC_TRANSMISSIBILITY_PERIOD_HEADING);
+
 		// Conclusion heading should be visible for all countries Giardiasis & Cryptosporidiosis specific fields
 		getContent().addComponent(
 			new MultilineLabel(h3(I18nProperties.getString(Strings.headingEpiConclusion)) + divsCss(VSPACE_3), ContentMode.HTML),
 			LOC_CONCLUSION_HEADING);
-		getContent().getComponent(LOC_CONCLUSION_HEADING).setVisible(Arrays.asList(Disease.CRYPTOSPORIDIOSIS, Disease.GIARDIASIS).contains(disease));
+		getContent().getComponent(LOC_CONCLUSION_HEADING).setVisible(CONCLUSION_ALLOWED_DISEASES.contains(disease));
+
+		// Prophylaxis status heading should be visible for Lux malaria case, as the prophylaxis adherence status is displayed in the conclusion section for malaria.
+		getContent().addComponent(
+			new MultilineLabel(h3(I18nProperties.getString(Strings.headingProphylaxisLoc)) + divsCss(VSPACE_3), ContentMode.HTML),
+			LOC_PROPHYLAXIS_STATUS);
 
 		getContent().addComponent(
 				new MultilineLabel(
@@ -828,6 +952,7 @@ public class EpiDataForm extends AbstractEditForm<EpiDataDto> {
 								+ divsCss(VSPACE_3, I18nProperties.getString(Strings.infoEpiDataSourceCaseContacts)),
 						ContentMode.HTML),
 				LOC_SOURCE_CASE_CONTACTS_HEADING);
+
 	}
 
 	public void disableContactWithSourceCaseKnownField() {
@@ -836,6 +961,27 @@ public class EpiDataForm extends AbstractEditForm<EpiDataDto> {
 
 	public void setGetSourceContactsCallback(Supplier<List<ContactReferenceDto>> callback) {
 		((ExposuresField) getField(EpiDataDto.EXPOSURES)).setGetSourceContactsCallback(callback);
+	}
+
+	public Map<String, Map<CustomizableFieldMetadataDto, CustomizableFieldValueDto>> collectExposureCustomizableFieldValues() {
+		return ((ExposuresField) getField(EpiDataDto.EXPOSURES)).collectCustomizableFieldValues();
+	}
+
+	@Override
+	public void setValue(EpiDataDto newFieldValue) {
+		super.setValue(newFieldValue);
+		// In the Conclusion section, for Malaria, prophylaxis details are mandatory to display. so displaying the latest prophylaxis adherence status.
+		Optional<ProphylaxisAdherence> adherence = newFieldValue.getExposures()
+			.stream()
+			.sorted(Comparator.comparing(ExposureDto::getStartDate, Comparator.nullsLast(Comparator.reverseOrder())))
+			.map(ExposureDto::getProphylaxisAdherence)
+			.filter(Objects::nonNull)
+			.findFirst();
+		if (adherence.isPresent() && isConfiguredServer(CountryHelper.COUNTRY_CODE_LUXEMBOURG) && Disease.MALARIA == disease) {
+			renderProphylaxisInfo(I18nProperties.getEnumCaption(adherence.get()), false);
+		} else {
+			renderProphylaxisInfo(null, true);
+		}
 	}
 
 	@Override
@@ -858,6 +1004,7 @@ public class EpiDataForm extends AbstractEditForm<EpiDataDto> {
 				.stream()
 				.filter(heading -> getContent().getComponent(heading) != null)
 				.forEach(heading -> getContent().getComponent(heading).setVisible(false));
+
 
 	}
 
@@ -904,6 +1051,152 @@ public class EpiDataForm extends AbstractEditForm<EpiDataDto> {
 
 	private boolean shouldToggleSourceContacts(YesNo sourceContactsKnown) {
 		return sourceContactsKnown != YesNo.YES;
+	}
+
+	private void includeExposureDates(Date symptomOnsetDate, Disease disease) {
+		// By default, hiding the exposure period to consider heading,
+		// it will be visible only when all the conditions are met to show the exposure start and end dates.
+		getContent().getComponent(LOC_EXPOSURE_PERIOD_CONSIDER_HEADING).setVisible(false);
+		//  if symptomOnsetDate is null, return;
+		if (symptomOnsetDate == null) {
+			return;
+		}
+		DiseaseConfigurationDto diseaseConfigurationDto = FacadeProvider.getDiseaseConfigurationFacade().getDiseaseConfiguration(disease);
+		if (diseaseConfigurationDto == null
+			|| diseaseConfigurationDto.getIncubationPeriodEnabled() == null
+			|| !diseaseConfigurationDto.getIncubationPeriodEnabled()
+			|| diseaseConfigurationDto.getMaxIncubationPeriod() == null
+			|| diseaseConfigurationDto.getMaxIncubationPeriod() == 0
+			|| diseaseConfigurationDto.getMinIncubationPeriod() == null) {
+			return;
+		}
+
+		CustomLayout exposureDatesLayout = new CustomLayout();
+		exposureDatesLayout.setTemplateContents(EXPOSURE_DATES_LAYOUT);
+		exposureDatesLayout.addComponent(createInfoLabel(I18nProperties.getString(Strings.exposureStartDate)), "EXPOSURE_START_DATE_LABEL");
+
+		exposureDatesLayout.addComponent(addDateFieldToCustomLayout(diseaseConfigurationDto.getMaxIncubationPeriod()), "EXPOSURE_START_DATE_VALUE");
+
+		exposureDatesLayout.addComponent(createInfoLabel(I18nProperties.getString(Strings.exposureEndDate)), "EXPOSURE_END_DATE_LABEL");
+		exposureDatesLayout.addComponent(addDateFieldToCustomLayout(diseaseConfigurationDto.getMinIncubationPeriod()), "EXPOSURE_END_DATE_VALUE");
+
+		getContent().addComponent(exposureDatesLayout, "EXP_DATES_LAYOUT");
+		getContent().getComponent(LOC_EXPOSURE_PERIOD_CONSIDER_HEADING).setVisible(true);
+	}
+
+	private void includeContagiousDates(Date symptomOnsetDate, Disease disease) {
+		// By default, hiding the transmissibility period to consider heading,
+		// it will be visible only when all the conditions are met to show the activity as case from and to dates.
+		getContent().getComponent(LOC_TRANSMISSIBILITY_PERIOD_HEADING).setVisible(false);
+		//  if symptomOnsetDate is null, return;
+		if (symptomOnsetDate == null) {
+			return;
+		}
+		DiseaseConfigurationDto diseaseConfigurationDto = FacadeProvider.getDiseaseConfigurationFacade().getDiseaseConfiguration(disease);
+
+		if (diseaseConfigurationDto == null
+			|| diseaseConfigurationDto.getIsContagious() == null
+			|| !diseaseConfigurationDto.getIsContagious()
+			|| diseaseConfigurationDto.getMaxContagiousPeriod() == null
+			|| diseaseConfigurationDto.getMinContagiousPeriod() == null) {
+			return;
+		}
+
+		CustomLayout activityDatesLayout = new CustomLayout();
+		activityDatesLayout.setTemplateContents(ACTIVITY_AS_CASE_DATES_LAYOUT);
+		activityDatesLayout.addComponent(createInfoLabel(I18nProperties.getString(Strings.transmissionStartDate)), "ACTIVITY_START_DATE_LABEL");
+
+		activityDatesLayout.addComponent(addDateFieldToCustomLayout(diseaseConfigurationDto.getMaxContagiousPeriod()), "ACTIVITY_START_DATE_VALUE");
+
+		activityDatesLayout.addComponent(createInfoLabel(I18nProperties.getString(Strings.transmissionEndDate)), "ACTIVITY_END_DATE_LABEL");
+		activityDatesLayout.addComponent(addDateFieldToCustomLayout(diseaseConfigurationDto.getMinContagiousPeriod()), "ACTIVITY_END_DATE_VALUE");
+
+		getContent().addComponent(activityDatesLayout, "TRANSMISSIBILITY_DATES_LAYOUT");
+		getContent().getComponent(LOC_TRANSMISSIBILITY_PERIOD_HEADING).setVisible(true);
+
+	}
+
+	private void renderProphylaxisInfo(String value, boolean hideProphylaxisComponent) {
+		// validate the layout presence before adding or removing the prophylaxis information to avoid unnecessary component creation and manipulation.
+		Component prophylaxisComponent = getContent().getComponent("PROPHYLAXIS_LAYOUT");
+		// if the prophylaxis component is not visible, hide the heading along with its component and return without doing anything.
+		if (hideProphylaxisComponent) {
+			if (prophylaxisComponent != null) {
+				getContent().getComponent(LOC_PROPHYLAXIS_STATUS).setVisible(false);
+				prophylaxisComponent.setVisible(false);
+				getContent().removeComponent("PROPHYLAXIS_LAYOUT");
+				return;
+			} else {
+				getContent().getComponent(LOC_PROPHYLAXIS_STATUS).setVisible(false);
+				return;
+			}
+		}
+
+		// if the prophylaxis is visible but the value is null, return without doing anything.
+		if (!hideProphylaxisComponent && value == null) {
+			return;
+		}
+		CustomLayout prophylaxisLayout = new CustomLayout();
+		prophylaxisLayout.setTemplateContents(PROPHYLAXIS_LAYOUT);
+		prophylaxisLayout.addComponent(createInfoLabel(I18nProperties.getString(Strings.prophylaxisStatus)), "PROPHYLAXIS_LABEL");
+		prophylaxisLayout.addComponent(createInfoLabel(value), "PROPHYLAXIS_VALUE");
+
+		getContent().addComponent(prophylaxisLayout, "PROPHYLAXIS_LAYOUT");
+		getContent().getComponent(LOC_PROPHYLAXIS_STATUS).setVisible(true);
+	}
+
+	public void addCustomizableFieldValueChangeListener(com.vaadin.data.HasValue.ValueChangeListener<?> listener) {
+		for (CustomizableFieldsGroup panel : new CustomizableFieldsGroup[] {
+			exposureInvestigationPanel,
+			activityAsCasePanel,
+			contactWithSourceCasePanel }) {
+			if (panel != null) {
+				panel.addValueChangeListener(listener);
+			}
+		}
+	}
+
+	public Map<CustomizableFieldMetadataDto, CustomizableFieldValueDto> collectCurrentFieldValues() {
+		Map<CustomizableFieldMetadataDto, CustomizableFieldValueDto> result = new HashMap<>();
+		for (CustomizableFieldsGroup panel : new CustomizableFieldsGroup[] {
+			exposureInvestigationPanel,
+			activityAsCasePanel,
+			contactWithSourceCasePanel }) {
+			if (panel != null) {
+				panel.getFieldsValues().forEach((metadata, valueDto) -> {
+					if (valueDto != null) {
+						result.put(metadata, valueDto);
+					}
+				});
+			}
+		}
+		return result;
+	}
+
+	public void resetCustomizableFieldValues() {
+		for (CustomizableFieldsGroup panel : new CustomizableFieldsGroup[] {
+			exposureInvestigationPanel,
+			activityAsCasePanel,
+			contactWithSourceCasePanel }) {
+			if (panel != null) {
+				panel.setFieldsValues(getCustomizableFieldsValues());
+				panel.updateFieldsDisplay();
+			}
+		}
+	}
+
+	private Label createInfoLabel(String value) {
+		Label label = new Label(value);
+		CssStyles.style(label, CssStyles.LABEL_BOLD, H5);
+		label.setContentMode(ContentMode.HTML);
+		return label;
+	}
+
+	private DateField addDateFieldToCustomLayout(Integer period) {
+		DateField customPeriodDate = new DateField();
+		customPeriodDate.setValue(DateHelper.subtractDays(symptomOnsetDate, period));
+		customPeriodDate.setReadOnly(true);
+		return customPeriodDate;
 	}
 
 }

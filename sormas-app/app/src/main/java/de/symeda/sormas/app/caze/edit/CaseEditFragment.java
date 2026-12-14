@@ -26,7 +26,6 @@ import java.util.List;
 import java.util.Optional;
 
 import android.webkit.WebView;
-
 import androidx.fragment.app.FragmentActivity;
 
 import java.util.ArrayList;
@@ -272,6 +271,12 @@ public class CaseEditFragment extends BaseEditFragment<FragmentCaseEditLayoutBin
 		}
 
 		contentBinding.caseDataDiseaseVariant.setVisibility(DataUtils.emptyOrWithOneNullItem(diseaseVariantList) ? GONE : VISIBLE);
+
+		if (record.getPerson() != null && Sex.MALE.equals(record.getPerson().getSex())) {
+			contentBinding.caseDataPregnant.setVisibility(GONE);
+			contentBinding.caseDataPostpartum.setVisibility(GONE);
+			contentBinding.caseDataTrimester.setVisibility(GONE);
+		}
 	}
 
 	private void updateCaseConfirmationBasis(FragmentCaseEditLayoutBinding contentBinding) {

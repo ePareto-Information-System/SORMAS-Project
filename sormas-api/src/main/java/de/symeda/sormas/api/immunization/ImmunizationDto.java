@@ -31,6 +31,7 @@ import javax.validation.constraints.Size;
 
 import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.caze.CaseReferenceDto;
+import de.symeda.sormas.api.caze.VaccinationInfoSource;
 import de.symeda.sormas.api.common.DeletionReason;
 import de.symeda.sormas.api.feature.FeatureType;
 import de.symeda.sormas.api.i18n.Validations;
@@ -91,6 +92,7 @@ public class ImmunizationDto extends SormasToSormasShareableDto implements IsImm
 	public static final String DELETION_REASON = "deletionReason";
 	public static final String OTHER_DELETION_REASON = "otherDeletionReason";
 	public static final String INJECTION_FACILITY = "injectionFacility";
+	public static final String VACCINATION_INFO_SOURCE = "vaccinationInfoSource";
 
 	public static final String TOTAL_NUMBER_DOSES = "totalNumberDoses";
 	public static final String OPV_DOSE_AT_BIRTH = "opvDoseAtBirth";
@@ -130,6 +132,7 @@ public class ImmunizationDto extends SormasToSormasShareableDto implements IsImm
 	@SensitiveData
 	private String meansOfImmunizationDetails;
 	private InjectionFacility injectionFacility;
+	private VaccinationInfoSource vaccinationInfoSource;
 	private ImmunizationManagementStatus immunizationManagementStatus;
 	@S2SIgnoreProperty(configProperty = SormasToSormasConfig.SORMAS2SORMAS_IGNORE_EXTERNAL_ID)
 	@Size(max = FieldConstraints.CHARACTER_LIMIT_SMALL, message = Validations.textTooLong)
@@ -461,6 +464,14 @@ public class ImmunizationDto extends SormasToSormasShareableDto implements IsImm
 
 	public void setInjectionFacility(InjectionFacility injectionFacility) {
 		this.injectionFacility = injectionFacility;
+	}
+
+	public VaccinationInfoSource getVaccinationInfoSource() {
+		return vaccinationInfoSource;
+	}
+
+	public void setVaccinationInfoSource(VaccinationInfoSource vaccinationInfoSource) {
+		this.vaccinationInfoSource = vaccinationInfoSource;
 	}
 
 	public CountryReferenceDto getCountry() {
