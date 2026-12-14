@@ -24,7 +24,9 @@ import javax.ejb.Remote;
 import javax.validation.Valid;
 import javax.validation.constraints.NotNull;
 
+import de.symeda.sormas.api.EditPermissionType;
 import de.symeda.sormas.api.common.Page;
+import de.symeda.sormas.api.common.progress.ProcessedEntity;
 import de.symeda.sormas.api.infrastructure.region.RegionReferenceDto;
 import de.symeda.sormas.api.utils.SortProperty;
 
@@ -57,15 +59,17 @@ public interface EventGroupFacade {
 
 	void linkEventToGroups(EventReferenceDto eventReference, List<EventGroupReferenceDto> eventGroupReferences);
 
-	void linkEventsToGroup(List<EventReferenceDto> eventReferences, EventGroupReferenceDto eventGroupReference);
+	List<ProcessedEntity> linkEventsToGroup(List<EventReferenceDto> eventReferences, EventGroupReferenceDto eventGroupReference);
 
-	void linkEventsToGroups(List<String> eventUuids, List<String> eventGroupReferences);
+	List<ProcessedEntity> linkEventsToGroups(List<String> eventUuids, List<String> eventGroupReferences, List<String> alreadyLinkedEventUuidsToGroup);
 
 	void unlinkEventGroup(EventReferenceDto eventReference, EventGroupReferenceDto eventGroupReference);
 
 	void deleteEventGroup(String uuid);
 
-	void archiveOrDearchiveEventGroup(String uuid, boolean archive);
+	void archiveEventGroup(String uuid);
+
+	void dearchiveEventGroup(String uuid);
 
 	List<RegionReferenceDto> getEventGroupRelatedRegions(String uuid);
 
@@ -76,4 +80,8 @@ public interface EventGroupFacade {
 	void notifyEventAddedToEventGroup(String eventGroupUuid, Set<String> eventUuids);
 
 	void notifyEventRemovedFromEventGroup(EventGroupReferenceDto eventGroupReference, List<EventReferenceDto> eventReferences);
+
+	List<String> getAlreadyLinkedEventUuidsToGroup(List<String> eventUuids, List<String> eventGroupUuids);
+
+	EditPermissionType getEditPermissionType(String uuid);
 }

@@ -21,6 +21,7 @@ import static android.view.View.VISIBLE;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -113,12 +114,12 @@ public class SampleEditFragment extends BaseEditFragment<FragmentSampleEditLayou
 
 	public static SampleEditFragment newInstance(Sample activityRootData) {
 		return newInstanceWithFieldCheckers(
-				SampleEditFragment.class,
-				null,
-				activityRootData,
-				FieldVisibilityCheckers.withDisease(getDiseaseOfAssociatedEntity(activityRootData)).andWithCountry(ConfigProvider.getServerCountryCode()),
-				UiFieldAccessCheckers.forSensitiveData(activityRootData.isPseudonymized()),
-				UserRight.SAMPLE_EDIT);
+			SampleEditFragment.class,
+			null,
+			activityRootData,
+			FieldVisibilityCheckers.withDisease(getDiseaseOfAssociatedEntity(activityRootData)).andWithCountry(ConfigProvider.getServerCountryCode()),
+			UiFieldAccessCheckers.forSensitiveData(activityRootData.isPseudonymized(), ConfigProvider.getServerCountryCode()),
+			UserRight.SAMPLE_EDIT);
 	}
 
 	private void setUpControlListeners(FragmentSampleEditLayoutBinding contentBinding) {
@@ -200,7 +201,8 @@ public class SampleEditFragment extends BaseEditFragment<FragmentSampleEditLayou
 			referredSample = null;
 		}
 
-		sampleMaterialList = DataUtils.getEnumItems(SampleMaterial.class, true, getFieldVisibilityCheckers());
+		sampleMaterialList = buildSampleMaterialList();
+		sampleSourceList = DataUtils.getEnumItems(SampleSource.class, true);
 		labList = DatabaseHelper.getFacilityDao().getActiveLaboratoriesByDisease(getDiseaseOfAssociatedEntity(record), true);
 		samplePurposeList = DataUtils.getEnumItems(SamplePurpose.class, true);
 		samplingReasonList = DataUtils.getEnumItems(SamplingReason.class, true, getFieldVisibilityCheckers());
@@ -248,6 +250,23 @@ public class SampleEditFragment extends BaseEditFragment<FragmentSampleEditLayou
 						.collect(Collectors.toList()));
 			}
 		}*/
+	}
+
+	private List<Item> buildSampleMaterialList() {
+
+		final SampleMaterial currentMaterial = record.getSampleMaterial();
+
+		return DataUtils.getEnumItems(SampleMaterial.class, true, getFieldVisibilityCheckers())
+			.stream()
+			.filter(item -> {
+				SampleMaterial material = (SampleMaterial) item.getValue();
+				if (material == null || material == currentMaterial) {
+					return true;
+				}
+				return !material.isDeprecated();
+			})
+			.sorted(Comparator.comparing(Item::getKey, String.CASE_INSENSITIVE_ORDER))
+			.collect(Collectors.toList());
 	}
 
 	@Override

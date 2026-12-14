@@ -19,12 +19,7 @@
 package org.sormas.e2etests.steps.web.application.users;
 
 import static org.sormas.e2etests.pages.application.NavBarPage.ACTION_CONFIRM_GDPR_POPUP_DE;
-import static org.sormas.e2etests.pages.application.cases.CaseDirectoryPage.ALL_RESULTS_CHECKBOX;
-import static org.sormas.e2etests.pages.application.cases.CaseDirectoryPage.BULK_ACTIONS;
-import static org.sormas.e2etests.pages.application.cases.CaseDirectoryPage.CASE_DETAILED_COLUMN_HEADERS;
-import static org.sormas.e2etests.pages.application.cases.CaseDirectoryPage.CASE_DETAILED_TABLE_DATA;
-import static org.sormas.e2etests.pages.application.cases.CaseDirectoryPage.CASE_DETAILED_TABLE_ROWS;
-import static org.sormas.e2etests.pages.application.cases.CaseDirectoryPage.ENTER_BULK_EDIT_MODE;
+import static org.sormas.e2etests.pages.application.cases.CaseDirectoryPage.*;
 import static org.sormas.e2etests.pages.application.dashboard.Surveillance.SurveillanceDashboardPage.LOGOUT_BUTTON;
 import static org.sormas.e2etests.pages.application.users.CreateNewUserPage.*;
 import static org.sormas.e2etests.pages.application.users.UserManagementPage.FIRST_EDIT_BUTTON_FROM_LIST;
@@ -37,6 +32,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.inject.Inject;
+import lombok.SneakyThrows;
+import org.openqa.selenium.By;
 import org.openqa.selenium.WebElement;
 import org.sormas.e2etests.entities.pojo.common.User;
 import org.sormas.e2etests.entities.services.UserService;
@@ -51,11 +48,12 @@ import org.testng.asserts.SoftAssert;
 public class CreateNewUserSteps implements En {
   private final WebDriverHelpers webDriverHelpers;
   public static User user;
+  public static List<User> createdUsers;
   public static User editUser;
   public static String userName;
   public static String userPass;
   private final BaseSteps baseSteps;
-  private static int amountOfRecords;
+  private static int ghanaBulkUserCount;
   public static HashMap<String, String> userWithRegion = new HashMap<String, String>();
 
   @Inject
@@ -73,9 +71,28 @@ public class CreateNewUserSteps implements En {
         () -> {
           String userNameFromEditUser = user.getUserName().substring(0, 19);
           webDriverHelpers.fillInWebElement(USER_INPUT_SEARCH, userNameFromEditUser);
+          TimeUnit.SECONDS.sleep(5);
+          ghanaBulkUserCount = Integer.parseInt(webDriverHelpers.getTextFromWebElement(AMOUNT_OF_CHOSEN_USERS));
+        });
+
+    When(
+        "I click checkbox to choose all User results",
+        () -> webDriverHelpers.clickOnWebElementBySelector(ALL_RESULTS_CHECKBOX));
+
+    And(
+        "I check that all Users are changed Active field value to opposite",
+        () -> {
+          int changedUserCount = Integer.parseInt(webDriverHelpers.getTextFromWebElement(AMOUNT_ACTIVE_INACTIVE_USERS));
+          softly.assertEquals(changedUserCount, ghanaBulkUserCount, "Not all Active fields value are changed");
+          softly.assertAll();
+        });
+
+    When(
+        "^I search after users that were created on the same period of time$",
+        () -> {
+          String userNameFromEditUser = user.getUserName().substring(0, 19);
+          webDriverHelpers.fillInWebElement(USER_INPUT_SEARCH, userNameFromEditUser);
           TimeUnit.SECONDS.sleep(5); // wait for page loaded
-          String amountOfUsers = webDriverHelpers.getTextFromWebElement(AMOUNT_OF_CHOSEN_USERS);
-          amountOfRecords = Integer.parseInt(amountOfUsers);
         });
 
     When(
@@ -83,14 +100,18 @@ public class CreateNewUserSteps implements En {
         () -> webDriverHelpers.clickOnWebElementBySelector(ENTER_BULK_EDIT_MODE));
 
     When(
-        "I click checkbox to choose all User results",
-        () -> webDriverHelpers.clickOnWebElementBySelector(ALL_RESULTS_CHECKBOX));
+        "I click checkbox to choose first {int} User results",
+        (Integer index) -> {
+          for (int i = 2; i <= index + 1; i++) {
+            webDriverHelpers.clickOnWebElementBySelector(getTableRowByIndex(i));
+          }
+        });
 
     When(
         "I pick {string} value for Active filter in User Directory",
         (String activeValue) -> {
           webDriverHelpers.selectFromCombobox(ACTIVE_USER_COMBOBOX, activeValue);
-          TimeUnit.SECONDS.sleep(3); // waiting for all users to pick
+          TimeUnit.SECONDS.sleep(5); // waiting for all users to pick
         });
 
     When(
@@ -113,19 +134,18 @@ public class CreateNewUserSteps implements En {
               webDriverHelpers.clickOnWebElementBySelector(CONFIRM_POP_UP);
               break;
           }
+          webDriverHelpers.waitUntilIdentifiedElementIsVisibleAndClickable(
+              ENABLE_DISABLE_CONFIRMATION_POPUP);
+          webDriverHelpers.clickOnWebElementBySelector(ENABLE_DISABLE_CONFIRMATION_POPUP);
         });
 
     And(
-        "I check that all Users are changed Active field value to opposite",
+        "I check that created users are displayed in results grid",
         () -> {
-          String amountOfCheckboxes =
-              webDriverHelpers.getTextFromWebElement(AMOUNT_ACTIVE_INACTIVE_USERS);
-          Integer optionsRecords = Integer.parseInt(amountOfCheckboxes);
-          softly.assertEquals(
-              Integer.valueOf(amountOfRecords),
-              optionsRecords,
-              "Not all Active fields value are changed");
-          softly.assertAll();
+          By userNamesList = By.xpath("//tr/td[6]");
+          for (User user : createdUsers) {
+            webDriverHelpers.verifyListContainsText(userNamesList, user.getUserName());
+          }
         });
 
     When(
@@ -157,7 +177,44 @@ public class CreateNewUserSteps implements En {
           selectActive(user.getActive());
           fillUserName(user.getUserName());
           selectUserRole(role);
-          selectLimitedDisease(user.getLimitedDisease());
+          selectRestrictDiseases(user.getLimitedDisease());
+          userName = user.getUserName();
+          webDriverHelpers.scrollToElement(SAVE_BUTTON);
+          webDriverHelpers.clickOnWebElementBySelector(SAVE_BUTTON);
+          webDriverHelpers.waitForPageLoadingSpinnerToDisappear(20);
+          userPass = webDriverHelpers.getTextFromWebElement(PASSWORD_FIELD);
+          closeNewPasswordPopUp();
+        });
+
+    When(
+        "I create new Surveillance Officer with region set to ([^\"]*)",
+        (String region) -> {
+          user = userService.buildGeneratedUserWithRole("Surveillance Officer");
+          fillFirstName(user.getFirstName());
+          fillLastName(user.getLastName());
+          fillEmailAddress(user.getEmailAddress());
+          fillPhoneNumber(user.getPhoneNumber());
+          selectLanguage("English");
+          selectCountry(user.getCountry());
+          fillUserFieldsWithSpecificRegion(region);
+          selectFacilityCategory(user.getFacilityCategory());
+          selectFacilityType(user.getFacilityType());
+          selectFacility(user.getFacility());
+          fillFacilityNameAndDescription(user.getFacilityNameAndDescription());
+          fillStreet(user.getStreet());
+          fillHouseNr(user.getHouseNumber());
+          fillAdditionalInformation(user.getAdditionalInformation());
+          fillPostalCode(user.getPostalCode());
+          fillCity(user.getCity());
+          selectAreaType(user.getAreaType());
+          fillGpsLatitude(user.getGpsLatitude());
+          fillGpsLongitude(user.getGpsLongitude());
+          fillGpsAccuracy(user.getGpsAccuracy());
+          selectActive(user.getActive());
+          fillUserName(user.getUserName());
+          selectUserRole("Surveillance Officer");
+          selectSecondRegion(region);
+          selectSecondDistrict("SK Berlin Charlottenburg-Wilmersdorf");
           userName = user.getUserName();
           webDriverHelpers.scrollToElement(SAVE_BUTTON);
           webDriverHelpers.clickOnWebElementBySelector(SAVE_BUTTON);
@@ -221,7 +278,7 @@ public class CreateNewUserSteps implements En {
           selectActive(user.getActive());
           fillUserName(user.getUserName());
           selectUserRole(role);
-          selectLimitedDisease(user.getLimitedDisease());
+          selectRestrictDiseases(user.getLimitedDisease());
           webDriverHelpers.scrollToElement(SAVE_BUTTON);
           webDriverHelpers.clickOnWebElementBySelector(SAVE_BUTTON);
           webDriverHelpers.waitForPageLoadingSpinnerToDisappear(20);
@@ -231,10 +288,12 @@ public class CreateNewUserSteps implements En {
     When(
         "I create {int} new users with National User via UI",
         (Integer users) -> {
+          createdUsers = new ArrayList<>();
           for (int i = 0; i < users; i++) {
             webDriverHelpers.clickWhileOtherButtonIsDisplayed(
                 NEW_USER_BUTTON, FIRST_NAME_OF_USER_INPUT);
             user = userService.buildGeneratedUserWithRole("National User");
+            createdUsers.add(user);
             fillFirstName(user.getFirstName());
             fillLastName(user.getLastName());
             fillEmailAddress(user.getEmailAddress());
@@ -260,7 +319,7 @@ public class CreateNewUserSteps implements En {
             selectActive(user.getActive());
             fillUserName(user.getUserName());
             selectUserRole("National User");
-            selectLimitedDisease(user.getLimitedDisease());
+            selectRestrictDiseases(user.getLimitedDisease());
             webDriverHelpers.scrollToElement(SAVE_BUTTON);
             webDriverHelpers.clickOnWebElementBySelector(SAVE_BUTTON);
             webDriverHelpers.waitForPageLoadingSpinnerToDisappear(20);
@@ -298,7 +357,7 @@ public class CreateNewUserSteps implements En {
           fillGpsAccuracy(user.getGpsAccuracy());
           fillUserName(user.getUserName());
           selectUserRole("National User");
-          selectLimitedDisease(user.getLimitedDisease());
+          selectRestrictDiseases(user.getLimitedDisease());
           webDriverHelpers.scrollToElement(SAVE_BUTTON);
           webDriverHelpers.clickOnWebElementBySelector(SAVE_BUTTON);
           webDriverHelpers.waitForPageLoadingSpinnerToDisappear(20);
@@ -335,7 +394,7 @@ public class CreateNewUserSteps implements En {
           selectActive(user.getActive());
           selectActiveUserRole();
           selectUserRole(editUser.getUserRole());
-          selectLimitedDisease(editUser.getLimitedDisease());
+          changeRestrictDiseases(user.getLimitedDisease(), editUser.getLimitedDisease());
           webDriverHelpers.scrollToElement(CreateNewUserPage.SAVE_BUTTON);
           webDriverHelpers.clickOnWebElementBySelector(CreateNewUserPage.SAVE_BUTTON);
         });
@@ -617,6 +676,10 @@ public class CreateNewUserSteps implements En {
     webDriverHelpers.selectFromCombobox(SECOND_REGION_COMBOBOX, region);
   }
 
+  private void selectSecondDistrict(String region) {
+    webDriverHelpers.selectFromCombobox(SECOND_DISTRICT_COMBOBOX, region);
+  }
+
   private void selectSurveillanceRegion(String surveillanceRegion) {
     webDriverHelpers.selectFromCombobox(SURVEILLANCE_REGION, surveillanceRegion);
   }
@@ -714,14 +777,24 @@ public class CreateNewUserSteps implements En {
     webDriverHelpers.clickWebElementByText(USER_ROLE_CHECKBOX, role);
   }
 
+  @SneakyThrows
   private void closeNewPasswordPopUp() {
     webDriverHelpers.waitUntilIdentifiedElementIsVisibleAndClickable(CLOSE_DIALOG_BUTTON, 15);
     webDriverHelpers.clickOnWebElementBySelector(CLOSE_DIALOG_BUTTON);
+    TimeUnit.SECONDS.sleep(1);
   }
 
-  private void selectLimitedDisease(String limitedDisease) {
-    webDriverHelpers.scrollToElement(LIMITED_DISEASE_COMBOBOX);
-    webDriverHelpers.selectFromCombobox(LIMITED_DISEASE_COMBOBOX, limitedDisease);
+  private void selectRestrictDiseases(String limitedDisease) {
+    webDriverHelpers.scrollToElement(RESTRICT_DISEASES_CHECKBOX);
+    webDriverHelpers.clickOnWebElementBySelector(RESTRICT_DISEASES_CHECKBOX);
+    webDriverHelpers.clickWebElementByText(LIMITED_DISEASE_CHECKBOX, limitedDisease);
+  }
+
+  private void changeRestrictDiseases(String previousLimitedDisease, String limitedDisease) {
+    webDriverHelpers.scrollToElement(RESTRICT_DISEASES_CHECKBOX);
+    webDriverHelpers.doubleClickOnWebElementBySelector(RESTRICT_DISEASES_CHECKBOX);
+    webDriverHelpers.clickWebElementByText(LIMITED_DISEASE_CHECKBOX, previousLimitedDisease);
+    webDriverHelpers.clickWebElementByText(LIMITED_DISEASE_CHECKBOX, limitedDisease);
   }
 
   private List<Map<String, String>> getTableRowsData() {
@@ -775,5 +848,30 @@ public class CreateNewUserSteps implements En {
   private void selectFirstElementFromList() {
     webDriverHelpers.waitUntilIdentifiedElementIsVisibleAndClickable(FIRST_EDIT_BUTTON_FROM_LIST);
     webDriverHelpers.clickOnWebElementBySelector(FIRST_EDIT_BUTTON_FROM_LIST);
+  }
+
+  private void fillUserFieldsWithSpecificRegion(String region) {
+    switch (region) {
+      case "Bayern":
+        selectRegion("Bayern");
+        selectDistrict("LK Ansbach");
+        selectCommunity("Aurach");
+        break;
+      case "Saarland":
+        selectRegion("Saarland");
+        selectDistrict("LK Saarlouis");
+        selectCommunity("Lebach");
+        break;
+      case "Berlin":
+        selectRegion("Berlin");
+        selectDistrict("SK Berlin Charlottenburg-Wilmersdorf");
+        selectCommunity("Charlottenburg-Nord");
+        break;
+      case "Baden-W\u00FCrttemberg":
+        selectRegion("Baden-W\u00FCrttemberg");
+        selectDistrict("LK Alb-Donau-Kreis");
+        selectCommunity("Allmendingen");
+        break;
+    }
   }
 }

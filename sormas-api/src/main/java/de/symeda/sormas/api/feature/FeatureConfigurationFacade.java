@@ -25,7 +25,7 @@ import javax.validation.Valid;
 import javax.validation.constraints.NotNull;
 
 import de.symeda.sormas.api.Disease;
-import de.symeda.sormas.api.common.CoreEntityType;
+import de.symeda.sormas.api.common.DeletableEntityType;
 import de.symeda.sormas.api.common.Page;
 import de.symeda.sormas.api.task.TaskType;
 import de.symeda.sormas.api.utils.SortProperty;
@@ -55,6 +55,12 @@ public interface FeatureConfigurationFacade {
 
 	void saveFeatureConfiguration(@Valid FeatureConfigurationIndexDto configuration, FeatureType featureType);
 
+	/**
+	 * Enables or disables a server-level feature (one with no region/district/disease scope), seeding the
+	 * configuration row if it does not exist yet. Intended for the administrator feature-configuration view.
+	 */
+	void setServerFeatureEnabled(FeatureType featureType, boolean enabled);
+
 	void deleteAllFeatureConfigurations(FeatureConfigurationCriteria criteria);
 
 	void deleteAllExpiredFeatureConfigurations(Date date);
@@ -67,9 +73,9 @@ public interface FeatureConfigurationFacade {
 
 	boolean areAllFeatureEnabled(FeatureType... featureType);
 
-	boolean isFeatureEnabled(FeatureType featureType, CoreEntityType entityType);
+	boolean isFeatureEnabled(FeatureType featureType, DeletableEntityType entityType);
 
-	<T extends Object> T getProperty(FeatureType featureType, CoreEntityType entityType, FeatureTypeProperty property, Class<T> returnType);
+	<T extends Object> T getProperty(FeatureType featureType, DeletableEntityType entityType, FeatureTypeProperty property, Class<T> returnType);
 
 	/**
 	 * Checks whether the property of the specified feature type in the database equals to true.

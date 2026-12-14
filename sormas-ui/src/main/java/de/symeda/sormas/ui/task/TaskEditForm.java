@@ -55,7 +55,7 @@ import de.symeda.sormas.api.user.UserDto;
 import de.symeda.sormas.api.user.UserReferenceDto;
 import de.symeda.sormas.api.user.UserRight;
 import de.symeda.sormas.api.utils.fieldvisibility.FieldVisibilityCheckers;
-import de.symeda.sormas.ui.UserProvider;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.utils.AbstractEditForm;
 import de.symeda.sormas.ui.utils.CssStyles;
 import de.symeda.sormas.ui.utils.DateComparisonValidator;
@@ -63,6 +63,7 @@ import de.symeda.sormas.ui.utils.DateTimeField;
 import de.symeda.sormas.ui.utils.FieldHelper;
 import de.symeda.sormas.ui.utils.NullableOptionGroup;
 import de.symeda.sormas.ui.utils.TaskStatusValidator;
+import de.symeda.sormas.ui.utils.VaadinUiUtil;
 import de.symeda.sormas.ui.utils.components.MultiSelect;
 
 @SuppressWarnings("deprecation")
@@ -78,7 +79,7 @@ public class TaskEditForm extends AbstractEditForm<TaskDto> {
 	private static final String HTML_LAYOUT = 
 			fluidRow(
 					loc(TaskDto.TASK_CONTEXT), 
-					locs(TaskDto.CAZE, TaskDto.EVENT, TaskDto.CONTACT)) +
+					locs(TaskDto.CAZE, TaskDto.EVENT, TaskDto.CONTACT, TaskDto.TRAVEL_ENTRY, TaskDto.ENVIRONMENT)) +
 			fluidRowLocs(TaskDto.TASK_TYPE) +
 			fluidRowLocs(TaskDto.SUGGESTED_START, TaskDto.DUE_DATE) +
 			fluidRowLocs(TaskDto.ASSIGNEE_USER, TaskDto.PRIORITY) +
@@ -125,6 +126,8 @@ public class TaskEditForm extends AbstractEditForm<TaskDto> {
 		addField(TaskDto.CAZE, ComboBox.class);
 		addField(TaskDto.EVENT, ComboBox.class);
 		addField(TaskDto.CONTACT, ComboBox.class);
+		addField(TaskDto.TRAVEL_ENTRY, ComboBox.class);
+		addField(TaskDto.ENVIRONMENT, ComboBox.class);
 		DateTimeField startDate = addDateField(TaskDto.SUGGESTED_START, DateTimeField.class, -1);
 		DateTimeField dueDate = addDateField(TaskDto.DUE_DATE, DateTimeField.class, -1);
 		dueDate.setImmediate(true);
@@ -159,11 +162,17 @@ public class TaskEditForm extends AbstractEditForm<TaskDto> {
 		TextArea creatorComment = addField(TaskDto.CREATOR_COMMENT, TextArea.class);
 		creatorComment.setRows(2);
 		creatorComment.setImmediate(true);
-		addField(TaskDto.ASSIGNEE_REPLY, TextArea.class).setRows(4);
+		VaadinUiUtil.addGdprMessageOnClick(creatorComment);
+
+		TextArea assigneeReply = addField(TaskDto.ASSIGNEE_REPLY, TextArea.class);
+		assigneeReply.setRows(4);
+		VaadinUiUtil.addGdprMessageOnClick(assigneeReply);
 
 		MultiSelect<UserReferenceDto> observerUsers = addField(TaskDto.OBSERVER_USERS, MultiSelect.class);
 		observerUsers.addValueChangeListener(e -> {
 			Collection<UserReferenceDto> userReferences = (Collection<UserReferenceDto>) e.getProperty().getValue();
+			// to avoid NPE
+			userReferences = userReferences == null ? Collections.emptyList() : userReferences;
 			for (UserReferenceDto userReference : userReferences) {
 				checkIfUserEmailOrPhoneIsProvided(
 					userReference,
@@ -179,7 +188,7 @@ public class TaskEditForm extends AbstractEditForm<TaskDto> {
 		assignedBy.setReadOnly(true);
 
 		setRequired(true, TaskDto.TASK_CONTEXT, TaskDto.TASK_TYPE, TaskDto.ASSIGNEE_USER, TaskDto.DUE_DATE, TaskDto.TASK_STATUS);
-		setReadOnly(true, TaskDto.TASK_CONTEXT, TaskDto.CAZE, TaskDto.CONTACT, TaskDto.EVENT);
+		setReadOnly(true, TaskDto.TASK_CONTEXT, TaskDto.CAZE, TaskDto.CONTACT, TaskDto.EVENT, TaskDto.TRAVEL_ENTRY, TaskDto.ENVIRONMENT);
 
 		addValueChangeListener(e -> {
 			TaskDto taskDto = getValue();
@@ -199,7 +208,7 @@ public class TaskEditForm extends AbstractEditForm<TaskDto> {
 				}
 			}
 
-			final UserDto userDto = UserProvider.getCurrent().getUser();
+			final UserDto userDto = UiUtil.getUser();
 			availableUsers = new ArrayList<>();
 			if (taskDto.getCaze() != null) {
 				availableUsers.addAll(FacadeProvider.getUserFacade().getUsersHavingCaseInJurisdiction(taskDto.getCaze()));
@@ -209,6 +218,8 @@ public class TaskEditForm extends AbstractEditForm<TaskDto> {
 				availableUsers.addAll(FacadeProvider.getUserFacade().getUsersHavingEventInJurisdiction(taskDto.getEvent()));
 			} else if (taskDto.getTravelEntry() != null) {
 				availableUsers.addAll(FacadeProvider.getUserFacade().getUsersHavingTravelEntryInJurisdiction(taskDto.getTravelEntry()));
+			} else if (taskDto.getEnvironment() != null) {
+				availableUsers.addAll(FacadeProvider.getUserFacade().getUsersHavingEnvironmentInJurisdiction(taskDto.getEnvironment()));
 			} else {
 				availableUsers.addAll(FacadeProvider.getUserFacade().getAllUserRefs(false));
 			}
@@ -216,8 +227,7 @@ public class TaskEditForm extends AbstractEditForm<TaskDto> {
 			// Allow users to assign tasks to users of the next higher jurisdiction level, when the higher jurisdiction contains the users jurisdiction
 			// For facility users, this checks where the facility is located and considers the district & community of the faciliy the "higher level"
 			// For national users, there is no higher level
-			if (FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.ASSIGN_TASKS_TO_HIGHER_LEVEL)
-				&& UserProvider.getCurrent().getJurisdictionLevel() != JurisdictionLevel.NATION) {
+			if (UiUtil.enabled(FeatureType.ASSIGN_TASKS_TO_HIGHER_LEVEL) && UiUtil.getJurisdictionLevel() != JurisdictionLevel.NATION) {
 
 				List<UserReferenceDto> superordinateUsers = FacadeProvider.getUserFacade().getUsersWithSuperiorJurisdiction(userDto);
 				if (superordinateUsers != null) {
@@ -281,7 +291,7 @@ public class TaskEditForm extends AbstractEditForm<TaskDto> {
 		String missingEmailOrPhoneLabel,
 		String location) {
 
-		if (assigneeRef == null || FacadeProvider.getFeatureConfigurationFacade().isFeatureDisabled(FeatureType.TASK_NOTIFICATIONS)) {
+		if (assigneeRef == null || UiUtil.disabled(FeatureType.TASK_NOTIFICATIONS)) {
 			return;
 		}
 
@@ -318,8 +328,8 @@ public class TaskEditForm extends AbstractEditForm<TaskDto> {
 		if (value != null) {
 			boolean creating = value.getCreationDate() == null;
 
-			UserDto user = UserProvider.getCurrent().getUser();
-			JurisdictionLevel jurisdictionLevel = UserProvider.getCurrent().getJurisdictionLevel();
+			UserDto user = UiUtil.getUser();
+			JurisdictionLevel jurisdictionLevel = UiUtil.getJurisdictionLevel();
 			boolean creator = value.getCreatorUser() != null && user.getUuid().equals(value.getCreatorUser().getUuid());
 			boolean nationalOrAdmin = jurisdictionLevel == null || jurisdictionLevel == JurisdictionLevel.NATION;
 			boolean regional = jurisdictionLevel == JurisdictionLevel.REGION;
@@ -329,7 +339,7 @@ public class TaskEditForm extends AbstractEditForm<TaskDto> {
 
 			setVisible(freeEditingAllowed || !creating || assignee || nationalOrAdmin, TaskDto.ASSIGNEE_REPLY, TaskDto.TASK_STATUS);
 
-			if (UserProvider.getCurrent().hasUserRight(editOrCreateUserRight)) {
+			if (UiUtil.permitted(editOrCreateUserRight)) {
 				setReadOnly(!(freeEditingAllowed || assignee || creator || nationalOrAdmin), TaskDto.TASK_STATUS);
 				setReadOnly(!(freeEditingAllowed || assignee || nationalOrAdmin), TaskDto.ASSIGNEE_REPLY);
 				setReadOnly(
@@ -363,19 +373,29 @@ public class TaskEditForm extends AbstractEditForm<TaskDto> {
 		ComboBox caseField = (ComboBox) getFieldGroup().getField(TaskDto.CAZE);
 		ComboBox eventField = (ComboBox) getFieldGroup().getField(TaskDto.EVENT);
 		ComboBox contactField = (ComboBox) getFieldGroup().getField(TaskDto.CONTACT);
+		ComboBox travelEntryField = (ComboBox) getFieldGroup().getField(TaskDto.TRAVEL_ENTRY);
+		ComboBox environmentField = (ComboBox) getFieldGroup().getField(TaskDto.ENVIRONMENT);
 		if (taskContext != null) {
 			switch (taskContext) {
 			case CASE:
-				FieldHelper.setFirstVisibleClearOthers(caseField, eventField, contactField);
-				FieldHelper.setFirstRequired(caseField, eventField, contactField);
+				FieldHelper.setFirstVisibleClearOthers(caseField, eventField, contactField, travelEntryField, environmentField);
+				FieldHelper.setFirstRequired(caseField, eventField, contactField, travelEntryField, environmentField);
 				break;
 			case EVENT:
-				FieldHelper.setFirstVisibleClearOthers(eventField, caseField, contactField);
-				FieldHelper.setFirstRequired(eventField, caseField, contactField);
+				FieldHelper.setFirstVisibleClearOthers(eventField, caseField, contactField, travelEntryField, environmentField);
+				FieldHelper.setFirstRequired(eventField, caseField, contactField, travelEntryField, environmentField);
 				break;
 			case CONTACT:
-				FieldHelper.setFirstVisibleClearOthers(contactField, caseField, eventField);
-				FieldHelper.setFirstRequired(contactField, caseField, eventField);
+				FieldHelper.setFirstVisibleClearOthers(contactField, caseField, eventField, travelEntryField, environmentField);
+				FieldHelper.setFirstRequired(contactField, caseField, eventField, travelEntryField, environmentField);
+				break;
+			case TRAVEL_ENTRY:
+				FieldHelper.setFirstVisibleClearOthers(travelEntryField, contactField, caseField, eventField, environmentField);
+				FieldHelper.setFirstRequired(travelEntryField, contactField, caseField, eventField, environmentField);
+				break;
+			case ENVIRONMENT:
+				FieldHelper.setFirstVisibleClearOthers(environmentField, travelEntryField, contactField, caseField, eventField);
+				FieldHelper.setFirstRequired(environmentField, travelEntryField, contactField, caseField, eventField);
 				break;
 			case GENERAL:
 				FieldHelper.setFirstVisibleClearOthers(null, caseField, contactField, eventField);
@@ -383,8 +403,8 @@ public class TaskEditForm extends AbstractEditForm<TaskDto> {
 				break;
 			}
 		} else {
-			FieldHelper.setFirstVisibleClearOthers(null, caseField, eventField, contactField);
-			FieldHelper.setFirstRequired(null, caseField, eventField, contactField);
+			FieldHelper.setFirstVisibleClearOthers(null, caseField, eventField, contactField, travelEntryField, environmentField);
+			FieldHelper.setFirstRequired(null, caseField, eventField, contactField, travelEntryField, environmentField);
 		}
 	}
 

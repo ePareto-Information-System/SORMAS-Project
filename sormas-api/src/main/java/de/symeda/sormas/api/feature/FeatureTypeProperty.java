@@ -28,7 +28,10 @@ public enum FeatureTypeProperty {
 	SHARE_ASSOCIATED_CONTACTS(Boolean.class),
 	SHARE_SAMPLES(Boolean.class),
 	SHARE_IMMUNIZATIONS(Boolean.class),
-	SHARE_REPORTS(Boolean.class);
+	SHARE_REPORTS(Boolean.class),
+	FETCH_MODE(Boolean.class),
+	SURVEY_FETCH_ENABLED(Boolean.class),
+	FORCE_AUTOMATIC_PROCESSING(Boolean.class);
 
 	private final Class<?> returnType;
 

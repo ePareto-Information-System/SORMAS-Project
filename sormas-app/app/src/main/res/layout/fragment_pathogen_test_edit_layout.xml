@@ -30,6 +30,7 @@
         <import type="de.symeda.sormas.api.sample.PathogenTestType" />
         <import type="de.symeda.sormas.api.sample.PathogenTestResultType" />
         <import type="de.symeda.sormas.api.sample.PathogenTestResultVariant" />
+        <import type="de.symeda.sormas.api.sample.Serotype" />
         <import type="de.symeda.sormas.api.Disease" />
         <import type="de.symeda.sormas.api.disease.DiseaseVariant" />
         <import type="de.symeda.sormas.api.i18n.I18nProperties" />
@@ -66,31 +67,43 @@
 
                 <requestFocus/>
 
+                <LinearLayout
+                    android:id="@+id/pathogenTest_testedDiseaseLayout"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <de.symeda.sormas.app.component.controls.ControlSpinnerField
+                        android:id="@+id/pathogenTest_testedDisease"
+                        app:required="true"
+                        app:value="@={data.testedDisease}"
+                        style="@style/ControlSingleColumnStyle" />
+
+                    <de.symeda.sormas.app.component.controls.ControlTextEditField
+                        android:id="@+id/pathogenTest_testedDiseaseDetails"
+                        style="@style/ControlSingleColumnStyle"
+                        app:dependencyParentField="@{pathogenTestTestedDisease}"
+                        app:dependencyParentValue="@{Disease.OTHER}"
+                        app:required="true"
+                        app:value="@={data.testedDiseaseDetails}"/>
+
+                    <de.symeda.sormas.app.component.controls.ControlSpinnerField
+                        android:id="@+id/pathogenTest_testedDiseaseVariant"
+                        app:value="@={data.testedDiseaseVariant}"
+                        style="@style/ControlSingleColumnStyle" />
+
+                    <de.symeda.sormas.app.component.controls.ControlTextEditField
+                        android:id="@+id/pathogenTest_testedDiseaseVariantDetails"
+                        app:value="@={data.testedDiseaseVariantDetails}"
+                        app:customizableEnumField="@{pathogenTestTestedDiseaseVariant}"
+                        app:customizableEnumProperty="@{DiseaseVariant.HAS_DETAILS}"
+                        app:customizableEnumValue="@{Boolean.TRUE}"
+                        style="@style/ControlSingleColumnStyle" />
+                </LinearLayout>
+
                 <de.symeda.sormas.app.component.controls.ControlSpinnerField
-                    android:id="@+id/pathogenTest_testedDisease"
-                    app:required="true"
-                    app:value="@={data.testedDisease}"
-                    style="@style/ControlSingleColumnStyle" />
-
-                <de.symeda.sormas.app.component.controls.ControlTextEditField
-                    android:id="@+id/pathogenTest_testedDiseaseDetails"
-                    style="@style/ControlSingleColumnStyle"
-                    app:dependencyParentField="@{pathogenTestTestedDisease}"
-                    app:dependencyParentValue="@{Disease.OTHER}"
-                    app:required="true"
-                    app:value="@={data.testedDiseaseDetails}"/>
-
-                <de.symeda.sormas.app.component.controls.ControlSpinnerField
-                    android:id="@+id/pathogenTest_testedDiseaseVariant"
-                    app:value="@={data.testedDiseaseVariant}"
-                    style="@style/ControlSingleColumnStyle" />
-
-                <de.symeda.sormas.app.component.controls.ControlTextEditField
-                    android:id="@+id/pathogenTest_testedDiseaseVariantDetails"
-                    app:value="@={data.testedDiseaseVariantDetails}"
-                    app:customizableEnumField="@{pathogenTestTestedDiseaseVariant}"
-                    app:customizableEnumProperty="@{DiseaseVariant.HAS_DETAILS}"
-                    app:customizableEnumValue="@{Boolean.TRUE}"
+                    android:id="@+id/pathogenTest_testedPathogen"
+                    app:value="@={data.testedPathogen}"
                     style="@style/ControlSingleColumnStyle" />
 
                 <de.symeda.sormas.app.component.controls.ControlDateField
@@ -117,6 +130,11 @@
                     app:dependencyParentValue2="@{PathogenTestType.PCR_RT_PCR}"
                     app:softRequired="true"
                     app:value="@={data.testTypeText}"/>
+
+                <de.symeda.sormas.app.component.controls.ControlTextEditField
+                    android:id="@+id/pathogenTest_testedPathogenDetails"
+                    style="@style/ControlSingleColumnStyle"
+                    app:value="@={data.testedPathogenDetails}"/>
 
                 <de.symeda.sormas.app.component.controls.ControlTextEditField
                         android:id="@+id/pathogenTest_typingId"
@@ -318,13 +336,13 @@
                     android:layout_height="wrap_content"
                     android:orientation="horizontal">
 
-                    <de.symeda.sormas.app.component.controls.ControlTextEditField
+                    <de.symeda.sormas.app.component.controls.ControlCheckBoxField
                         android:id="@+id/pathogenTest_serotype"
                         app:dependencyParentField="@{pathogenTestTestedDisease}"
                         app:dependencyParentValue="@{Disease.CSM}"
                         app:dependencyParent2Field="@{pathogenTestTestResult}"
                         app:dependencyParent2Value="@{PathogenTestResultType.POSITIVE}"
-                        app:value="@={data.serotype}"
+                        app:value="@{data.serotype!=null}"
                         style="@style/ControlFirstOfTwoColumnsStyle" />
 
                     <de.symeda.sormas.app.component.controls.ControlTextEditField

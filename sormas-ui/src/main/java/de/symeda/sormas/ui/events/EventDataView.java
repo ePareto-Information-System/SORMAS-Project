@@ -35,10 +35,11 @@ import de.symeda.sormas.api.location.LocationDto;
 import de.symeda.sormas.api.task.TaskContext;
 import de.symeda.sormas.api.user.UserRight;
 import de.symeda.sormas.ui.ControllerProvider;
-import de.symeda.sormas.ui.UserProvider;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.action.ActionStatsComponent;
 import de.symeda.sormas.ui.docgeneration.EventDocumentsComponent;
 import de.symeda.sormas.ui.document.DocumentListComponent;
+import de.symeda.sormas.ui.environment.EnvironmentListComponent;
 import de.symeda.sormas.ui.events.eventLink.EventListComponent;
 import de.symeda.sormas.ui.events.eventLink.SuperordinateEventComponent;
 import de.symeda.sormas.ui.events.groups.EventGroupListComponent;
@@ -67,6 +68,7 @@ public class EventDataView extends AbstractEventView {
 	public static final String SUBORDINATE_EVENTS_LOC = "subordinate-events";
 	public static final String SUPERORDINATE_EVENT_LOC = "superordinate-event";
 	public static final String EVENT_GROUPS_LOC = "event-groups";
+	public static final String ENVIRONMENT_LOC = "environment";
 	public static final String SORMAS_TO_SORMAS_LOC = "sormasToSormas";
 
 	private CommitDiscardWrapperComponent<?> editComponent;
@@ -101,6 +103,7 @@ public class EventDataView extends AbstractEventView {
 			SUPERORDINATE_EVENT_LOC,
 			SUBORDINATE_EVENTS_LOC,
 			EVENT_GROUPS_LOC,
+			ENVIRONMENT_LOC,
 			SORMAS_TO_SORMAS_LOC,
 			ExternalSurveillanceServiceGateway.EXTERANEL_SURVEILLANCE_TOOL_GATEWAY_LOC,
 			SHORTCUT_LINKS_LOC);
@@ -114,12 +117,18 @@ public class EventDataView extends AbstractEventView {
 		externalSurvToolLayout = ExternalSurveillanceServiceGateway.addComponentToLayout(layout, editComponent, event, isEditAllowed);
 		setExternalSurvToolLayoutVisibility(event.getEventStatus());
 
-		if (FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.TASK_MANAGEMENT)
-			&& UserProvider.getCurrent().hasUserRight(UserRight.TASK_VIEW)) {
+		if (UiUtil.permitted(FeatureType.TASK_MANAGEMENT, UserRight.TASK_VIEW)) {
 			TaskListComponent taskList =
 				new TaskListComponent(TaskContext.EVENT, getEventRef(), event.getDisease(), this::showUnsavedChangesPopup, isEditAllowed);
 			taskList.addStyleName(CssStyles.SIDE_COMPONENT);
 			layout.addSidePanelComponent(taskList, TASKS_LOC);
+		}
+
+		if (UiUtil.permitted(FeatureType.ENVIRONMENT_MANAGEMENT, UserRight.ENVIRONMENT_VIEW)) {
+			EnvironmentListComponent environmentList =
+				new EnvironmentListComponent(event.toReference(), isEditAllowed, this::showUnsavedChangesPopup);
+			environmentList.addStyleName(CssStyles.SIDE_COMPONENT);
+			layout.addSidePanelComponent(environmentList, ENVIRONMENT_LOC);
 		}
 
 		ActionStatsComponent actionList = new ActionStatsComponent(ActionContext.EVENT, getEventRef());
@@ -127,8 +136,7 @@ public class EventDataView extends AbstractEventView {
 		layout.addSidePanelComponent(actionList, ACTIONS_LOC);
 
 		DocumentListComponent documentList = null;
-		if (FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.DOCUMENTS)
-			&& UserProvider.getCurrent().hasUserRight(UserRight.DOCUMENT_VIEW)) {
+		if (UiUtil.permitted(FeatureType.DOCUMENTS, UserRight.DOCUMENT_VIEW)) {
 
 			boolean isDocumentDeleteAllowed =
 				EditPermissionType.ALLOWED.equals(eventEditAllowed) || EditPermissionType.WITHOUT_OWNERSHIP.equals(eventEditAllowed);
@@ -142,11 +150,11 @@ public class EventDataView extends AbstractEventView {
 			layout.addSidePanelComponent(new SideComponentLayout(documentList), DOCUMENTS_LOC);
 		}
 
-		EventDocumentsComponent eventDocuments = new EventDocumentsComponent(getEventRef(), documentList);
+		EventDocumentsComponent eventDocuments = new EventDocumentsComponent(event, documentList);
 		eventDocuments.addStyleName(CssStyles.SIDE_COMPONENT);
 		layout.addSidePanelComponent(eventDocuments, EventDocumentsComponent.DOCGENERATION_LOC);
 
-		boolean eventHierarchiesFeatureEnabled = FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.EVENT_HIERARCHIES);
+		boolean eventHierarchiesFeatureEnabled = UiUtil.enabled(FeatureType.EVENT_HIERARCHIES);
 		if (eventHierarchiesFeatureEnabled) {
 			SuperordinateEventComponent superordinateEventComponent = new SuperordinateEventComponent(event, this::showUnsavedChangesPopup);
 			superordinateEventComponent.addStyleName(CssStyles.SIDE_COMPONENT);
@@ -157,7 +165,7 @@ public class EventDataView extends AbstractEventView {
 			layout.addSidePanelComponent(subordinateEventList, SUBORDINATE_EVENTS_LOC);
 		}
 
-		boolean eventGroupsFeatureEnabled = FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.EVENT_GROUPS);
+		boolean eventGroupsFeatureEnabled = UiUtil.enabled(FeatureType.EVENT_GROUPS);
 		if (eventGroupsFeatureEnabled) {
 			layout.addSidePanelComponent(
 				new SideComponentLayout(new EventGroupListComponent(event.toReference(), this::showUnsavedChangesPopup)),
@@ -181,7 +189,7 @@ public class EventDataView extends AbstractEventView {
 		shortcutLinksLayout.setMargin(false);
 		shortcutLinksLayout.setSpacing(true);
 
-		if (UserProvider.getCurrent().hasUserRight(UserRight.CASE_VIEW)) {
+		if (UiUtil.permitted(UserRight.CASE_VIEW)) {
 			Button seeEventCasesBtn = ButtonHelper.createButton(
 				"eventLinkToCases",
 				I18nProperties.getCaption(Captions.eventLinkToCases),
@@ -190,7 +198,7 @@ public class EventDataView extends AbstractEventView {
 			shortcutLinksLayout.addComponent(seeEventCasesBtn);
 		}
 
-		if (UserProvider.getCurrent().hasUserRight(UserRight.CONTACT_VIEW)) {
+		if (UiUtil.permitted(UserRight.CONTACT_VIEW)) {
 			Button seeEventContactsBtn = ButtonHelper.createButton(
 				"eventLinkToContacts",
 				I18nProperties.getCaption(Captions.eventLinkToContacts),

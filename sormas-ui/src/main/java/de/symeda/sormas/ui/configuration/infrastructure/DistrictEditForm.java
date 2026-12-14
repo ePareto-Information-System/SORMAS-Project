@@ -19,12 +19,16 @@ package de.symeda.sormas.ui.configuration.infrastructure;
 
 import static de.symeda.sormas.ui.utils.LayoutUtil.fluidRowLocs;
 
+import com.vaadin.v7.ui.CheckBox;
 import com.vaadin.v7.ui.ComboBox;
 import com.vaadin.v7.ui.TextField;
 
 import de.symeda.sormas.api.FacadeProvider;
+import de.symeda.sormas.api.feature.FeatureType;
+import de.symeda.sormas.api.infrastructure.InfrastructureDtoWithDefault;
 import de.symeda.sormas.api.infrastructure.district.DistrictDto;
 import de.symeda.sormas.api.infrastructure.region.RegionDto;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.utils.AbstractEditForm;
 
 public class DistrictEditForm extends AbstractEditForm<DistrictDto> {
@@ -34,8 +38,9 @@ public class DistrictEditForm extends AbstractEditForm<DistrictDto> {
 	private static final String HTML_LAYOUT =
 		fluidRowLocs(DistrictDto.NAME, DistrictDto.EPID_CODE)
 				+ fluidRowLocs(DistrictDto.REGION)
-				+ fluidRowLocs(RegionDto.EXTERNAL_ID)
-				+ fluidRowLocs(DistrictDto.DISTRICT_LATITUDE, DistrictDto.DISTRICT_LONGITUDE); // ,DistrictDto.GROWTH_RATE);
+				+ fluidRowLocs(RegionDto.EXTERNAL_ID, DistrictDto.NUTS_CODE)
+				+ fluidRowLocs(DistrictDto.DISTRICT_LATITUDE, DistrictDto.DISTRICT_LONGITUDE)
+				+ fluidRowLocs(InfrastructureDtoWithDefault.DEFAULT_INFRASTRUCTURE); // ,DistrictDto.GROWTH_RATE);
 
 	private final boolean create;
 
@@ -60,9 +65,13 @@ public class DistrictEditForm extends AbstractEditForm<DistrictDto> {
 
 		ComboBox region = addInfrastructureField(DistrictDto.REGION);
 		addField(RegionDto.EXTERNAL_ID, TextField.class);
+		addField(DistrictDto.NUTS_CODE, TextField.class);
 
 		addField(DistrictDto.DISTRICT_LATITUDE, TextField.class);
 		addField(DistrictDto.DISTRICT_LONGITUDE, TextField.class);
+		if (UiUtil.enabled(FeatureType.HIDE_JURISDICTION_FIELDS)) {
+			addField(InfrastructureDtoWithDefault.DEFAULT_INFRASTRUCTURE, CheckBox.class);
+		}
 
 //		TextField growthRate = addField(DistrictDto.GROWTH_RATE, TextField.class);
 //		growthRate.setConverter(new StringToFloatConverter());

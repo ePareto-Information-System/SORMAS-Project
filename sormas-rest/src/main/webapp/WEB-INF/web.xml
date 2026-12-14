@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <web-app id="sormas-ui-app"
- 	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
- 	xmlns="http://xmlns.jcp.org/xml/ns/javaee"
- 	xsi:schemaLocation="http://xmlns.jcp.org/xml/ns/javaee http://xmlns.jcp.org/xml/ns/javaee/web-app_3_1.xsd"
- 	version="3.1">
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xmlns="http://xmlns.jcp.org/xml/ns/javaee"
+	xsi:schemaLocation="http://xmlns.jcp.org/xml/ns/javaee http://xmlns.jcp.org/xml/ns/javaee/web-app_3_1.xsd"
+	version="3.1">
 
 	<display-name>SORMAS Web Interface</display-name>
 	<context-param>
@@ -18,6 +18,10 @@
 
 	<security-role>
 		<role-name>CASE_VIEW</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>CASE_VIEW_ARCHIVED</role-name>
 	</security-role>
 
 	<security-role>
@@ -49,6 +53,10 @@
 
 	<security-role>
 		<role-name>CASE_CHANGE_DISEASE</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>DISEASE_MANAGEMENT</role-name>
 	</security-role>
 
 	<security-role>
@@ -84,6 +92,10 @@
 	</security-role>
 
 	<security-role>
+		<role-name>IMMUNIZATION_VIEW_ARCHIVED</role-name>
+	</security-role>
+
+	<security-role>
 		<role-name>IMMUNIZATION_CREATE</role-name>
 	</security-role>
 
@@ -97,6 +109,30 @@
 
 	<security-role>
 		<role-name>IMMUNIZATION_ARCHIVE</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>ADVERSE_EVENTS_FOLLOWING_IMMUNIZATION_VIEW</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>ADVERSE_EVENTS_FOLLOWING_IMMUNIZATION_CREATE</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>ADVERSE_EVENTS_FOLLOWING_IMMUNIZATION_EDIT</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>ADVERSE_EVENTS_FOLLOWING_IMMUNIZATION_ARCHIVE</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>ADVERSE_EVENTS_FOLLOWING_IMMUNIZATION_DELETE</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>ADVERSE_EVENTS_FOLLOWING_IMMUNIZATION_EXPORT</role-name>
 	</security-role>
 
 	<security-role>
@@ -196,6 +232,10 @@
 	</security-role>
 
 	<security-role>
+		<role-name>CONTACT_VIEW_ARCHIVED</role-name>
+	</security-role>
+
+	<security-role>
 		<role-name>CONTACT_ARCHIVE</role-name>
 	</security-role>
 
@@ -272,6 +312,10 @@
 	</security-role>
 
 	<security-role>
+		<role-name>TASK_VIEW_ARCHIVED</role-name>
+	</security-role>
+
+	<security-role>
 		<role-name>ACTION_CREATE</role-name>
 	</security-role>
 
@@ -289,6 +333,10 @@
 
 	<security-role>
 		<role-name>EVENT_VIEW</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>EVENT_VIEW_ARCHIVED</role-name>
 	</security-role>
 
 	<security-role>
@@ -336,6 +384,10 @@
 	</security-role>
 
 	<security-role>
+		<role-name>EVENTPARTICIPANT_VIEW_ARCHIVED</role-name>
+	</security-role>
+
+	<security-role>
 		<role-name>EVENTGROUP_CREATE</role-name>
 	</security-role>
 
@@ -353,6 +405,10 @@
 
 	<security-role>
 		<role-name>EVENTGROUP_DELETE</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>EVENTGROUP_VIEW_ARCHIVED</role-name>
 	</security-role>
 
 	<security-role>
@@ -383,11 +439,11 @@
 		<role-name>USER_ROLE_DELETE</role-name>
 	</security-role>
 
-    <security-role>
-        <role-name>USER_ROLE_VIEW</role-name>
-    </security-role>
+	<security-role>
+		<role-name>USER_ROLE_VIEW</role-name>
+	</security-role>
 
-    <security-role>
+	<security-role>
 		<role-name>SEND_MANUAL_EXTERNAL_MESSAGES</role-name>
 	</security-role>
 
@@ -408,23 +464,7 @@
 	</security-role>
 
 	<security-role>
-		<role-name>PERFORM_BULK_OPERATIONS_EVENT</role-name>
-	</security-role>
-
-	<security-role>
-		<role-name>PERFORM_BULK_OPERATIONS_EVENTPARTICIPANT</role-name>
-	</security-role>
-
-	<security-role>
 		<role-name>MANAGE_PUBLIC_EXPORT_CONFIGURATION</role-name>
-	</security-role>
-
-	<security-role>
-		<role-name>PERFORM_BULK_OPERATIONS_CASE_SAMPLES</role-name>
-	</security-role>
-
-	<security-role>
-		<role-name>PERFORM_BULK_OPERATIONS_EXTERNAL_MESSAGES</role-name>
 	</security-role>
 
 	<security-role>
@@ -441,6 +481,10 @@
 
 	<security-role>
 		<role-name>INFRASTRUCTURE_VIEW</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>INFRASTRUCTURE_VIEW_ARCHIVED</role-name>
 	</security-role>
 
 	<security-role>
@@ -481,6 +525,9 @@
 
 	<security-role>
 		<role-name>DASHBOARD_EBS_VIEW</role-name>
+	</security-role>
+	<security-role>
+		<role-name>DASHBOARD_ADVERSE_EVENTS_FOLLOWING_IMMUNIZATION_VIEW</role-name>
 	</security-role>
 
 	<security-role>
@@ -592,6 +639,10 @@
 	</security-role>
 
 	<security-role>
+		<role-name>CAMPAIGN_VIEW_ARCHIVED</role-name>
+	</security-role>
+
+	<security-role>
 		<role-name>CAMPAIGN_EDIT</role-name>
 	</security-role>
 
@@ -605,6 +656,10 @@
 
 	<security-role>
 		<role-name>CAMPAIGN_FORM_DATA_VIEW</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>CAMPAIGN_FORM_DATA_VIEW_ARCHIVED</role-name>
 	</security-role>
 
 	<security-role>
@@ -644,19 +699,47 @@
 	</security-role>
 
 	<security-role>
-		<role-name>EXTERNAL_MESSAGE_VIEW</role-name>
-	</security-role>
-
-	<security-role>
-		<role-name>EXTERNAL_MESSAGE_PROCESS</role-name>
-	</security-role>
-
-	<security-role>
 		<role-name>EXTERNAL_MESSAGE_PUSH</role-name>
 	</security-role>
 
 	<security-role>
-		<role-name>EXTERNAL_MESSAGE_DELETE</role-name>
+		<role-name>EXTERNAL_MESSAGE_ACCESS</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>EXTERNAL_MESSAGE_LABORATORY_VIEW</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>EXTERNAL_MESSAGE_DOCTOR_DECLARATION_VIEW</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>EXTERNAL_MESSAGE_SURVEY_RESPONSE_VIEW</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>EXTERNAL_MESSAGE_LABORATORY_PROCESS</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>EXTERNAL_MESSAGE_DOCTOR_DECLARATION_PROCESS</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>EXTERNAL_MESSAGE_SURVEY_RESPONSE_PROCESS</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>EXTERNAL_MESSAGE_LABORATORY_DELETE</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>EXTERNAL_MESSAGE_DOCTOR_DECLARATION_DELETE</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>EXTERNAL_MESSAGE_SURVEY_RESPONSE_DELETE</role-name>
 	</security-role>
 
 	<security-role>
@@ -665,6 +748,10 @@
 
 	<security-role>
 		<role-name>TRAVEL_ENTRY_VIEW</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>TRAVEL_ENTRY_VIEW_ARCHIVED</role-name>
 	</security-role>
 
 	<security-role>
@@ -696,6 +783,10 @@
 	</security-role>
 
 	<security-role>
+		<role-name>ENVIRONMENT_VIEW_ARCHIVED</role-name>
+	</security-role>
+
+	<security-role>
 		<role-name>ENVIRONMENT_DELETE</role-name>
 	</security-role>
 
@@ -708,6 +799,86 @@
 	</security-role>
 
 	<security-role>
+		<role-name>ENVIRONMENT_LINK</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>ENVIRONMENT_SAMPLE_VIEW</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>ENVIRONMENT_SAMPLE_CREATE</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>ENVIRONMENT_SAMPLE_EDIT</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>ENVIRONMENT_SAMPLE_EDIT_DISPATCH</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>ENVIRONMENT_SAMPLE_EDIT_RECEIVAL</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>ENVIRONMENT_SAMPLE_DELETE</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>ENVIRONMENT_SAMPLE_IMPORT</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>ENVIRONMENT_SAMPLE_EXPORT</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>ENVIRONMENT_PATHOGEN_TEST_CREATE</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>ENVIRONMENT_PATHOGEN_TEST_EDIT</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>ENVIRONMENT_PATHOGEN_TEST_DELETE</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>SELF_REPORT_VIEW</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>SELF_REPORT_CREATE</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>SELF_REPORT_EDIT</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>SELF_REPORT_DELETE</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>SELF_REPORT_EXPORT</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>SELF_REPORT_IMPORT</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>SELF_REPORT_ARCHIVE</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>SELF_REPORT_PROCESS</role-name>
+	</security-role>
+
+	<security-role>
 		<role-name>DOCUMENT_VIEW</role-name>
 	</security-role>
 
@@ -717,6 +888,42 @@
 
 	<security-role>
 		<role-name>DOCUMENT_DELETE</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>SURVEY_VIEW</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>SURVEY_CREATE</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>SURVEY_EDIT</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>SURVEY_DELETE</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>SURVEY_TOKEN_VIEW</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>SURVEY_TOKEN_CREATE</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>SURVEY_TOKEN_EDIT</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>SURVEY_TOKEN_DELETE</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>SURVEY_TOKEN_IMPORT</role-name>
 	</security-role>
 
 	<security-role>
@@ -733,6 +940,18 @@
 
 	<security-role>
 		<role-name>OUTBREAK_EDIT</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>EMAIL_TEMPLATE_MANAGEMENT</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>EXTERNAL_EMAIL_SEND</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>EXTERNAL_EMAIL_ATTACH_DOCUMENTS</role-name>
 	</security-role>
 
 	<security-role>
@@ -756,6 +975,10 @@
 	</security-role>
 
 	<security-role>
+		<role-name>GRANT_SPECIAL_CASE_ACCESS</role-name>
+	</security-role>
+
+	<security-role>
 		<role-name>CONTACT_RESPONSIBLE</role-name>
 	</security-role>
 
@@ -774,6 +997,34 @@
 	</security-role>
 	<security-role>
 		<role-name>DEV_MODE</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>CUSTOMIZABLE_ENUM_MANAGEMENT</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>SYSTEM_CONFIGURATION</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>EPIPULSE_EXPORT_VIEW</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>EPIPULSE_EXPORT_CREATE</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>EPIPULSE_EXPORT_DOWNLOAD</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>EPIPULSE_EXPORT_DELETE</role-name>
+	</security-role>
+
+	<security-role>
+		<role-name>CUSTOMIZABLE_FIELD_MANAGEMENT</role-name>
 	</security-role>
 
 </web-app>

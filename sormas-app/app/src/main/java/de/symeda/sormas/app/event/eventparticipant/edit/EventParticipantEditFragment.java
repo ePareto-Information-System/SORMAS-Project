@@ -20,7 +20,6 @@ import static android.view.View.GONE;
 import java.util.List;
 
 import android.view.View;
-
 import de.symeda.sormas.api.caze.VaccinationStatus;
 import de.symeda.sormas.api.event.EventDto;
 import de.symeda.sormas.api.utils.fieldaccess.UiFieldAccessCheckers;
@@ -28,6 +27,7 @@ import de.symeda.sormas.api.utils.fieldvisibility.FieldVisibilityCheckers;
 import de.symeda.sormas.app.BaseEditFragment;
 import de.symeda.sormas.app.R;
 import de.symeda.sormas.app.backend.common.DatabaseHelper;
+import de.symeda.sormas.app.backend.config.ConfigProvider;
 import de.symeda.sormas.app.backend.event.EventParticipant;
 import de.symeda.sormas.app.backend.location.Location;
 import de.symeda.sormas.app.caze.edit.CaseNewActivity;
@@ -51,7 +51,7 @@ public class EventParticipantEditFragment extends BaseEditFragment<FragmentEvent
 			null,
 			activityRootData,
 			new FieldVisibilityCheckers(),
-			UiFieldAccessCheckers.getDefault(activityRootData.isPseudonymized()));
+			UiFieldAccessCheckers.getDefault(activityRootData.isPseudonymized(), ConfigProvider.getServerCountryCode()));
 	}
 
 	// Instance methods
@@ -60,17 +60,17 @@ public class EventParticipantEditFragment extends BaseEditFragment<FragmentEvent
 		setFieldVisibilitiesAndAccesses(EventDto.class, contentBinding.mainContent);
 
 		if (record.getResultingCaseUuid() != null) {
-			contentBinding.createCaseFromEventPerson.setVisibility(GONE);
+			contentBinding.createCaseFromEventParticipant.setVisibility(GONE);
 			if (DatabaseHelper.getCaseDao().queryUuidBasic(record.getResultingCaseUuid()) == null) {
 				contentBinding.eventParticipantButtonsPanel.setVisibility(GONE);
 			}
 		} else {
-			contentBinding.openEventPersonCase.setVisibility(GONE);
+			contentBinding.openEventParticipantCase.setVisibility(GONE);
 		}
 	}
 
 	private void setUpControlListeners(FragmentEventParticipantEditLayoutBinding contentBinding) {
-		contentBinding.openEventPersonCase.setOnClickListener(new View.OnClickListener() {
+		contentBinding.openEventParticipantCase.setOnClickListener(new View.OnClickListener() {
 
 			@Override
 			public void onClick(View v) {
@@ -78,7 +78,7 @@ public class EventParticipantEditFragment extends BaseEditFragment<FragmentEvent
 			}
 		});
 
-		contentBinding.createCaseFromEventPerson.setOnClickListener(new View.OnClickListener() {
+		contentBinding.createCaseFromEventParticipant.setOnClickListener(new View.OnClickListener() {
 
 			@Override
 			public void onClick(View v) {
@@ -91,7 +91,7 @@ public class EventParticipantEditFragment extends BaseEditFragment<FragmentEvent
 
 	@Override
 	protected String getSubHeadingTitle() {
-		return getResources().getString(R.string.caption_person_involved);
+		return getResources().getString(R.string.caption_event_participant);
 	}
 
 	@Override

@@ -3,7 +3,7 @@ package de.symeda.sormas.backend.infrastructure.formbuilder;
 import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.FormType;
 import de.symeda.sormas.api.audit.AuditIgnore;
-import de.symeda.sormas.backend.common.InfrastructureAdo;
+import de.symeda.sormas.backend.infrastructure.InfrastructureAdo;
 import de.symeda.sormas.backend.infrastructure.formfiield.FormField;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 

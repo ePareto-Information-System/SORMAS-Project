@@ -38,7 +38,7 @@ import javax.persistence.criteria.Predicate;
 import javax.persistence.criteria.Root;
 import javax.validation.constraints.NotNull;
 
-import org.apache.commons.collections.CollectionUtils;
+import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 
 import de.symeda.sormas.api.common.Page;
@@ -56,9 +56,9 @@ import de.symeda.sormas.api.utils.EmptyValueException;
 import de.symeda.sormas.api.utils.SortProperty;
 import de.symeda.sormas.backend.common.AbstractDomainObject;
 import de.symeda.sormas.backend.common.ConfigFacadeEjb;
-import de.symeda.sormas.backend.common.InfrastructureAdo;
 import de.symeda.sormas.backend.feature.FeatureConfigurationFacadeEjb.FeatureConfigurationFacadeEjbLocal;
 import de.symeda.sormas.backend.infrastructure.AbstractInfrastructureFacadeEjb;
+import de.symeda.sormas.backend.infrastructure.InfrastructureAdo;
 import de.symeda.sormas.backend.infrastructure.continent.Continent;
 import de.symeda.sormas.backend.infrastructure.continent.ContinentService;
 import de.symeda.sormas.backend.infrastructure.subcontinent.Subcontinent;
@@ -69,7 +69,9 @@ import de.symeda.sormas.backend.util.QueryHelper;
 import de.symeda.sormas.backend.util.RightsAllowed;
 
 @Stateless(name = "CountryFacade")
-@RightsAllowed(UserRight._INFRASTRUCTURE_VIEW)
+@RightsAllowed({
+	UserRight._INFRASTRUCTURE_VIEW,
+	UserRight._SYSTEM })
 public class CountryFacadeEjb
 	extends AbstractInfrastructureFacadeEjb<Country, CountryDto, CountryIndexDto, CountryReferenceDto, CountryService, CountryCriteria>
 	implements CountryFacade {
@@ -155,15 +157,16 @@ public class CountryFacadeEjb
 				Expression<?> expression;
 				switch (sortProperty.propertyName) {
 				case CountryIndexDto.DISPLAY_NAME:
-					expression = country.get(Country.DEFAULT_NAME);
+					expression = cb.lower(country.get(Country.DEFAULT_NAME));
 					break;
 				case CountryIndexDto.SUBCONTINENT:
-					expression = subcontinent.get(Subcontinent.DEFAULT_NAME);
+					expression = cb.lower(subcontinent.get(Subcontinent.DEFAULT_NAME));
 					break;
 				case CountryIndexDto.EXTERNAL_ID:
 				case CountryIndexDto.ISO_CODE:
 				case CountryIndexDto.UNO_CODE:
-					expression = country.get(sortProperty.propertyName);
+				case CountryIndexDto.NUTS_CODE:
+					expression = cb.lower(country.get(sortProperty.propertyName));
 					break;
 				default:
 					throw new IllegalArgumentException(sortProperty.propertyName);
@@ -172,7 +175,7 @@ public class CountryFacadeEjb
 			}
 			cq.orderBy(order);
 		} else {
-			cq.orderBy(cb.asc(country.get(Country.ISO_CODE)));
+			cq.orderBy(cb.asc(cb.lower(country.get(Country.ISO_CODE))));
 		}
 
 		cq.select(country);
@@ -224,13 +227,13 @@ public class CountryFacadeEjb
 		DtoHelper.fillDto(dto, entity);
 
 		dto.setDefaultName(entity.getDefaultName());
-		dto.setArchived(entity.isArchived());
 		dto.setExternalId(entity.getExternalId());
 		dto.setIsoCode(entity.getIsoCode());
 		dto.setUnoCode(entity.getUnoCode());
 		dto.setUuid(entity.getUuid());
 		dto.setSubcontinent(SubcontinentFacadeEjb.toReferenceDto(entity.getSubcontinent()));
-		dto.setCentrallyManaged(entity.isCentrallyManaged());
+		dto.setNutsCode(entity.getNutsCode());
+		applyToDtoInheritance(dto, entity);
 
 		return dto;
 	}
@@ -257,6 +260,7 @@ public class CountryFacadeEjb
 		dto.setUnoCode(entity.getUnoCode());
 		dto.setUuid(entity.getUuid());
 		dto.setSubcontinent(SubcontinentFacadeEjb.toReferenceDto(entity.getSubcontinent()));
+		dto.setNutsCode(entity.getNutsCode());
 
 		return dto;
 	}
@@ -278,11 +282,12 @@ public class CountryFacadeEjb
 		target = DtoHelper.fillOrBuildEntity(source, target, Country::new, checkChangeDate, allowUuidOverwrite);
 
 		target.setDefaultName(source.getDefaultName());
-		target.setArchived(source.isArchived());
 		target.setExternalId(source.getExternalId());
 		target.setIsoCode(source.getIsoCode());
 		target.setUnoCode(source.getUnoCode());
-		target.setCentrallyManaged(source.isCentrallyManaged());
+		target.setNutsCode(source.getNutsCode());
+		applyFillOrBuildEntityInheritance(target, source);
+
 		final SubcontinentReferenceDto subcontinent = source.getSubcontinent();
 		if (subcontinent != null) {
 			target.setSubcontinent(subcontinentService.getByUuid(subcontinent.getUuid()));

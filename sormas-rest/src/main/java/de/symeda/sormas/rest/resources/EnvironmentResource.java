@@ -28,6 +28,15 @@ public class EnvironmentResource extends EntityDtoResource<EnvironmentDto> {
 		return FacadeProvider.getEnvironmentFacade().getAllAfter(new Date(since));
 	}
 
+	@GET
+	@Path("/all/{since}/{size}/{lastSynchronizedUuid}")
+	public List<EnvironmentDto> getAllEnvironments(
+		@PathParam("since") long since,
+		@PathParam("size") int size,
+		@PathParam("lastSynchronizedUuid") String lastSynchronizedUuid) {
+		return FacadeProvider.getEnvironmentFacade().getAllAfter(new Date(since), size, lastSynchronizedUuid);
+	}
+
 	@POST
 	@Path("/query")
 	public List<EnvironmentDto> getByUuids(List<String> uuids) {
@@ -37,13 +46,13 @@ public class EnvironmentResource extends EntityDtoResource<EnvironmentDto> {
 	@GET
 	@Path("/uuids")
 	public List<String> getAllUuids() {
-		return FacadeProvider.getEnvironmentFacade().getAllUuids();
+		return FacadeProvider.getEnvironmentFacade().getAllActiveUuids();
 	}
 
 	@GET
 	@Path("/{uuid}")
 	public EnvironmentDto getByUuid(@PathParam("uuid") String uuid) {
-		return FacadeProvider.getEnvironmentFacade().getByUuid(uuid);
+		return FacadeProvider.getEnvironmentFacade().getEnvironmentByUuid(uuid);
 	}
 
 	@GET

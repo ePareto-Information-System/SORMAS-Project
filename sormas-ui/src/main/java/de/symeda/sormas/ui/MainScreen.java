@@ -52,6 +52,7 @@ import de.symeda.sormas.api.user.UserDto;
 import de.symeda.sormas.api.user.UserRight;
 import de.symeda.sormas.api.utils.DataHelper;
 import de.symeda.sormas.api.utils.criteria.BaseCriteria;
+import de.symeda.sormas.ui.adverseeventsfollowingimmunization.AefiView;
 import de.symeda.sormas.ui.campaign.AbstractCampaignView;
 import de.symeda.sormas.ui.campaign.campaigndata.CampaignDataView;
 import de.symeda.sormas.ui.campaign.campaigns.CampaignsView;
@@ -62,9 +63,11 @@ import de.symeda.sormas.ui.configuration.infrastructure.*;
 import de.symeda.sormas.ui.configuration.outbreak.OutbreaksView;
 import de.symeda.sormas.ui.contact.ContactsView;
 import de.symeda.sormas.ui.dashboard.AbstractDashboardView;
+import de.symeda.sormas.ui.dashboard.adverseeventsfollowingimmunization.AefiDashboardView;
 import de.symeda.sormas.ui.dashboard.campaigns.CampaignDashboardView;
 import de.symeda.sormas.ui.dashboard.contacts.ContactsDashboardView;
 import de.symeda.sormas.ui.dashboard.diseasedetails.DiseaseDetailsView;
+import de.symeda.sormas.ui.dashboard.gis.GisDashboardView;
 import de.symeda.sormas.ui.dashboard.sample.SampleDashboardView;
 import de.symeda.sormas.ui.dashboard.surveillance.SurveillanceDashboardView;
 import de.symeda.sormas.ui.ebs.EBSView;
@@ -80,9 +83,11 @@ import de.symeda.sormas.ui.reports.ReportsView;
 import de.symeda.sormas.ui.reports.aggregate.AbstractAggregateReportsView;
 import de.symeda.sormas.ui.reports.aggregate.AggregateReportsView;
 import de.symeda.sormas.ui.samples.SamplesView;
+import de.symeda.sormas.ui.selfreport.SelfReportsView;
 import de.symeda.sormas.ui.sormastosormas.ShareRequestsView;
 import de.symeda.sormas.ui.statistics.AbstractStatisticsView;
 import de.symeda.sormas.ui.statistics.StatisticsCasesView;
+import de.symeda.sormas.ui.survey.SurveysView;
 import de.symeda.sormas.ui.task.TasksView;
 import de.symeda.sormas.ui.travelentry.TravelEntriesView;
 import de.symeda.sormas.ui.user.AbstractUserView;
@@ -125,11 +130,11 @@ public class MainScreen extends HorizontalLayout {
 					defaultView = SamplesView.VIEW_NAME;
 				} else if (permitted(FeatureType.ENVIRONMENT_MANAGEMENT, UserRight.ENVIRONMENT_VIEW)) {
 					defaultView = EnvironmentsView.VIEW_NAME;
-				} 
-				else if (permitted(FeatureType.EBS, UserRight.DASHBOARD_EBS_VIEW)) {
-					defaultView = EbsDashboardView.VIEW_NAME;
-				}
-				else if (permitted(FeatureType.TASK_MANAGEMENT, UserRight.TASK_VIEW)) {
+			} else if (permitted(FeatureType.EBS, UserRight.DASHBOARD_EBS_VIEW)) {
+				defaultView = EbsDashboardView.VIEW_NAME;
+			} else if (permitted(FeatureType.SELF_REPORTING, UserRight.SELF_REPORT_VIEW)) {
+				defaultView = SelfReportsView.VIEW_NAME;
+			} else if (permitted(FeatureType.TASK_MANAGEMENT, UserRight.TASK_VIEW)) {
 					defaultView = TasksView.VIEW_NAME;
 				}
 //				else if (permitted(FeatureType.TASK_MANAGEMENT)){
@@ -234,13 +239,25 @@ public class MainScreen extends HorizontalLayout {
 				AbstractDashboardView.ROOT_VIEW_NAME,
 				I18nProperties.getCaption(Captions.mainMenuDashboard),
 				VaadinIcons.DASHBOARD);
+		} else if (aefiDashboardPermitted()) {
+			menu.addView(
+				AefiDashboardView.class,
+				AbstractDashboardView.ROOT_VIEW_NAME,
+				I18nProperties.getCaption(Captions.mainMenuDashboard),
+				VaadinIcons.DASHBOARD);
+		} else if (gisDashboardPermitted()) {
+			menu.addView(
+				GisDashboardView.class,
+				AbstractDashboardView.ROOT_VIEW_NAME,
+				I18nProperties.getCaption(Captions.mainMenuDashboard),
+				VaadinIcons.DASHBOARD);
 		}
 
 		if (permitted(FeatureType.TASK_MANAGEMENT, UserRight.TASK_VIEW)) {
 			menu.addView(TasksView.class, TasksView.VIEW_NAME, I18nProperties.getCaption(Captions.mainMenuTasks), VaadinIcons.TASKS);
 		}
 
-		if (permitted(FeatureType.EXTERNAL_MESSAGES, UserRight.EXTERNAL_MESSAGE_VIEW)) {
+		if (permitted(FeatureType.EXTERNAL_MESSAGES, UserRight.EXTERNAL_MESSAGE_ACCESS)) {
 			ControllerProvider.getExternalMessageController().registerViews(navigator);
 			menu.addView(
 				ExternalMessagesView.class,
@@ -279,7 +296,8 @@ public class MainScreen extends HorizontalLayout {
 			ControllerProvider.getEbsController().registerViews(navigator);
 			menu.addView(EBSView.class, EBSView.VIEW_NAME, I18nProperties.getCaption(Captions.mainMenuEvents), VaadinIcons.PHONE);
 
-		if (permitted(FeatureType.SAMPLES_LAB, UserRight.SAMPLE_VIEW)) {
+		if (permitted(FeatureType.SAMPLES_LAB, UserRight.SAMPLE_VIEW)
+			|| permitted(FeatureType.ENVIRONMENT_MANAGEMENT, UserRight.ENVIRONMENT_SAMPLE_VIEW)) {
 			ControllerProvider.getSampleController().registerViews(navigator);
 			menu.addView(SamplesView.class, SamplesView.VIEW_NAME, I18nProperties.getCaption(Captions.mainMenuSamples), VaadinIcons.DATABASE);
 		}
@@ -304,6 +322,13 @@ public class MainScreen extends HorizontalLayout {
 				VaadinIcons.HEALTH_CARD);
 		}
 
+		if (permitted(FeatureType.IMMUNIZATION_MANAGEMENT, UserRight.IMMUNIZATION_VIEW)
+			&& !FacadeProvider.getFeatureConfigurationFacade().isPropertyValueTrue(FeatureType.IMMUNIZATION_MANAGEMENT, FeatureTypeProperty.REDUCED)
+			&& permitted(FeatureType.ADVERSE_EVENTS_FOLLOWING_IMMUNIZATION_MANAGEMENT, UserRight.ADVERSE_EVENTS_FOLLOWING_IMMUNIZATION_VIEW)) {
+			ControllerProvider.getAefiController().registerViews(navigator);
+			menu.addView(AefiView.class, AefiView.VIEW_NAME, I18nProperties.getCaption(Captions.mainMenuAdverseEvents), VaadinIcons.BELL_SLASH);
+		}
+
 		if (permitted(FeatureType.TRAVEL_ENTRIES, UserRight.TRAVEL_ENTRY_MANAGEMENT_ACCESS)) {
 			ControllerProvider.getTravelEntryController().registerViews(navigator);
 			menu.addView(
@@ -313,7 +338,7 @@ public class MainScreen extends HorizontalLayout {
 				VaadinIcons.AIRPLANE);
 		}
 
-		if (FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.SORMAS_TO_SORMAS_ACCEPT_REJECT)
+		if (UiUtil.enabled(FeatureType.SORMAS_TO_SORMAS_ACCEPT_REJECT)
 			&& FacadeProvider.getSormasToSormasFacade().isProcessingShareEnabledForUser()) {
 			ControllerProvider.getSormasToSormasController().registerViews(navigator);
 			menu.addView(
@@ -331,6 +356,24 @@ public class MainScreen extends HorizontalLayout {
 				I18nProperties.getCaption(Captions.mainMenuCampaigns),
 				VaadinIcons.CLIPBOARD_CHECK);
 		}
+
+		if (permitted(FeatureType.SELF_REPORTING, UserRight.SELF_REPORT_VIEW)) {
+			ControllerProvider.getSelfReportController().registerViews(navigator);
+			menu.addView(
+				SelfReportsView.class,
+				SelfReportsView.VIEW_NAME,
+				I18nProperties.getCaption(Captions.mainMenuSelfReports),
+				VaadinIcons.USER_CHECK);
+		}
+
+		if (permitted(FeatureType.SURVEYS, UserRight.SURVEY_VIEW)) {
+			ControllerProvider.getSurveyController().registeredViews(navigator);
+			if (permitted(UserRight.SURVEY_TOKEN_VIEW)) {
+				ControllerProvider.getSurveyTokenController().registeredViews(navigator);
+			}
+			menu.addView(SurveysView.class, SurveysView.VIEW_NAME, I18nProperties.getCaption(Captions.mainMenuSurveys), VaadinIcons.BULLETS);
+		}
+
 		if (permitted(FeatureType.WEEKLY_REPORTING, UserRight.WEEKLYREPORT_VIEW)) {
 			menu.addView(ReportsView.class, ReportsView.VIEW_NAME, I18nProperties.getCaption(Captions.mainMenuReports), VaadinIcons.FILE_TEXT);
 		}
@@ -343,17 +386,16 @@ public class MainScreen extends HorizontalLayout {
 				VaadinIcons.BAR_CHART);
 		}
 
-		if (UserProvider.getCurrent().hasUserAccess()) {
+		if (UiUtil.hasUserAccess()) {
 			AbstractUserView.registerViews(navigator);
 
 			menu.addView(UsersView.class, AbstractUserView.ROOT_VIEW_NAME, I18nProperties.getCaption(Captions.mainMenuUsers), VaadinIcons.USERS);
 		}
 
-		if (UserProvider.getCurrent().hasConfigurationAccess()) {
-			AbstractConfigurationView.registerViews(navigator);
+		if (UiUtil.hasConfigurationAccess()) {
+			Class<? extends AbstractConfigurationView> firstAccessibleView = AbstractConfigurationView.registerViews(navigator);
 			menu.addView(
-				FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.OUTBREAKS)
-					&& UserProvider.getCurrent().hasUserRight(UserRight.OUTBREAK_VIEW) ? OutbreaksView.class : RegionsView.class,
+				firstAccessibleView,
 				AbstractConfigurationView.ROOT_VIEW_NAME,
 				I18nProperties.getCaption(Captions.mainMenuConfiguration),
 				VaadinIcons.COGS);
@@ -364,8 +406,8 @@ public class MainScreen extends HorizontalLayout {
 
 		// Add GDPR window
 		// possible to desactivate it with check
-		UserDto user = UserProvider.getCurrent().getUser();
-		if (FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.GDPR_CONSENT_POPUP) && !user.isHasConsentedToGdpr()) {
+		UserDto user = UiUtil.getUser();
+		if (UiUtil.enabled(FeatureType.GDPR_CONSENT_POPUP) && !user.isHasConsentedToGdpr()) {
 			Window subWindowGdpR = new Window(I18nProperties.getPrefixCaption(UserDto.I18N_PREFIX, UserDto.HAS_CONSENTED_TO_GDPR));
 			VerticalLayout subContentGdpr = new VerticalLayout();
 			subWindowGdpR.setContent(subContentGdpr);
@@ -441,6 +483,26 @@ public class MainScreen extends HorizontalLayout {
 		return permitted(EnumSet.of(FeatureType.DASHBOARD_EBS, FeatureType.EBS), UserRight.DASHBOARD_EBS_VIEW);
 	}
 
+	private static boolean aefiDashboardPermitted() {
+		return permitted(
+			EnumSet.of(FeatureType.ADVERSE_EVENTS_FOLLOWING_IMMUNIZATION_MANAGEMENT),
+			UserRight.DASHBOARD_ADVERSE_EVENTS_FOLLOWING_IMMUNIZATION_VIEW);
+	}
+
+	private static boolean gisDashboardPermitted() {
+		return permitted(
+			EnumSet.of(
+				FeatureType.CASE_SURVEILANCE,
+				FeatureType.CONTACT_TRACING,
+				FeatureType.SAMPLES_LAB,
+				FeatureType.ADVERSE_EVENTS_FOLLOWING_IMMUNIZATION_MANAGEMENT),
+			new UserRight[] {
+				UserRight.DASHBOARD_SURVEILLANCE_VIEW,
+				UserRight.DASHBOARD_CONTACT_VIEW,
+				UserRight.DASHBOARD_SAMPLES_VIEW,
+				UserRight.DASHBOARD_ADVERSE_EVENTS_FOLLOWING_IMMUNIZATION_VIEW });
+	}
+
 	private static Set<String> initKnownViews() {
 		final Set<String> views = new HashSet<>(
 			Arrays.asList(
@@ -475,9 +537,9 @@ public class MainScreen extends HorizontalLayout {
 				TravelEntriesView.VIEW_NAME,
 				ImmunizationsView.VIEW_NAME,
 				AdditionalView.VIEW_NAME,
-				EbsDashboardView.VIEW_NAME
-			)
-		);
+				EbsDashboardView.VIEW_NAME,
+				SurveysView.VIEW_NAME,
+				AefiView.VIEW_NAME));
 
 		if (surveillanceDashboardPermitted()) {
 			views.add(SurveillanceDashboardView.VIEW_NAME);
@@ -495,6 +557,9 @@ public class MainScreen extends HorizontalLayout {
 
 		if(ebsDashboardPermittedPermitted()){
 			views.add(EbsDashboardView.VIEW_NAME);
+		}
+		if (aefiDashboardPermitted()) {
+			views.add(AefiDashboardView.VIEW_NAME);
 		}
 
 		return views;

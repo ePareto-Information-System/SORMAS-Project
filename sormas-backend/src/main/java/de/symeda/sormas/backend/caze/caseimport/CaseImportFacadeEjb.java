@@ -430,7 +430,19 @@ public class CaseImportFacadeEjb implements CaseImportFacade {
                         .addMapper(
                                 SampleDto.class,
                                 samples,
-                                () -> SampleDto.build(currentUserRef, new CaseReferenceDto(entities.getCaze().getUuid())),
+								() -> {
+									List<FacilityReferenceDto> labs = null;
+									if (entities.getCaze().getDisease() != null) {
+										labs = facilityFacade.getAllActiveFacilityByDisease(entities.getCaze().getDisease().getName());
+										if (labs.isEmpty()) {
+											labs = facilityFacade.getAllActiveLaboratories(false);
+										}
+									}
+									return SampleDto.build(
+										currentUserRef,
+										new CaseReferenceDto(entities.getCaze().getUuid()),
+										labs == null || labs.isEmpty() ? null : labs.get(0));
+								},
                                 this::insertColumnEntryIntoRelatedObject)
                         .addMapper(PathogenTestDto.class, pathogenTests, () -> {
                             if (samples.isEmpty()) {

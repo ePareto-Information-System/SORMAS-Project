@@ -3,7 +3,7 @@ package de.symeda.sormas.ui.immunization;
 import com.vaadin.ui.CustomLayout;
 
 import de.symeda.sormas.api.FacadeProvider;
-import de.symeda.sormas.api.common.CoreEntityType;
+import de.symeda.sormas.api.common.DeletableEntityType;
 import de.symeda.sormas.api.immunization.ImmunizationDto;
 import de.symeda.sormas.api.person.PersonContext;
 import de.symeda.sormas.api.person.PersonDto;
@@ -30,15 +30,23 @@ public class ImmunizationPersonView extends AbstractImmunizationView implements 
 		ImmunizationDto immunzation = FacadeProvider.getImmunizationFacade().getByUuid(getReference().getUuid());
 		person = FacadeProvider.getPersonFacade().getByUuid(immunzation.getPerson().getUuid());
 		CommitDiscardWrapperComponent<PersonEditForm> editComponent = ControllerProvider.getPersonController()
-			.getPersonEditComponent(PersonContext.IMMUNIZATION, person, immunzation.getDisease(), null, UserRight.PERSON_EDIT, null);
+			.getPersonEditComponent(
+				PersonContext.IMMUNIZATION,
+				person,
+				immunzation.getDisease(),
+				immunzation.getDiseaseDetails(),
+				UserRight.PERSON_EDIT,
+				null);
 		DetailSubComponentWrapper componentWrapper = addComponentWrapper(editComponent);
 		CustomLayout layout = addPageLayout(componentWrapper, editComponent);
 		setSubComponent(componentWrapper);
 		addSideComponents(
 			layout,
-			CoreEntityType.IMMUNIZATION,
+			DeletableEntityType.IMMUNIZATION,
 			immunzation.getUuid(),
 			person.toReference(),
+			immunzation.getDisease(),
+			immunzation.getDiseaseDetails(),
 			this::showUnsavedChangesPopup,
 			isEditAllowed());
 		setEditPermission(editComponent);

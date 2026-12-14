@@ -35,6 +35,7 @@ import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 import de.symeda.sormas.api.utils.YellowFeverSample;
@@ -78,6 +79,8 @@ import de.symeda.sormas.api.event.EventStatus;
 import de.symeda.sormas.api.i18n.Captions;
 import de.symeda.sormas.api.i18n.I18nProperties;
 import de.symeda.sormas.api.i18n.Strings;
+import de.symeda.sormas.api.immunization.ImmunizationDto;
+import de.symeda.sormas.api.immunization.ImmunizationReferenceDto;
 import de.symeda.sormas.api.infrastructure.district.DistrictCriteria;
 import de.symeda.sormas.api.infrastructure.district.DistrictDto;
 import de.symeda.sormas.api.infrastructure.district.DistrictIndexDto;
@@ -92,14 +95,19 @@ import de.symeda.sormas.api.person.PresentCondition;
 import de.symeda.sormas.api.person.Sex;
 import de.symeda.sormas.api.sample.AdditionalTestDto;
 import de.symeda.sormas.api.sample.AdditionalTestType;
+import de.symeda.sormas.api.sample.PathogenTestDto;
+import de.symeda.sormas.api.sample.PathogenTestResultType;
 import de.symeda.sormas.api.sample.PathogenTestType;
+import de.symeda.sormas.api.sample.ResultValueType;
 import de.symeda.sormas.api.sample.SampleDto;
 import de.symeda.sormas.api.sample.SampleMaterial;
 import de.symeda.sormas.api.sample.SamplePurpose;
 import de.symeda.sormas.api.sample.SimpleTestResultType;
 import de.symeda.sormas.api.sample.SpecimenCondition;
+import de.symeda.sormas.api.user.UserDto;
 import de.symeda.sormas.api.user.UserReferenceDto;
 import de.symeda.sormas.api.utils.DateHelper;
+import de.symeda.sormas.api.utils.Diseases;
 import de.symeda.sormas.api.utils.SortProperty;
 import de.symeda.sormas.api.utils.UtilDate;
 import de.symeda.sormas.api.utils.ValidationRuntimeException;
@@ -107,7 +115,7 @@ import de.symeda.sormas.api.utils.fieldvisibility.FieldVisibilityCheckers;
 import de.symeda.sormas.api.visit.VisitDto;
 import de.symeda.sormas.api.visit.VisitLogic;
 import de.symeda.sormas.api.visit.VisitStatus;
-import de.symeda.sormas.ui.UserProvider;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.configuration.validator.StringToNumberValidator;
 import de.symeda.sormas.ui.utils.ButtonHelper;
 import de.symeda.sormas.ui.utils.CssStyles;
@@ -123,6 +131,9 @@ public class DevModeView extends AbstractConfigurationView {
 	private final transient Logger logger = LoggerFactory.getLogger(getClass());
 
 	private static Random randomGenerator;
+
+	private static final List<PathogenTestResultType> PATHOGEN_TEST_RESULT_POOL =
+		Arrays.asList(PathogenTestResultType.POSITIVE, PathogenTestResultType.NEGATIVE, PathogenTestResultType.PENDING);
 
 	private TextField seedField;
 	private CheckBox useManualSeedCheckbox;
@@ -190,7 +201,69 @@ public class DevModeView extends AbstractConfigurationView {
 		});
 		horizontalLayout.addComponent(btnExecuteAutomaticDeletion);
 
+		Button btnClearCaseVaccinationStatuses = ButtonHelper.createButton(
+			"clearCaseVaccinationStatuses",
+			"Clear case vaccination statuses",
+			e -> showClearVaccinationStatusesPopup("Clear case vaccination statuses", FacadeProvider.getCaseFacade()::deleteVaccinationStatuses));
+		horizontalLayout.addComponent(btnClearCaseVaccinationStatuses);
+
+		Button btnClearContactVaccinationStatuses = ButtonHelper.createButton(
+			"clearContactVaccinationStatuses",
+			"Clear contact vaccination statuses",
+			e -> showClearVaccinationStatusesPopup(
+				"Clear contact vaccination statuses",
+				FacadeProvider.getContactFacade()::deleteVaccinationStatuses));
+		horizontalLayout.addComponent(btnClearContactVaccinationStatuses);
+
+		Button btnClearEventParticipantVaccinationStatuses = ButtonHelper.createButton(
+			"clearEventParticipantVaccinationStatuses",
+			"Clear event participant vaccination statuses",
+			e -> showClearVaccinationStatusesPopup(
+				"Clear event participant vaccination statuses",
+				FacadeProvider.getEventParticipantFacade()::deleteVaccinationStatuses));
+		horizontalLayout.addComponent(btnClearEventParticipantVaccinationStatuses);
+
 		return horizontalLayout;
+	}
+
+	private void showClearVaccinationStatusesPopup(String caption, Consumer<ImmunizationReferenceDto> clearAction) {
+
+		VerticalLayout content = new VerticalLayout();
+		content.setMargin(false);
+		content.setSpacing(true);
+
+		Label infoLabel = new Label("Enter the immunization UUID whose derived vaccination statuses should be cleared.");
+		TextField immunizationUuidField = new TextField("Immunization UUID");
+		immunizationUuidField.setWidth(100, Unit.PERCENTAGE);
+		content.addComponents(infoLabel, immunizationUuidField);
+
+		VaadinUiUtil.showConfirmationPopup(caption, content, "Clear", "Cancel", 520, result -> {
+			if (!result) {
+				return true;
+			}
+
+			String immunizationUuid = immunizationUuidField.getValue() != null ? immunizationUuidField.getValue().trim() : "";
+			if (immunizationUuid.isEmpty()) {
+				Notification.show("Please enter an immunization UUID.", Notification.Type.WARNING_MESSAGE);
+				return false;
+			}
+
+			try {
+				ImmunizationDto immunization = FacadeProvider.getImmunizationFacade().getByUuid(immunizationUuid);
+				if (immunization == null) {
+					Notification.show("No immunization found for the provided UUID.", Notification.Type.WARNING_MESSAGE);
+					return false;
+				}
+
+				clearAction.accept(immunization.toReference());
+				Notification.show("Vaccination statuses cleared.", Notification.Type.HUMANIZED_MESSAGE);
+				return true;
+			} catch (RuntimeException ex) {
+				logger.error("Could not clear vaccination statuses for immunization {}", immunizationUuid, ex);
+				Notification.show("Could not clear vaccination statuses.", ex.getMessage(), Notification.Type.ERROR_MESSAGE);
+				return false;
+			}
+		});
 	}
 
 	private HorizontalLayout createSeedSettingsLayout() {
@@ -844,7 +917,10 @@ public class DevModeView extends AbstractConfigurationView {
 				} else if (parameterType.isEnum()) {
 					Object[] enumConstants;
 					// Only use active primary diseases
-					enumConstants = getEnumConstants(parameterType);
+
+					enumConstants = Arrays.stream(getEnumConstants(parameterType))
+						.filter(value -> fieldVisibilityCheckers.isVisible(parameterType, getValueName((Enum) value)))
+						.toArray();
 					// Generate more living persons
 					if (parameterType == PresentCondition.class && randomPercent(50)) {
 						setter.invoke(entity, PresentCondition.ALIVE);
@@ -889,6 +965,10 @@ public class DevModeView extends AbstractConfigurationView {
 	}
 
 	Object[] diseaseEnumConstants;
+
+	private String getValueName(Enum value) {
+		return value.name();
+	}
 
 	private Object[] getEnumConstants(Class<?> parameterType) {
 		if (parameterType == Disease.class) {
@@ -944,6 +1024,11 @@ public class DevModeView extends AbstractConfigurationView {
 
 		if (config.getDistrict() == null) {
 			errorMessage.append("You must set a valid value for field 'District of the cases' in 'Generate Cases'").append("<br>");
+			valid = false;
+		}
+
+		if (config.getDisease() == null) {
+			errorMessage.append("You must set a valid value for field 'Disease of the cases' in 'Generate Cases'").append("<br>");
 			valid = false;
 		}
 
@@ -1010,8 +1095,7 @@ public class DevModeView extends AbstractConfigurationView {
 			caze.setAdditionalDetails("Case generated using DevMode on " + LocalDate.now());
 
 			// report
-			UserReferenceDto userReference = UserProvider.getCurrent().getUserReference();
-			caze.setReportingUser(userReference);
+			caze.setReportingUser(UiUtil.getUserReference());
 			caze.setReportDate(Date.from(referenceDateTime.atZone(ZoneId.systemDefault()).toInstant()));
 
 			// region & facility
@@ -1089,7 +1173,20 @@ public class DevModeView extends AbstractConfigurationView {
 
 		long dt = System.nanoTime();
 
-		UserReferenceDto user = UserProvider.getCurrent().getUserReference();
+		UserReferenceDto user = UiUtil.getUserReference();
+
+		// Resolve the disease once, up front: pick a random one if none was selected and freeze it for the whole
+		// run. This must happen BEFORE the case query so the cases are actually scoped to this disease — otherwise
+		// the generated pathogen tests would carry a testedDisease that contradicts their case.
+		Disease disease = sampleGenerationConfig.getDisease();
+		if (disease == null) {
+			disease = random(FacadeProvider.getDiseaseConfigurationFacade().getAllDiseases(true, true, true));
+			sampleGenerationConfig.setDisease(disease);
+		}
+
+		// The pickable test types only depend on the (now fixed) disease, so compute them once instead of per sample.
+		List<PathogenTestType> pickablePathogenTestTypes =
+			sampleGenerationConfig.isRequestPathogenTestsToBePerformed() ? getPickablePathogenTestTypes(disease) : Collections.emptyList();
 
 		List<CaseReferenceDto> cases = FacadeProvider.getCaseFacade()
 				.getRandomCaseReferences(
@@ -1099,17 +1196,10 @@ public class DevModeView extends AbstractConfigurationView {
 						sampleGenerationConfig.getEntityCountAsNumber() * 2,
 						random());
 
-		if (nonNull(cases)) {
+		if (nonNull(cases) && !cases.isEmpty()) {
 			for (int i = 0; i < sampleGenerationConfig.getEntityCountAsNumber(); i++) {
 
 				CaseReferenceDto caseReference = random(cases);
-
-				List<Disease> diseases = FacadeProvider.getDiseaseConfigurationFacade().getAllDiseases(true, true, true);
-				Disease disease = sampleGenerationConfig.getDisease();
-				if (disease == null) {
-					disease = random(diseases);
-					sampleGenerationConfig.setDisease(disease);
-				}
 
 				LocalDateTime referenceDateTime = getReferenceDateTime(
 						i,
@@ -1133,16 +1223,6 @@ public class DevModeView extends AbstractConfigurationView {
 				sample.setComment(random(sampleComments));
 
 				sample.setLab(sampleGenerationConfig.getLaboratory());
-
-				if (sampleGenerationConfig.isRequestPathogenTestsToBePerformed()) {
-					Set pathogenTestTypes = new HashSet<PathogenTestType>();
-					int until = randomInt(1, PathogenTestType.values().length);
-					for (int j = 0; j < until; j++) {
-						pathogenTestTypes.add(PathogenTestType.values()[j]);
-					}
-					sample.setPathogenTestingRequested(true);
-					sample.setRequestedPathogenTests(pathogenTestTypes);
-				}
 
 				if (sampleGenerationConfig.isRequestAdditionalTestsToBePerformed()) {
 					Set additionalTestTypes = new HashSet<AdditionalTestType>();
@@ -1183,6 +1263,10 @@ public class DevModeView extends AbstractConfigurationView {
 
 				SampleDto sampleDto = FacadeProvider.getSampleFacade().saveSample(sample);
 
+				if (sampleGenerationConfig.isRequestPathogenTestsToBePerformed()) {
+					createPathogenTests(sampleDto, disease, date, pickablePathogenTestTypes);
+				}
+
 				if (sampleGenerationConfig.isRequestAdditionalTestsToBePerformed()) {
 					createAdditionalTest(sampleDto, date);
 				}
@@ -1199,7 +1283,7 @@ public class DevModeView extends AbstractConfigurationView {
 			logger.info(msg);
 			Notification.show("", msg, Notification.Type.TRAY_NOTIFICATION);
 		} else {
-			String msg = "No Sample has been generated because cases is null ";
+			String msg = "No samples generated: no cases found for the selected region/district/disease.";
 			logger.info(msg);
 			Notification.show("", msg, Notification.Type.TRAY_NOTIFICATION);
 		}
@@ -1237,6 +1321,72 @@ public class DevModeView extends AbstractConfigurationView {
 		additionalTestDto.setSample(sample.toReference());
 
 		FacadeProvider.getAdditionalTestFacade().saveAdditionalTest(additionalTestDto);
+	}
+
+	/**
+	 * The pathogen test types that are valid for the given disease and selectable for new tests. Antibiotic
+	 * susceptibility is excluded because it requires a separate drug-susceptibility result. Mirrors the rules the
+	 * real pathogen test form uses to populate its test-type combo.
+	 */
+	private List<PathogenTestType> getPickablePathogenTestTypes(Disease disease) {
+		return Diseases.DiseasesConfiguration.getVisibleValues(PathogenTestType.class, disease)
+			.stream()
+			.filter(PathogenTestType::isSelectableForNewTests)
+			.filter(type -> type != PathogenTestType.ANTIBIOTIC_SUSCEPTIBILITY)
+			.collect(Collectors.toList());
+	}
+
+	private void createPathogenTests(SampleDto sample, Disease disease, Date date, List<PathogenTestType> pickableTypes) {
+
+		if (pickableTypes.isEmpty()) {
+			return;
+		}
+
+		final UserDto currentUser = UiUtil.getUser();
+		if (currentUser == null) {
+			return;
+		}
+
+		int count = randomInt(1, 4);
+		for (int i = 0; i < count; i++) {
+			PathogenTestDto test = PathogenTestDto.build(sample, currentUser);
+			test.setTestedDisease(disease);
+			// build() already resolves the lab from the current user, falling back to the sample's lab. Don't
+			// override it here (that would discard the user lab and re-introduce a null lab when the sample has none).
+			test.setTestType(random(pickableTypes));
+			test.setTestResult(random(PATHOGEN_TEST_RESULT_POOL));
+			test.setTestDateTime(date);
+
+			// Populate a quantitative value for half the numeric-result tests so the inline quantitative display
+			// has data.
+			if (randomPercent(50)) {
+				Set<ResultValueType> valueTypes = PathogenTestType.getResultValueTypes(test.getTestType());
+				if (valueTypes.contains(ResultValueType.NUMERIC)) {
+					test.setQuantitativeValue(random().nextFloat() * 1000);
+					test.setQuantitativeUnit("copies/mL");
+				}
+			}
+
+			// Populate free-text result details for some tests so the result-details indicator has data to surface.
+			if (randomPercent(40)) {
+				test.setTestResultText("Generated result details for testing the lab results view.");
+			}
+			if (randomPercent(30)) {
+				test.setPerformedByReferenceLaboratory(true);
+			}
+			if (randomPercent(20)) {
+				test.setRetestRequested(true);
+			}
+
+			try {
+				// Note: each save triggers the full pathogen-test cascade (sample/case result derivation,
+				// case reclassification, lab-result notifications, and Sormas-to-Sormas share sync when configured).
+				// That is acceptable for a dev-data tool.
+				FacadeProvider.getPathogenTestFacade().savePathogenTest(test);
+			} catch (RuntimeException e) {
+				logger.warn("Failed to generate a pathogen test for sample {}: {}", sample.getUuid(), e.getMessage());
+			}
+		}
 	}
 
 	private void generateContacts() {
@@ -1345,7 +1495,7 @@ public class DevModeView extends AbstractConfigurationView {
 				contact.setDiseaseDetails("RD " + (random().nextInt(20) + 1));
 			}
 
-			UserReferenceDto userReference = UserProvider.getCurrent().getUserReference();
+			UserReferenceDto userReference = UiUtil.getUserReference();
 			contact.setReportingUser(userReference);
 			contact.setReportDateTime(Date.from(referenceDateTime.atZone(ZoneId.systemDefault()).toInstant()));
 
@@ -1523,7 +1673,7 @@ public class DevModeView extends AbstractConfigurationView {
 			event.setEventDesc("Event generated using DevMode on " + LocalDate.now());
 
 			// report
-			UserReferenceDto userReference = UserProvider.getCurrent().getUserReference();
+			UserReferenceDto userReference = UiUtil.getUserReference();
 			event.setReportingUser(userReference);
 			event.setReportDateTime(Date.from(referenceDateTime.atZone(ZoneId.systemDefault()).toInstant()));
 
@@ -1539,7 +1689,7 @@ public class DevModeView extends AbstractConfigurationView {
 			// EventParticipants
 			int numParticipants = randomInt(minParticipantsPerEvent, maxParticipantsPerEvent);
 			for (int j = 0; j < numParticipants; j++) {
-				EventParticipantDto eventParticipant = EventParticipantDto.build(event.toReference(), UserProvider.getCurrent().getUserReference());
+				EventParticipantDto eventParticipant = EventParticipantDto.build(event.toReference(), UiUtil.getUserReference());
 				// person
 				// instead of creating new persons everytime, it would be nice if some persons came of the original database
 				PersonDto person = PersonDto.build();
@@ -1556,7 +1706,7 @@ public class DevModeView extends AbstractConfigurationView {
 						CaseDataDto caze = CaseDataDto.buildFromEventParticipant(eventParticipant, person, event.getDisease());
 						fillEntity(caze, referenceDateTime);
 						caze.setDisease(event.getDisease());
-						caze.setReportingUser(UserProvider.getCurrent().getUserReference());
+						caze.setReportingUser(UiUtil.getUserReference());
 						caze.setReportDate(Date.from(referenceDateTime.atZone(ZoneId.systemDefault()).toInstant()));
 						caze.setCaseOrigin(CaseOrigin.IN_COUNTRY);
 						caze.setResponsibleRegion(eventGenerationConfig.getRegion());
@@ -1583,7 +1733,7 @@ public class DevModeView extends AbstractConfigurationView {
 						ContactDto contact = ContactDto.build(eventParticipant);
 						contact.setDisease(event.getDisease());
 						contact.setCaze(random(cases));
-						contact.setReportingUser(UserProvider.getCurrent().getUserReference());
+						contact.setReportingUser(UiUtil.getUserReference());
 						contact.setReportDateTime(Date.from(referenceDateTime.atZone(ZoneId.systemDefault()).toInstant()));
 						contact.setDescription("Contact generated using DevMode on " + LocalDate.now());
 						FacadeProvider.getContactFacade().save(contact);

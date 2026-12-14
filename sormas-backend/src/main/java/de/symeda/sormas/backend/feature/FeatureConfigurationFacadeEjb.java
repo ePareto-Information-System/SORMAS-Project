@@ -46,11 +46,11 @@ import javax.persistence.criteria.Root;
 import javax.validation.Valid;
 import javax.validation.constraints.NotNull;
 
-import org.apache.commons.collections.CollectionUtils;
+import org.apache.commons.collections4.CollectionUtils;
 
 import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.audit.AuditIgnore;
-import de.symeda.sormas.api.common.CoreEntityType;
+import de.symeda.sormas.api.common.DeletableEntityType;
 import de.symeda.sormas.api.common.Page;
 import de.symeda.sormas.api.feature.FeatureConfigurationCriteria;
 import de.symeda.sormas.api.feature.FeatureConfigurationDto;
@@ -217,10 +217,10 @@ public class FeatureConfigurationFacadeEjb implements FeatureConfigurationFacade
 				Expression<?> expression;
 				switch (sortProperty.propertyName) {
 				case FeatureConfiguration.REGION:
-					expression = regionJoin.get(Region.NAME);
+					expression = cb.lower(regionJoin.get(Region.NAME));
 					break;
 				case FeatureConfiguration.DISTRICT:
-					expression = root.get(District.NAME);
+					expression = cb.lower(root.get(District.NAME));
 					break;
 				default:
 					throw new IllegalArgumentException(sortProperty.propertyName);
@@ -229,8 +229,9 @@ public class FeatureConfigurationFacadeEjb implements FeatureConfigurationFacade
 			}
 			cq.orderBy(order);
 		} else {
-			cq.orderBy(cb.asc(regionJoin.get(Region.NAME)));
+			cq.orderBy(cb.asc(root.get(FeatureConfiguration.CHANGE_DATE)));
 		}
+
 		return QueryHelper.getResultList(em, cq, offset, size);
 
 	}
@@ -346,6 +347,26 @@ public class FeatureConfigurationFacadeEjb implements FeatureConfigurationFacade
 	}
 
 	@Override
+	public void setServerFeatureEnabled(FeatureType featureType, boolean enabled) {
+
+		if (!featureType.isServerFeature()) {
+			throw new IllegalArgumentException("FeatureType " + featureType + " is not a server feature and cannot be toggled here.");
+		}
+
+		List<FeatureConfiguration> configurations = service.getServerFeatureConfigurationsByType(featureType);
+		if (configurations.isEmpty()) {
+			FeatureConfiguration configuration = FeatureConfiguration.build(featureType, enabled);
+			configuration.setProperties(featureType.getSupportedPropertyDefaults());
+			service.ensurePersisted(configuration);
+		} else {
+			for (FeatureConfiguration configuration : configurations) {
+				configuration.setEnabled(enabled);
+				service.ensurePersisted(configuration);
+			}
+		}
+	}
+
+	@Override
 	public void deleteAllFeatureConfigurations(FeatureConfigurationCriteria criteria) {
 
 		if (criteria == null) {
@@ -382,17 +403,21 @@ public class FeatureConfigurationFacadeEjb implements FeatureConfigurationFacade
 	public boolean isFeatureDisabled(FeatureType featureType) {
 
 		CriteriaBuilder cb = em.getCriteriaBuilder();
-		CriteriaQuery<Long> cq = cb.createQuery(Long.class);
+		CriteriaQuery<Boolean> cq = cb.createQuery(Boolean.class);
 		Root<FeatureConfiguration> root = cq.from(FeatureConfiguration.class);
 
-		cq.where(cb.and(cb.equal(root.get(FeatureConfiguration.FEATURE_TYPE), featureType), cb.isFalse(root.get(FeatureConfiguration.ENABLED))));
-		cq.select(cb.count(root));
+		cq.where(cb.and(cb.equal(root.get(FeatureConfiguration.FEATURE_TYPE), featureType)));
+		cq.select(root.get(FeatureConfiguration.ENABLED));
+		List<Boolean> resultList = em.createQuery(cq).getResultList();
 
-		return em.createQuery(cq).getSingleResult() > 0;
+		if (resultList.isEmpty()) {
+			return !featureType.isEnabledDefault();
+		}
+		return resultList.stream().anyMatch(Boolean.FALSE::equals);
 	}
 
 	@Override
-	public boolean isFeatureEnabled(FeatureType featureType, CoreEntityType entityType) {
+	public boolean isFeatureEnabled(FeatureType featureType, DeletableEntityType entityType) {
 
 		if (entityType == null) {
 			throw new IllegalArgumentException("Entity type must be specified!");
@@ -412,7 +437,11 @@ public class FeatureConfigurationFacadeEjb implements FeatureConfigurationFacade
 		return em.createQuery(cq).getSingleResult() > 0;
 	}
 
-	public <T extends Object> T getProperty(FeatureType featureType, CoreEntityType entityType, FeatureTypeProperty property, Class<T> returnType) {
+	public <T extends Object> T getProperty(
+		FeatureType featureType,
+		DeletableEntityType entityType,
+		FeatureTypeProperty property,
+		Class<T> returnType) {
 
 		if (!featureType.getSupportedProperties().contains(property)) {
 			throw new IllegalArgumentException("Feature type " + featureType + " does not support property " + property + ".");

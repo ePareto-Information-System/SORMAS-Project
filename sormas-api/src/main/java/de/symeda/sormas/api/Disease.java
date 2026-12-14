@@ -19,8 +19,11 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
+import com.google.common.collect.ImmutableSet;
 
 import de.symeda.sormas.api.i18n.I18nProperties;
 import de.symeda.sormas.api.sample.PathogenTestResultVariant;
@@ -32,75 +35,86 @@ public enum Disease
 	implements
 	StatisticsGroupingKey {
 
-	AFP(true, true, true, false, true,60, true, false, false),
-	CHOLERA(true, true, true, true, true,5, true, false, false),
-	CONGENITAL_RUBELLA(false, true, true, true, false,21, true, false, false),
-	CSM(true, true, true, false, true,10, true, false, false),
-	DENGUE(true, true, true, false, false,14, true, false, false),
-	EVD(true, false, true, true,false, 21, true, false, false),
-	GUINEA_WORM(true, true, true, false, true,7, true, false, false),
-	LASSA(true, false, true, true, false,21, true, false, false),
-	MEASLES(true, true, true, false, true,21, true, true, false),
-	MONKEYPOX(true, true, true, true, true,21, true, false, false),
-	NEW_INFLUENZA(true, true, true, true, true,17, true, false, false),
-	PLAGUE(false, false, false, false, false,7, false, false, false),
-	POLIO(true, false, true, false, false,0, true, false, false),
-	//AHF(true, true, true, true, 21, true, false, false),
-	WEST_NILE_FEVER(true, false, true, false, false,0, true, false, false),
-	YELLOW_FEVER(true, true, true, false, true,6, true, false, false),
-	RABIES(false, false, false, false, false,6, false, false, false),
-	ANTHRAX(false, false, false, false, false,0, false, false, false),
-	CORONAVIRUS(true, true, true, true, true,14, true, true, true),
-	PNEUMONIA(true, false, true, false, false,0, true, false, false),
-	MALARIA(true, false, false, false, false,0, true, false, false),
-	TYPHOID_FEVER(true, false, false, false, false,0, true, false, false),
-	ACUTE_VIRAL_HEPATITIS(true, false, false, false, false,0, true, false, false),
-	NON_NEONATAL_TETANUS(true, false, true, false, false,0, true, false, false),
-	HIV(true, false, false, false, false,0, true, false, false),
-	SCHISTOSOMIASIS(true, false, false, false, false,0, true, false, false),
-	SOIL_TRANSMITTED_HELMINTHS(true, false, false, false, false,0, true, false, false),
-	TRYPANOSOMIASIS(true, false, false, false, false,0, true, false, false),
-	DIARRHEA_DEHYDRATION(true, false, false, false, false,0, true, false, false),
-	DIARRHEA_BLOOD(true, false, false, false, false,0, true, false, false),
-	SNAKE_BITE(true, false, false, false, false,0, true, false, false),
-	RUBELLA(true, false, true, false, false,0, true, false, false),
-	TUBERCULOSIS(true, false, false, false, false,0, true, false, false),
-	LEPROSY(true, false, false, false, false,0, true, false, false),
-	LYMPHATIC_FILARIASIS(true, false, false, false, false,0, true, false, false),
-	BURULI_ULCER(true, false, false, false, false,0, true, false, false),
-	PERTUSSIS(true, false, false, false, false,0, true, false, false),
-	NEONATAL_TETANUS(true, true, true, false, true,7, true, true, true),
-	ONCHOCERCIASIS(true, false, false, false, false,0, true, false, false),
-	DIPHTERIA(true, false, false, false, false,0, true, false, false),
-	TRACHOMA(true, false, false, false, false,0, true, false, false),
-	YAWS_ENDEMIC_SYPHILIS(true, false, false, false, false,0, true, false, false),
-	MATERNAL_DEATHS(true, false, false, false, false,0, true, false, false),
-	PERINATAL_DEATHS(true, false, false, false, false,0, true, false, false),
-	INFLUENZA_A(true, false, true, false, false,0, true, false, false),
-	INFLUENZA_B(true, false, true, false, false,0, true, false, false),
-	H_METAPNEUMOVIRUS(true, false, true, false, false,0, true, false, false),
-	RESPIRATORY_SYNCYTIAL_VIRUS(true, false, true, false, false,0, true, false, false),
-	PARAINFLUENZA_1_4(true, false, true, false, false,0, true, false, false),
-	ADENOVIRUS(true, false, true, false, false,0, true, false, false),
-	RHINOVIRUS(true, false, true, false, false,0, true, false, false),
-	ENTEROVIRUS(true, false, true, false, false,0, true, false, false),
-	M_PNEUMONIAE(true, false, true, false, false,0, true, false, false),
-	C_PNEUMONIAE(true, false, true, false, false,0, true, false, false),
-	ARI(true, false, false, false, false,0, true, false, false),
-	CHIKUNGUNYA(true, false, true, false, false,0, true, false, false),
-	POST_IMMUNIZATION_ADVERSE_EVENTS_MILD(true, false, false, false, false,0, true, false, false),
-	POST_IMMUNIZATION_ADVERSE_EVENTS_SEVERE(true, false, false, false, false,0, true, false, false),
-	FHA(true, false, false, false, false,0, true, false, false),
-//	AHF(true, false, false, true, false,0, false, false, false),
-	OTHER(true, false, true, true, false,21, false, false, false),
-	ZIKA(true, false, true, false, false,6, true, false, false),
-	MARBURG(true, false, true, false, false,0, true, false, false),
-	UNDEFINED(true, false, true, true, false,0, false, false, false),
-	UNSPECIFIED_VHF(true, true, true, true, true,21, true, false, false),
-	SARI(true, false, true, true, false,17, true, false, false),
-	FOODBORNE_ILLNESS(true, true, true, true, true,17, true, false, false),
-	IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS(true, true, true, false, true,14, true, false, false);
+	AFP(true, true, true, false, true, 60, true, false, false, true, 7, 30, false, 0, 0),
+	CHOLERA(true, true, true, true, true, 5, true, false, false, true, 0, 5, false, 0, 0),
+	CONGENITAL_RUBELLA(false, true, true, true, false, 21, true, false, false, false, 0, 0, false, 0, 0),
+	CSM(true, true, true, false, true, 10, true, false, false, false, 0, 0, false, 0, 0),
+	DENGUE(true, true, true, false, false, 14, true, false, false, true, 2, 14, false, 0, 0),
+	EVD(true, false, true, true, false, 21, true, false, false, true, 2, 21, false, 0, 0),
+	GUINEA_WORM(true, true, true, false, true, 7, true, false, false, false, 0, 0, false, 0, 0),
+	LASSA(true, false, true, true, false, 21, true, false, false, true, 3, 21, false, 0, 0),
+	MEASLES(true, true, true, false, true, 21, true, true, false, true, 7, 21, false, 0, 0),
+	MONKEYPOX(true, true, true, true, true, 21, true, false, false, true, 5, 21, false, 0, 0),
+	NEW_INFLUENZA(true, true, true, true, true, 17, true, false, false, false, 0, 0, false, 0, 0),
+	PLAGUE(false, false, false, false, false, 7, false, false, false, true, 1, 7, false, 0, 0),
+	POLIO(true, false, true, false, false, 0, true, false, false, true, 7, 30, false, 0, 0),
+	UNSPECIFIED_VHF(true, true, true, true, true, 21, true, false, false, true, 2, 21, false, 0, 0),
+	WEST_NILE_FEVER(true, false, true, false, false, 0, true, false, false, true, 2, 14, false, 0, 0),
+	YELLOW_FEVER(true, true, true, false, true, 6, true, false, false, true, 3, 6, false, 0, 0),
+	RABIES(false, false, false, false, false, 6, false, false, false, true, 5, 730, false, 0, 0),
+	ANTHRAX(false, false, false, false, false, 0, false, false, false, true, 1, 60, false, 0, 0),
+	CORONAVIRUS(true, true, true, true, true, 14, true, true, true, true, 1, 14, false, 0, 0),
+	PNEUMONIA(true, false, true, false, false, 0, true, false, false, false, 0, 0, false, 0, 0),
+	MALARIA(true, false, false, false, false, 0, true, false, false, true, 7, 60, false, 0, 0),
+	TYPHOID_FEVER(true, false, false, false, false, 0, true, false, false, false, 0, 0, false, 0, 0),
+	ACUTE_VIRAL_HEPATITIS(true, false, false, false, false, 0, true, false, false, false, 0, 0, false, 0, 0),
+	NON_NEONATAL_TETANUS(true, false, true, false, false, 0, true, false, false, false, 0, 0, false, 0, 0),
+	HIV(true, false, false, false, false, 0, true, false, false, true, 10, 180, false, 0, 0),
+	SCHISTOSOMIASIS(true, false, false, false, false, 0, true, false, false, false, 0, 0, false, 0, 0),
+	SOIL_TRANSMITTED_HELMINTHS(true, false, false, false, false, 0, true, false, false, false, 0, 0, false, 0, 0),
+	TRYPANOSOMIASIS(true, false, false, false, false, 0, true, false, false, false, 0, 0, false, 0, 0),
+	DIARRHEA_DEHYDRATION(true, false, false, false, false, 0, true, false, false, false, 0, 0, false, 0, 0),
+	DIARRHEA_BLOOD(true, false, false, false, false, 0, true, false, false, false, 0, 0, false, 0, 0),
+	SNAKE_BITE(true, false, false, false, false, 0, true, false, false, false, 0, 0, false, 0, 0),
+	RUBELLA(true, false, true, false, false, 0, true, false, false, true, 14, 23, false, 0, 0),
+	TUBERCULOSIS(true, false, false, false, false, 0, true, false, false, true, 30, 730, false, 0, 0),
+	LATENT_TUBERCULOSIS(true, true, true, true, false, 0, true, false, false, false, 0, 0, false, 0, 0),
+	LEPROSY(true, false, false, false, false, 0, true, false, false, true, 18, 730, false, 0, 0),
+	LYMPHATIC_FILARIASIS(true, false, false, false, false, 0, true, false, false, false, 0, 0, false, 0, 0),
+	BURULI_ULCER(true, false, false, false, false, 0, true, false, false, false, 0, 0, false, 0, 0),
+	PERTUSSIS(true, false, false, false, false, 0, true, false, false, true, 4, 21, false, 0, 0),
+	NEONATAL_TETANUS(true, true, true, false, true, 7, true, true, true, true, 3, 21, false, 0, 0),
+	ONCHOCERCIASIS(true, false, false, false, false, 0, true, false, false, false, 0, 0, false, 0, 0),
+	DIPHTERIA(true, false, false, false, false, 0, true, false, false, true, 1, 10, false, 0, 0),
+	TRACHOMA(true, false, false, false, false, 0, true, false, false, false, 0, 0, false, 0, 0),
+	YAWS_ENDEMIC_SYPHILIS(true, false, false, false, false, 0, true, false, false, false, 0, 0, false, 0, 0),
+	MATERNAL_DEATHS(true, false, false, false, false, 0, true, false, false, false, 0, 0, false, 0, 0),
+	PERINATAL_DEATHS(true, false, false, false, false, 0, true, false, false, true, 1, 4, false, 0, 0),
+	INFLUENZA(true, true, true, false, false, 0, true, false, false, true, 1, 4, false, 0, 0),
+	INFLUENZA_A(true, false, true, false, false, 0, true, false, false, true, 1, 4, false, 0, 0),
+	INFLUENZA_B(true, false, true, false, false, 0, true, false, false, true, 1, 4, false, 0, 0),
+	H_METAPNEUMOVIRUS(true, false, true, false, false, 0, true, false, false, false, 0, 0, false, 0, 0),
+	RESPIRATORY_SYNCYTIAL_VIRUS(true, false, true, false, false, 0, true, false, false, true, 2, 8, false, 0, 0),
+	PARAINFLUENZA_1_4(true, false, true, false, false, 0, true, false, false, false, 0, 0, false, 0, 0),
+	ADENOVIRUS(true, false, true, false, false, 0, true, false, false, false, 0, 0, false, 0, 0),
+	RHINOVIRUS(true, false, true, false, false, 0, true, false, false, false, 0, 0, false, 0, 0),
+	ENTEROVIRUS(true, false, true, false, false, 0, true, false, false, false, 0, 0, false, 0, 0),
+	M_PNEUMONIAE(true, false, true, false, false, 0, true, false, false, false, 0, 0, false, 0, 0),
+	C_PNEUMONIAE(true, false, true, false, false, 0, true, false, false, false, 0, 0, false, 0, 0),
+	ARI(true, false, false, false, false, 0, true, false, false, false, 0, 0, false, 0, 0),
+	CHIKUNGUNYA(true, false, true, false, false, 0, true, false, false, true, 2, 14, false, 0, 0),
+	POST_IMMUNIZATION_ADVERSE_EVENTS_MILD(true, false, false, false, false, 0, true, false, false, false, 0, 0, false, 0, 0),
+	POST_IMMUNIZATION_ADVERSE_EVENTS_SEVERE(true, false, false, false, false, 0, true, false, false, false, 0, 0, false, 0, 0),
+	FHA(true, false, false, false, false, 0, true, false, false, false, 0, 0, false, 0, 0),
+	INVASIVE_PNEUMOCOCCAL_INFECTION(true, true, true, false, false, 0, false, false, false, true, 1, 3, false, 0, 0),
+	INVASIVE_MENINGOCOCCAL_INFECTION(true, true, true, false, true, 7, false, false, false, true, 1, 10, false, 0, 0),
+	GIARDIASIS(true, true, true, false, true, 14, false, false, false, true, 7, 21, false, 0, 0),
+	CRYPTOSPORIDIOSIS(true, true, true, false, true, 14, false, false, false, true, 2, 12, false, 0, 0),
+	SHIGELLOSIS(true, true, true, false, true, 14, false, false, false, true, 0, 7, true, 1, 7),
+	SALMONELLOSIS(true, true, true, false, true, 14, false, false, false, true, 1, 3, false, 0, 0),
+	OTHER(true, false, true, true, false, 21, false, false, false, false, 0, 0, false, 0, 0),
+	ZIKA(true, false, true, false, false, 6, true, false, false, false, 0, 0, false, 0, 0),
+	MARBURG(true, false, true, false, false, 0, true, false, false, false, 0, 0, false, 0, 0),
+	SARI(true, false, true, true, false, 17, true, false, false, false, 0, 0, false, 0, 0),
+	FOODBORNE_ILLNESS(true, true, true, true, true, 17, true, false, false, false, 0, 0, false, 0, 0),
+	IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS(true, true, true, false, true, 14, true, false, false, false, 0, 0, false, 0, 0),
+	UNDEFINED(true, false, true, true, false, 0, false, false, false, false, 0, 0, false, 0, 0);
 
+	/**
+	 * Immutable that eager loads all available diseases.
+	 */
+	public static final Set<Disease> ALL_DISEASES =
+		Arrays.stream(Disease.values()).collect(Collectors.collectingAndThen(Collectors.toSet(), ImmutableSet::copyOf));
 
 	private final boolean defaultActive;
 	private final boolean defaultPrimary;
@@ -111,6 +125,12 @@ public enum Disease
 	private final boolean variantAllowed;
 	private final boolean defaultExtendedClassification;
 	private final boolean defaultExtendedClassificationMulti;
+	private final boolean defaultIncubationPeriodEnabled;
+	private final int defaultMinIncubationPeriod;
+	private final int defaultMaxIncubationPeriod;
+	private final boolean isContagious;
+	private final int defaultMinContagiousPeriod;
+	private final int defaultMaxContagiousPeriod;
 
 	Disease(
 		boolean defaultActive,
@@ -121,7 +141,13 @@ public enum Disease
 		int defaultFollowUpDuration,
 		boolean variantAllowed,
 		boolean defaultExtendedClassification,
-		boolean defaultExtendedClassificationMulti) {
+		boolean defaultExtendedClassificationMulti,
+		boolean defaultIncubationPeriodEnabled,
+		int defaultMinIncubationPeriod,
+		int defaultMaxIncubationPeriod,
+		boolean isContagious,
+		int defaultMinContagiousPeriod,
+		int defaultMaxContagiousPeriod) {
 
 		this.defaultActive = defaultActive;
 		this.defaultPrimary = defaultPrimary;
@@ -132,6 +158,12 @@ public enum Disease
 		this.variantAllowed = variantAllowed;
 		this.defaultExtendedClassification = defaultExtendedClassification;
 		this.defaultExtendedClassificationMulti = defaultExtendedClassificationMulti;
+		this.defaultIncubationPeriodEnabled = defaultIncubationPeriodEnabled;
+		this.defaultMinIncubationPeriod = defaultMinIncubationPeriod;
+		this.defaultMaxIncubationPeriod = defaultMaxIncubationPeriod;
+		this.isContagious = isContagious;
+		this.defaultMinContagiousPeriod = defaultMinContagiousPeriod;
+		this.defaultMaxContagiousPeriod = defaultMaxContagiousPeriod;
 	}
 
 	@Override
@@ -198,6 +230,30 @@ public enum Disease
 		return defaultExtendedClassificationMulti;
 	}
 
+	public boolean isDefaultIncubationPeriodEnabled() {
+		return defaultIncubationPeriodEnabled;
+	}
+
+	public int getDefaultMinIncubationPeriod() {
+		return defaultMinIncubationPeriod;
+	}
+
+	public int getDefaultMaxIncubationPeriod() {
+		return defaultMaxIncubationPeriod;
+	}
+
+	public boolean isContagious() {
+		return isContagious;
+	}
+
+	public int getDefaultMinContagiousPeriod() {
+		return defaultMinContagiousPeriod;
+	}
+
+	public int getDefaultMaxContagiousPeriod() {
+		return defaultMaxContagiousPeriod;
+	}
+
 	@Override
 	public int keyCompareTo(StatisticsGroupingKey o) {
 
@@ -214,7 +270,7 @@ public enum Disease
 	
 	
 
-	public static List<Disease> DISEASE_LIST = Arrays.asList(Disease.values());
+	public static final List<Disease> DISEASE_LIST = Arrays.asList(Disease.values());
 	public static final List<Disease> AHF_DISEASES = Arrays.asList(
 			EVD,
 			MARBURG,
@@ -272,4 +328,5 @@ public enum Disease
 		return value.toString();
 	}
 
+	
 }

@@ -25,6 +25,7 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -60,6 +61,7 @@ import com.vaadin.v7.ui.RichTextArea;
 import com.vaadin.v7.ui.TextArea;
 
 import de.symeda.sormas.api.CoreFacade;
+import de.symeda.sormas.api.DeletableFacade;
 import de.symeda.sormas.api.EditPermissionType;
 import de.symeda.sormas.api.common.DeletionDetails;
 import de.symeda.sormas.api.event.EventDto;
@@ -70,7 +72,8 @@ import de.symeda.sormas.api.i18n.Strings;
 import de.symeda.sormas.api.location.LocationDto;
 import de.symeda.sormas.api.person.PersonDto;
 import de.symeda.sormas.api.user.UserRight;
-import de.symeda.sormas.ui.UserProvider;
+import de.symeda.sormas.ui.UiUtil;
+import de.symeda.sormas.ui.clinicalcourse.HealthConditionsForm;
 import de.symeda.sormas.ui.events.EventDataForm;
 import de.symeda.sormas.ui.location.AccessibleTextField;
 import de.symeda.sormas.ui.location.LocationEditForm;
@@ -138,6 +141,9 @@ public class CommitDiscardWrapperComponent<C extends Component> extends Vertical
 	private boolean dirty = false;
 
 	private boolean shortcutsEnabled = false;
+
+	private boolean hideButtons = false;
+
 	protected transient List<ClickShortcut> actions;
 
 	protected CommitDiscardWrapperComponent() {
@@ -149,10 +155,30 @@ public class CommitDiscardWrapperComponent<C extends Component> extends Vertical
 	}
 
 	public CommitDiscardWrapperComponent(C component, Boolean isEditingAllowed, FieldGroup... fieldGroups) {
+		this(component, isEditingAllowed, false, fieldGroups);
+	}
+
+	public CommitDiscardWrapperComponent(C component, Boolean isEditingAllowed, boolean hideButtons, FieldGroup... fieldGroups) {
+		this.hideButtons = hideButtons;
 		setWrappedComponent(component, fieldGroups);
 		if (isEditingAllowed != null) {
 			setEnabled(isEditingAllowed);
 		}
+	}
+
+	/**
+	 * Meant to be used when the wrapper is required due to used API but the inner component(s) already contains the discard/save/delete UI.
+	 * 
+	 * @param component
+	 *            that will be integrated within the wrapper.
+	 * @param fieldGroups
+	 *            additional fields
+	 * @return invisible wrapper: no buttons
+	 * @param <C>
+	 *            component type.
+	 */
+	public static <C extends Component> CommitDiscardWrapperComponent<C> withoutButtons(C component, FieldGroup... fieldGroups) {
+		return new CommitDiscardWrapperComponent<>(component, true, true, fieldGroups);
 	}
 
 	protected void setWrappedComponent(C component, FieldGroup... fieldGroups) {
@@ -175,23 +201,25 @@ public class CommitDiscardWrapperComponent<C extends Component> extends Vertical
 		addComponent(contentPanel);
 		setExpandRatio(contentPanel, 1);
 
-		buttonsPanel = new HorizontalLayout();
-		buttonsPanel.setMargin(false);
-		buttonsPanel.setSpacing(true);
-		buttonsPanel.setWidth(100, Unit.PERCENTAGE);
+		if (!hideButtons) {
+			buttonsPanel = new HorizontalLayout();
+			buttonsPanel.setMargin(false);
+			buttonsPanel.setSpacing(true);
+			buttonsPanel.setWidth(100, Unit.PERCENTAGE);
 
-		Button discardButton = getDiscardButton();
-		buttonsPanel.addComponent(discardButton);
-		buttonsPanel.setComponentAlignment(discardButton, Alignment.BOTTOM_RIGHT);
-		buttonsPanel.setExpandRatio(discardButton, 1);
+			Button discardButton = getDiscardButton();
+			buttonsPanel.addComponent(discardButton);
+			buttonsPanel.setComponentAlignment(discardButton, Alignment.BOTTOM_RIGHT);
+			buttonsPanel.setExpandRatio(discardButton, 1);
 
-		Button commitButton = getCommitButton();
-		buttonsPanel.addComponent(commitButton);
-		buttonsPanel.setComponentAlignment(commitButton, Alignment.BOTTOM_RIGHT);
-		buttonsPanel.setExpandRatio(commitButton, 0);
+			Button commitButton = getCommitButton();
+			buttonsPanel.addComponent(commitButton);
+			buttonsPanel.setComponentAlignment(commitButton, Alignment.BOTTOM_RIGHT);
+			buttonsPanel.setExpandRatio(commitButton, 0);
 
-		addComponent(buttonsPanel);
-		setComponentAlignment(buttonsPanel, Alignment.BOTTOM_RIGHT);
+			addComponent(buttonsPanel);
+			setComponentAlignment(buttonsPanel, Alignment.BOTTOM_RIGHT);
+		}
 
 		setShortcutsEnabled(shortcutsEnabled);
 
@@ -296,6 +324,11 @@ public class CommitDiscardWrapperComponent<C extends Component> extends Vertical
 						.stream()
 						.filter(lf -> !(lf instanceof AccessibleTextField))
 						.anyMatch(Buffered::isModified)) {
+						dirty = true;
+					}
+				} else if (source instanceof HealthConditionsForm) {
+					final HealthConditionsForm healthConditionsForm = (HealthConditionsForm) source;
+					if (healthConditionsForm.isModified()) {
 						dirty = true;
 					}
 				} else if (source instanceof AccessibleTextField) {
@@ -852,20 +885,43 @@ public class CommitDiscardWrapperComponent<C extends Component> extends Vertical
 		}
 	}
 
-	public void addDeleteWithReasonOrRestoreListener(String viewName, String details, String entityName, String entityUuid, CoreFacade coreFacade) {
+	public void addDeleteWithReasonOrRestoreListener(
+		String viewName,
+		String details,
+		String entityName,
+		String entityUuid,
+		DeletableFacade deletableFacade) {
+		addDeleteWithReasonOrRestoreListener(viewName, details, entityName, entityUuid, deletableFacade, null, null);
+	}
 
-		final boolean deleted = coreFacade.isDeleted(entityUuid);
+	public void addDeleteWithReasonOrRestoreListener(
+		String viewName,
+		String details,
+		String entityName,
+		String entityUuid,
+		DeletableFacade deletableFacade,
+		String restoreInvalidMessage,
+		Function<String, Boolean> checkRestoreValidity) {
+
+		final boolean deleted = deletableFacade.isDeleted(entityUuid);
 
 		if (deleteWithDetailsListeners.isEmpty()) {
 			buttonsPanel.addComponent(getDeleteWithReasonOrRestoreButton(entityName, deleted, details), 0);
 		}
 
 		if (!deleted) {
-			deleteWithDetailsListeners.add((deleteDetails) -> coreFacade.delete(entityUuid, deleteDetails));
+			deleteWithDetailsListeners.add((deleteDetails) -> deletableFacade.delete(entityUuid, deleteDetails));
 		} else {
-			deleteWithDetailsListeners.add((deleteDetails) -> coreFacade.restore(entityUuid));
+			deleteWithDetailsListeners.add((deleteDetails) -> {
+				if (checkRestoreValidity == null || checkRestoreValidity.apply(entityUuid)) {
+					deletableFacade.restore(entityUuid);
+				} else {
+					NotificationHelper.showNotification(restoreInvalidMessage, Type.ERROR_MESSAGE, -1);
+				}
+			});
 		}
 		deleteWithDetailsListeners.add((deleteDetails) -> UI.getCurrent().getNavigator().navigateTo(viewName));
+
 	}
 
 	private void onDelete() {
@@ -983,7 +1039,7 @@ public class CommitDiscardWrapperComponent<C extends Component> extends Vertical
 		boolean isEditAllowed = isEditAllowed(editParentRight, editChildRight, editPermissionType);
 
 		if (!isEditAllowed) {
-			if (isInJurisdiction && isUserRightAllowed(deleteEntityRight)) {
+			if (isInJurisdiction && UiUtil.permitted(deleteEntityRight)) {
 				addToActiveButtonsList(CommitDiscardWrapperComponent.DELETE_RESTORE);
 			}
 
@@ -1002,10 +1058,10 @@ public class CommitDiscardWrapperComponent<C extends Component> extends Vertical
 		boolean isEditAllowed = isEditAllowed(editParentRight, editChildRight, editPermissionType);
 
 		if (!isEditAllowed) {
-			if (isInJurisdiction && isUserRightAllowed(deleteEntityRight)) {
+			if (isInJurisdiction && UiUtil.permitted(deleteEntityRight)) {
 				addToActiveButtonsList(CommitDiscardWrapperComponent.DELETE_RESTORE);
 			}
-			if (isInJurisdiction && isUserRightAllowed(archiveEntityRight)) {
+			if (isInJurisdiction && archiveEntityRight != null && UiUtil.permitted(archiveEntityRight)) {
 				addToActiveButtonsList(ArchivingController.ARCHIVE_DEARCHIVE_BUTTON_ID);
 			}
 
@@ -1017,23 +1073,24 @@ public class CommitDiscardWrapperComponent<C extends Component> extends Vertical
 		this.setEditable(false, activeButtons.stream().toArray(String[]::new));
 	}
 
-	public boolean isUserRightAllowed(UserRight userRight) {
-		return UserProvider.getCurrent().hasUserRight(userRight);
-	}
-
 	public boolean isEditAllowed(UserRight editParentRight, UserRight editChildRight, EditPermissionType editPermissionType) {
 		if (editChildRight != null) {
-			return UserProvider.getCurrent().hasUserRight(editParentRight) && UserProvider.getCurrent().hasUserRight(editChildRight);
+			return UiUtil.permitted(editParentRight, editChildRight);
 		} else {
-			return UserProvider.getCurrent().hasUserRight(editParentRight)
-				&& (editPermissionType == null || editPermissionType == EditPermissionType.ALLOWED);
+			return UiUtil.permitted(editPermissionType, editParentRight);
 		}
 	}
 
 	//excludedButtons: contains the buttons attached to the CommitDiscardWrapperComponent which we intend to
 	// exclude from applying a new editable status
 	public void setEditable(boolean editable, String... excludedButtons) {
-		wrappedComponent.setEnabled(editable);
+		if (WithChildComponents.class.isAssignableFrom(wrappedComponent.getClass())) {
+			((WithChildComponents) wrappedComponent).forEachComponent(component -> {
+				component.setEnabled(editable);
+			});
+		} else {
+			wrappedComponent.setEnabled(editable);
+		}
 
 		for (int i = 0; i < buttonsPanel.getComponentCount(); i++) {
 			Component button = buttonsPanel.getComponent(i);

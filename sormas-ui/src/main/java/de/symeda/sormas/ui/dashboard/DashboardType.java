@@ -26,7 +26,9 @@ public enum DashboardType {
 	CAMPAIGNS,
 	SAMPLES,
 	DISEASE,
-	EVENTS; //EBS
+	EVENTS, //EBS
+	ADVERSE_EVENTS,
+	GIS;
 
 	@Override
 	public String toString() {

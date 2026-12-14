@@ -38,6 +38,7 @@ import de.symeda.sormas.api.utils.pseudonymization.SampleDispatchMode;
 import org.apache.commons.lang3.StringUtils;
 
 import de.symeda.sormas.api.sample.AdditionalTestType;
+import de.symeda.sormas.api.sample.IsSample;
 import de.symeda.sormas.api.sample.PathogenTestResultType;
 import de.symeda.sormas.api.sample.PathogenTestType;
 import de.symeda.sormas.api.sample.SampleMaterial;
@@ -59,7 +60,7 @@ import de.symeda.sormas.backend.sormastosormas.share.outgoing.SormasToSormasShar
 import de.symeda.sormas.backend.user.User;
 
 @Entity(name = "samples")
-public class Sample extends DeletableAdo implements SormasToSormasShareable {
+public class Sample extends DeletableAdo implements IsSample, SormasToSormasShareable {
 
 	private static final long serialVersionUID = -7196712070188634978L;
 
@@ -668,8 +669,9 @@ public class Sample extends DeletableAdo implements SormasToSormasShareable {
 			if (StringUtils.isEmpty(requestedPathogenTestsString)) {
 				requestedPathogenTests = new HashSet<>();
 			} else {
+				// split drops the trailing empty value, so a blank one means the stored string is corrupt: let it throw
 				requestedPathogenTests =
-					Arrays.stream(requestedPathogenTestsString.split(",")).map(PathogenTestType::valueOf).collect(Collectors.toSet());
+					Arrays.stream(requestedPathogenTestsString.split(",")).map(PathogenTestType::fromLegacyName).collect(Collectors.toSet());
 			}
 		}
 		return requestedPathogenTests;
@@ -796,6 +798,7 @@ public class Sample extends DeletableAdo implements SormasToSormasShareable {
 		requestedAdditionalTestsString = sb.toString();
 	}
 
+	@Column(length = CHARACTER_LIMIT_BIG)
 	public String getRequestedPathogenTestsString() {
 		return requestedPathogenTestsString;
 	}

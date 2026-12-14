@@ -16,19 +16,22 @@ package de.symeda.sormas.ui.externalmessage;
 
 import static de.symeda.sormas.ui.externalmessage.processing.ExternalMessageProcessingUIHelper.showAlreadyProcessedPopup;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 import javax.naming.NamingException;
 
-import org.apache.commons.collections.CollectionUtils;
+import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -45,6 +48,7 @@ import com.vaadin.ui.VerticalLayout;
 import com.vaadin.ui.Window;
 import com.vaadin.ui.themes.ValoTheme;
 
+import de.symeda.sormas.api.CountryHelper;
 import de.symeda.sormas.api.FacadeProvider;
 import de.symeda.sormas.api.caze.CaseDataDto;
 import de.symeda.sormas.api.caze.CaseReferenceDto;
@@ -55,7 +59,9 @@ import de.symeda.sormas.api.externalmessage.ExternalMessageIndexDto;
 import de.symeda.sormas.api.externalmessage.ExternalMessageResult;
 import de.symeda.sormas.api.externalmessage.ExternalMessageStatus;
 import de.symeda.sormas.api.externalmessage.ExternalMessageType;
-import de.symeda.sormas.api.externalmessage.labmessage.SampleReportDto;
+import de.symeda.sormas.api.externalmessage.processing.ExternalMessageMapper;
+import de.symeda.sormas.api.externalmessage.processing.ExternalMessageProcessingFacade;
+import de.symeda.sormas.api.externalmessage.processing.ExternalMessageProcessingResult;
 import de.symeda.sormas.api.i18n.Captions;
 import de.symeda.sormas.api.i18n.I18nProperties;
 import de.symeda.sormas.api.i18n.Strings;
@@ -65,20 +71,21 @@ import de.symeda.sormas.api.infrastructure.facility.FacilityDto;
 import de.symeda.sormas.api.infrastructure.facility.FacilityReferenceDto;
 import de.symeda.sormas.api.infrastructure.facility.FacilityType;
 import de.symeda.sormas.api.infrastructure.region.RegionReferenceDto;
-import de.symeda.sormas.api.sample.SampleDto;
 import de.symeda.sormas.api.user.UserReferenceDto;
 import de.symeda.sormas.api.user.UserRight;
 import de.symeda.sormas.api.utils.DataHelper;
+import de.symeda.sormas.api.utils.dataprocessing.ProcessingResult;
+import de.symeda.sormas.api.utils.dataprocessing.ProcessingResultStatus;
 import de.symeda.sormas.ui.ControllerProvider;
 import de.symeda.sormas.ui.SormasUI;
-import de.symeda.sormas.ui.UserProvider;
+import de.symeda.sormas.ui.UiUtil;
+import de.symeda.sormas.ui.externalmessage.doctordeclaration.DoctorDeclarationMessageProcessingFlow;
 import de.symeda.sormas.ui.externalmessage.labmessage.LabMessageProcessingFlow;
 import de.symeda.sormas.ui.externalmessage.labmessage.LabMessageSlider;
 import de.symeda.sormas.ui.externalmessage.labmessage.RelatedLabMessageHandler;
-import de.symeda.sormas.ui.externalmessage.labmessage.processing.RelatedSamplesReportsAndPathogenTests;
 import de.symeda.sormas.ui.externalmessage.physiciansreport.PhysiciansReportProcessingFlow;
-import de.symeda.sormas.ui.externalmessage.processing.flow.ProcessingResult;
-import de.symeda.sormas.ui.externalmessage.processing.flow.ProcessingResultStatus;
+import de.symeda.sormas.ui.externalmessage.surveyresponse.SurveyResponseDetailsWindow;
+import de.symeda.sormas.ui.externalmessage.surveyresponse.SurveyResponseFailureEditor;
 import de.symeda.sormas.ui.utils.ButtonHelper;
 import de.symeda.sormas.ui.utils.CssStyles;
 import de.symeda.sormas.ui.utils.DeleteRestoreHandlers;
@@ -88,15 +95,49 @@ public class ExternalMessageController {
 
 	private final Logger logger = LoggerFactory.getLogger(getClass());
 
-	private final RelatedLabMessageHandler relatedLabMessageHandler;
+	@NotNull
+	private static ExternalMessageProcessingFacade getExternalMessageProcessingFacade() {
+		return new ExternalMessageProcessingFacade(
+			FacadeProvider.getExternalMessageFacade(),
+			FacadeProvider.getConfigFacade(),
+			FacadeProvider.getFeatureConfigurationFacade(),
+			FacadeProvider.getPersonFacade(),
+			FacadeProvider.getCaseFacade(),
+			FacadeProvider.getContactFacade(),
+			FacadeProvider.getEventFacade(),
+			FacadeProvider.getEventParticipantFacade(),
+			FacadeProvider.getSampleFacade(),
+			FacadeProvider.getPathogenTestFacade(),
+			FacadeProvider.getRegionFacade(),
+			FacadeProvider.getDistrictFacade(),
+			FacadeProvider.getCommunityFacade(),
+			FacadeProvider.getFacilityFacade(),
+			FacadeProvider.getCustomizableEnumFacade(),
+			FacadeProvider.getCountryFacade(),
+			FacadeProvider.getSurveillanceReportFacade(),
+			FacadeProvider.getNotifierFacade()) {
 
-	public ExternalMessageController() {
-		relatedLabMessageHandler = new RelatedLabMessageHandler();
+			@Override
+			public boolean hasAllUserRights(UserRight... userRights) {
+				return UiUtil.getCurrentUserProvider().hasAllUserRights(userRights);
+			}
+		};
 	}
 
-	public void showExternalMessage(String MessageUuid, boolean withActions, Runnable onFormActionPerformed) {
+	public void showLabMessagesSlider(List<ExternalMessageDto> labMessages) {
+		new LabMessageSlider(labMessages);
+	}
 
-		ExternalMessageDto newDto = FacadeProvider.getExternalMessageFacade().getByUuid(MessageUuid);
+	public void showExternalMessage(String messageUuid, boolean withActions, Runnable onFormActionPerformed) {
+
+		ExternalMessageDto newDto = FacadeProvider.getExternalMessageFacade().getByUuid(messageUuid);
+
+		if (ExternalMessageType.SURVEY_RESPONSE.equals(newDto.getType())) {
+			// Side effect: window will be added to the current window.
+			new SurveyResponseDetailsWindow(newDto, onFormActionPerformed);
+			return;
+		}
+
 		VerticalLayout layout = new VerticalLayout();
 		layout.setMargin(true);
 
@@ -119,53 +160,120 @@ public class ExternalMessageController {
 		form.setValue(newDto);
 	}
 
-	public void showLabMessagesSlider(List<ExternalMessageDto> labMessages) {
-		new LabMessageSlider(labMessages);
+	public void processSurveyResponse(String surveyResponseMessageUuid, Runnable successRunnable) {
+		ExternalMessageDto externalMessage = FacadeProvider.getExternalMessageFacade().getByUuid(surveyResponseMessageUuid);
+
+		de.symeda.sormas.api.externalmessage.survey.ExternalMessageSurveyResponseResult result =
+			externalMessage.getSurveyResponseData() != null && externalMessage.getSurveyResponseData().getLatest() != null
+				? externalMessage.getSurveyResponseData().getLatest().getResult()
+				: null;
+
+		// In case of failure during operation, attempt to process the message again.
+		if (result == null) {
+			try {
+				result = FacadeProvider.getExternalMessageFacade()
+					.executeSurveyProcessing(surveyResponseMessageUuid)
+					.getSurveyResponseData()
+					.getLatest()
+					.getResult();
+			} catch (RuntimeException e) {
+				Notification.show(I18nProperties.getString(Strings.messageSurveyResponseNotYetProcessed), Notification.Type.HUMANIZED_MESSAGE);
+			}
+		}
+
+		if (result == null) {
+			Notification.show(I18nProperties.getString(Strings.messageSurveyResponseNotYetProcessed), Notification.Type.HUMANIZED_MESSAGE);
+			return;
+		}
+
+		if (result.getPatchResponse() != null && result.getPatchResponse().hasFailures()) {
+			de.symeda.sormas.api.patch.partial_retrieval.DisplayablePartialRetrievalResponse displayData;
+			try {
+				displayData = FacadeProvider.getExternalMessageFacade().fetchSurveyResponseFieldsForDisplay(surveyResponseMessageUuid);
+			} catch (Exception e) {
+				logger.error("Error retrieving survey response fields for display", e);
+				displayData = new de.symeda.sormas.api.patch.partial_retrieval.DisplayablePartialRetrievalResponse();
+			}
+
+			final de.symeda.sormas.api.patch.partial_retrieval.DisplayablePartialRetrievalResponse finalDisplayData = displayData;
+			SurveyResponseFailureEditor editor = new SurveyResponseFailureEditor(externalMessage, finalDisplayData, () -> {
+				SormasUI.get().getNavigator().navigateTo(ExternalMessagesView.VIEW_NAME);
+			});
+			UI.getCurrent().addWindow(editor);
+		} else {
+			Notification.show(I18nProperties.getString(Strings.messageSurveyResponseAllFieldsApplied), Notification.Type.HUMANIZED_MESSAGE);
+
+			successRunnable.run();
+		}
 	}
 
 	public void processLabMessage(String labMessageUuid) {
 		ExternalMessageDto labMessage = FacadeProvider.getExternalMessageFacade().getByUuid(labMessageUuid);
-		LabMessageProcessingFlow flow = new LabMessageProcessingFlow();
+		ExternalMessageProcessingFacade processingFacade = getExternalMessageProcessingFacade();
+		ExternalMessageMapper mapper = new ExternalMessageMapper(labMessage, processingFacade);
+		RelatedLabMessageHandler relatedLabMessageHandler = new RelatedLabMessageHandler(UiUtil.getUser(), processingFacade, mapper);
+		LabMessageProcessingFlow flow = new LabMessageProcessingFlow(labMessage, mapper, processingFacade, relatedLabMessageHandler);
 
-		flow.run(labMessage, relatedLabMessageHandler)
-			.handle((BiFunction<? super ProcessingResult<RelatedSamplesReportsAndPathogenTests>, Throwable, Void>) (result, exception) -> {
-				if (exception != null) {
-					logger.error("Unexpected exception while processing lab message", exception);
+		flow.run().handle((BiFunction<? super ProcessingResult<ExternalMessageProcessingResult>, Throwable, Void>) (result, exception) -> {
+			if (exception != null) {
+				logger.error("Unexpected exception while processing lab message", exception);
 
-					Notification.show(
-						I18nProperties.getString(Strings.errorOccurred, I18nProperties.getString(Strings.errorOccurred)),
-						I18nProperties.getString(Strings.errorWasReported),
-						Notification.Type.ERROR_MESSAGE);
-
-					return null;
-				}
-
-				ProcessingResultStatus status = result.getStatus();
-
-				if (status == ProcessingResultStatus.CANCELED_WITH_CORRECTIONS) {
-					showCorrectionsSavedPopup();
-				} else if (status == ProcessingResultStatus.DONE) {
-
-					CaseReferenceDto caseReference =
-						result.getData().getRelatedSampleReportsWithSamples().values().stream().findFirst().get().getAssociatedCase();
-					SurveillanceReportDto surveillanceReport = null;
-					if (caseReference != null) {
-						surveillanceReport = createSurveillanceReport(labMessage, caseReference);
-						FacadeProvider.getSurveillanceReportFacade().save(surveillanceReport);
-					}
-					markExternalMessageAsProcessed(labMessage, result.getData().getRelatedSampleReportsWithSamples(), surveillanceReport);
-					SormasUI.get().getNavigator().navigateTo(ExternalMessagesView.VIEW_NAME);
-				}
+				Notification.show(
+					I18nProperties.getString(Strings.errorOccurred, I18nProperties.getString(Strings.errorOccurred)),
+					I18nProperties.getString(Strings.errorWasReported),
+					Notification.Type.ERROR_MESSAGE);
 
 				return null;
-			});
+			}
+
+			ProcessingResultStatus status = result.getStatus();
+			if (status == ProcessingResultStatus.CANCELED_WITH_CORRECTIONS) {
+				showCorrectionsSavedPopup();
+			} else if (status == ProcessingResultStatus.DONE) {
+				SormasUI.get().getNavigator().navigateTo(ExternalMessagesView.VIEW_NAME);
+			}
+
+			return null;
+		});
 	}
 
-	public void processPhysiciansReport(String uuid) {
-		ExternalMessageDto labMessage = FacadeProvider.getExternalMessageFacade().getByUuid(uuid);
-		PhysiciansReportProcessingFlow flow = new PhysiciansReportProcessingFlow();
+	public void processDoctorDeclarationMessage(String messageUuid) {
+		ExternalMessageDto externalMessageDto = FacadeProvider.getExternalMessageFacade().getByUuid(messageUuid);
+		ExternalMessageProcessingFacade processingFacade = getExternalMessageProcessingFacade();
+		ExternalMessageMapper mapper = new ExternalMessageMapper(externalMessageDto, processingFacade);
+		DoctorDeclarationMessageProcessingFlow flow = new DoctorDeclarationMessageProcessingFlow(externalMessageDto, mapper, processingFacade);
 
-		flow.run(labMessage).handle((BiFunction<? super ProcessingResult<CaseDataDto>, Throwable, Void>) (result, exception) -> {
+		flow.run().handle((BiFunction<? super ProcessingResult<ExternalMessageProcessingResult>, Throwable, Void>) (result, exception) -> {
+			if (exception != null) {
+				logger.error("Unexpected exception while processing doctor declaration message", exception);
+
+				Notification.show(
+					I18nProperties.getString(Strings.errorOccurred, I18nProperties.getString(Strings.errorOccurred)),
+					I18nProperties.getString(Strings.errorWasReported),
+					Notification.Type.ERROR_MESSAGE);
+
+				return null;
+			}
+
+			ProcessingResultStatus status = result.getStatus();
+			if (status == ProcessingResultStatus.CANCELED_WITH_CORRECTIONS) {
+				showCorrectionsSavedPopup();
+			} else if (status == ProcessingResultStatus.DONE) {
+				SormasUI.get().getNavigator().navigateTo(ExternalMessagesView.VIEW_NAME);
+			}
+
+			return null;
+		});
+	}
+
+	@Deprecated
+	public void processPhysiciansReport(String uuid) {
+		ExternalMessageDto physicianReport = FacadeProvider.getExternalMessageFacade().getByUuid(uuid);
+		ExternalMessageProcessingFacade processingFacade = getExternalMessageProcessingFacade();
+		ExternalMessageMapper mapper = new ExternalMessageMapper(physicianReport, processingFacade);
+		PhysiciansReportProcessingFlow flow = new PhysiciansReportProcessingFlow(mapper, processingFacade);
+
+		flow.run(physicianReport).handle((BiFunction<? super ProcessingResult<CaseDataDto>, Throwable, Void>) (result, exception) -> {
 			if (exception != null) {
 				logger.error("Unexpected exception while processing lab message", exception);
 
@@ -181,29 +289,14 @@ public class ExternalMessageController {
 
 			if (status == ProcessingResultStatus.DONE) {
 				CaseReferenceDto caseReferenceDto = result.getData().toReference();
-				SurveillanceReportDto surveillanceReport = createSurveillanceReport(labMessage, caseReferenceDto);
+				SurveillanceReportDto surveillanceReport = createSurveillanceReport(physicianReport, caseReferenceDto);
 				FacadeProvider.getSurveillanceReportFacade().save(surveillanceReport);
-				markExternalMessageAsProcessed(labMessage, surveillanceReport);
+				markExternalMessageAsProcessed(physicianReport, surveillanceReport);
 				SormasUI.get().getNavigator().navigateTo(ExternalMessagesView.VIEW_NAME);
 			}
 
 			return null;
 		});
-	}
-
-	public void markExternalMessageAsProcessed(
-		ExternalMessageDto externalMessage,
-		Map<SampleReportDto, SampleDto> relatedSampleReports,
-		SurveillanceReportDto surveillanceReport) {
-
-		for (Map.Entry<SampleReportDto, SampleDto> entry : relatedSampleReports.entrySet()) {
-			entry.getKey().setSample(entry.getValue().toReference());
-		}
-		if (surveillanceReport != null) {
-			externalMessage.setSurveillanceReport(surveillanceReport.toReference());
-		}
-		externalMessage.setStatus(ExternalMessageStatus.PROCESSED);
-		FacadeProvider.getExternalMessageFacade().save(externalMessage);
 	}
 
 	public void markExternalMessageAsProcessed(ExternalMessageDto externalMessage, SurveillanceReportDto surveillanceReport) {
@@ -222,7 +315,7 @@ public class ExternalMessageController {
 	}
 
 	private void setSurvReportFacility(SurveillanceReportDto surveillanceReport, ExternalMessageDto externalMessage, CaseReferenceDto caze) {
-		FacilityReferenceDto reporterReference = ExternalMessageMapper.getFacilityReference(externalMessage.getReporterExternalIds());
+		FacilityReferenceDto reporterReference = getExternalMessageProcessingFacade().getFacilityReference(externalMessage.getReporterExternalIds());
 		FacilityDto reporter;
 		if (reporterReference != null) {
 			reporter = FacadeProvider.getFacilityFacade().getByUuid(reporterReference.getUuid());
@@ -300,7 +393,8 @@ public class ExternalMessageController {
 		buttonsPanel.setMargin(false);
 		buttonsPanel.setSpacing(true);
 
-		if (UserProvider.getCurrent().hasUserRight(UserRight.EXTERNAL_MESSAGE_DELETE)) {
+		if ((ReportingType.LABORATORY.equals(externalMessage.getType()) && UiUtil.permitted(UserRight.EXTERNAL_MESSAGE_LABORATORY_DELETE)
+			|| ReportingType.DOCTOR.equals(externalMessage.getType()) && UiUtil.permitted(UserRight.EXTERNAL_MESSAGE_DOCTOR_DECLARATION_DELETE))) {
 			Button deleteButton = ButtonHelper.createButton(
 				Captions.actionDelete,
 				I18nProperties.getCaption(Captions.actionDelete),
@@ -320,51 +414,53 @@ public class ExternalMessageController {
 			buttonsPanel.addComponent(deleteButton);
 		}
 
-		Button unclearButton = ButtonHelper.createButton(
-			Captions.actionUnclearLabMessage,
-			I18nProperties.getCaption(Captions.actionUnclearLabMessage),
-			e -> VaadinUiUtil.showConfirmationPopup(
-				I18nProperties.getString(Strings.headingConfirmUnclearLabMessage),
-				new Label(I18nProperties.getString(Strings.confirmationUnclearExternalMessage)),
-				I18nProperties.getString(Strings.yes),
-				I18nProperties.getString(Strings.no),
-				null,
-				confirmed -> {
-					if (BooleanUtils.isTrue(confirmed)) {
-						if (FacadeProvider.getExternalMessageFacade().isProcessed(externalMessage.getUuid())) {
-							showAlreadyProcessedPopup(null, false);
-						} else {
-							externalMessage.setStatus(ExternalMessageStatus.UNCLEAR);
-							FacadeProvider.getExternalMessageFacade().save(externalMessage);
-							callback.run();
+		if (!FacadeProvider.getConfigFacade().isConfiguredCountry(CountryHelper.COUNTRY_CODE_LUXEMBOURG)) {
+			Button unclearButton = ButtonHelper.createButton(
+				Captions.actionUnclearLabMessage,
+				I18nProperties.getCaption(Captions.actionUnclearLabMessage),
+				e -> VaadinUiUtil.showConfirmationPopup(
+					I18nProperties.getString(Strings.headingConfirmUnclearLabMessage),
+					new Label(I18nProperties.getString(Strings.confirmationUnclearExternalMessage)),
+					I18nProperties.getString(Strings.yes),
+					I18nProperties.getString(Strings.no),
+					null,
+					confirmed -> {
+						if (BooleanUtils.isTrue(confirmed)) {
+							if (FacadeProvider.getExternalMessageFacade().isProcessed(externalMessage.getUuid())) {
+								showAlreadyProcessedPopup(null, false);
+							} else {
+								externalMessage.setStatus(ExternalMessageStatus.UNCLEAR);
+								FacadeProvider.getExternalMessageFacade().save(externalMessage);
+								callback.run();
+							}
 						}
-					}
-				}));
+					}));
 
-		buttonsPanel.addComponent(unclearButton);
+			buttonsPanel.addComponent(unclearButton);
 
-		Button forwardButton = ButtonHelper.createButton(
-			Captions.actionManualForwardLabMessage,
-			I18nProperties.getCaption(Captions.actionManualForwardLabMessage),
-			e -> VaadinUiUtil.showConfirmationPopup(
-				I18nProperties.getString(Strings.headingConfirmManuallyForwardedLabMessage),
-				new Label(I18nProperties.getString(Strings.confirmationManuallyForwardedExternalMessage)),
-				I18nProperties.getString(Strings.yes),
-				I18nProperties.getString(Strings.no),
-				null,
-				confirmed -> {
-					if (BooleanUtils.isTrue(confirmed)) {
-						if (FacadeProvider.getExternalMessageFacade().isProcessed(externalMessage.getUuid())) {
-							showAlreadyProcessedPopup(null, false);
-						} else {
-							externalMessage.setStatus(ExternalMessageStatus.FORWARDED);
-							FacadeProvider.getExternalMessageFacade().save(externalMessage);
-							callback.run();
+			Button forwardButton = ButtonHelper.createButton(
+				Captions.actionManualForwardLabMessage,
+				I18nProperties.getCaption(Captions.actionManualForwardLabMessage),
+				e -> VaadinUiUtil.showConfirmationPopup(
+					I18nProperties.getString(Strings.headingConfirmManuallyForwardedLabMessage),
+					new Label(I18nProperties.getString(Strings.confirmationManuallyForwardedExternalMessage)),
+					I18nProperties.getString(Strings.yes),
+					I18nProperties.getString(Strings.no),
+					null,
+					confirmed -> {
+						if (BooleanUtils.isTrue(confirmed)) {
+							if (FacadeProvider.getExternalMessageFacade().isProcessed(externalMessage.getUuid())) {
+								showAlreadyProcessedPopup(null, false);
+							} else {
+								externalMessage.setStatus(ExternalMessageStatus.FORWARDED);
+								FacadeProvider.getExternalMessageFacade().save(externalMessage);
+								callback.run();
+							}
 						}
-					}
-				}));
+					}));
 
-		buttonsPanel.addComponent(forwardButton);
+			buttonsPanel.addComponent(forwardButton);
+		}
 
 		if (FacadeProvider.getSormasToSormasFacade().isSharingExternalMessagesEnabledForUser()) {
 			Button shareButton = ButtonHelper.createIconButton(
@@ -378,6 +474,28 @@ public class ExternalMessageController {
 		return buttonsPanel;
 	}
 
+	/**
+	 * Downloads the attachment of an external message as byte array.
+	 * 
+	 * @param externalMessageUuid
+	 *            the UUID of the external message
+	 * @return the attachment as byte array wrapped in an Optional
+	 */
+	public Optional<byte[]> downloadExternalMessageAttachment(String externalMessageUuid) {
+
+		if (StringUtils.isBlank(externalMessageUuid)) {
+			return Optional.empty();
+		}
+
+		ExternalMessageDto externalMessageDto = FacadeProvider.getExternalMessageFacade().getByUuid(externalMessageUuid);
+
+		return Optional.ofNullable(externalMessageDto.getExternalMessageDetails()).map(details -> details.getBytes(StandardCharsets.UTF_8));
+	}
+
+	/**
+	 * Converts the external message to PDF format.
+	 * Keeping this method for future use cases.
+	 */
 	public Optional<byte[]> convertToPDF(String externalMessageUuid) {
 
 		ExternalMessageDto externalMessageDto = FacadeProvider.getExternalMessageFacade().getByUuid(externalMessageUuid);
@@ -423,12 +541,13 @@ public class ExternalMessageController {
 		// get fresh data
 		ExternalMessageDto externalMessageDto = FacadeProvider.getExternalMessageFacade().getByUuid(labMessageUuid);
 
+		components.syncUsersForMessageType(Set.of(externalMessageDto.getType()));
+
 		if (externalMessageDto.getAssignee() != null) {
 			components.getAssigneeComboBox().setValue(externalMessageDto.getAssignee());
 		}
 
-		components.getAssignMeButton()
-			.addClickListener(e -> saveAssignee(externalMessageDto, UserProvider.getCurrent().getUserReference(), components.getWindow()));
+		components.getAssignMeButton().addClickListener(e -> saveAssignee(externalMessageDto, UiUtil.getUserReference(), components.getWindow()));
 		components.getWrapperComponent()
 			.addCommitListener(
 				() -> saveAssignee(externalMessageDto, (UserReferenceDto) components.getAssigneeComboBox().getValue(), components.getWindow()));
@@ -440,11 +559,23 @@ public class ExternalMessageController {
 
 		EditAssigneeComponentContainer components = new EditAssigneeComponentContainer();
 
+		final HashSet<ExternalMessageType> types = new HashSet<>();
+		if (UiUtil.permitted(UserRight.EXTERNAL_MESSAGE_LABORATORY_PROCESS)) {
+			types.add(ExternalMessageType.LAB_MESSAGE);
+		}
+		if (UiUtil.permitted(UserRight.EXTERNAL_MESSAGE_DOCTOR_DECLARATION_PROCESS)) {
+			types.add(ExternalMessageType.PHYSICIANS_REPORT);
+		}
+		if (UiUtil.permitted(UserRight.EXTERNAL_MESSAGE_SURVEY_RESPONSE_PROCESS)) {
+			types.add(ExternalMessageType.SURVEY_RESPONSE);
+		}
+		components.syncUsersForMessageType(types);
+
 		components.getAssignMeButton().addClickListener(e -> {
 			FacadeProvider.getExternalMessageFacade()
 				.bulkAssignExternalMessages(
 					selectedRows.stream().map(ExternalMessageIndexDto::getUuid).collect(Collectors.toList()),
-					UserProvider.getCurrent().getUserReference());
+					UiUtil.getUserReference());
 			components.getWindow().close();
 			Notification.show(I18nProperties.getString(Strings.messageExternalMessagesAssigned), Notification.Type.HUMANIZED_MESSAGE);
 			callback.run();

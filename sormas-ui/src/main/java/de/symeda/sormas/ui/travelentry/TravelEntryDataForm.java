@@ -3,7 +3,6 @@ package de.symeda.sormas.ui.travelentry;
 import static de.symeda.sormas.ui.utils.CssStyles.ERROR_COLOR_PRIMARY;
 import static de.symeda.sormas.ui.utils.CssStyles.FORCE_CAPTION;
 import static de.symeda.sormas.ui.utils.CssStyles.H3;
-import static de.symeda.sormas.ui.utils.CssStyles.SOFT_REQUIRED;
 import static de.symeda.sormas.ui.utils.CssStyles.VSPACE_3;
 import static de.symeda.sormas.ui.utils.CssStyles.style;
 import static de.symeda.sormas.ui.utils.LayoutUtil.fluidColumnLoc;
@@ -15,7 +14,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-import org.apache.commons.collections.CollectionUtils;
+import org.apache.commons.collections4.CollectionUtils;
 
 import com.vaadin.ui.Label;
 import com.vaadin.v7.data.util.converter.Converter;
@@ -47,13 +46,16 @@ import de.symeda.sormas.api.user.JurisdictionLevel;
 import de.symeda.sormas.api.utils.YesNoUnknown;
 import de.symeda.sormas.api.utils.fieldaccess.UiFieldAccessCheckers;
 import de.symeda.sormas.api.utils.fieldvisibility.FieldVisibilityCheckers;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.UserProvider;
 import de.symeda.sormas.ui.utils.AbstractEditForm;
 import de.symeda.sormas.ui.utils.CssStyles;
 import de.symeda.sormas.ui.utils.DateComparisonValidator;
+import de.symeda.sormas.ui.utils.FieldAccessHelper;
 import de.symeda.sormas.ui.utils.FieldHelper;
 import de.symeda.sormas.ui.utils.InfrastructureFieldsHelper;
 import de.symeda.sormas.ui.utils.NullableOptionGroup;
+import de.symeda.sormas.ui.utils.UserField;
 
 public class TravelEntryDataForm extends AbstractEditForm<TravelEntryDto> {
 
@@ -68,7 +70,7 @@ public class TravelEntryDataForm extends AbstractEditForm<TravelEntryDto> {
 	//@formatter:off
 	private static final String HTML_LAYOUT =
 			loc(TRAVEL_ENTRY_HEADING_LOC) +
-					fluidRowLocs(4, TravelEntryDto.UUID, 3, TravelEntryDto.REPORT_DATE, 5, TravelEntryDto.REPORTING_USER) +
+					fluidRowLocs(4, TravelEntryDto.UUID, 3, TravelEntryDto.REPORT_DATE, 3, TravelEntryDto.REPORTING_USER, 2, "") +
 					fluidRowLocs(4, TravelEntryDto.EXTERNAL_ID)
 			+ fluidRow(
 			fluidColumnLoc(6, 0, TravelEntryDto.DISEASE),
@@ -142,13 +144,16 @@ public class TravelEntryDataForm extends AbstractEditForm<TravelEntryDto> {
 
 		addField(TravelEntryDto.REPORT_DATE, DateField.class);
 
-		addFields(TravelEntryDto.UUID, TravelEntryDto.REPORTING_USER);
+		addFields(TravelEntryDto.UUID);
+
+		UserField reportingUser = addField(TravelEntryDto.REPORTING_USER, UserField.class);
+		reportingUser.setParentPseudonymizedSupplier(() -> getValue().isPseudonymized());
 
 		TextField externalIdField = addField(TravelEntryDto.EXTERNAL_ID, TextField.class);
 		style(externalIdField, ERROR_COLOR_PRIMARY);
 
-		ComboBox diseaseField = addDiseaseField(TravelEntryDto.DISEASE, false);
-		ComboBox diseaseVariantField = addField(TravelEntryDto.DISEASE_VARIANT, ComboBox.class);
+		ComboBox diseaseField = addDiseaseField(TravelEntryDto.DISEASE, false, false);
+		ComboBox diseaseVariantField = addCustomizableEnumField(TravelEntryDto.DISEASE_VARIANT);
 		diseaseVariantField.setNullSelectionAllowed(true);
 		diseaseVariantField.setVisible(false);
 		addField(TravelEntryDto.DISEASE_DETAILS, TextField.class);
@@ -171,7 +176,6 @@ public class TravelEntryDataForm extends AbstractEditForm<TravelEntryDto> {
 		responsibleDistrict.setRequired(true);
 		responsibleCommunity = addInfrastructureField(TravelEntryDto.RESPONSIBLE_COMMUNITY);
 		responsibleCommunity.setNullSelectionAllowed(true);
-		responsibleCommunity.addStyleName(SOFT_REQUIRED);
 
 		InfrastructureFieldsHelper.initInfrastructureFields(responsibleRegion, responsibleDistrict, responsibleCommunity);
 
@@ -434,8 +438,7 @@ public class TravelEntryDataForm extends AbstractEditForm<TravelEntryDto> {
 		boolean inJurisdiction,
 		boolean withPersonalAndSensitive) {
 		if (withPersonalAndSensitive) {
-			return UiFieldAccessCheckers
-				.forDataAccessLevel(UserProvider.getCurrent().getPseudonymizableDataAccessLevel(inJurisdiction), isPseudonymized);
+			return FieldAccessHelper.getFieldAccessCheckers(inJurisdiction, isPseudonymized);
 		}
 
 		return UiFieldAccessCheckers.getNoop();
@@ -450,7 +453,7 @@ public class TravelEntryDataForm extends AbstractEditForm<TravelEntryDto> {
 				if (caze != null) {
 					quarantineFrom.setValue(caze.getQuarantineFrom());
 					if (caze.getQuarantineTo() == null) {
-						boolean caseFollowUpEnabled = FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.CASE_FOLLOWUP);
+						boolean caseFollowUpEnabled = UiUtil.enabled(FeatureType.CASE_FOLLOWUP);
 						if (caseFollowUpEnabled) {
 							quarantineTo.setValue(caze.getFollowUpUntil());
 						}
@@ -484,9 +487,8 @@ public class TravelEntryDataForm extends AbstractEditForm<TravelEntryDto> {
 		super.setValue(newFieldValue);
 		buildDeaContent(newFieldValue);
 
-		UserProvider currentUserProvider = UserProvider.getCurrent();
-		JurisdictionLevel userJurisditionLevel =
-			currentUserProvider != null ? UserProvider.getCurrent().getJurisdictionLevel() : JurisdictionLevel.NONE;
+		UserProvider currentUserProvider = UiUtil.getCurrentUserProvider();
+		JurisdictionLevel userJurisditionLevel = currentUserProvider != null ? UiUtil.getJurisdictionLevel() : JurisdictionLevel.NONE;
 
 		if (userJurisditionLevel == JurisdictionLevel.HEALTH_FACILITY) {
 			responsibleRegion.setReadOnly(true);

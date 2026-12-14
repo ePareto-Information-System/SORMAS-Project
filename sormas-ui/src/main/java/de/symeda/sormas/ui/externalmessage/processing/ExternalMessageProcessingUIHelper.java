@@ -26,6 +26,7 @@ import java.util.stream.Collectors;
 
 import javax.naming.CannotProceedException;
 
+import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.mutable.MutableLong;
 import org.apache.commons.lang3.mutable.MutableObject;
 
@@ -51,7 +52,9 @@ import de.symeda.sormas.api.caze.CaseDataDto;
 import de.symeda.sormas.api.common.DeletionDetails;
 import de.symeda.sormas.api.common.DeletionReason;
 import de.symeda.sormas.api.externalmessage.ExternalMessageDto;
-import de.symeda.sormas.api.feature.FeatureType;
+import de.symeda.sormas.api.externalmessage.processing.ExternalMessageMapper;
+import de.symeda.sormas.api.externalmessage.processing.labmessage.LabMessageProcessingHelper;
+import de.symeda.sormas.api.externalmessage.processing.labmessage.SampleAndPathogenTests;
 import de.symeda.sormas.api.i18n.Captions;
 import de.symeda.sormas.api.i18n.I18nProperties;
 import de.symeda.sormas.api.i18n.Strings;
@@ -60,23 +63,24 @@ import de.symeda.sormas.api.person.PersonDto;
 import de.symeda.sormas.api.sample.PathogenTestDto;
 import de.symeda.sormas.api.sample.PathogenTestReferenceDto;
 import de.symeda.sormas.api.sample.SampleDto;
+import de.symeda.sormas.api.utils.dataprocessing.HandlerCallback;
+import de.symeda.sormas.api.utils.dataprocessing.PickOrCreateEntryResult;
 import de.symeda.sormas.ui.ControllerProvider;
-import de.symeda.sormas.ui.UserProvider;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.caze.CaseCreateForm;
 import de.symeda.sormas.ui.externalmessage.ExternalMessageForm;
 import de.symeda.sormas.ui.externalmessage.labmessage.LabMessageUiHelper;
-import de.symeda.sormas.ui.externalmessage.labmessage.processing.LabMessageProcessingHelper;
-import de.symeda.sormas.ui.externalmessage.labmessage.processing.SampleAndPathogenTests;
 import de.symeda.sormas.ui.samples.AbstractSampleForm;
 import de.symeda.sormas.ui.samples.CollapsiblePathogenTestForm;
-import de.symeda.sormas.ui.samples.SampleController;
-import de.symeda.sormas.ui.samples.SampleCreateForm;
-import de.symeda.sormas.ui.samples.SampleEditForm;
-import de.symeda.sormas.ui.samples.SampleEditPathogenTestListHandler;
+import de.symeda.sormas.ui.samples.humansample.SampleController;
+import de.symeda.sormas.ui.samples.humansample.SampleCreateForm;
+import de.symeda.sormas.ui.samples.humansample.SampleEditForm;
+import de.symeda.sormas.ui.samples.humansample.SampleEditPathogenTestListHandler;
 import de.symeda.sormas.ui.utils.ButtonHelper;
 import de.symeda.sormas.ui.utils.CommitDiscardWrapperComponent;
 import de.symeda.sormas.ui.utils.CssStyles;
 import de.symeda.sormas.ui.utils.VaadinUiUtil;
+import de.symeda.sormas.ui.utils.processing.EntrySelectionField;
 
 /**
  * Collection of common UI related functions used by processing related code placed in multiple classes
@@ -110,38 +114,19 @@ public class ExternalMessageProcessingUIHelper {
 			I18nProperties.getCaption(Captions.actionCancel));
 	}
 
-	public static void showPickOrCreatePersonWindow(PersonDto person, AbstractProcessingFlow.HandlerCallback<PersonDto> callback) {
-		ControllerProvider.getPersonController()
-			.selectOrCreatePerson(person, I18nProperties.getString(Strings.infoSelectOrCreatePersonForLabMessage), selectedPersonRef -> {
-				PersonDto selectedPersonDto = null;
-				if (selectedPersonRef != null) {
-					if (selectedPersonRef.getUuid().equals(person.getUuid())) {
-						selectedPersonDto = person;
-					} else {
-						selectedPersonDto = FacadeProvider.getPersonFacade().getByUuid(selectedPersonRef.getUuid());
-					}
-				}
-
-				callback.done(selectedPersonDto);
-			},
-				callback::cancel,
-				false,
-				FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.PERSON_DUPLICATE_CUSTOM_SEARCH)
-					? I18nProperties.getString(Strings.infoSelectOrCreatePersonForLabMessageWithoutMatches)
-					: null);
-	}
-
 	public static void showPickOrCreateEntryWindow(
 		EntrySelectionField.Options options,
 		ExternalMessageDto labMessage,
-		AbstractProcessingFlow.HandlerCallback<PickOrCreateEntryResult> callback) {
-		EntrySelectionField selectField = new EntrySelectionField(labMessage, options);
+		HandlerCallback<PickOrCreateEntryResult> callback) {
 
-		final CommitDiscardWrapperComponent<EntrySelectionField> selectionField = new CommitDiscardWrapperComponent<>(selectField);
+		EntrySelectionComponentForExternalMessage selectField = new EntrySelectionComponentForExternalMessage(labMessage, options);
+
+		final CommitDiscardWrapperComponent<EntrySelectionComponentForExternalMessage> selectionField =
+			new CommitDiscardWrapperComponent<>(selectField);
 		selectionField.getCommitButton().setCaption(I18nProperties.getCaption(Captions.actionConfirm));
 		selectionField.setWidth(1280, Sizeable.Unit.PIXELS);
 
-		selectionField.addCommitListener(() -> callback.done(selectField.getValue()));
+		selectionField.addCommitListener(() -> callback.done(selectField.getSelectionResult()));
 		selectionField.addDiscardListener(callback::cancel);
 
 		selectField.setSelectionChangeCallback(commitAllowed -> selectionField.getCommitButton().setEnabled(commitAllowed));
@@ -154,19 +139,16 @@ public class ExternalMessageProcessingUIHelper {
 		CaseDataDto caze,
 		PersonDto person,
 		ExternalMessageDto labMessage,
-		AbstractProcessingFlow.HandlerCallback<CaseDataDto> callback) {
+		ExternalMessageMapper mapper,
+		HandlerCallback<CaseDataDto> callback) {
 		Window window = VaadinUiUtil.createPopupWindow();
 
 		CommitDiscardWrapperComponent<CaseCreateForm> caseCreateComponent =
 			ControllerProvider.getCaseController().getCaseCreateComponent(null, null, null, null, null, true);
 		caseCreateComponent.addCommitListener(() -> {
-			LabMessageProcessingHelper.updateAddressAndSavePerson(
-				FacadeProvider.getPersonFacade().getByUuid(caseCreateComponent.getWrappedComponent().getValue().getPerson().getUuid()),
-				labMessage);
-
 			callback.done(caseCreateComponent.getWrappedComponent().getValue());
-
 		});
+
 		caseCreateComponent.addDiscardListener(callback::cancel);
 
 		caseCreateComponent.getWrappedComponent().setValue(caze);
@@ -178,11 +160,39 @@ public class ExternalMessageProcessingUIHelper {
 		showFormWithLabMessage(labMessage, caseCreateComponent, window, I18nProperties.getString(Strings.headingCreateNewCase), false);
 	}
 
+	/**
+	 * Loads the person by UUID, merges address and contact details from the external message mapper, and saves the person.
+	 * This should be called after a case, contact or event participant is created, because the respective controllers
+	 * process the person data independently and we need to ensure the external message data is applied.
+	 * Does nothing if {@code personUuid} is {@code null} or no person with that UUID exists.
+	 *
+	 * @param personUuid
+	 *            the UUID of the person to update
+	 * @param mapper
+	 *            the external message mapper providing the address/contact data
+	 */
+	public static void updateAddressAndSavePerson(String personUuid, ExternalMessageMapper mapper) {
+		if (personUuid == null) {
+			return;
+		}
+
+		final PersonDto person = FacadeProvider.getPersonFacade().getByUuid(personUuid);
+		if (person == null) {
+			return;
+		}
+
+		mapper.mergePersonAddress(person);
+		mapper.mergePersonContactDetails(person);
+		// finally it is safe to save even if no changes were actually made
+		FacadeProvider.getPersonFacade().save(person);
+	}
+
 	public static void showEditSampleWindow(
 		SampleDto sample,
 		boolean lastSample,
 		List<PathogenTestDto> newPathogenTests,
 		ExternalMessageDto externalMessageDto,
+		ExternalMessageMapper mapper,
 		Consumer<SampleAndPathogenTests> commitHandler,
 		Runnable cancelHandler) {
 		Window window = VaadinUiUtil.createPopupWindow();
@@ -192,7 +202,7 @@ public class ExternalMessageProcessingUIHelper {
 			nonNull(editComponentWrapper.getValue()) ? e -> editComponentWrapper.getValue().discard() : e -> editComponentWrapper.getValue());
 
 		CommitDiscardWrapperComponent<SampleEditForm> sampleEditComponent = ExternalMessageProcessingUIHelper
-			.getSampleEditComponent(sample, lastSample, newPathogenTests, externalMessageDto, commitHandler, cancelHandler, () -> {
+			.getSampleEditComponent(sample, lastSample, newPathogenTests, externalMessageDto, mapper, commitHandler, cancelHandler, () -> {
 				// do not discard
 				closeListener.remove();
 				window.close();
@@ -218,6 +228,7 @@ public class ExternalMessageProcessingUIHelper {
 		boolean lastSample,
 		List<PathogenTestDto> newPathogenTests,
 		ExternalMessageDto externalMessageDto,
+		ExternalMessageMapper mapper,
 		Consumer<SampleAndPathogenTests> commitHandler,
 		Runnable cancelHandler,
 		Runnable closeOnNavigateToRefer) {
@@ -227,7 +238,8 @@ public class ExternalMessageProcessingUIHelper {
 			sample.isPseudonymized(),
 			sample.isInJurisdiction(),
 			sampleController.getDiseaseOf(sample),
-			false);
+			false,
+			null);
 		sampleEditComponent.getWrappedComponent().setHeading(I18nProperties.getString(Strings.headingExternalMessageSampleInformation));
 
 		// add existing tests to edit component
@@ -288,7 +300,7 @@ public class ExternalMessageProcessingUIHelper {
 
 		// always add at least one PathogenTest
 		if (existingTests.isEmpty() && newTestsToAdd.isEmpty()) {
-			newTestsToAdd.add(LabMessageProcessingHelper.buildPathogenTest(null, externalMessageDto, sample, UserProvider.getCurrent().getUser()));
+			newTestsToAdd.add(LabMessageProcessingHelper.buildPathogenTest(null, mapper, sample, UiUtil.getUser()));
 		}
 
 		Label newTestSeparator = new Label("<br/><hr/><br/>", ContentMode.HTML);
@@ -328,7 +340,7 @@ public class ExternalMessageProcessingUIHelper {
 			closeOnNavigateToRefer.run();
 		};
 		Consumer<SampleDto> editSample = referredTo -> {
-			showEditSampleWindow(referredTo, lastSample, newPathogenTests, externalMessageDto, commitHandler, cancelHandler);
+			showEditSampleWindow(referredTo, lastSample, newPathogenTests, externalMessageDto, mapper, commitHandler, cancelHandler);
 			closeOnNavigateToRefer.run();
 		};
 
@@ -540,6 +552,16 @@ public class ExternalMessageProcessingUIHelper {
 			}
 		}
 		throw new UnsupportedOperationException("The created entity to be deleted could net be determined.");
+	}
+
+	public static void addLabelIfAvailable(HorizontalLayout layout, String text, String i18nPrefix, String captionKey) {
+		if (StringUtils.isBlank(text)) {
+			return;
+		}
+		Label label = new Label(text);
+		label.setCaption(I18nProperties.getPrefixCaption(i18nPrefix, captionKey));
+		label.setWidthUndefined();
+		layout.addComponent(label);
 	}
 
 }

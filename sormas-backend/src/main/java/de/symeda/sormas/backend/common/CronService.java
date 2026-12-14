@@ -20,6 +20,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.Date;
+import java.util.List;
+import java.util.stream.Collectors;
 
 import javax.annotation.security.RunAs;
 import javax.ejb.EJB;
@@ -29,7 +31,8 @@ import javax.ejb.Singleton;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import de.symeda.sormas.api.common.CoreEntityType;
+import de.symeda.sormas.api.common.DeletableEntityType;
+import de.symeda.sormas.api.externalmessage.ExternalMessageDto;
 import de.symeda.sormas.api.feature.FeatureType;
 import de.symeda.sormas.api.feature.FeatureTypeProperty;
 import de.symeda.sormas.api.importexport.ImportExportUtils;
@@ -49,9 +52,12 @@ import de.symeda.sormas.backend.feature.FeatureConfigurationFacadeEjb.FeatureCon
 import de.symeda.sormas.backend.immunization.ImmunizationFacadeEjb;
 import de.symeda.sormas.backend.infrastructure.central.CentralInfraSyncFacade;
 import de.symeda.sormas.backend.report.WeeklyReportFacadeEjb.WeeklyReportFacadeEjbLocal;
+import de.symeda.sormas.backend.sample.SampleService;
+import de.symeda.sormas.backend.specialcaseaccess.SpecialCaseAccessFacadeEjb.SpecialCaseAccessFacadeEjbLocal;
 import de.symeda.sormas.backend.systemevent.SystemEventFacadeEjb.SystemEventFacadeEjbLocal;
 import de.symeda.sormas.backend.task.TaskFacadeEjb.TaskFacadeEjbLocal;
 import de.symeda.sormas.backend.travelentry.TravelEntryFacadeEjb;
+import de.symeda.sormas.backend.user.UserFacadeEjb.UserFacadeEjbLocal;
 
 @Singleton
 @RunAs(UserRight._SYSTEM)
@@ -93,6 +99,12 @@ public class CronService {
 	private CoreEntityDeletionService coreEntityDeletionService;
 	@EJB
 	private CaseSamplesDetailedExportFacadeEjbLocal caseSamplesDetailedExportFacade;
+	@EJB
+	private SpecialCaseAccessFacadeEjbLocal specialCaseAccessFacade;
+	@EJB
+	private UserFacadeEjbLocal userFacade;
+	@EJB
+	private SampleService sampleService;
 
 	@Schedule(hour = "*", minute = "*/" + TASK_UPDATE_INTERVAL, second = "0", persistent = false)
 	public void sendNewAndDueTaskMessages() {
@@ -172,15 +184,15 @@ public class CronService {
 	public void archiveCases() {
 
 		final int daysAfterCaseGetsArchived = featureConfigurationFacade
-			.getProperty(FeatureType.AUTOMATIC_ARCHIVING, CoreEntityType.CASE, FeatureTypeProperty.THRESHOLD_IN_DAYS, Integer.class);
+			.getProperty(FeatureType.AUTOMATIC_ARCHIVING, DeletableEntityType.CASE, FeatureTypeProperty.THRESHOLD_IN_DAYS, Integer.class);
 		final int daysAfterContactsGetsArchived = featureConfigurationFacade
-			.getProperty(FeatureType.AUTOMATIC_ARCHIVING, CoreEntityType.CONTACT, FeatureTypeProperty.THRESHOLD_IN_DAYS, Integer.class);
+			.getProperty(FeatureType.AUTOMATIC_ARCHIVING, DeletableEntityType.CONTACT, FeatureTypeProperty.THRESHOLD_IN_DAYS, Integer.class);
 		if (daysAfterCaseGetsArchived < daysAfterContactsGetsArchived) {
 			logger.warn(
 				"{} for {} [{}] should be <= the one for {} [{}]",
 				FeatureTypeProperty.THRESHOLD_IN_DAYS,
-				CoreEntityType.CONTACT,
-				CoreEntityType.CASE,
+				DeletableEntityType.CONTACT,
+				DeletableEntityType.CASE,
 				daysAfterContactsGetsArchived,
 				daysAfterCaseGetsArchived);
 		}
@@ -193,15 +205,18 @@ public class CronService {
 	public void archiveEvents() {
 
 		final int daysAfterEventsGetsArchived = featureConfigurationFacade
-			.getProperty(FeatureType.AUTOMATIC_ARCHIVING, CoreEntityType.EVENT, FeatureTypeProperty.THRESHOLD_IN_DAYS, Integer.class);
-		final int daysAfterEventParticipantsGetsArchived = featureConfigurationFacade
-			.getProperty(FeatureType.AUTOMATIC_ARCHIVING, CoreEntityType.EVENT_PARTICIPANT, FeatureTypeProperty.THRESHOLD_IN_DAYS, Integer.class);
+			.getProperty(FeatureType.AUTOMATIC_ARCHIVING, DeletableEntityType.EVENT, FeatureTypeProperty.THRESHOLD_IN_DAYS, Integer.class);
+		final int daysAfterEventParticipantsGetsArchived = featureConfigurationFacade.getProperty(
+			FeatureType.AUTOMATIC_ARCHIVING,
+			DeletableEntityType.EVENT_PARTICIPANT,
+			FeatureTypeProperty.THRESHOLD_IN_DAYS,
+			Integer.class);
 		if (daysAfterEventsGetsArchived < daysAfterEventParticipantsGetsArchived) {
 			logger.warn(
 				"{} for {} [{}] should be <= the one for {} [{}]",
 				FeatureTypeProperty.THRESHOLD_IN_DAYS,
-				CoreEntityType.EVENT_PARTICIPANT,
-				CoreEntityType.EVENT,
+				DeletableEntityType.EVENT_PARTICIPANT,
+				DeletableEntityType.EVENT,
 				daysAfterEventParticipantsGetsArchived,
 				daysAfterEventsGetsArchived);
 		}
@@ -223,10 +238,28 @@ public class CronService {
 		}
 	}
 
-	@Schedule(hour = "1", minute = "35", second = "0", persistent = false)
+	@Schedule(hour = "*", minute = "0", second = "0", persistent = false)
 	public void fetchExternalMessages() {
 		if (featureConfigurationFacade.isFeatureEnabled(FeatureType.EXTERNAL_MESSAGES)) {
 			externalMessageFacade.fetchAndSaveExternalMessages(null);
+		}
+	}
+
+	@Schedule(hour = "*", persistent = false)
+	public void fetchSurveyResponses() {
+		if (!featureConfigurationFacade.isFeatureEnabled(FeatureType.EXTERNAL_MESSAGES)
+			|| !featureConfigurationFacade.isPropertyValueTrue(FeatureType.EXTERNAL_MESSAGES, FeatureTypeProperty.SURVEY_FETCH_ENABLED)) {
+			logger.info("External messages are disabled, survey responses will not be fetched");
+			return;
+		}
+
+		List<ExternalMessageDto> surveyExternalMessages = externalMessageFacade.saveAndProcessSurveyResponses();
+
+		if (logger.isInfoEnabled()) {
+			List<String> reportIds = surveyExternalMessages.stream().map(ExternalMessageDto::getReportId).collect(Collectors.toList());
+			if (!reportIds.isEmpty()) {
+				logger.info("Survey responses with following reportIds were saved: [{}]", reportIds);
+			}
 		}
 	}
 
@@ -250,7 +283,7 @@ public class CronService {
 	@Schedule(hour = "2", minute = "15", persistent = false)
 	public void archiveContacts() {
 		final int daysAfterContactsGetsArchived = featureConfigurationFacade
-			.getProperty(FeatureType.AUTOMATIC_ARCHIVING, CoreEntityType.CONTACT, FeatureTypeProperty.THRESHOLD_IN_DAYS, Integer.class);
+			.getProperty(FeatureType.AUTOMATIC_ARCHIVING, DeletableEntityType.CONTACT, FeatureTypeProperty.THRESHOLD_IN_DAYS, Integer.class);
 
 		if (daysAfterContactsGetsArchived >= 1) {
 			contactFacade.archiveAllArchivableContacts(daysAfterContactsGetsArchived);
@@ -259,8 +292,11 @@ public class CronService {
 
 	@Schedule(hour = "2", minute = "20", persistent = false)
 	public void archiveEventParticipants() {
-		final int daysAfterEventParticipantGetsArchived = featureConfigurationFacade
-			.getProperty(FeatureType.AUTOMATIC_ARCHIVING, CoreEntityType.EVENT_PARTICIPANT, FeatureTypeProperty.THRESHOLD_IN_DAYS, Integer.class);
+		final int daysAfterEventParticipantGetsArchived = featureConfigurationFacade.getProperty(
+			FeatureType.AUTOMATIC_ARCHIVING,
+			DeletableEntityType.EVENT_PARTICIPANT,
+			FeatureTypeProperty.THRESHOLD_IN_DAYS,
+			Integer.class);
 
 		if (daysAfterEventParticipantGetsArchived >= 1) {
 			eventParticipantFacade.archiveAllArchivableEventParticipants(daysAfterEventParticipantGetsArchived);
@@ -270,7 +306,7 @@ public class CronService {
 	@Schedule(hour = "2", minute = "25", persistent = false)
 	public void archiveImmunizations() {
 		final int daysAfterImmunizationsGetsArchived = featureConfigurationFacade
-			.getProperty(FeatureType.AUTOMATIC_ARCHIVING, CoreEntityType.IMMUNIZATION, FeatureTypeProperty.THRESHOLD_IN_DAYS, Integer.class);
+			.getProperty(FeatureType.AUTOMATIC_ARCHIVING, DeletableEntityType.IMMUNIZATION, FeatureTypeProperty.THRESHOLD_IN_DAYS, Integer.class);
 
 		if (daysAfterImmunizationsGetsArchived >= 1) {
 			immunizationFacade.archiveAllArchivableImmunizations(daysAfterImmunizationsGetsArchived);
@@ -280,11 +316,27 @@ public class CronService {
 	@Schedule(hour = "2", minute = "30", persistent = false)
 	public void archiveTravelEntry() {
 		final int daysAfterTravelEntryGetsArchived = featureConfigurationFacade
-			.getProperty(FeatureType.AUTOMATIC_ARCHIVING, CoreEntityType.TRAVEL_ENTRY, FeatureTypeProperty.THRESHOLD_IN_DAYS, Integer.class);
+			.getProperty(FeatureType.AUTOMATIC_ARCHIVING, DeletableEntityType.TRAVEL_ENTRY, FeatureTypeProperty.THRESHOLD_IN_DAYS, Integer.class);
 
 		if (daysAfterTravelEntryGetsArchived >= 1) {
 			travelEntryFacade.archiveAllArchivableTravelEntries(daysAfterTravelEntryGetsArchived);
 		}
 	}
 
+	@Schedule(hour = "2", minute = "30", persistent = false)
+	public void deleteExpiredSpecialCaseAccesses() {
+		specialCaseAccessFacade.deleteExpiredSpecialCaseAccesses();
+	}
+
+	@Schedule(hour = "2", minute = "35", persistent = false)
+	public void syncUsersFromAuthenticationProvider() {
+		if (userFacade.isSyncEnabled() && featureConfigurationFacade.isFeatureEnabled(FeatureType.AUTH_PROVIDER_TO_SORMAS_USER_SYNC)) {
+			userFacade.syncUsersFromAuthenticationProvider();
+		}
+	}
+
+	@Schedule(hour = "2", minute = "40", persistent = false)
+	public void sofDeleteOldNegativeSamples() {
+		sampleService.cleanupOldCovidSamples();
+	}
 }

@@ -10,8 +10,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.sql.Timestamp;
 import java.util.Date;
-import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import javax.persistence.Query;
 import javax.validation.ConstraintViolationException;
@@ -22,7 +22,7 @@ import org.junit.jupiter.api.Test;
 
 import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.caze.CaseDataDto;
-import de.symeda.sormas.api.common.CoreEntityType;
+import de.symeda.sormas.api.common.DeletableEntityType;
 import de.symeda.sormas.api.common.DeletionDetails;
 import de.symeda.sormas.api.common.DeletionReason;
 import de.symeda.sormas.api.contact.ContactDto;
@@ -32,7 +32,6 @@ import de.symeda.sormas.api.event.EventDto;
 import de.symeda.sormas.api.event.EventInvestigationStatus;
 import de.symeda.sormas.api.event.EventParticipantDto;
 import de.symeda.sormas.api.event.EventStatus;
-import de.symeda.sormas.api.feature.FeatureConfigurationIndexDto;
 import de.symeda.sormas.api.feature.FeatureType;
 import de.symeda.sormas.api.feature.FeatureTypeProperty;
 import de.symeda.sormas.api.followup.FollowUpLogic;
@@ -64,7 +63,6 @@ import de.symeda.sormas.backend.common.ConfigFacadeEjb;
 import de.symeda.sormas.backend.contact.Contact;
 import de.symeda.sormas.backend.event.Event;
 import de.symeda.sormas.backend.event.EventParticipant;
-import de.symeda.sormas.backend.feature.FeatureConfiguration;
 import de.symeda.sormas.backend.immunization.entity.Immunization;
 import de.symeda.sormas.backend.sample.Sample;
 import de.symeda.sormas.backend.sormastosormas.SormasToSormasTest;
@@ -83,7 +81,7 @@ public class CoreEntityDeletionServiceTest extends SormasToSormasTest {
 	public void testCaseAutomaticDeletion() throws IOException {
 
 		createDeletionConfigurations();
-		DeletionConfiguration coreEntityTypeConfig = getDeletionConfigurationService().getCoreEntityTypeConfig(CoreEntityType.CASE);
+		DeletionConfiguration coreEntityTypeConfig = getDeletionConfigurationService().getEntityTypeConfig(DeletableEntityType.CASE);
 
 		TestDataCreator.RDCF rdcf = creator.createRDCF();
 		UserDto user = creator
@@ -199,7 +197,7 @@ public class CoreEntityDeletionServiceTest extends SormasToSormasTest {
 	public void testCaseVisitAutomaticDeletion() {
 
 		createDeletionConfigurations();
-		DeletionConfiguration coreEntityTypeConfig = getDeletionConfigurationService().getCoreEntityTypeConfig(CoreEntityType.CASE);
+		DeletionConfiguration coreEntityTypeConfig = getDeletionConfigurationService().getEntityTypeConfig(DeletableEntityType.CASE);
 
 		TestDataCreator.RDCF rdcf = creator.createRDCF();
 		UserDto user = creator
@@ -261,7 +259,7 @@ public class CoreEntityDeletionServiceTest extends SormasToSormasTest {
 	public void testImmunizationAutomaticDeletion() {
 
 		createDeletionConfigurations();
-		DeletionConfiguration coreEntityTypeConfig = getDeletionConfigurationService().getCoreEntityTypeConfig(CoreEntityType.IMMUNIZATION);
+		DeletionConfiguration coreEntityTypeConfig = getDeletionConfigurationService().getEntityTypeConfig(DeletableEntityType.IMMUNIZATION);
 
 		TestDataCreator.RDCF rdcf = creator.createRDCF();
 		UserDto user = creator
@@ -317,18 +315,7 @@ public class CoreEntityDeletionServiceTest extends SormasToSormasTest {
 		assertEquals(1, getPersonService().count());
 
 		// change feature configuration to immunization reduced
-		FeatureConfigurationIndexDto featureConfiguration =
-			new FeatureConfigurationIndexDto(DataHelper.createUuid(), null, null, null, null, null, true, null);
-		getFeatureConfigurationFacade().saveFeatureConfiguration(featureConfiguration, FeatureType.IMMUNIZATION_MANAGEMENT);
-		executeInTransaction(em -> {
-			Query query = em.createQuery("select f from featureconfiguration f");
-			List<FeatureConfiguration> resultList = (List<FeatureConfiguration>) query.getResultList();
-
-			HashMap<FeatureTypeProperty, Object> properties = new HashMap<>();
-			properties.put(FeatureTypeProperty.REDUCED, true);
-			resultList.get(1).setProperties(properties);
-			em.persist(resultList.get(1));
-		});
+		createFeatureConfiguration(FeatureType.IMMUNIZATION_MANAGEMENT, true, Map.of(FeatureTypeProperty.REDUCED, true));
 
 		useSystemUser();
 		getCoreEntityDeletionService().executeAutomaticDeletion();
@@ -344,7 +331,7 @@ public class CoreEntityDeletionServiceTest extends SormasToSormasTest {
 	public void testEventAutomaticDeletion() {
 
 		createDeletionConfigurations();
-		DeletionConfiguration coreEntityTypeConfig = getDeletionConfigurationService().getCoreEntityTypeConfig(CoreEntityType.EVENT);
+		DeletionConfiguration coreEntityTypeConfig = getDeletionConfigurationService().getEntityTypeConfig(DeletableEntityType.EVENT);
 
 		TestDataCreator.RDCF rdcf = creator.createRDCF();
 		UserDto user = creator
@@ -385,7 +372,7 @@ public class CoreEntityDeletionServiceTest extends SormasToSormasTest {
 	public void testEventParticipantWithEventSampleAutomaticDeletion() {
 
 		createDeletionConfigurations();
-		DeletionConfiguration coreEntityTypeConfig = getDeletionConfigurationService().getCoreEntityTypeConfig(CoreEntityType.EVENT);
+		DeletionConfiguration coreEntityTypeConfig = getDeletionConfigurationService().getEntityTypeConfig(DeletableEntityType.EVENT);
 
 		TestDataCreator.RDCF rdcf = creator.createRDCF();
 		UserDto user = creator
@@ -424,7 +411,7 @@ public class CoreEntityDeletionServiceTest extends SormasToSormasTest {
 	public void testEventParticipantWithCaseSampleAutomaticDeletion() {
 
 		createDeletionConfigurations();
-		DeletionConfiguration coreEntityTypeConfig = getDeletionConfigurationService().getCoreEntityTypeConfig(CoreEntityType.EVENT);
+		DeletionConfiguration coreEntityTypeConfig = getDeletionConfigurationService().getEntityTypeConfig(DeletableEntityType.EVENT);
 
 		TestDataCreator.RDCF rdcf = creator.createRDCF();
 		UserDto user = creator
@@ -467,7 +454,7 @@ public class CoreEntityDeletionServiceTest extends SormasToSormasTest {
 	public void testTravelEntryAutomaticDeletion() {
 
 		createDeletionConfigurations();
-		DeletionConfiguration coreEntityTypeConfig = getDeletionConfigurationService().getCoreEntityTypeConfig(CoreEntityType.TRAVEL_ENTRY);
+		DeletionConfiguration coreEntityTypeConfig = getDeletionConfigurationService().getEntityTypeConfig(DeletableEntityType.TRAVEL_ENTRY);
 
 		TestDataCreator.RDCF rdcf = creator.createRDCF();
 		UserDto user = creator
@@ -498,9 +485,9 @@ public class CoreEntityDeletionServiceTest extends SormasToSormasTest {
 	public void testPersonAutomaticDeletion() {
 
 		createDeletionConfigurations();
-		DeletionConfiguration caseCoreEntityTypeConfig = getDeletionConfigurationService().getCoreEntityTypeConfig(CoreEntityType.CASE);
+		DeletionConfiguration caseCoreEntityTypeConfig = getDeletionConfigurationService().getEntityTypeConfig(DeletableEntityType.CASE);
 		DeletionConfiguration immunizationCoreEntityTypeConfig =
-			getDeletionConfigurationService().getCoreEntityTypeConfig(CoreEntityType.IMMUNIZATION);
+			getDeletionConfigurationService().getEntityTypeConfig(DeletableEntityType.IMMUNIZATION);
 
 		TestDataCreator.RDCF rdcf = creator.createRDCF();
 		UserDto user = creator
@@ -554,7 +541,7 @@ public class CoreEntityDeletionServiceTest extends SormasToSormasTest {
 	public void testAutomaticManuallyDeletedEntitiesDeletion() {
 
 		createDeletionConfigurations();
-		DeletionConfiguration deletionConfig = getDeletionConfigurationService().getCoreEntityTypeManualDeletionConfig(CoreEntityType.IMMUNIZATION);
+		DeletionConfiguration deletionConfig = getDeletionConfigurationService().getEntityTypeManualDeletionConfig(DeletableEntityType.IMMUNIZATION);
 
 		TestDataCreator.RDCF rdcf = creator.createRDCF();
 		UserDto user = creator
@@ -614,7 +601,7 @@ public class CoreEntityDeletionServiceTest extends SormasToSormasTest {
 		// the test is checking the permanent deletion for contacts which are more than ALLOWED_DATE_OFFSET days apart from each other so there will be no shared Visit between them
 		// the second part tests the permanent deletion of contacts with the same person which are less than ALLOWED_DATE_OFFSET days apart
 		createDeletionConfigurations();
-		DeletionConfiguration coreEntityTypeConfig = getDeletionConfigurationService().getCoreEntityTypeConfig(CoreEntityType.CONTACT);
+		DeletionConfiguration coreEntityTypeConfig = getDeletionConfigurationService().getEntityTypeConfig(DeletableEntityType.CONTACT);
 
 		TestDataCreator.RDCF rdcf = creator.createRDCF();
 		UserDto user = creator
@@ -627,8 +614,16 @@ public class CoreEntityDeletionServiceTest extends SormasToSormasTest {
 		contactDto.setReportDateTime(beyondRelevanceDate);
 		getContactFacade().save(contactDto);
 
-		TaskDto taskDto = creator
-			.createTask(TaskContext.CONTACT, TaskType.CONTACT_FOLLOW_UP, TaskStatus.PENDING, null, contactDto.toReference(), null, new Date(), null);
+		TaskDto taskDto = creator.createTask(
+			TaskContext.CONTACT,
+			TaskType.CONTACT_FOLLOW_UP,
+			TaskStatus.PENDING,
+			null,
+			contactDto.toReference(),
+			null,
+			null,
+			new Date(),
+			null);
 
 		SampleDto sample = creator.createSample(
 			contactDto.toReference(),
@@ -640,8 +635,16 @@ public class CoreEntityDeletionServiceTest extends SormasToSormasTest {
 
 		ContactDto contactDto2 = creator.createContact(user.toReference(), person.toReference(), Disease.CORONAVIRUS);
 
-		TaskDto taskDto2 = creator
-			.createTask(TaskContext.CONTACT, TaskType.CONTACT_FOLLOW_UP, TaskStatus.PENDING, null, contactDto2.toReference(), null, new Date(), null);
+		TaskDto taskDto2 = creator.createTask(
+			TaskContext.CONTACT,
+			TaskType.CONTACT_FOLLOW_UP,
+			TaskStatus.PENDING,
+			null,
+			contactDto2.toReference(),
+			null,
+			null,
+			new Date(),
+			null);
 
 		SampleDto sample2 = creator.createSample(
 			contactDto2.toReference(),
@@ -678,8 +681,16 @@ public class CoreEntityDeletionServiceTest extends SormasToSormasTest {
 
 		ContactDto contactDto3 = creator.createContact(user.toReference(), person.toReference(), Disease.CORONAVIRUS);
 
-		TaskDto taskDto3 = creator
-			.createTask(TaskContext.CONTACT, TaskType.CONTACT_FOLLOW_UP, TaskStatus.PENDING, null, contactDto3.toReference(), null, new Date(), null);
+		TaskDto taskDto3 = creator.createTask(
+			TaskContext.CONTACT,
+			TaskType.CONTACT_FOLLOW_UP,
+			TaskStatus.PENDING,
+			null,
+			contactDto3.toReference(),
+			null,
+			null,
+			new Date(),
+			null);
 
 		SampleDto sample3 = creator.createSample(
 			contactDto3.toReference(),
@@ -732,7 +743,7 @@ public class CoreEntityDeletionServiceTest extends SormasToSormasTest {
 	@Test
 	public void testPermanentDeletionOfVisitLinkedToMultipleContacts() throws IOException {
 		createDeletionConfigurations();
-		DeletionConfiguration coreEntityTypeConfig = getDeletionConfigurationService().getCoreEntityTypeConfig(CoreEntityType.CONTACT);
+		DeletionConfiguration coreEntityTypeConfig = getDeletionConfigurationService().getEntityTypeConfig(DeletableEntityType.CONTACT);
 
 		TestDataCreator.RDCF rdcf = creator.createRDCF();
 		UserDto user = creator
@@ -741,8 +752,16 @@ public class CoreEntityDeletionServiceTest extends SormasToSormasTest {
 
 		ContactDto contactDto = creator.createContact(user.toReference(), person.toReference(), Disease.CORONAVIRUS);
 
-		TaskDto taskDto = creator
-			.createTask(TaskContext.CONTACT, TaskType.CONTACT_FOLLOW_UP, TaskStatus.PENDING, null, contactDto.toReference(), null, new Date(), null);
+		TaskDto taskDto = creator.createTask(
+			TaskContext.CONTACT,
+			TaskType.CONTACT_FOLLOW_UP,
+			TaskStatus.PENDING,
+			null,
+			contactDto.toReference(),
+			null,
+			null,
+			new Date(),
+			null);
 
 		SampleDto sample = creator.createSample(
 			contactDto.toReference(),
@@ -761,8 +780,16 @@ public class CoreEntityDeletionServiceTest extends SormasToSormasTest {
 		//create second contact with the same person
 		ContactDto contactDto2 = creator.createContact(user.toReference(), person.toReference(), Disease.CORONAVIRUS);
 
-		TaskDto taskDto2 = creator
-			.createTask(TaskContext.CONTACT, TaskType.CONTACT_FOLLOW_UP, TaskStatus.PENDING, null, contactDto2.toReference(), null, new Date(), null);
+		TaskDto taskDto2 = creator.createTask(
+			TaskContext.CONTACT,
+			TaskType.CONTACT_FOLLOW_UP,
+			TaskStatus.PENDING,
+			null,
+			contactDto2.toReference(),
+			null,
+			null,
+			new Date(),
+			null);
 		SampleDto sample2 = creator.createSample(
 			contactDto2.toReference(),
 			user.toReference(),
@@ -819,19 +846,20 @@ public class CoreEntityDeletionServiceTest extends SormasToSormasTest {
 
 	@Test
 	public void testMinimumDeletionPeriod7Days() {
-		getDeletionConfigurationService().ensurePersisted(DeletionConfiguration.build(CoreEntityType.CONTACT, DeletionReference.CREATION, 7));
+		getDeletionConfigurationService().ensurePersisted(DeletionConfiguration.build(DeletableEntityType.CONTACT, DeletionReference.CREATION, 7));
 		assertThrows(
 			ConstraintViolationException.class,
-			() -> getDeletionConfigurationService().ensurePersisted(DeletionConfiguration.build(CoreEntityType.CASE, DeletionReference.CREATION, 6)));
+			() -> getDeletionConfigurationService()
+				.ensurePersisted(DeletionConfiguration.build(DeletableEntityType.CASE, DeletionReference.CREATION, 6)));
 	}
 
 	@Test
 	public void testSormasToSormasShareRequestPermanentDeletion() {
 		createDeletionConfigurations();
 
-		DeletionConfiguration caseDeletionConfiguration = getDeletionConfigurationService().getCoreEntityTypeConfig(CoreEntityType.CASE);
-		DeletionConfiguration contactDeletionConfiguration = getDeletionConfigurationService().getCoreEntityTypeConfig(CoreEntityType.CONTACT);
-		DeletionConfiguration eventDeletionConfiguration = getDeletionConfigurationService().getCoreEntityTypeConfig(CoreEntityType.EVENT);
+		DeletionConfiguration caseDeletionConfiguration = getDeletionConfigurationService().getEntityTypeConfig(DeletableEntityType.CASE);
+		DeletionConfiguration contactDeletionConfiguration = getDeletionConfigurationService().getEntityTypeConfig(DeletableEntityType.CONTACT);
+		DeletionConfiguration eventDeletionConfiguration = getDeletionConfigurationService().getEntityTypeConfig(DeletableEntityType.EVENT);
 
 		TestDataCreator.RDCF rdcf = creator.createRDCF();
 		UserReferenceDto officer = creator.createSurveillanceOfficer(rdcf).toReference();
@@ -953,7 +981,7 @@ public class CoreEntityDeletionServiceTest extends SormasToSormasTest {
 	public void testSormasToSormasShareInfoPermanentDeletion() {
 		createDeletionConfigurations();
 
-		DeletionConfiguration caseDeletionConfiguration = getDeletionConfigurationService().getCoreEntityTypeConfig(CoreEntityType.CASE);
+		DeletionConfiguration caseDeletionConfiguration = getDeletionConfigurationService().getEntityTypeConfig(DeletableEntityType.CASE);
 
 		TestDataCreator.RDCF rdcf = creator.createRDCF();
 		UserReferenceDto officer = creator.createSurveillanceOfficer(rdcf).toReference();
@@ -1007,8 +1035,8 @@ public class CoreEntityDeletionServiceTest extends SormasToSormasTest {
 
 	@Test
 	public void testReportDeletionReference() {
-		createDeletionConfigurations(CoreEntityType.CASE, DeletionReference.REPORT);
-		DeletionConfiguration caseDeletionConfiguration = getDeletionConfigurationService().getCoreEntityTypeConfig(CoreEntityType.CASE);
+		createDeletionConfigurations(DeletableEntityType.CASE, DeletionReference.REPORT);
+		DeletionConfiguration caseDeletionConfiguration = getDeletionConfigurationService().getEntityTypeConfig(DeletableEntityType.CASE);
 
 		TestDataCreator.RDCF redcf = creator.createRDCF();
 		UserDto user = creator.createUser(redcf, creator.getUserRoleReference(DefaultUserRole.ADMIN));

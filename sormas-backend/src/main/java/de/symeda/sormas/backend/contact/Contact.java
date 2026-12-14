@@ -27,7 +27,9 @@ import java.util.List;
 import java.util.Set;
 
 import javax.persistence.CascadeType;
+import javax.persistence.CollectionTable;
 import javax.persistence.Column;
+import javax.persistence.ElementCollection;
 import javax.persistence.Entity;
 import javax.persistence.EnumType;
 import javax.persistence.Enumerated;
@@ -54,10 +56,14 @@ import de.symeda.sormas.api.contact.ContactRelation;
 import de.symeda.sormas.api.contact.ContactStatus;
 import de.symeda.sormas.api.contact.EndOfQuarantineReason;
 import de.symeda.sormas.api.contact.FollowUpStatus;
+import de.symeda.sormas.api.contact.IsContact;
 import de.symeda.sormas.api.contact.QuarantineType;
 import de.symeda.sormas.api.contact.TracingApp;
 import de.symeda.sormas.api.externaldata.HasExternalData;
+import de.symeda.sormas.api.immunization.InformationReliability;
+import de.symeda.sormas.api.therapy.Drug;
 import de.symeda.sormas.api.utils.Diseases;
+import de.symeda.sormas.api.utils.FieldConstraints;
 import de.symeda.sormas.api.utils.Outbreaks;
 import de.symeda.sormas.api.utils.YesNoUnknown;
 import de.symeda.sormas.backend.caze.Case;
@@ -69,6 +75,7 @@ import de.symeda.sormas.backend.infrastructure.district.District;
 import de.symeda.sormas.backend.infrastructure.region.Region;
 import de.symeda.sormas.backend.person.Person;
 import de.symeda.sormas.backend.sample.Sample;
+import de.symeda.sormas.backend.selfreport.SelfReport;
 import de.symeda.sormas.backend.sormastosormas.entities.SormasToSormasShareable;
 import de.symeda.sormas.backend.sormastosormas.origin.SormasToSormasOriginInfo;
 import de.symeda.sormas.backend.sormastosormas.share.outgoing.SormasToSormasShareInfo;
@@ -77,7 +84,7 @@ import de.symeda.sormas.backend.user.User;
 import de.symeda.sormas.backend.visit.Visit;
 
 @Entity(name = "contact")
-public class Contact extends CoreAdo implements SormasToSormasShareable, HasExternalData {
+public class Contact extends CoreAdo implements IsContact, SormasToSormasShareable, HasExternalData {
 
 	private static final long serialVersionUID = -7764607075875188799L;
 
@@ -95,7 +102,7 @@ public class Contact extends CoreAdo implements SormasToSormasShareable, HasExte
 	public static final String CONTACT_IDENTIFICATION_SOURCE = "contactIdentificationSource";
 	public static final String CONTACT_IDENTIFICATION_SOURCE_DETAILS = "contactIdentificationSourceDetails";
 	public static final String CONTACT_OFFICER = "contactOfficer";
-	public static final String CONTACT_PROXIMITY = "contactProximity";
+	public static final String CONTACT_PROXIMITIES = "contactProximities";
 	public static final String CONTACT_PROXIMITY_DETAILS = "contactProximityDetails";
 	public static final String CONTACT_STATUS = "contactStatus";
 	public static final String CONTACT_AGE = "contactAge";
@@ -120,6 +127,7 @@ public class Contact extends CoreAdo implements SormasToSormasShareable, HasExte
 	public static final String IMMUNOSUPPRESSIVE_THERAPY_BASIC_DISEASE = "immunosuppressiveTherapyBasicDisease";
 	public static final String IMMUNOSUPPRESSIVE_THERAPY_BASIC_DISEASE_DETAILS = "immunosuppressiveTherapyBasicDiseaseDetails";
 	public static final String INTERNAL_TOKEN = "internalToken";
+	public static final String CASE_REFERENCE_NUMBER = "caseReferenceNumber";
 	public static final String LAST_CONTACT_DATE = "lastContactDate";
 	public static final String MULTI_DAY_CONTACT = "multiDayContact";
 	public static final String OVERWRITE_FOLLOW_UP_UNTIL = "overwriteFollowUpUntil";
@@ -169,9 +177,13 @@ public class Contact extends CoreAdo implements SormasToSormasShareable, HasExte
 	public static final String TRACING_APP = "tracingApp";
 	public static final String TRACING_APP_DETAILS = "tracingAppDetails";
 	public static final String VACCINATION_STATUS = "vaccinationStatus";
+	public static final String VACCINATION_STATUS_DETAILS = "vaccinationStatusDetails";
+	public static final String VACCINATION_STATUS_LAST_UPDATED = "vaccinationStatusLastUpdated";
+	public static final String NUMBER_OF_DOSES = "numberOfDoses";
+	public static final String INFORMATION_RELIABILITY = "informationReliability";
 	public static final String VISITS = "visits";
-	public static final String DUPLICATE_OF	= "duplicateOf";
-	
+	public static final String DUPLICATE_OF = "duplicateOf";
+	public static final String SELF_REPORT = "selfReport";
 	public static final String OUTCOME_DATE = "outcomeDate";
 	public static final String HEALTH_FACILITY = "healthFacility";
 	public static final String RESPONSIBLE_COMMUNITY = "responsibleCommunity";
@@ -183,6 +195,11 @@ public class Contact extends CoreAdo implements SormasToSormasShareable, HasExte
 	public static final String CASE_CLASSIFICATION = "contactClassification";
 
 
+	public static final String PROPHYLAXIS_PRESCRIBED ="prophylaxisPrescribed";
+	public static final String PRESCRIBED_DRUG ="prescribedDrug";
+	public static final String PRESCRIBED_DRUG_TEXT ="prescribedDrugText";
+	public static final String VACCINATION_DOSE_ONE_DATE ="vaccinationDoseOneDate";
+	public static final String VACCINATION_DOSE_TWO_DATE ="vaccinationDoseTwoDate";
 
 	private Date reportDateTime;
 	private User reportingUser;
@@ -207,7 +224,7 @@ public class Contact extends CoreAdo implements SormasToSormasShareable, HasExte
 	private String contactIdentificationSourceDetails;
 	private TracingApp tracingApp;
 	private String tracingAppDetails;
-	private ContactProximity contactProximity;
+	private Set<ContactProximity> contactProximities;
 	private ContactClassification contactClassification;
 	private ContactStatus contactStatus;
 	private FollowUpStatus followUpStatus;
@@ -219,6 +236,7 @@ public class Contact extends CoreAdo implements SormasToSormasShareable, HasExte
 	private String externalID;
 	private String externalToken;
 	private String internalToken;
+	private String caseReferenceNumber;
 
 	private Case resultingCase;
 	private User resultingCaseUser;
@@ -285,6 +303,12 @@ public class Contact extends CoreAdo implements SormasToSormasShareable, HasExte
 	private Date previousQuarantineTo;
 	private String quarantineChangeComment;
 
+	private List<SelfReport> selfReport;
+
+	private Drug prescribedDrug;
+	private String prescribedDrugText;
+	private Boolean prophylaxisPrescribed;
+
 	@Diseases({
 		Disease.AFP,
 		Disease.GUINEA_WORM,
@@ -299,7 +323,18 @@ public class Contact extends CoreAdo implements SormasToSormasShareable, HasExte
 		Disease.CORONAVIRUS,
 		Disease.OTHER })
 	@Outbreaks
+
 	private VaccinationStatus vaccinationStatus;
+	private String vaccinationStatusDetails;
+	private Date vaccinationStatusLastUpdated;
+	private Integer numberOfDoses;
+	private InformationReliability informationReliability;
+
+	private Date vaccinationDoseOneDate;
+	private Date vaccinationDoseTwoDate;
+
+	private boolean vaccinationProposed;
+	private boolean immuneGlobulinProposed;
 
 	private Long personId;
 
@@ -441,13 +476,20 @@ public class Contact extends CoreAdo implements SormasToSormasShareable, HasExte
 		this.tracingAppDetails = tracingAppDetails;
 	}
 
+	@ElementCollection(fetch = FetchType.LAZY)
 	@Enumerated(EnumType.STRING)
-	public ContactProximity getContactProximity() {
-		return contactProximity;
+	@CollectionTable(name = "contact_contactproximities",
+		joinColumns = @JoinColumn(name = "contact_id", referencedColumnName = Contact.ID, nullable = false))
+	@Column(name = "contactproximity", nullable = false)
+	public Set<ContactProximity> getContactProximities() {
+		if (contactProximities == null) {
+			contactProximities = new HashSet<>();
+		}
+		return contactProximities;
 	}
 
-	public void setContactProximity(ContactProximity contactProximity) {
-		this.contactProximity = contactProximity;
+	public void setContactProximities(Set<ContactProximity> contactProximities) {
+		this.contactProximities = contactProximities;
 	}
 
 	@Column(length = CHARACTER_LIMIT_DEFAULT)
@@ -540,9 +582,7 @@ public class Contact extends CoreAdo implements SormasToSormasShareable, HasExte
 			contactPerson.getFirstName(),
 			contactPerson.getLastName(),
 			contactPerson.getOtherName(),
-			getCaze() != null ? getCaze().getPerson().getFirstName() : null,
-			getCaze() != null ? getCaze().getPerson().getLastName() : null,
-			getCaze() != null ? getCaze().getPerson().getOtherName() : null);
+			getCaze() != null ? getCaze().toReference() : null);
 	}
 
 	@OneToMany(cascade = {}, mappedBy = Task.CONTACT)
@@ -660,6 +700,15 @@ public class Contact extends CoreAdo implements SormasToSormasShareable, HasExte
 
 	public void setInternalToken(String internalToken) {
 		this.internalToken = internalToken;
+	}
+
+	@Column(length = CHARACTER_LIMIT_DEFAULT)
+	public String getCaseReferenceNumber() {
+		return caseReferenceNumber;
+	}
+
+	public void setCaseReferenceNumber(String caseReferenceNumber) {
+		this.caseReferenceNumber = caseReferenceNumber;
 	}
 
 	@ManyToOne(cascade = {}, fetch = FetchType.LAZY)
@@ -1088,6 +1137,41 @@ public class Contact extends CoreAdo implements SormasToSormasShareable, HasExte
 		this.vaccinationStatus = vaccinationStatus;
 	}
 
+	@Column(length = FieldConstraints.CHARACTER_LIMIT_DEFAULT)
+	public String getVaccinationStatusDetails() {
+		return vaccinationStatusDetails;
+	}
+
+	public void setVaccinationStatusDetails(String vaccinationStatusDetails) {
+		this.vaccinationStatusDetails = vaccinationStatusDetails;
+	}
+
+	@Temporal(TemporalType.TIMESTAMP)
+	public Date getVaccinationStatusLastUpdated() {
+		return vaccinationStatusLastUpdated;
+	}
+
+	public void setVaccinationStatusLastUpdated(Date vaccinationStatusLastUpdated) {
+		this.vaccinationStatusLastUpdated = vaccinationStatusLastUpdated;
+	}
+
+	public Integer getNumberOfDoses() {
+		return numberOfDoses;
+	}
+
+	public void setNumberOfDoses(Integer numberOfDoses) {
+		this.numberOfDoses = numberOfDoses;
+	}
+
+	@Enumerated(EnumType.STRING)
+	public InformationReliability getInformationReliability() {
+		return informationReliability;
+	}
+
+	public void setInformationReliability(InformationReliability informationReliability) {
+		this.informationReliability = informationReliability;
+	}
+
 	@Temporal(TemporalType.DATE)
 	public Date getPreviousQuarantineTo() {
 		return previousQuarantineTo;
@@ -1110,9 +1194,74 @@ public class Contact extends CoreAdo implements SormasToSormasShareable, HasExte
 		return contactTransmissionClassification;
 	}
 
-	
 	public void setContactTransmissionClassification(TransmissionClassification contactTransmissionClassification) {
 		this.contactTransmissionClassification = contactTransmissionClassification;
 	}
-	
+
+	@OneToMany(mappedBy = SelfReport.RESULTING_CONTACT, fetch = FetchType.LAZY)
+	public List<SelfReport> getSelfReport() {
+		return selfReport;
+	}
+
+	public void setSelfReport(List<SelfReport> selfReport) {
+		this.selfReport = selfReport;
+	}
+
+	public Boolean getProphylaxisPrescribed() {
+		return prophylaxisPrescribed;
+	}
+
+	public void setProphylaxisPrescribed(Boolean prophylaxisPrescribed) {
+		this.prophylaxisPrescribed = prophylaxisPrescribed;
+	}
+
+	public Drug getPrescribedDrug() {
+		return prescribedDrug;
+	}
+
+	public void setPrescribedDrug(Drug prescribedDrug) {
+		this.prescribedDrug = prescribedDrug;
+	}
+
+	public String getPrescribedDrugText() {
+		return prescribedDrugText;
+	}
+
+	public void setPrescribedDrugText(String prescribedDrugText) {
+		this.prescribedDrugText = prescribedDrugText;
+	}
+
+	@Column(name = "vaccination_dose1_date")
+	public Date getVaccinationDoseOneDate() {
+		return vaccinationDoseOneDate;
+	}
+
+	public void setVaccinationDoseOneDate(Date vaccinationDoseOneDate) {
+		this.vaccinationDoseOneDate = vaccinationDoseOneDate;
+	}
+
+	@Column(name = "vaccination_dose2_date")
+	public Date getVaccinationDoseTwoDate() {
+		return vaccinationDoseTwoDate;
+	}
+
+	public void setVaccinationDoseTwoDate(Date vaccinationDoseTwoDate) {
+		this.vaccinationDoseTwoDate = vaccinationDoseTwoDate;
+	}
+
+	public boolean isVaccinationProposed() {
+		return vaccinationProposed;
+	}
+
+	public void setVaccinationProposed(boolean vaccinationProposed) {
+		this.vaccinationProposed = vaccinationProposed;
+	}
+
+	public boolean isImmuneGlobulinProposed() {
+		return immuneGlobulinProposed;
+	}
+
+	public void setImmuneGlobulinProposed(boolean immuneGlobulinProposed) {
+		this.immuneGlobulinProposed = immuneGlobulinProposed;
+	}
 }

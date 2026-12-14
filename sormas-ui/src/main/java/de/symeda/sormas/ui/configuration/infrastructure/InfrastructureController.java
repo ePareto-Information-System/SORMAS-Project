@@ -34,8 +34,9 @@ import de.symeda.sormas.api.infrastructure.district.DistrictIndexDto;
 import de.symeda.sormas.api.infrastructure.fields.FormFieldsDto;
 import de.symeda.sormas.api.infrastructure.forms.FormBuilderDto;
 import de.symeda.sormas.api.infrastructure.region.RegionIndexDto;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.utils.*;
-import org.apache.commons.collections.CollectionUtils;
+import org.apache.commons.collections4.CollectionUtils;
 
 import com.vaadin.ui.Notification;
 import com.vaadin.ui.Notification.Type;
@@ -244,7 +245,7 @@ public class InfrastructureController {
 
 		final CommitDiscardWrapperComponent<FormFieldsEditForm> editView = new CommitDiscardWrapperComponent<FormFieldsEditForm>(
 				editForm,
-				UserProvider.getCurrent().hasUserRight(isNew ? UserRight.INFRASTRUCTURE_CREATE : UserRight.INFRASTRUCTURE_EDIT),
+				UiUtil.permitted(isNew ? UserRight.INFRASTRUCTURE_CREATE : UserRight.INFRASTRUCTURE_EDIT),
 				editForm.getFieldGroup());
 
 		editView.addCommitListener(new CommitListener() {
@@ -283,7 +284,7 @@ public class InfrastructureController {
 
 		final CommitDiscardWrapperComponent<FormBuilderEditForm> editView = new CommitDiscardWrapperComponent<FormBuilderEditForm>(
 				editForm,
-				UserProvider.getCurrent().hasUserRight(isNew ? UserRight.INFRASTRUCTURE_CREATE : UserRight.INFRASTRUCTURE_EDIT),
+				UiUtil.permitted(isNew ? UserRight.INFRASTRUCTURE_CREATE : UserRight.INFRASTRUCTURE_EDIT),
 				editForm.getFieldGroup());
 
 		editView.addCommitListener(new CommitListener() {
@@ -321,7 +322,7 @@ public class InfrastructureController {
 
 		final CommitDiscardWrapperComponent<FacilityEditForm> editView = new CommitDiscardWrapperComponent<FacilityEditForm>(
 			editForm,
-			UserProvider.getCurrent().hasUserRight(isNew ? UserRight.INFRASTRUCTURE_CREATE : UserRight.INFRASTRUCTURE_EDIT),
+			UiUtil.permitted(isNew ? UserRight.INFRASTRUCTURE_CREATE : UserRight.INFRASTRUCTURE_EDIT),
 			editForm.getFieldGroup());
 
 		editView.addCommitListener(new CommitListener() {
@@ -356,7 +357,7 @@ public class InfrastructureController {
 
 		final CommitDiscardWrapperComponent<AreaEditForm> editComponent = new CommitDiscardWrapperComponent<>(
 			editForm,
-			UserProvider.getCurrent().hasUserRight(isNew ? UserRight.INFRASTRUCTURE_CREATE : UserRight.INFRASTRUCTURE_EDIT),
+			UiUtil.permitted(isNew ? UserRight.INFRASTRUCTURE_CREATE : UserRight.INFRASTRUCTURE_EDIT),
 			editForm.getFieldGroup());
 
 		editComponent.addCommitListener(() -> {
@@ -386,7 +387,7 @@ public class InfrastructureController {
 
 		final CommitDiscardWrapperComponent<CadreEditForm> editView = new CommitDiscardWrapperComponent<>(
 			editForm,
-			UserProvider.getCurrent().hasUserRight(isNew ? UserRight.INFRASTRUCTURE_CREATE : UserRight.INFRASTRUCTURE_EDIT),
+			UiUtil.permitted(isNew ? UserRight.INFRASTRUCTURE_CREATE : UserRight.INFRASTRUCTURE_EDIT),
 			editForm.getFieldGroup());
 
 		editView.addCommitListener(() -> {
@@ -413,7 +414,7 @@ public class InfrastructureController {
 
 		final CommitDiscardWrapperComponent<ContinentEditForm> editView = new CommitDiscardWrapperComponent<>(
 			editForm,
-			UserProvider.getCurrent().hasUserRight(isNew ? UserRight.INFRASTRUCTURE_CREATE : UserRight.INFRASTRUCTURE_EDIT),
+			UiUtil.permitted(isNew ? UserRight.INFRASTRUCTURE_CREATE : UserRight.INFRASTRUCTURE_EDIT),
 			editForm.getFieldGroup());
 
 		editView.addCommitListener(() -> {
@@ -444,7 +445,7 @@ public class InfrastructureController {
 
 		final CommitDiscardWrapperComponent<SubcontinentEditForm> editView = new CommitDiscardWrapperComponent<>(
 			editForm,
-			UserProvider.getCurrent().hasUserRight(isNew ? UserRight.INFRASTRUCTURE_CREATE : UserRight.INFRASTRUCTURE_EDIT),
+			UiUtil.permitted(isNew ? UserRight.INFRASTRUCTURE_CREATE : UserRight.INFRASTRUCTURE_EDIT),
 			editForm.getFieldGroup());
 
 		editView.addCommitListener(() -> {
@@ -476,7 +477,7 @@ public class InfrastructureController {
 
 		final CommitDiscardWrapperComponent<CountryEditForm> editView = new CommitDiscardWrapperComponent<>(
 			editForm,
-			UserProvider.getCurrent().hasUserRight(isNew ? UserRight.INFRASTRUCTURE_CREATE : UserRight.INFRASTRUCTURE_EDIT),
+			UiUtil.permitted(isNew ? UserRight.INFRASTRUCTURE_CREATE : UserRight.INFRASTRUCTURE_EDIT),
 			editForm.getFieldGroup());
 
 		editView.addCommitListener(() -> {
@@ -508,7 +509,7 @@ public class InfrastructureController {
 
 		final CommitDiscardWrapperComponent<RegionEditForm> editView = new CommitDiscardWrapperComponent<RegionEditForm>(
 			editForm,
-			UserProvider.getCurrent().hasUserRight(isNew ? UserRight.INFRASTRUCTURE_CREATE : UserRight.INFRASTRUCTURE_EDIT),
+			UiUtil.permitted(isNew ? UserRight.INFRASTRUCTURE_CREATE : UserRight.INFRASTRUCTURE_EDIT),
 			editForm.getFieldGroup());
 
 		editView.addCommitListener(() -> {
@@ -540,7 +541,7 @@ public class InfrastructureController {
 
 		final CommitDiscardWrapperComponent<DistrictEditForm> editView = new CommitDiscardWrapperComponent<DistrictEditForm>(
 			editForm,
-			UserProvider.getCurrent().hasUserRight(isNew ? UserRight.INFRASTRUCTURE_CREATE : UserRight.INFRASTRUCTURE_EDIT),
+			UiUtil.permitted(isNew ? UserRight.INFRASTRUCTURE_CREATE : UserRight.INFRASTRUCTURE_EDIT),
 			editForm.getFieldGroup());
 
 		editView.addCommitListener(new CommitListener() {
@@ -576,7 +577,7 @@ public class InfrastructureController {
 
 		final CommitDiscardWrapperComponent<CommunityEditForm> editView = new CommitDiscardWrapperComponent<CommunityEditForm>(
 			editForm,
-			UserProvider.getCurrent().hasUserRight(isNew ? UserRight.INFRASTRUCTURE_CREATE : UserRight.INFRASTRUCTURE_EDIT),
+			UiUtil.permitted(isNew ? UserRight.INFRASTRUCTURE_CREATE : UserRight.INFRASTRUCTURE_EDIT),
 			editForm.getFieldGroup());
 
 		editView.addCommitListener(new CommitListener() {
@@ -606,7 +607,7 @@ public class InfrastructureController {
 			InfrastructureArchiveHandler<T, F> archiveHandler,
 			Runnable callback) {
 
-		if (UserProvider.getCurrent().hasUserRight(UserRight.INFRASTRUCTURE_ARCHIVE)) {
+		if (UiUtil.permitted(UserRight.INFRASTRUCTURE_ARCHIVE)) {
 			ControllerProvider.getArchiveController().addArchivingButton(entity, archiveHandler, component, callback, true);
 		}
 	}
@@ -623,7 +624,7 @@ public class InfrastructureController {
 
 		final CommitDiscardWrapperComponent<PointOfEntryForm> view = new CommitDiscardWrapperComponent<PointOfEntryForm>(
 			form,
-			UserProvider.getCurrent().hasUserRight(isNew ? UserRight.INFRASTRUCTURE_CREATE : UserRight.INFRASTRUCTURE_EDIT),
+			UiUtil.permitted(isNew ? UserRight.INFRASTRUCTURE_CREATE : UserRight.INFRASTRUCTURE_EDIT),
 			form.getFieldGroup());
 		view.addCommitListener(() -> {
 			FacadeProvider.getPointOfEntryFacade().save(form.getValue());
@@ -649,7 +650,7 @@ public class InfrastructureController {
 //		InfrastructureType infrastructureType,
 //		FacilityType facilityType) {
 //
-//		if (UserProvider.getCurrent().hasUserRight(UserRight.INFRASTRUCTURE_ARCHIVE)) {
+//		if (UiUtil.permitted(UserRight.INFRASTRUCTURE_ARCHIVE)) {
 //			Button archiveButton = ButtonHelper.createButton(isArchived ? Captions.actionDearchiveInfrastructure : Captions.actionArchiveInfrastructure, e -> {
 //				if (!isArchived) {
 //					if (InfrastructureType.CONTINENT.equals(infrastructureType)
@@ -927,7 +928,7 @@ public class InfrastructureController {
 			InfrastructureType infrastructureType,
 			FacilityType facilityType) {
 
-		if (UserProvider.getCurrent().hasUserRight(UserRight.INFRASTRUCTURE_ARCHIVE)) {
+		if (UiUtil.permitted(UserRight.INFRASTRUCTURE_ARCHIVE)) {
 			Button archiveButton = ButtonHelper.createButton(isArchived ? Captions.actionDearchiveInfrastructure : Captions.actionArchiveInfrastructure, e -> {
 				if (!isArchived) {
 					if (InfrastructureType.CONTINENT.equals(infrastructureType)
@@ -1238,7 +1239,7 @@ public class InfrastructureController {
 
 		final CommitDiscardWrapperComponent<DiseaseEditForm> editView = new CommitDiscardWrapperComponent<DiseaseEditForm>(
 				editForm,
-				UserProvider.getCurrent().hasUserRight(isNew ? UserRight.INFRASTRUCTURE_CREATE : UserRight.INFRASTRUCTURE_EDIT),
+				UiUtil.permitted(isNew ? UserRight.INFRASTRUCTURE_CREATE : UserRight.INFRASTRUCTURE_EDIT),
 				editForm.getFieldGroup());
 
 		editView.addCommitListener(new CommitListener() {

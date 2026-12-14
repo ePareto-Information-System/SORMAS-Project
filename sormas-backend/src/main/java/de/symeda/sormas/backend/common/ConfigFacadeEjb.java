@@ -35,7 +35,9 @@ import org.slf4j.LoggerFactory;
 
 import com.google.common.collect.Lists;
 
+import de.symeda.sormas.api.CaseClassificationCalculationMode;
 import de.symeda.sormas.api.ConfigFacade;
+import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.Language;
 import de.symeda.sormas.api.RequestContextHolder;
 import de.symeda.sormas.api.RequestContextTO;
@@ -61,6 +63,7 @@ public class ConfigFacadeEjb implements ConfigFacade {
 
 	private static final String AUTHENTICATION_PROVIDER = "authentication.provider";
 	private static final String AUTHENTICATION_PROVIDER_USER_SYNC_AT_STARTUP = "authentication.provider.userSyncAtStartup";
+	private static final String AUTHENTICATION_PROVIDER_SYNCED_NEW_USER_ROLE = "authentication.provider.syncedNewUserRole";
 
 	public static final String COUNTRY_NAME = "country.name";
 	public static final String COUNTRY_LOCALE = "country.locale";
@@ -85,7 +88,8 @@ public class ConfigFacadeEjb implements ConfigFacade {
 	public static final String APP_URL = "app.url";
 	public static final String APP_LEGACY_URL = "app.legacy.url";
 
-	public static final String FEATURE_AUTOMATIC_CASE_CLASSIFICATION = "feature.automaticcaseclassification";
+	public static final String CASE_CLASSIFICATION_CALCULATION_PREFIX = "caseClassification.";
+	public static final String CASE_CLASSIFICATION_CALCULATION_ALL = CASE_CLASSIFICATION_CALCULATION_PREFIX + "ALL";
 
 	public static final String DOCUMENT_FILES_PATH = "documents.path";
 	public static final String TEMP_FILES_PATH = "temp.path";
@@ -101,6 +105,7 @@ public class ConfigFacadeEjb implements ConfigFacade {
 	public static final String SMS_AUTH_SECRET = "sms.auth.secret";
 
 	public static final String DUPLICATE_CHECKS_EXCLUDE_PERSONS_OF_ACHIVED_ENTRIES = "duplicatechecks.excludepersonsonlylinkedtoarchivedentries";
+	public static final String DUPLICATE_CHECKS_NATIONAL_HEALTH_ID_OVERRIDES_CRITERIA = "duplicatechecks.nationalhealthidoverridescriteria";
 	public static final String NAME_SIMILARITY_THRESHOLD = "namesimilaritythreshold";
 
 	public static final String INFRASTRUCTURE_SYNC_THRESHOLD = "infrastructuresyncthreshold";
@@ -133,6 +138,7 @@ public class ConfigFacadeEjb implements ConfigFacade {
 	private static final String DAYS_AFTER_SYSTEM_EVENT_GETS_DELETED = "daysAfterSystemEventGetsDeleted";
 
 	public static final String GEOCODING_SERVICE_URL_TEMPLATE = "geocodingServiceUrlTemplate";
+	private static final String GEOCODING_SERVICE_USER_AGENT = "geocodingServiceUserAgent";
 	private static final String GEOCODING_LONGITUDE_JSON_PATH = "geocodingLongitudeJsonPath";
 	private static final String GEOCODING_LATITUDE_JSON_PATH = "geocodingLatitudeJsonPath";
 	private static final String GEOCODING_EPSG4326_WKT = "geocodingEPSG4326_WKT";
@@ -181,7 +187,14 @@ public class ConfigFacadeEjb implements ConfigFacade {
 	private static final String DOCUMENT_UPLOAD_SIZE_LIMIT_MB = "documentUploadSizeLimitMb";
 	public static final int DEFAULT_DOCUMENT_UPLOAD_SIZE_LIMIT_MB = 20;
 	public static final String IMPORT_FILE_SIZE_LIMIT_MB = "importFileSizeLimitMb";
-	public static final int DEFAULT_IMPOR_FILE_SIZE_LIMIT_MB = 20;
+	public static final int DEFAULT_IMPORT_FILE_SIZE_LIMIT_MB = 20;
+	public static final String NEGATIVE_COVID_TESTS_MAX_AGE_DAYS = "negativeCovidTestsMaxAgeDays";
+
+	public static final String MINIMUM_EMANCIPATED_AGE = "minimumEmancipatedAge";
+	public static final int DEFAULT_MINIMUM_EMANCIPATED_AGE = 14;
+
+	public static final String MINIMUM_ADULT_AGE = "minimumAdultAge";
+	public static final int DEFAULT_MINIMUM_ADULT_AGE = 18;
 
 	private final Logger logger = LoggerFactory.getLogger(getClass());
 
@@ -231,6 +244,10 @@ public class ConfigFacadeEjb implements ConfigFacade {
 
 	protected long getLong(String name, long defaultValue) {
 		return parseProperty(name, defaultValue, Long::parseLong);
+	}
+
+	protected <T extends Enum<T>> T getEnumValue(String name, Class<T> enumType, T defaultValue) {
+		return parseProperty(name, defaultValue, value -> Enum.valueOf(enumType, value));
 	}
 
 	@Override
@@ -402,38 +419,47 @@ public class ConfigFacadeEjb implements ConfigFacade {
 	}
 
 	@Override
-	public boolean isFeatureAutomaticCaseClassification() {
-		return getBoolean(FEATURE_AUTOMATIC_CASE_CLASSIFICATION, true);
+	public CaseClassificationCalculationMode getCaseClassificationCalculationMode(Disease disease) {
+		CaseClassificationCalculationMode diseaseConfig =
+			getEnumValue(CASE_CLASSIFICATION_CALCULATION_PREFIX + disease.name(), CaseClassificationCalculationMode.class, null);
+		if (diseaseConfig == null) {
+			diseaseConfig = getCaseClassificationCalculationModeForAllDiseases();
+		}
+
+		return diseaseConfig;
+	}
+
+	private CaseClassificationCalculationMode getCaseClassificationCalculationModeForAllDiseases() {
+		return getEnumValue(
+			CASE_CLASSIFICATION_CALCULATION_ALL,
+			CaseClassificationCalculationMode.class,
+			CaseClassificationCalculationMode.MANUAL_AND_AUTOMATIC);
 	}
 
 	@Override
-	public String getEmailSenderAddress() {
-		return getProperty(EMAIL_SENDER_ADDRESS, "noreply@sormas.org");
-	}
+	public boolean isAnyCaseClassificationCalculationEnabled() {
+		if (getCaseClassificationCalculationModeForAllDiseases() != CaseClassificationCalculationMode.DISABLED) {
+			return true;
+		}
 
-	@Override
-	public String getEmailSenderName() {
-		return getProperty(EMAIL_SENDER_NAME, "SORMAS Support");
-	}
+		List<String> classificationCalculationProps =
+			props.stringPropertyNames().stream().filter(p -> p.startsWith(CASE_CLASSIFICATION_CALCULATION_PREFIX)).collect(Collectors.toList());
 
-	@Override
-	public String getSmsSenderName() {
-		return getProperty(SMS_SENDER_NAME, "SORMAS");
-	}
+		if (classificationCalculationProps.isEmpty()) {
+			return true;
+		}
 
-	@Override
-	public String getSmsAuthKey() {
-		return getProperty(SMS_AUTH_KEY, "");
-	}
-
-	@Override
-	public String getSmsAuthSecret() {
-		return getProperty(SMS_AUTH_SECRET, "");
+		return classificationCalculationProps.stream().anyMatch(p -> !CaseClassificationCalculationMode.DISABLED.name().equals(props.getProperty(p)));
 	}
 
 	@Override
 	public boolean isDuplicateChecksExcludePersonsOfArchivedEntries() {
 		return getBoolean(DUPLICATE_CHECKS_EXCLUDE_PERSONS_OF_ACHIVED_ENTRIES, false);
+	}
+
+	@Override
+	public boolean isDuplicateChecksNationalHealthIdOverridesCriteria() {
+		return getBoolean(DUPLICATE_CHECKS_NATIONAL_HEALTH_ID_OVERRIDES_CRITERIA, false);
 	}
 
 	@Override
@@ -464,6 +490,11 @@ public class ConfigFacadeEjb implements ConfigFacade {
 	@Override
 	public String getGeocodingServiceUrlTemplate() {
 		return getProperty(GEOCODING_SERVICE_URL_TEMPLATE, null);
+	}
+
+	@Override
+	public String getGeocodingServiceUserAgent() {
+		return getProperty(GEOCODING_SERVICE_USER_AGENT, null);
 	}
 
 	@Override
@@ -654,6 +685,11 @@ public class ConfigFacadeEjb implements ConfigFacade {
 	}
 
 	@Override
+	public String getAuthenticationProviderSyncedNewUserRole() {
+		return getProperty(AUTHENTICATION_PROVIDER_SYNCED_NEW_USER_ROLE, null);
+	}
+
+	@Override
 	public boolean isExternalJournalActive() {
 		return !StringUtils.isAllBlank(getProperty(INTERFACE_SYMPTOM_JOURNAL_URL, null), getProperty(INTERFACE_PATIENT_DIARY_URL, null));
 	}
@@ -777,7 +813,7 @@ public class ConfigFacadeEjb implements ConfigFacade {
 
 	@Override
 	public long getImportFileSizeLimitMb() {
-		return getLong(IMPORT_FILE_SIZE_LIMIT_MB, DEFAULT_IMPOR_FILE_SIZE_LIMIT_MB);
+		return getLong(IMPORT_FILE_SIZE_LIMIT_MB, DEFAULT_IMPORT_FILE_SIZE_LIMIT_MB);
 	}
 
 	@Override
@@ -788,6 +824,21 @@ public class ConfigFacadeEjb implements ConfigFacade {
 	@Override
 	public void resetRequestContext() {
 		RequestContextHolder.reset();
+	}
+
+	@Override
+	public Integer getNegaiveCovidTestsMaxAgeDays() {
+		return parseProperty(NEGATIVE_COVID_TESTS_MAX_AGE_DAYS, null, Integer::parseInt);
+	}
+
+	@Override
+	public long getMinimumEmancipatedAge() {
+		return getLong(MINIMUM_EMANCIPATED_AGE, DEFAULT_MINIMUM_EMANCIPATED_AGE);
+	}
+
+	@Override
+	public long getMinimumAdultAge() {
+		return getLong(MINIMUM_ADULT_AGE, DEFAULT_MINIMUM_ADULT_AGE);
 	}
 
 	@LocalBean

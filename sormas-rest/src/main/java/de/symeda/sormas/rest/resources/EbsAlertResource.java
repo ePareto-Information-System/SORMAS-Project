@@ -33,7 +33,11 @@ public class EbsAlertResource extends EntityDtoResource<EbsAlertDto> {
 
 	@GET
 	@Path("/all/{since}/{size}/{lastSynchronizedUuid}")
-	public List<EbsAlertDto> getAllAlerts(@PathParam("since") long since) {
+	public List<EbsAlertDto> getAllAlerts(
+		@PathParam("since") long since,
+		@PathParam("size") int size,
+		@PathParam("lastSynchronizedUuid") String lastSynchronizedUuid) {
+		// Keep Ghana's existing unpaged response while retaining its published sync path.
 		return FacadeProvider.getAlertFacade().getAllAfter(new Date(since));
 	}
 

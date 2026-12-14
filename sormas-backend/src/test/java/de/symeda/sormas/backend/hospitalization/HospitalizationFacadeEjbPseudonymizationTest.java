@@ -16,8 +16,8 @@
 package de.symeda.sormas.backend.hospitalization;
 
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.emptyString;
 import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.isEmptyString;
 import static org.hamcrest.Matchers.nullValue;
 
 import org.junit.jupiter.api.Test;
@@ -25,6 +25,8 @@ import org.junit.jupiter.api.Test;
 import de.symeda.sormas.api.caze.CaseDataDto;
 import de.symeda.sormas.api.hospitalization.HospitalizationDto;
 import de.symeda.sormas.api.hospitalization.PreviousHospitalizationDto;
+import de.symeda.sormas.api.person.PersonDto;
+import de.symeda.sormas.api.person.Sex;
 import de.symeda.sormas.api.user.DefaultUserRole;
 import de.symeda.sormas.api.user.UserDto;
 import de.symeda.sormas.backend.AbstractBeanTest;
@@ -81,13 +83,15 @@ public class HospitalizationFacadeEjbPseudonymizationTest extends AbstractBeanTe
 	}
 
 	public CaseDataDto createCaseWithHospitalization(UserDto user, TestDataCreator.RDCF rdcf) {
-		return creator.createCase(user.toReference(), rdcf, c -> {
+		PersonDto person = creator.createPerson("FirstName", "LastName", Sex.UNKNOWN, 1990, 1, 1);
+		return creator.createCase(user.toReference(), person.toReference(), rdcf, c -> {
 			PreviousHospitalizationDto prevHospitalization = new PreviousHospitalizationDto();
 			prevHospitalization.setRegion(rdcf.region);
 			prevHospitalization.setDistrict(rdcf.district);
 			prevHospitalization.setCommunity(rdcf.community);
 			prevHospitalization.setHealthFacility(rdcf.facility);
 			prevHospitalization.setHealthFacilityDetails("Test facility details");
+			prevHospitalization.setHealthFacilityDepartment("Test department");
 			prevHospitalization.setDescription("Test description");
 			c.getHospitalization().getPreviousHospitalizations().add(prevHospitalization);
 		});
@@ -99,6 +103,7 @@ public class HospitalizationFacadeEjbPseudonymizationTest extends AbstractBeanTe
 		assertThat(prevHospitalization.getCommunity(), is(rdcf2.community));
 		assertThat(prevHospitalization.getHealthFacility(), is(rdcf2.facility));
 		assertThat(prevHospitalization.getHealthFacilityDetails(), is("Test facility details"));
+		assertThat(prevHospitalization.getHealthFacilityDepartment(), is("Test department"));
 		assertThat(prevHospitalization.getDescription(), is("Test description"));
 	}
 
@@ -107,7 +112,8 @@ public class HospitalizationFacadeEjbPseudonymizationTest extends AbstractBeanTe
 
 		assertThat(prevHospitalization.getCommunity(), is(nullValue()));
 		assertThat(prevHospitalization.getHealthFacility(), is(nullValue()));
-		assertThat(prevHospitalization.getHealthFacilityDetails(), isEmptyString());
-		assertThat(prevHospitalization.getDescription(), isEmptyString());
+		assertThat(prevHospitalization.getHealthFacilityDetails(), is(emptyString()));
+		assertThat(prevHospitalization.getHealthFacilityDepartment(), is(emptyString()));
+		assertThat(prevHospitalization.getDescription(), is(emptyString()));
 	}
 }

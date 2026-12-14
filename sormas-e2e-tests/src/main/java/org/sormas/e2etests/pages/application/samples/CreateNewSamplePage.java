@@ -23,6 +23,7 @@ import org.openqa.selenium.By;
 public class CreateNewSamplePage {
   public static final By SAMPLE_PURPOSE_OPTIONS =
       By.cssSelector(".popupContent #samplePurpose .v-select-option");
+  public static final By CANCEL_ACTION = By.id("actionCancel");
   public static final By SAMPLE_UUID = By.cssSelector("[class='popupContent'] [id='uuid']");
   public static final By DATE_SAMPLE_COLLECTED = By.cssSelector("[id='sampleDateTime_date'] input");
   public static final By COLLECTED_DATE_TIME_INPUT =
@@ -80,6 +81,7 @@ public class CreateNewSamplePage {
   public static final By PATHOGEN_TEST_RESULT_COMBOBOX =
       By.cssSelector("[id='testResult'] [class='v-filterselect-button']");
   public static final By PATHOGEN_TEST_RESULT_INPUT = By.cssSelector("[id='testResult'] input");
+  public static final By VIA_DEMIS_CHECKBOX = By.cssSelector("#viaLims > input");
   public static final By PATHOGEN_LABORATORY_COMBOBOX =
       By.cssSelector("[class='v-panel v-widget'] [location='lab'] [class='v-filterselect-button']");
   public static final By PATHOGEN_LABORATORY_INPUT =
@@ -93,9 +95,7 @@ public class CreateNewSamplePage {
       By.xpath("//label[text()='PCR / RT-PCR']");
   public static final By FINAL_LABORATORY_RESULT_COMBOBOX =
       By.cssSelector("[id='pathogenTestResult'] [class='v-filterselect-button']");
-  public static final By ADD_PATHOGEN_TEST_BUTTON =
-      By.xpath(
-          "(//div[@class='v-window-contents']//div[@class='v-expand']//div[@tabindex='0'])[1]");
+  public static final By ADD_PATHOGEN_TEST_BUTTON = By.xpath("//div[@class='v-button v-widget']");
   public static final By HAEMOGLOBIN_IN_URINE_COMBOBOX =
       By.cssSelector("[id='haemoglobinuria'] [class='v-filterselect-button']");
   public static final By HAEMOGLOBIN_IN_URINE_INPUT =
@@ -140,8 +140,6 @@ public class CreateNewSamplePage {
           "//div[@class='v-slot v-slot-side-component']//div[@class='v-label v-widget bold v-label-bold uppercase v-label-uppercase critical v-label-critical v-label-undef-w']");
   public static final By NEW_TEST_RESULTS_BUTTON_FOR_PATHOGEN_TESTS =
       By.cssSelector("[id='New test result']");
-  public static final By ADD_PATHOGEN_TEST =
-      By.cssSelector(".v-window-contents .v-slot:nth-of-type(1) .v-button");
   public static final By DATE_AND_TIME_OF_RESULTS =
       By.xpath("//div[contains(text(),'Date and time of result:')]");
   public static final By UPDATE_CASE_DISEASE_VARIANT =

@@ -30,6 +30,8 @@ import de.symeda.sormas.api.FacadeProvider;
 import de.symeda.sormas.api.caze.CaseDataDto;
 import de.symeda.sormas.api.event.EventDto;
 import de.symeda.sormas.api.event.EventParticipantDto;
+import de.symeda.sormas.api.feature.FeatureType;
+import de.symeda.sormas.api.feature.FeatureTypeProperty;
 import de.symeda.sormas.api.i18n.I18nProperties;
 import de.symeda.sormas.api.i18n.Strings;
 import de.symeda.sormas.api.infrastructure.region.RegionReferenceDto;
@@ -38,9 +40,11 @@ import de.symeda.sormas.api.person.PersonContext;
 import de.symeda.sormas.api.person.PersonDto;
 import de.symeda.sormas.api.utils.fieldaccess.UiFieldAccessCheckers;
 import de.symeda.sormas.api.utils.fieldvisibility.FieldVisibilityCheckers;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.person.PersonEditForm;
 import de.symeda.sormas.ui.utils.FieldHelper;
 import de.symeda.sormas.ui.utils.PersonDependentEditForm;
+import de.symeda.sormas.ui.utils.UserField;
 
 public class EventParticipantEditForm extends PersonDependentEditForm<EventParticipantDto> {
 
@@ -49,17 +53,19 @@ public class EventParticipantEditForm extends PersonDependentEditForm<EventParti
 	private static final String MEDICAL_INFORMATION_LOC = "medicalInformationLoc";
 
 	private static final String HTML_LAYOUT = fluidRowLocs(EventParticipantDto.REGION, EventParticipantDto.DISTRICT)
-			+ fluidRowLocs(EventParticipantDto.REPORTING_USER)
-			+ fluidRowLocs(EventParticipantDto.INVOLVEMENT_DESCRIPTION)
-			+ fluidRowLocs(PERSON_SEARCH_LOC)
-			+ fluidRowLocs(EventParticipantDto.PERSON)
-			+ loc(MEDICAL_INFORMATION_LOC)
-			+ fluidRowLocs(EventParticipantDto.VACCINATION_STATUS)
-			+ fluidRowLocs(CaseDataDto.DELETION_REASON)
-			+ fluidRowLocs(CaseDataDto.OTHER_DELETION_REASON);
+		+ fluidRowLocs(6, EventParticipantDto.UUID, 3, EventParticipantDto.REPORTING_USER, 3, "")
+		+ fluidRowLocs(EventParticipantDto.INVOLVEMENT_DESCRIPTION)
+		+ fluidRowLocs(PERSON_SEARCH_LOC)
+		+ fluidRowLocs(EventParticipantDto.PERSON)
+		+ loc(MEDICAL_INFORMATION_LOC)
+		+ fluidRowLocs(EventParticipantDto.VACCINATION_STATUS)
+		+ fluidRowLocs(EventParticipantDto.DELETION_REASON)
+		+ fluidRowLocs(EventParticipantDto.OTHER_DELETION_REASON);
 
 	private final EventDto event;
 	private final Boolean searchPerson;
+	private ComboBox region;
+	private ComboBox district;
 
 	private final boolean isPseudonymized;
 
@@ -103,10 +109,9 @@ public class EventParticipantEditForm extends PersonDependentEditForm<EventParti
 		getContent().addComponent(pef, EventParticipantDto.PERSON);
 
 		addField(EventParticipantDto.INVOLVEMENT_DESCRIPTION, TextField.class);
-
-		ComboBox region = addInfrastructureField(EventParticipantDto.REGION);
+		region = addInfrastructureField(EventParticipantDto.REGION);
 		region.setDescription(I18nProperties.getPrefixDescription(EventParticipantDto.I18N_PREFIX, EventParticipantDto.REGION));
-		ComboBox district = addInfrastructureField(EventParticipantDto.DISTRICT);
+		district = addInfrastructureField(EventParticipantDto.DISTRICT);
 		district.setDescription(I18nProperties.getPrefixDescription(EventParticipantDto.I18N_PREFIX, EventParticipantDto.DISTRICT));
 
 		region.addValueChangeListener(e -> {
@@ -123,13 +128,22 @@ public class EventParticipantEditForm extends PersonDependentEditForm<EventParti
 		region.setRequired(shouldBeRequired);
 		district.setRequired(shouldBeRequired);
 
-		addField(EventParticipantDto.REPORTING_USER, ComboBox.class);
-		setReadOnly(true, EventParticipantDto.REPORTING_USER);
+		addField(EventParticipantDto.UUID, TextField.class);
+
+		UserField reportingUser = addField(EventParticipantDto.REPORTING_USER, UserField.class);
+		reportingUser.setParentPseudonymizedSupplier(() -> getValue().isPseudonymized());
+
+		setReadOnly(true, EventParticipantDto.UUID, EventParticipantDto.REPORTING_USER);
 
 		initializeVisibilitiesAndAllowedVisibilities();
 		initializeAccessAndAllowedAccesses();
 
-		addField(EventParticipantDto.VACCINATION_STATUS);
+		boolean showVaccinationStatusFields = !UiUtil.enabled(FeatureType.IMMUNIZATION_MANAGEMENT)
+			|| FacadeProvider.getFeatureConfigurationFacade().isPropertyValueTrue(FeatureType.IMMUNIZATION_MANAGEMENT, FeatureTypeProperty.REDUCED);
+		ComboBox vaccinationStatusField = addField(EventParticipantDto.VACCINATION_STATUS);
+		if (!showVaccinationStatusFields) {
+			vaccinationStatusField.setVisible(false);
+		}
 
 		addField(EventParticipantDto.DELETION_REASON);
 		addField(EventParticipantDto.OTHER_DELETION_REASON, TextArea.class).setRows(3);
@@ -142,6 +156,11 @@ public class EventParticipantEditForm extends PersonDependentEditForm<EventParti
 
 	public String getPersonLastName() {
 		return (String) getField(PersonDto.LAST_NAME).getValue();
+	}
+
+	private void hideJurisdictionFields() {
+		region.setVisible(false);
+		district.setVisible(false);
 	}
 
 	@Override
@@ -180,4 +199,14 @@ public class EventParticipantEditForm extends PersonDependentEditForm<EventParti
 	protected void enablePersonFields(Boolean enable) {
 		pef.getFieldGroup().setEnabled(enable);
 	}
+
+	@Override
+	protected void setInternalValue(EventParticipantDto newValue) {
+		super.setInternalValue(newValue);
+
+		if (UiUtil.enabled(FeatureType.HIDE_JURISDICTION_FIELDS)) {
+			hideJurisdictionFields();
+		}
+	}
+
 }

@@ -17,6 +17,7 @@ package de.symeda.sormas.backend.customizableenum;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import javax.persistence.Column;
 import javax.persistence.Convert;
@@ -24,13 +25,14 @@ import javax.persistence.Entity;
 import javax.persistence.EnumType;
 import javax.persistence.Enumerated;
 
+import de.symeda.sormas.api.customizableenum.CustomizableEnumConverter;
 import org.hibernate.annotations.Type;
 
 import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.customizableenum.CustomizableEnumTranslation;
 import de.symeda.sormas.api.customizableenum.CustomizableEnumType;
 import de.symeda.sormas.backend.common.AbstractDomainObject;
-import de.symeda.sormas.backend.disease.DiseaseListConverter;
+import de.symeda.sormas.backend.user.DiseaseSetConverter;
 import de.symeda.sormas.backend.util.ModelConstants;
 
 /**
@@ -47,11 +49,17 @@ public class CustomizableEnumValue extends AbstractDomainObject {
 
 	public static final String TABLE_NAME = "customizableenumvalue";
 
+	public static final String DATA_TYPE = "dataType";
+	public static final String VALUE = "value";
+	public static final String CAPTION = "caption";
+	public static final String DISEASES = "diseases";
+	public static final String ACTIVE = "active";
+
 	private CustomizableEnumType dataType;
 	private String value;
 	private String caption;
 	private List<CustomizableEnumTranslation> translations;
-	private List<Disease> diseases;
+	private Set<Disease> diseases;
 	private String description;
 	private List<CustomizableEnumTranslation> descriptionTranslations;
 	private Map<String, Object> properties;
@@ -60,6 +68,7 @@ public class CustomizableEnumValue extends AbstractDomainObject {
 	 * or translations because they can be translated via properties files.
 	 */
 	private boolean defaultValue;
+	private boolean active;
 
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false)
@@ -100,12 +109,12 @@ public class CustomizableEnumValue extends AbstractDomainObject {
 	}
 
 	@Column
-	@Convert(converter = DiseaseListConverter.class)
-	public List<Disease> getDiseases() {
+	@Convert(converter = DiseaseSetConverter.class)
+	public Set<Disease> getDiseases() {
 		return diseases;
 	}
 
-	public void setDiseases(List<Disease> diseases) {
+	public void setDiseases(Set<Disease> diseases) {
 		this.diseases = diseases;
 	}
 
@@ -145,5 +154,14 @@ public class CustomizableEnumValue extends AbstractDomainObject {
 
 	public void setDefaultValue(boolean defaultValue) {
 		this.defaultValue = defaultValue;
+	}
+
+	@Column
+	public boolean isActive() {
+		return active;
+	}
+
+	public void setActive(boolean active) {
+		this.active = active;
 	}
 }

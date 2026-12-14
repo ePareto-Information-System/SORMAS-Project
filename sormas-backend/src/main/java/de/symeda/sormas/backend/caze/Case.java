@@ -29,7 +29,6 @@ import java.util.Set;
 
 import javax.persistence.CascadeType;
 import javax.persistence.Column;
-import javax.persistence.Convert;
 import javax.persistence.Entity;
 import javax.persistence.EnumType;
 import javax.persistence.Enumerated;
@@ -52,17 +51,45 @@ import de.symeda.sormas.api.utils.*;
 import de.symeda.sormas.backend.investigationnotes.InvestigationNotes;
 import de.symeda.sormas.backend.riskfactor.RiskFactor;
 import de.symeda.sormas.backend.sixtyday.SixtyDay;
+import de.symeda.sormas.backend.selfreport.SelfReport;
 import org.hibernate.annotations.Type;
 
 import de.symeda.sormas.api.Disease;
+import de.symeda.sormas.api.caze.CaseClassification;
+import de.symeda.sormas.api.caze.CaseIdentificationSource;
+import de.symeda.sormas.api.caze.CaseOrigin;
+import de.symeda.sormas.api.caze.CaseOutcome;
+import de.symeda.sormas.api.caze.CaseReferenceDefinition;
+import de.symeda.sormas.api.caze.CaseReferenceDto;
+import de.symeda.sormas.api.caze.ContactTracingContactType;
+import de.symeda.sormas.api.caze.DengueFeverType;
+import de.symeda.sormas.api.caze.EndOfIsolationReason;
+import de.symeda.sormas.api.caze.HospitalWardType;
+import de.symeda.sormas.api.caze.InfectionSetting;
+import de.symeda.sormas.api.caze.InvestigationStatus;
+import de.symeda.sormas.api.caze.IsCase;
+import de.symeda.sormas.api.caze.PlagueType;
+import de.symeda.sormas.api.caze.QuarantineReason;
+import de.symeda.sormas.api.caze.RabiesType;
+import de.symeda.sormas.api.caze.RadiographyCompatibility;
+import de.symeda.sormas.api.caze.ReinfectionDetail;
+import de.symeda.sormas.api.caze.ReinfectionStatus;
+import de.symeda.sormas.api.caze.ScreeningType;
+import de.symeda.sormas.api.caze.Trimester;
+import de.symeda.sormas.api.caze.VaccinationStatus;
 import de.symeda.sormas.api.contact.FollowUpStatus;
 import de.symeda.sormas.api.contact.QuarantineType;
 import de.symeda.sormas.api.disease.DiseaseVariant;
+import de.symeda.sormas.api.disease.DiseaseVariantConverter;
 import de.symeda.sormas.api.externaldata.HasExternalData;
 import de.symeda.sormas.api.i18n.I18nProperties;
 import de.symeda.sormas.api.i18n.Strings;
 import de.symeda.sormas.api.infrastructure.facility.FacilityType;
 import de.symeda.sormas.backend.afpimmunization.AfpImmunization;
+import de.symeda.sormas.api.immunization.InformationReliability;
+import de.symeda.sormas.api.utils.FieldConstraints;
+import de.symeda.sormas.api.utils.PersonalData;
+import de.symeda.sormas.api.utils.YesNoUnknown;
 import de.symeda.sormas.backend.caze.maternalhistory.MaternalHistory;
 import de.symeda.sormas.backend.caze.porthealthinfo.PortHealthInfo;
 import de.symeda.sormas.backend.caze.surveillancereport.SurveillanceReport;
@@ -70,7 +97,6 @@ import de.symeda.sormas.backend.clinicalcourse.ClinicalCourse;
 import de.symeda.sormas.backend.clinicalcourse.HealthConditions;
 import de.symeda.sormas.backend.common.CoreAdo;
 import de.symeda.sormas.backend.contact.Contact;
-import de.symeda.sormas.backend.disease.DiseaseVariantConverter;
 import de.symeda.sormas.backend.epidata.EpiData;
 import de.symeda.sormas.backend.event.EventParticipant;
 import de.symeda.sormas.backend.foodhistory.FoodHistory;
@@ -81,11 +107,15 @@ import de.symeda.sormas.backend.infrastructure.facility.Facility;
 import de.symeda.sormas.backend.infrastructure.pointofentry.PointOfEntry;
 import de.symeda.sormas.backend.infrastructure.region.Region;
 import de.symeda.sormas.backend.person.Person;
+import de.symeda.sormas.backend.person.notifier.Notifier;
 import de.symeda.sormas.backend.sample.Sample;
+import de.symeda.sormas.backend.selfreport.SelfReport;
 import de.symeda.sormas.backend.share.ExternalShareInfo;
 import de.symeda.sormas.backend.sormastosormas.entities.SormasToSormasShareable;
 import de.symeda.sormas.backend.sormastosormas.origin.SormasToSormasOriginInfo;
 import de.symeda.sormas.backend.sormastosormas.share.outgoing.SormasToSormasShareInfo;
+import de.symeda.sormas.backend.specialcaseaccess.SpecialCaseAccess;
+import de.symeda.sormas.backend.survey.SurveyToken;
 import de.symeda.sormas.backend.symptoms.Symptoms;
 import de.symeda.sormas.backend.task.Task;
 import de.symeda.sormas.backend.therapy.Therapy;
@@ -95,7 +125,7 @@ import de.symeda.sormas.backend.visit.Visit;
 
 @Entity(name = "cases")
 //@Audited
-public class Case extends CoreAdo implements SormasToSormasShareable, HasExternalData, Comparable<Case>  {
+public class Case extends CoreAdo implements IsCase, SormasToSormasShareable, HasExternalData, Comparable<Case> {
 
 	private static final long serialVersionUID = -2697795184663562129L;
 
@@ -113,7 +143,7 @@ public class Case extends CoreAdo implements SormasToSormasShareable, HasExterna
 	public static final String PERSON = "person";
 	public static final String PERSON_ID = "personId";
 	public static final String DISEASE = "disease";
-	public static final String DISEASE_VARIANT = "diseaseVariant";
+	public static final String DISEASE_VARIANT_VALUE = "diseaseVariantValue";
 	public static final String DISEASE_DETAILS = "diseaseDetails";
 	public static final String DISEASE_VARIANT_DETAILS = "diseaseVariantDetails";
 	public static final String PLAGUE_TYPE = "plagueType";
@@ -161,6 +191,10 @@ public class Case extends CoreAdo implements SormasToSormasShareable, HasExterna
 	public static final String VACCINATION_TYPE = "vaccinationType";
 	public static final String VACCINATION_DATE = "vaccinationDate";
 	private Date vaccinationRoutineDate;
+	public static final String VACCINATION_STATUS_DETAILS = "vaccinationStatusDetails";
+	public static final String VACCINATION_STATUS_LAST_UPDATED = "vaccinationStatusLastUpdated";
+	public static final String VACCINATION_NUMBER_OF_DOSES = "vaccinationNumberOfDoses";
+	public static final String INFORMATION_RELIABILITY = "informationReliability";
 	public static final String EPID_NUMBER = "epidNumber";
 	public static final String REPORT_LAT = "reportLat";
 	public static final String REPORT_LON = "reportLon";
@@ -177,9 +211,13 @@ public class Case extends CoreAdo implements SormasToSormasShareable, HasExterna
 	public static final String POINT_OF_ENTRY_DETAILS = "pointOfEntryDetails";
 	public static final String COMPLETENESS = "completeness";
 	public static final String ADDITIONAL_DETAILS = "additionalDetails";
+	public static final String DATE_OTHER = "dateOther";
+	public static final String DATE_OTHER_DETAILS = "dateOtherDetails";
+	public static final String EXTERNAL_COMMENTS = "externalComments";
 	public static final String EXTERNAL_ID = "externalID";
 	public static final String EXTERNAL_TOKEN = "externalToken";
 	public static final String INTERNAL_TOKEN = "internalToken";
+	public static final String CASE_REFERENCE_NUMBER = "caseReferenceNumber";
 	public static final String SHARED_TO_COUNTRY = "sharedToCountry";
 	public static final String NOSOCOMIAL_OUTBREAK = "nosocomialOutbreak";
 	public static final String INFECTION_SETTING = "infectionSetting";
@@ -252,9 +290,23 @@ public class Case extends CoreAdo implements SormasToSormasShareable, HasExterna
 	public static final String DUPLICATE_OF = "duplicateOf";
 	public static final String CREATION_VERSION = "creationVersion";
 	public  static final String SECOND_VACCINATION_DATE = "secondVaccinationDate";
+	public static final String SPECIAL_CASE_ACCESSES = "specialCaseAccesses";
+	public static final String SELF_REPORT = "selfReport";
+	public static final String SURVEY_TOKENS = "surveyTokens";
+
+	public static final String NOTIFIER = "notifier";
+	public static final String NOTIFIER_DATE = "notifierDate";
+	public static final String RADIOGRAPHY_COMPATIBILITY = "radiographyCompatibility";
+	public static final String OTHER_DIAGNOSTIC_CRITERIA = "otherDiagnosticCriteria";
+
+	public static final String TREATMENT_STARTED = "treatmentStarted";
+	public static final String TREATMENT_NOT_APPLICABLE = "treatmentNotApplicable";
+	public static final String TREATMENT_START_DATE = "treatmentStartDate";
+
 	private Person person;
 	private String description;
 	private Disease disease;
+	private String diseaseVariantValue;
 	private DiseaseVariant diseaseVariant;
 	private String diseaseDetails;
 	private String diseaseVariantDetails;
@@ -284,6 +336,9 @@ public class Case extends CoreAdo implements SormasToSormasShareable, HasExterna
 	private FoodHistory foodHistory;
 	private EpiData epiData;
 	private Therapy therapy;
+	private YesNoUnknown treatmentStarted;
+	private boolean treatmentNotApplicable;
+	private Date treatmentStartDate;
 	private ClinicalCourse clinicalCourse;
 	private MaternalHistory maternalHistory;
 	private PortHealthInfo portHealthInfo;
@@ -340,6 +395,10 @@ public class Case extends CoreAdo implements SormasToSormasShareable, HasExterna
 	private Date vaccinationDate;
 
 	private VaccinationRoutine vaccinationRoutine;
+	private String vaccinationStatusDetails;
+	private Date vaccinationStatusLastUpdated;
+	private Integer vaccinationNumberOfDoses;
+	private InformationReliability informationReliability;
 	private YesNoUnknown smallpoxVaccinationScar;
 	private YesNoUnknown smallpoxVaccinationReceived;
 	private Date smallpoxLastVaccinationDate;
@@ -363,9 +422,14 @@ public class Case extends CoreAdo implements SormasToSormasShareable, HasExterna
 
 	private Float completeness;
 	private String additionalDetails;
+	private Date dateOther;
+	private String dateOtherDetails;
+	private String externalComments;
 	private String externalID;
 	private String externalToken;
 	private String internalToken;
+
+	private String caseReferenceNumber;
 	private boolean sharedToCountry;
 
 	private QuarantineType quarantine;
@@ -499,6 +563,21 @@ public class Case extends CoreAdo implements SormasToSormasShareable, HasExterna
 	private District districtOfResidence;
 	private String investigationOfficerAddress;
 
+	private List<SpecialCaseAccess> specialCaseAccesses = new ArrayList<>(0);
+
+	private List<SelfReport> selfReport;
+
+	private List<SurveyToken> surveyTokens;
+
+	private Notifier notifier;
+	private Date notifierDate;
+
+	private boolean postMortem;
+
+	private String healthFacilityDepartment;
+	private RadiographyCompatibility radiographyCompatibility;
+	private String otherDiagnosticCriteria;
+
 	public static Case build() {
 		Case caze = new Case();
 		caze.setSystemCaseClassification(CaseClassification.NOT_CLASSIFIED);
@@ -547,14 +626,24 @@ public class Case extends CoreAdo implements SormasToSormasShareable, HasExterna
 		this.disease = disease;
 	}
 
-	@Column
-	@Convert(converter = DiseaseVariantConverter.class)
+	@Column(name = "diseasevariant")
+	public String getDiseaseVariantValue() {
+		return diseaseVariantValue;
+	}
+
+	public void setDiseaseVariantValue(String diseaseVariantValue) {
+		this.diseaseVariantValue = diseaseVariantValue;
+		this.diseaseVariant = new DiseaseVariantConverter().convertToEntityAttribute(disease, diseaseVariantValue);
+	}
+
+	@Transient
 	public DiseaseVariant getDiseaseVariant() {
 		return diseaseVariant;
 	}
 
 	public void setDiseaseVariant(DiseaseVariant diseaseVariant) {
 		this.diseaseVariant = diseaseVariant;
+		this.diseaseVariantValue = new DiseaseVariantConverter().convertToDatabaseColumn(diseaseVariant);
 	}
 
 	@Column(length = CHARACTER_LIMIT_DEFAULT)
@@ -1145,6 +1234,41 @@ public class Case extends CoreAdo implements SormasToSormasShareable, HasExterna
 		this.vaccinationStatus = vaccination;
 	}
 
+	@Column(length = FieldConstraints.CHARACTER_LIMIT_DEFAULT)
+	public String getVaccinationStatusDetails() {
+		return vaccinationStatusDetails;
+	}
+
+	public void setVaccinationStatusDetails(String vaccinationStatusDetails) {
+		this.vaccinationStatusDetails = vaccinationStatusDetails;
+	}
+
+	@Temporal(TemporalType.TIMESTAMP)
+	public Date getVaccinationStatusLastUpdated() {
+		return vaccinationStatusLastUpdated;
+	}
+
+	public void setVaccinationStatusLastUpdated(Date vaccinationStatusLastUpdated) {
+		this.vaccinationStatusLastUpdated = vaccinationStatusLastUpdated;
+	}
+
+	public Integer getVaccinationNumberOfDoses() {
+		return vaccinationNumberOfDoses;
+	}
+
+	public void setVaccinationNumberOfDoses(Integer vaccinationNumberOfDoses) {
+		this.vaccinationNumberOfDoses = vaccinationNumberOfDoses;
+	}
+
+	@Enumerated(EnumType.STRING)
+	public InformationReliability getInformationReliability() {
+		return informationReliability;
+	}
+
+	public void setInformationReliability(InformationReliability informationReliability) {
+		this.informationReliability = informationReliability;
+	}
+
 	@Enumerated(EnumType.STRING)
 	public CardOrHistory getVaccinationType() {
 		return vaccinationType;
@@ -1416,6 +1540,32 @@ public class Case extends CoreAdo implements SormasToSormasShareable, HasExterna
 		this.additionalDetails = additionalDetails;
 	}
 
+	@Temporal(TemporalType.TIMESTAMP)
+	public Date getDateOther() {
+		return dateOther;
+	}
+
+	public void setDateOther(Date dateOther) {
+		this.dateOther = dateOther;
+	}
+
+	@Column(length = CHARACTER_LIMIT_DEFAULT)
+	public String getDateOtherDetails() {
+		return dateOtherDetails;
+	}
+
+	public void setDateOtherDetails(String dateOtherDetails) {
+		this.dateOtherDetails = dateOtherDetails;
+	}
+
+	@Column(columnDefinition = "text")
+	public String getExternalComments() {
+		return externalComments;
+	}
+
+	public void setExternalComments(String externalComments) {
+		this.externalComments = externalComments;
+	}
 
 	@Column(length = CHARACTER_LIMIT_DEFAULT)
 	public String getExternalID() {
@@ -1462,6 +1612,15 @@ public class Case extends CoreAdo implements SormasToSormasShareable, HasExterna
 
 	public void setInternalToken(String internalToken) {
 		this.internalToken = internalToken;
+	}
+
+	@Column(length = CHARACTER_LIMIT_DEFAULT)
+	public String getCaseReferenceNumber() {
+		return caseReferenceNumber;
+	}
+
+	public void setCaseReferenceNumber(String caseReferenceNumber) {
+		this.caseReferenceNumber = caseReferenceNumber;
 	}
 
 	@Column
@@ -2430,5 +2589,111 @@ public class Case extends CoreAdo implements SormasToSormasShareable, HasExterna
 
 	public void setInvestigationOfficerAddress(String investigationOfficerAddress) {
 		this.investigationOfficerAddress = investigationOfficerAddress;
+	}
+
+	@OneToMany(mappedBy = SpecialCaseAccess.CAZE, fetch = FetchType.LAZY)
+	public List<SpecialCaseAccess> getSpecialCaseAccesses() {
+		return specialCaseAccesses;
+	}
+
+	public void setSpecialCaseAccesses(List<SpecialCaseAccess> specialCaseAccesses) {
+		this.specialCaseAccesses = specialCaseAccesses;
+	}
+
+	@OneToMany(mappedBy = SelfReport.RESULTING_CASE, fetch = FetchType.LAZY)
+	public List<SelfReport> getSelfReport() {
+		return selfReport;
+	}
+
+	public void setSelfReport(List<SelfReport> selfReport) {
+		this.selfReport = selfReport;
+	}
+
+	@OneToMany(mappedBy = SurveyToken.CASE_ASSIGNED_TO, fetch = FetchType.LAZY)
+	public List<SurveyToken> getSurveyTokens() {
+		return surveyTokens;
+	}
+
+	public void setSurveyTokens(List<SurveyToken> surveyTokens) {
+		this.surveyTokens = surveyTokens;
+	}
+
+	@ManyToOne(cascade = {}, fetch = FetchType.LAZY)
+	public Notifier getNotifier() {
+		return notifier;
+	}
+
+	public void setNotifier(Notifier notifier) {
+		this.notifier = notifier;
+	}
+
+	@Temporal(TemporalType.TIMESTAMP)
+	public Date getNotifierDate() {
+		return notifierDate;
+	}
+
+	public void setNotifierDate(Date notifierDate) {
+		this.notifierDate = notifierDate;
+	}
+
+	public boolean isPostMortem() {
+		return postMortem;
+	}
+
+	public void setPostMortem(boolean postMortem) {
+		this.postMortem = postMortem;
+	}
+
+	public String getHealthFacilityDepartment() {
+		return healthFacilityDepartment;
+	}
+
+	public void setHealthFacilityDepartment(String healthFacilityDepartment) {
+		this.healthFacilityDepartment = healthFacilityDepartment;
+	}
+
+	@Enumerated(EnumType.STRING)
+	public RadiographyCompatibility getRadiographyCompatibility() {
+		return radiographyCompatibility;
+	}
+
+	public void setRadiographyCompatibility(RadiographyCompatibility radiographyCompatibility) {
+		this.radiographyCompatibility = radiographyCompatibility;
+	}
+
+	public String getOtherDiagnosticCriteria() {
+		return otherDiagnosticCriteria;
+	}
+
+	public void setOtherDiagnosticCriteria(String otherDiagnosticCriteria) {
+		this.otherDiagnosticCriteria = otherDiagnosticCriteria;
+	}
+
+	@Column
+	@Enumerated(EnumType.STRING)
+	public YesNoUnknown getTreatmentStarted() {
+		return treatmentStarted;
+	}
+
+	public void setTreatmentStarted(YesNoUnknown treatmentStarted) {
+		this.treatmentStarted = treatmentStarted;
+	}
+
+	@Column
+	public boolean isTreatmentNotApplicable() {
+		return treatmentNotApplicable;
+	}
+
+	public void setTreatmentNotApplicable(boolean treatmentNotApplicable) {
+		this.treatmentNotApplicable = treatmentNotApplicable;
+	}
+
+	@Temporal(TemporalType.TIMESTAMP)
+	public Date getTreatmentStartDate() {
+		return treatmentStartDate;
+	}
+
+	public void setTreatmentStartDate(Date treatmentStartDate) {
+		this.treatmentStartDate = treatmentStartDate;
 	}
 }

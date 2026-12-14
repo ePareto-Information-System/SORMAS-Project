@@ -21,6 +21,17 @@ import java.math.BigInteger;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -56,17 +67,28 @@ import de.symeda.sormas.backend.sormastosormas.share.outgoing.SormasToSormasShar
 import de.symeda.sormas.backend.sormastosormas.share.outgoing.SormasToSormasShareInfoService;
 import de.symeda.sormas.backend.infrastructure.community.Community;
 import de.symeda.sormas.backend.location.Location;
-import org.apache.commons.collections.CollectionUtils;
+import org.apache.commons.collections4.CollectionUtils;
+
 
 import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.EntityRelevanceStatus;
 import de.symeda.sormas.api.RequestContextHolder;
-import de.symeda.sormas.api.caze.CaseReferenceDto;
+import de.symeda.sormas.api.caze.IsCase;
+import de.symeda.sormas.api.common.DeletableEntityType;
 import de.symeda.sormas.api.common.DeletionDetails;
+import de.symeda.sormas.api.common.DeletionReason;
+import de.symeda.sormas.api.common.progress.ProcessedEntity;
+import de.symeda.sormas.api.common.progress.ProcessedEntityStatus;
 import de.symeda.sormas.api.contact.ContactReferenceDto;
+import de.symeda.sormas.api.disease.DiseaseVariant;
+import de.symeda.sormas.api.disease.DiseaseVariantConverter;
 import de.symeda.sormas.api.event.EventParticipantReferenceDto;
 import de.symeda.sormas.api.i18n.Captions;
+import de.symeda.sormas.api.feature.FeatureType;
 import de.symeda.sormas.api.i18n.I18nProperties;
+import de.symeda.sormas.api.i18n.Strings;
+import de.symeda.sormas.api.sample.IsSample;
+import de.symeda.sormas.api.sample.PathogenTestCriteria;
 import de.symeda.sormas.api.sample.PathogenTestResultType;
 import de.symeda.sormas.api.sample.PathogenTestType;
 import de.symeda.sormas.api.sample.SampleAssociationType;
@@ -80,6 +102,7 @@ import de.symeda.sormas.api.user.JurisdictionLevel;
 import de.symeda.sormas.api.utils.DataHelper;
 import de.symeda.sormas.api.utils.DateHelper;
 import de.symeda.sormas.api.utils.SortProperty;
+import de.symeda.sormas.api.utils.fieldaccess.checkers.AnnotationBasedFieldAccessChecker;
 import de.symeda.sormas.backend.caze.Case;
 import de.symeda.sormas.backend.caze.CaseFacadeEjb;
 import de.symeda.sormas.backend.caze.CaseQueryContext;
@@ -87,6 +110,7 @@ import de.symeda.sormas.backend.caze.CaseService;
 import de.symeda.sormas.backend.common.AbstractAdoService;
 import de.symeda.sormas.backend.common.AbstractDeletableAdoService;
 import de.symeda.sormas.backend.common.AbstractDomainObject;
+import de.symeda.sormas.backend.common.ConfigFacadeEjb.ConfigFacadeEjbLocal;
 import de.symeda.sormas.backend.common.CriteriaBuilderHelper;
 import de.symeda.sormas.backend.common.DeletableAdo;
 import de.symeda.sormas.backend.contact.Contact;
@@ -104,11 +128,14 @@ import de.symeda.sormas.backend.infrastructure.region.Region;
 import de.symeda.sormas.backend.location.Location;
 import de.symeda.sormas.backend.person.Person;
 import de.symeda.sormas.backend.sample.transformers.SampleListEntryDtoResultTransformer;
+import de.symeda.sormas.backend.sormastosormas.share.outgoing.SormasToSormasShareInfoFacadeEjb.SormasToSormasShareInfoFacadeEjbLocal;
+import de.symeda.sormas.backend.specialcaseaccess.SpecialCaseAccessService;
 import de.symeda.sormas.backend.user.User;
 import de.symeda.sormas.backend.user.UserService;
 import de.symeda.sormas.backend.util.IterableHelper;
 import de.symeda.sormas.backend.util.JurisdictionHelper;
 import de.symeda.sormas.backend.util.ModelConstants;
+import de.symeda.sormas.backend.feature.FeatureConfigurationFacadeEjb.FeatureConfigurationFacadeEjbLocal;
 import de.symeda.sormas.backend.util.Pseudonymizer;
 import de.symeda.sormas.backend.util.QueryHelper;
 import org.hibernate.engine.spi.SessionImplementor;
@@ -139,9 +166,15 @@ public class SampleService extends AbstractDeletableAdoService<Sample> {
 	private SormasToSormasShareInfoService sormasToSormasShareInfoService;
 	@EJB
 	private ExternalMessageService externalMessageService;
+	@EJB
+	protected FeatureConfigurationFacadeEjbLocal featureConfigurationFacade;
+	@EJB
+	private SpecialCaseAccessService specialCaseAccessService;
+	@EJB
+	private ConfigFacadeEjbLocal configFacade;
 
 	public SampleService() {
-		super(Sample.class);
+		super(Sample.class, DeletableEntityType.SAMPLE);
 	}
 
 	public List<Sample> findBy(SampleCriteria criteria, User user, String sortProperty, boolean ascending) {
@@ -183,7 +216,7 @@ public class SampleService extends AbstractDeletableAdoService<Sample> {
 		List<SampleIndexDto> samples = new ArrayList<>();
 		IterableHelper.executeBatched(indexListIds, ModelConstants.PARAMETER_LIMIT, batchedIds -> {
 			final CriteriaBuilder cb = em.getCriteriaBuilder();
-			final CriteriaQuery<SampleIndexDto> cq = cb.createQuery(SampleIndexDto.class);
+			final CriteriaQuery<Tuple> cq = cb.createQuery(Tuple.class);
 			final Root<Sample> sample = cq.from(Sample.class);
 
 			SampleQueryContext sampleQueryContext = new SampleQueryContext(cb, cq, sample);
@@ -258,9 +291,11 @@ public class SampleService extends AbstractDeletableAdoService<Sample> {
 							joins.getContact().get(Contact.UUID),
 							joins.getContactPerson().get(Person.FIRST_NAME),
 							joins.getContactPerson().get(Person.LAST_NAME),
+							joins.getContactPerson().get(Person.OTHER_NAME),
 							joins.getEventParticipant().get(EventParticipant.UUID),
 							joins.getEventParticipantPerson().get(Person.FIRST_NAME),
 							joins.getEventParticipantPerson().get(Person.LAST_NAME),
+							joins.getEventParticipantPerson().get(Person.OTHER_NAME),
 							diseaseSelect,
 							diseaseDetailsSelect,
 							sample.get(Sample.PATHOGEN_TEST_RESULT),
@@ -269,7 +304,9 @@ public class SampleService extends AbstractDeletableAdoService<Sample> {
 							districtSelect,
 							communitySelect,
 							joins.getLab().get(Facility.UUID),
-							sample.get(Sample.SAMPLE_DISPATCH_MODE)));
+							sample.get(Sample.SAMPLE_DISPATCH_MODE),
+							sample.get(Sample.DELETION_REASON),
+							sample.get(Sample.OTHER_DELETION_REASON)));
 
 			Subquery<Long> testCountSq = cq.subquery(Long.class);
 			Root<PathogenTest> testCountRoot = testCountSq.from(PathogenTest.class);
@@ -280,11 +317,16 @@ public class SampleService extends AbstractDeletableAdoService<Sample> {
 			selections.add(testCountSq.getSelection());
 
 			selections.addAll(getJurisdictionSelections(sampleQueryContext));
+
+			List<Order> orderList = getOrderList(sortProperties, sampleQueryContext);
+			selections.addAll(orderList.stream().map(Order::getExpression).collect(Collectors.toList()));
+
 			cq.multiselect(selections);
 			cq.where(sample.get(Sample.ID).in(batchedIds));
+			cq.orderBy(orderList);
 			cq.distinct(true);
 
-			samples.addAll(QueryHelper.getResultList(em, cq, null, null));
+			samples.addAll(QueryHelper.getResultList(em, cq, new SampleIndexDtoResultTransformer(), null, null));
 		});
 
 		if (!samples.isEmpty()) {
@@ -341,56 +383,62 @@ public class SampleService extends AbstractDeletableAdoService<Sample> {
 			}
 		}
 
-		Pseudonymizer pseudonymizer = Pseudonymizer.getDefault(userService::hasRight, I18nProperties.getCaption(Captions.inaccessibleValue));
-		Pseudonymizer emptyValuePseudonymizer = Pseudonymizer.getDefault(userService::hasRight);
-		pseudonymizer.pseudonymizeDtoCollection(
-				SampleIndexDto.class,
-				samples,
-				s -> s.getSampleJurisdictionFlagsDto() != null && Boolean.TRUE.equals(s.getSampleJurisdictionFlagsDto().getInJurisdiction()),
-				(s, ignored) -> {
-					final SampleJurisdictionFlagsDto sampleJurisdictionFlagsDto = s.getSampleJurisdictionFlagsDto();
-					if (sampleJurisdictionFlagsDto == null) {
-						return;
-					}
+		SamplePseudonymizer<SampleIndexDto> pseudonymizer = createPseudonymizer(true, samples);
 
-					if (s.getAssociatedCase() != null) {
-						emptyValuePseudonymizer.pseudonymizeDto(
-								CaseReferenceDto.class,
-								s.getAssociatedCase(),
-								sampleJurisdictionFlagsDto.getCaseInJurisdiction(),
-								null);
-					}
+		pseudonymizer
+			.pseudonymizeDtoCollection(SampleIndexDto.class, samples, s -> s.getSampleJurisdictionFlagsDto() != null && Boolean.TRUE.equals(s.getSampleJurisdictionFlagsDto().getInJurisdiction()), (s, ignored) -> {
+				final SampleJurisdictionFlagsDto sampleJurisdictionFlagsDto = s.getSampleJurisdictionFlagsDto();
+				if (sampleJurisdictionFlagsDto == null) {
+					return;
+				}
+				if (s.getAssociatedCase() != null) {
+					pseudonymizer.pseudonymizeCaseReference(s.getAssociatedCase(), sampleJurisdictionFlagsDto.getCaseInJurisdiction());
+				}
 
-					ContactReferenceDto associatedContact = s.getAssociatedContact();
-					if (associatedContact != null) {
-						if (associatedContact.getContactName() != null) {
-							emptyValuePseudonymizer.pseudonymizeDto(
-									ContactReferenceDto.PersonName.class,
-									associatedContact.getContactName(),
-									sampleJurisdictionFlagsDto.getContactInJurisdiction(),
-									null);
-						}
+				ContactReferenceDto associatedContact = s.getAssociatedContact();
+				if (associatedContact != null) {
+					pseudonymizer.pseudonymizeAssociatedDto(
+						ContactReferenceDto.class,
+						associatedContact,
+						sampleJurisdictionFlagsDto.getContactInJurisdiction());
 
-						if (associatedContact.getCaseName() != null) {
-							pseudonymizer.pseudonymizeDto(
-									ContactReferenceDto.PersonName.class,
-									associatedContact.getCaseName(),
-									sampleJurisdictionFlagsDto.getContactCaseInJurisdiction(),
-									null);
-						}
+					if (associatedContact.getCaze() != null) {
+						pseudonymizer
+							.pseudonymizeCaseReference(associatedContact.getCaze(), sampleJurisdictionFlagsDto.getContactCaseInJurisdiction());
 					}
+				}
 
-					if (s.getAssociatedEventParticipant() != null) {
-						emptyValuePseudonymizer.pseudonymizeDto(
-								EventParticipantReferenceDto.class,
-								s.getAssociatedEventParticipant(),
-								sampleJurisdictionFlagsDto.getEvenParticipantInJurisdiction(),
-								null);
-					}
-				},
-				true);
+				if (s.getAssociatedEventParticipant() != null) {
+					pseudonymizer.pseudonymizeAssociatedDto(
+						EventParticipantReferenceDto.class,
+						s.getAssociatedEventParticipant(),
+						sampleJurisdictionFlagsDto.getEvenParticipantInJurisdiction());
+				}
+			}, true);
 
 		return samples;
+	}
+
+	public <T extends IsSample> SamplePseudonymizer<T> createPseudonymizer(boolean withPlaceHolder, Collection<? extends IsSample> samples) {
+
+		AnnotationBasedFieldAccessChecker.SpecialAccessCheck<T> specialAccessChecker = createSpecialAccessChecker(samples);
+		Pseudonymizer<T> rootPseudonymizer = withPlaceHolder
+			? Pseudonymizer.getDefaultWithPlaceHolder(userService, specialAccessChecker, configFacade.getCountryCode())
+			: Pseudonymizer.getDefault(userService, specialAccessChecker, configFacade.getCountryCode());
+
+		Collection<IsCase> cases = samples.stream().map(IsSample::getAssociatedCase).filter(Objects::nonNull).collect(Collectors.toList());
+
+		return new SamplePseudonymizer<>(
+			rootPseudonymizer,
+			caseFacade.createSimplePseudonymizer(cases),
+			Pseudonymizer.getDefault(userService, configFacade.getCountryCode()));
+	}
+
+	private <T extends IsSample> AnnotationBasedFieldAccessChecker.SpecialAccessCheck<T> createSpecialAccessChecker(
+		Collection<? extends IsSample> samples) {
+		List<String> withSpecialAccess = specialCaseAccessService.getSampleUuidsWithSpecialAccess(samples);
+
+		return sample -> withSpecialAccess.contains(sample.getUuid());
 	}
 
 	public List<Long> getIndexListIds(SampleCriteria sampleCriteria, Integer first, Integer max, List<SortProperty> sortProperties) {
@@ -435,60 +483,56 @@ public class SampleService extends AbstractDeletableAdoService<Sample> {
 
 		if (CollectionUtils.isNotEmpty(sortProperties)) {
 			for (SortProperty sortProperty : sortProperties) {
-				Expression<?> expression;
+				CriteriaBuilderHelper.OrderBuilder orderBuilder = CriteriaBuilderHelper.createOrderBuilder(cb, sortProperty.ascending);
+				final List<Order> order;
+
 				switch (sortProperty.propertyName) {
-					case SampleIndexDto.UUID:
-					case SampleIndexDto.LAB_SAMPLE_ID:
-					case SampleIndexDto.SHIPPED:
-					case SampleIndexDto.RECEIVED:
-					case SampleIndexDto.REFERRED:
-					case SampleIndexDto.SAMPLE_DATE_TIME:
-					case SampleIndexDto.SHIPMENT_DATE:
-					case SampleIndexDto.RECEIVED_DATE:
-					case SampleIndexDto.SAMPLE_MATERIAL:
-					case SampleIndexDto.SAMPLE_PURPOSE:
-					case SampleIndexDto.PATHOGEN_TEST_RESULT:
-					case SampleIndexDto.ADDITIONAL_TESTING_STATUS:
-						expression = sample.get(sortProperty.propertyName);
-						break;
-					case SampleIndexDto.DISEASE:
-						expression = sampleQueryContext.getDiseaseExpression();
-						break;
-					case SampleIndexDto.EPID_NUMBER:
-						expression = joins.getCaze().get(Case.EPID_NUMBER);
-						break;
-					case SampleIndexDto.ASSOCIATED_CASE:
-						expression = joins.getCasePerson().get(Person.LAST_NAME);
-						orderList.add(sortProperty.ascending ? cb.asc(expression) : cb.desc(expression));
-						expression = joins.getCasePerson().get(Person.FIRST_NAME);
-						orderList.add(sortProperty.ascending ? cb.asc(expression) : cb.desc(expression));
-						expression = joins.getCasePerson().get(Person.OTHER_NAME);
-						break;
-					case SampleIndexDto.ASSOCIATED_CONTACT:
-						expression = joins.getContactPerson().get(Person.LAST_NAME);
-						orderList.add(sortProperty.ascending ? cb.asc(expression) : cb.desc(expression));
-						expression = joins.getContactPerson().get(Person.FIRST_NAME);
-						orderList.add(sortProperty.ascending ? cb.asc(expression) : cb.desc(expression));
-						expression = joins.getContactPerson().get(Person.OTHER_NAME);
-						break;
-					case SampleIndexDto.ASSOCIATED_EVENT_PARTICIPANT:
-						expression = joins.getEventParticipantPerson().get(Person.LAST_NAME);
-						orderList.add(sortProperty.ascending ? cb.asc(expression) : cb.desc(expression));
-						expression = joins.getEventParticipantPerson().get(Person.FIRST_NAME);
-						orderList.add(sortProperty.ascending ? cb.asc(expression) : cb.desc(expression));
-						expression = joins.getEventParticipantPerson().get(Person.OTHER_NAME);
-						break;
-					case SampleIndexDto.DISTRICT:
-						expression = sampleQueryContext.getDistrictNameExpression();
-						break;
-					case SampleIndexDto.LAB:
-						expression = joins.getLab().get(Facility.NAME);
-						break;
-					default:
-						throw new IllegalArgumentException(sortProperty.propertyName);
+				case SampleIndexDto.UUID:
+				case SampleIndexDto.SHIPPED:
+				case SampleIndexDto.RECEIVED:
+				case SampleIndexDto.REFERRED:
+				case SampleIndexDto.SAMPLE_DATE_TIME:
+				case SampleIndexDto.SHIPMENT_DATE:
+				case SampleIndexDto.RECEIVED_DATE:
+				case SampleIndexDto.SAMPLE_MATERIAL:
+				case SampleIndexDto.SAMPLE_PURPOSE:
+				case SampleIndexDto.PATHOGEN_TEST_RESULT:
+				case SampleIndexDto.ADDITIONAL_TESTING_STATUS:
+					order = orderBuilder.build(sample.get(sortProperty.propertyName));
+					break;
+				case SampleIndexDto.LAB_SAMPLE_ID:
+					order = orderBuilder.build(cb.lower(sample.get(sortProperty.propertyName)));
+					break;
+				case SampleIndexDto.DISEASE:
+					order = orderBuilder.build(sampleQueryContext.getDiseaseExpression());
+					break;
+				case SampleIndexDto.EPID_NUMBER:
+					order = orderBuilder.build(cb.lower(joins.getCaze().get(Case.EPID_NUMBER)));
+					break;
+				case SampleIndexDto.ASSOCIATED_CASE:
+					order = orderBuilder
+						.build(cb.lower(joins.getCasePerson().get(Person.LAST_NAME)), cb.lower(joins.getCasePerson().get(Person.FIRST_NAME)), cb.lower(joins.getCasePerson().get(Person.OTHER_NAME)));
+					break;
+				case SampleIndexDto.ASSOCIATED_CONTACT:
+					order = orderBuilder
+						.build(cb.lower(joins.getContactPerson().get(Person.LAST_NAME)), cb.lower(joins.getContactPerson().get(Person.FIRST_NAME)), cb.lower(joins.getContactPerson().get(Person.OTHER_NAME)));
+					break;
+				case SampleIndexDto.ASSOCIATED_EVENT_PARTICIPANT:
+					order = orderBuilder.build(
+						cb.lower(joins.getEventParticipantPerson().get(Person.LAST_NAME)),
+						cb.lower(joins.getEventParticipantPerson().get(Person.FIRST_NAME)), cb.lower(joins.getEventParticipantPerson().get(Person.OTHER_NAME)));
+					break;
+				case SampleIndexDto.DISTRICT:
+					order = orderBuilder.build(cb.lower(sampleQueryContext.getDistrictNameExpression()));
+					break;
+				case SampleIndexDto.LAB:
+					order = orderBuilder.build(cb.lower(joins.getLab().get(Facility.NAME)));
+					break;
+				default:
+					throw new IllegalArgumentException(sortProperty.propertyName);
 				}
 
-				orderList.add(sortProperty.ascending ? cb.asc(expression) : cb.desc(expression));
+				orderList.addAll(order);
 			}
 		} else {
 			orderList.add(cb.desc(sample.get(Sample.SAMPLE_DATE_TIME)));
@@ -503,7 +547,7 @@ public class SampleService extends AbstractDeletableAdoService<Sample> {
 		}
 
 		final CriteriaBuilder cb = em.getCriteriaBuilder();
-		final CriteriaQuery<Object[]> cq = cb.createQuery(Object[].class);
+		final CriteriaQuery<Tuple> cq = cb.createQuery(Tuple.class);
 		final Root<Sample> sample = cq.from(Sample.class);
 
 		SampleQueryContext sampleQueryContext = new SampleQueryContext(cb, cq, sample);
@@ -551,9 +595,7 @@ public class SampleService extends AbstractDeletableAdoService<Sample> {
 
 		cq.orderBy(cb.desc(sample.get(Sample.SAMPLE_DATE_TIME)));
 
-		return createQuery(cq, first, max).unwrap(org.hibernate.query.Query.class)
-				.setResultTransformer(new SampleListEntryDtoResultTransformer())
-				.getResultList();
+		return QueryHelper.getResultList(em, cq, new SampleListEntryDtoResultTransformer(), first, max);
 	}
 
 	public List<Sample> getAllActiveSamplesAfter(Date date, User user, Integer batchSize, String lastSynchronizedUuid) {
@@ -813,7 +855,7 @@ public class SampleService extends AbstractDeletableAdoService<Sample> {
 						filter,
 						eventParticipantService.createUserFilter(new EventParticipantQueryContext(cb, cq, joins.getEventParticipantJoins())));
 			}
-		} else if (currentUser.getLimitedDisease() != null) {
+		} else if (CollectionUtils.isNotEmpty(currentUser.getLimitedDiseases())) {
 			filter = CriteriaBuilderHelper.and(
 					cb,
 					filter,
@@ -828,15 +870,15 @@ public class SampleService extends AbstractDeletableAdoService<Sample> {
 									: eventParticipantService.createUserFilter(new EventParticipantQueryContext(cb, cq, joins.getEventParticipantJoins()))));
 		} else {
 			filter = CriteriaBuilderHelper.or(
-					cb,
-					filter,
-					caseService.createUserFilter(new CaseQueryContext(cb, cq, joins.getCaseJoins()), null),
-					RequestContextHolder.isMobileSync()
-							? null
-							: contactService.createUserFilter(new ContactQueryContext(cb, cq, joins.getContactJoins()), null),
-					RequestContextHolder.isMobileSync()
-							? null
-							: eventParticipantService.createUserFilter(new EventParticipantQueryContext(cb, cq, joins.getEventParticipantJoins())));
+				cb,
+				filter,
+				caseService.createUserFilter(new CaseQueryContext(cb, cq, joins.getCaseJoins()), null),
+				RequestContextHolder.isMobileSync() && !isRestrictedToAssignedEntities()
+					? null
+					: contactService.createUserFilter(new ContactQueryContext(cb, cq, joins.getContactJoins()), null),
+				RequestContextHolder.isMobileSync() && !isRestrictedToAssignedEntities()
+					? null
+					: eventParticipantService.createUserFilter(new EventParticipantQueryContext(cb, cq, joins.getEventParticipantJoins())));
 		}
 
 		return filter;
@@ -860,19 +902,17 @@ public class SampleService extends AbstractDeletableAdoService<Sample> {
 		}
 
 		// Only show samples of a specific disease if a limited disease is set
-		if (currentUser.getLimitedDisease() != null) {
-			filter = CriteriaBuilderHelper.and(
-					cb,
-					filter,
-					cb.or(
-							cb.and(cb.isNotNull(joins.getEvent()), cb.isNull(joins.getEvent().get(Event.DISEASE))),
-							cb.equal(
-									cb.selectCase()
-											.when(cb.isNotNull(joins.getCaze()), joins.getCaze().get(Case.DISEASE))
-											.when(cb.isNotNull(joins.getContact()), joins.getContact().get(Contact.DISEASE))
-											.otherwise(joins.getEvent().get(Event.DISEASE)),
-									currentUser.getLimitedDisease())));
-		}
+		filter = CriteriaBuilderHelper.and(
+			cb,
+			filter,
+			CriteriaBuilderHelper.limitedDiseasePredicate(
+				cb,
+				currentUser,
+				cb.selectCase()
+					.when(cb.isNotNull(joins.getCaze()), joins.getCaze().get(Case.DISEASE))
+					.when(cb.isNotNull(joins.getContact()), joins.getContact().get(Contact.DISEASE))
+					.otherwise(joins.getEvent().get(Event.DISEASE)),
+				cb.and(cb.isNotNull(joins.getEvent()), cb.isNull(joins.getEvent().get(Event.DISEASE)))));
 
 		return filter;
 	}
@@ -1069,19 +1109,20 @@ public class SampleService extends AbstractDeletableAdoService<Sample> {
 				}
 
 				Predicate likeFilters = cb.or(
-						//case
-						CriteriaBuilderHelper.ilike(cb, joins.getCaze().get(Case.UUID), textFilter),
-						CriteriaBuilderHelper.unaccentedIlike(cb, joins.getCasePerson().get(Person.FIRST_NAME), textFilter),
-						CriteriaBuilderHelper.unaccentedIlike(cb, joins.getCasePerson().get(Person.LAST_NAME), textFilter),
-						CriteriaBuilderHelper.ilike(cb, joins.getCaze().get(Case.EPID_NUMBER), textFilter),
-						//contact
-						CriteriaBuilderHelper.ilike(cb, joins.getContact().get(Contact.UUID), textFilter),
-						CriteriaBuilderHelper.unaccentedIlike(cb, joins.getContactJoins().getPerson().get(Person.FIRST_NAME), textFilter),
-						CriteriaBuilderHelper.unaccentedIlike(cb, joins.getContactJoins().getPerson().get(Person.LAST_NAME), textFilter),
-						//EventParticipant
-						CriteriaBuilderHelper.ilike(cb, joins.getEventParticipant().get(EventParticipant.UUID), textFilter),
-						CriteriaBuilderHelper.unaccentedIlike(cb, joins.getEventParticipantJoins().getPerson().get(Person.FIRST_NAME), textFilter),
-						CriteriaBuilderHelper.unaccentedIlike(cb, joins.getEventParticipantJoins().getPerson().get(Person.LAST_NAME), textFilter),
+					//case
+					CriteriaBuilderHelper.ilike(cb, joins.getCaze().get(Case.UUID), textFilter),
+					CriteriaBuilderHelper.unaccentedIlike(cb, joins.getCasePerson().get(Person.FIRST_NAME), textFilter),
+					CriteriaBuilderHelper.unaccentedIlike(cb, joins.getCasePerson().get(Person.LAST_NAME), textFilter),
+					CriteriaBuilderHelper.ilike(cb, joins.getCasePerson().get(Person.NATIONAL_HEALTH_ID), textFilter),
+					CriteriaBuilderHelper.ilike(cb, joins.getCaze().get(Case.EPID_NUMBER), textFilter),
+					//contact
+					CriteriaBuilderHelper.ilike(cb, joins.getContact().get(Contact.UUID), textFilter),
+					CriteriaBuilderHelper.unaccentedIlike(cb, joins.getContactJoins().getPerson().get(Person.FIRST_NAME), textFilter),
+					CriteriaBuilderHelper.unaccentedIlike(cb, joins.getContactJoins().getPerson().get(Person.LAST_NAME), textFilter),
+					//EventParticipant
+					CriteriaBuilderHelper.ilike(cb, joins.getEventParticipant().get(EventParticipant.UUID), textFilter),
+					CriteriaBuilderHelper.unaccentedIlike(cb, joins.getEventParticipantJoins().getPerson().get(Person.FIRST_NAME), textFilter),
+					CriteriaBuilderHelper.unaccentedIlike(cb, joins.getEventParticipantJoins().getPerson().get(Person.LAST_NAME), textFilter),
 
 						CriteriaBuilderHelper.ilike(cb, sample.get(Sample.UUID), textFilter),
 						CriteriaBuilderHelper.ilike(cb, sample.get(Sample.LAB_SAMPLE_ID), textFilter),
@@ -1169,7 +1210,7 @@ public class SampleService extends AbstractDeletableAdoService<Sample> {
 	}
 
 	@Override
-	public void deletePermanent(Sample sample) {
+	public boolean deletePermanent(Sample sample) {
 
 		// Delete all pathogen tests of this sample
 		for (PathogenTest pathogenTest : sample.getPathogenTests()) {
@@ -1194,6 +1235,7 @@ public class SampleService extends AbstractDeletableAdoService<Sample> {
 		deleteSampleLinks(sample);
 
 		super.deletePermanent(sample);
+		return false;
 	}
 
 	@Override
@@ -1230,7 +1272,8 @@ public class SampleService extends AbstractDeletableAdoService<Sample> {
 	 *            {@link Sample}s identified by {@code List<String> sampleUuids} to be deleted.
 	 */
 	@TransactionAttribute(TransactionAttributeType.REQUIRES_NEW)
-	public void deleteAll(List<String> sampleUuids, DeletionDetails deletionDetails) {
+	public List<ProcessedEntity> deleteAll(List<String> sampleUuids, DeletionDetails deletionDetails) {
+		List<ProcessedEntity> processedSamples = new ArrayList<>();
 
 		List<Sample> samplesList = getByUuids(sampleUuids);
 		List<String> pathogenTestUUIDsList = new ArrayList<>();
@@ -1310,6 +1353,10 @@ public class SampleService extends AbstractDeletableAdoService<Sample> {
 			Case associatedCase = entry.getValue();
 			caseFacade.onCaseSampleChanged(associatedCase);
 		}
+
+		processedSamples.addAll(buildProcessedEntities(sampleUuids, ProcessedEntityStatus.SUCCESS));
+
+		return processedSamples;
 	}
 
 	/**
@@ -1391,18 +1438,18 @@ public class SampleService extends AbstractDeletableAdoService<Sample> {
 			}
 		}
 
-		// only show samples of a specific disease if a limited disease is set
-		if (filter != null && currentUser.getLimitedDisease() != null) {
+		// Keep Ghana's existing sample visibility filter, using upstream's set of limited diseases.
+		if (filter != null) {
 			filter = AbstractAdoService.and(
+				cb,
+				filter,
+				CriteriaBuilderHelper.limitedDiseasePredicate(
 					cb,
-					filter,
-					cb.equal(
-							cb.selectCase()
-									.when(cb.isNotNull(joins.getCaze()), joins.getCaze().get(Case.DISEASE))
-									.otherwise(joins.getContact().get(Contact.DISEASE)),
-							currentUser.getLimitedDisease()));
+					currentUser,
+					cb.selectCase()
+						.when(cb.isNotNull(joins.getCaze()), joins.getCaze().get(Case.DISEASE))
+						.otherwise(joins.getContact().get(Contact.DISEASE))));
 		}
-
 		return filter;
 	}
 
@@ -1425,7 +1472,7 @@ public class SampleService extends AbstractDeletableAdoService<Sample> {
 		}
 
 		final CriteriaBuilder cb = em.getCriteriaBuilder();
-		final CriteriaQuery<DiseaseVariant> cq = cb.createQuery(DiseaseVariant.class);
+		final CriteriaQuery<Tuple> cq = cb.createTupleQuery();
 		final Root<Sample> from = cq.from(getElementClass());
 		final Join<Sample, PathogenTest> pathogenTestJoin = from.join(Sample.PATHOGENTESTS, JoinType.LEFT);
 
@@ -1434,8 +1481,12 @@ public class SampleService extends AbstractDeletableAdoService<Sample> {
 		filter = CriteriaBuilderHelper.and(cb, filter, cb.equal(from.get(AbstractDomainObject.UUID), sampleUuid));
 		filter = CriteriaBuilderHelper.and(cb, filter, cb.equal(pathogenTestJoin.get(DeletableAdo.DELETED), false));
 		cq.where(filter);
-		cq.select(pathogenTestJoin.get(PathogenTest.TESTED_DISEASE_VARIANT));
-		return em.createQuery(cq).getResultList();
+		cq.multiselect(pathogenTestJoin.get(PathogenTest.TESTED_DISEASE), pathogenTestJoin.get(PathogenTest.TESTED_DISEASE_VARIANT_VALUE));
+		return em.createQuery(cq)
+			.getResultList()
+			.stream()
+			.map(tuple -> new DiseaseVariantConverter().convertToEntityAttribute((Disease) tuple.get(0), (String) tuple.get(1)))
+			.collect(Collectors.toList());
 	}
 
 	public boolean isEditAllowed(Sample sample) {
@@ -1515,4 +1566,36 @@ public class SampleService extends AbstractDeletableAdoService<Sample> {
 
 
 
+	public void cleanupOldCovidSamples() {
+		final Integer maxAgeDays = configFacade.getNegaiveCovidTestsMaxAgeDays();
+		if (maxAgeDays == null) {
+			return;
+		}
+
+		CriteriaBuilder cb = em.getCriteriaBuilder();
+		CriteriaQuery<PathogenTest> cq = cb.createQuery(PathogenTest.class);
+		Root<PathogenTest> from = cq.from(PathogenTest.class);
+
+		cq.where(
+			cb.equal(from.get(PathogenTest.TESTED_DISEASE), Disease.CORONAVIRUS),
+			cb.equal(from.get(PathogenTest.TEST_RESULT), PathogenTestResultType.NEGATIVE),
+			cb.notEqual(from.get(PathogenTest.DELETED), true),
+			cb.lessThan(
+				CriteriaBuilderHelper.coalesce(
+					cb,
+					Date.class,
+					from.get(PathogenTest.TEST_DATE_TIME),
+					from.get(PathogenTest.REPORT_DATE),
+					from.get(PathogenTest.CREATION_DATE)),
+				DateHelper.subtractDays(new Date(), maxAgeDays)));
+		em.createQuery(cq).getResultList().stream().collect(Collectors.groupingBy(PathogenTest::getSample)).forEach((sample, tests) -> {
+			if (pathogenTestService.count(new PathogenTestCriteria().sample(sample.toReference())) == tests.size()) {
+				delete(sample, new DeletionDetails(DeletionReason.OTHER_REASON, I18nProperties.getString(Strings.entityAutomaticSoftDeletion)));
+			} else {
+				tests.forEach(
+					p -> pathogenTestService
+						.delete(p, new DeletionDetails(DeletionReason.OTHER_REASON, I18nProperties.getString(Strings.entityAutomaticSoftDeletion))));
+			}
+		});
+	}
 }

@@ -18,7 +18,6 @@ package de.symeda.sormas.ui.immunization.components.form;
 import static de.symeda.sormas.ui.utils.CssStyles.ERROR_COLOR_PRIMARY;
 import static de.symeda.sormas.ui.utils.CssStyles.FORCE_CAPTION;
 import static de.symeda.sormas.ui.utils.CssStyles.H3;
-import static de.symeda.sormas.ui.utils.CssStyles.SOFT_REQUIRED;
 import static de.symeda.sormas.ui.utils.CssStyles.VSPACE_3;
 import static de.symeda.sormas.ui.utils.CssStyles.style;
 import static de.symeda.sormas.ui.utils.LayoutUtil.fluidColumnLoc;
@@ -27,11 +26,13 @@ import static de.symeda.sormas.ui.utils.LayoutUtil.fluidRowLocs;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 import de.symeda.sormas.api.infrastructure.facility.*;
-import org.apache.commons.collections.CollectionUtils;
+import org.apache.commons.collections4.CollectionUtils;
+
 
 import com.vaadin.ui.Button;
 import com.vaadin.ui.Label;
@@ -50,6 +51,7 @@ import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.FacadeProvider;
 import de.symeda.sormas.api.caze.CaseDataDto;
 import de.symeda.sormas.api.caze.CaseReferenceDto;
+import de.symeda.sormas.api.feature.FeatureType;
 import de.symeda.sormas.api.i18n.Captions;
 import de.symeda.sormas.api.i18n.Descriptions;
 import de.symeda.sormas.api.i18n.I18nProperties;
@@ -61,24 +63,30 @@ import de.symeda.sormas.api.immunization.ImmunizationStatus;
 import de.symeda.sormas.api.immunization.MeansOfImmunization;
 import de.symeda.sormas.api.infrastructure.community.CommunityReferenceDto;
 import de.symeda.sormas.api.infrastructure.district.DistrictReferenceDto;
+import de.symeda.sormas.api.infrastructure.facility.FacilityDto;
+import de.symeda.sormas.api.infrastructure.facility.FacilityReferenceDto;
+import de.symeda.sormas.api.infrastructure.facility.FacilityType;
+import de.symeda.sormas.api.infrastructure.facility.FacilityTypeGroup;
+import de.symeda.sormas.api.utils.Diseases;
 import de.symeda.sormas.api.utils.YesNoUnknown;
-import de.symeda.sormas.api.utils.fieldaccess.UiFieldAccessCheckers;
 import de.symeda.sormas.api.utils.fieldvisibility.FieldVisibilityCheckers;
 import de.symeda.sormas.ui.ControllerProvider;
 import de.symeda.sormas.ui.SearchSpecificLayout;
 import de.symeda.sormas.ui.SormasUI;
-import de.symeda.sormas.ui.UserProvider;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.utils.AbstractEditForm;
 import de.symeda.sormas.ui.utils.ButtonHelper;
 import de.symeda.sormas.ui.utils.ComboBoxHelper;
 import de.symeda.sormas.ui.utils.ComboBoxWithPlaceholder;
 import de.symeda.sormas.ui.utils.ConfirmationComponent;
 import de.symeda.sormas.ui.utils.DateComparisonValidator;
+import de.symeda.sormas.ui.utils.FieldAccessHelper;
 import de.symeda.sormas.ui.utils.FieldHelper;
 import de.symeda.sormas.ui.utils.InfrastructureFieldsHelper;
 import de.symeda.sormas.ui.utils.NullableOptionGroup;
 import de.symeda.sormas.ui.utils.NumberValidator;
 import de.symeda.sormas.ui.utils.ResizableTextAreaWrapper;
+import de.symeda.sormas.ui.utils.UserField;
 import de.symeda.sormas.ui.utils.VaadinUiUtil;
 import de.symeda.sormas.ui.vaccination.VaccinationsField;
 
@@ -94,12 +102,13 @@ public class ImmunizationDataForm extends AbstractEditForm<ImmunizationDto> {
 
 	//@formatter:off
 	private static final String HTML_LAYOUT = fluidRowLocs(ImmunizationDto.UUID, ImmunizationDto.EXTERNAL_ID)
-		+ fluidRowLocs(ImmunizationDto.REPORT_DATE, ImmunizationDto.REPORTING_USER)
+		+ fluidRowLocs(6, ImmunizationDto.REPORT_DATE, 3,ImmunizationDto.REPORTING_USER, 3, "")
 		+ fluidRowLocs(ImmunizationDto.DISEASE, ImmunizationDto.DISEASE_DETAILS)
 		+ fluidRowLocs(ImmunizationDto.MEANS_OF_IMMUNIZATION, ImmunizationDto.MEANS_OF_IMMUNIZATION_DETAILS)
 		+ fluidRowLocs(OVERWRITE_IMMUNIZATION_MANAGEMENT_STATUS)
 		+ fluidRowLocs(ImmunizationDto.IMMUNIZATION_MANAGEMENT_STATUS, ImmunizationDto.IMMUNIZATION_STATUS)
 		+ fluidRowLocs(ImmunizationDto.PREVIOUS_INFECTION, ImmunizationDto.LAST_INFECTION_DATE)
+		+ fluidRowLocs(ImmunizationDto.VACCINATION_INFO_SOURCE)
 		+ fluidRow(fluidColumnLoc(6, 0, ImmunizationDto.COUNTRY))
 		+ fluidRowLocs(ImmunizationDto.ADDITIONAL_DETAILS)
 		+ fluidRowLocs(RESPONSIBLE_JURISDICTION_HEADING_LOC)
@@ -111,6 +120,7 @@ public class ImmunizationDataForm extends AbstractEditForm<ImmunizationDto> {
 		+ fluidRowLocs(VACCINATION_HEADING_LOC)
 		+ fluidRowLocs(ImmunizationDto.NUMBER_OF_DOSES, ImmunizationDto.NUMBER_OF_DOSES_DETAILS)
 		+ fluidRowLocs(ImmunizationDto.VACCINATIONS)
+		+ fluidRowLocs(ImmunizationDto.INJECTION_FACILITY)
 		+ fluidRowLocs(RECOVERY_HEADING_LOC)
 		+ fluidRowLocs(ImmunizationDto.POSITIVE_TEST_RESULT_DATE, ImmunizationDto.RECOVERY_DATE, LINK_IMMUNIZATION_TO_CASE_BTN_LOC)
 		+ fluidRow(fluidColumnLoc(6, 0, ImmunizationDto.COUNTRY))
@@ -130,6 +140,7 @@ public class ImmunizationDataForm extends AbstractEditForm<ImmunizationDto> {
 	private boolean ignoreMeansOfImmunizationChange = false;
 	private MeansOfImmunization previousMeansOfImmunization;
 	private CheckBox overwriteImmunizationManagementStatus;
+	private ComboBox meansOfImmunizationField;
 	private ComboBoxWithPlaceholder facilityTypeGroup;
 	private final Consumer<Runnable> actionCallback;
 	private Field totalNumberDoses;
@@ -146,6 +157,9 @@ public class ImmunizationDataForm extends AbstractEditForm<ImmunizationDto> {
 	private TextField totalIpvDosesReceivedThroughSia;
 	private TextField totalIpvDosesReceivedThroughRi;
 	private ComboBox sourceRiVaccinationInformation;
+	private ComboBox responsibleRegion;
+	private ComboBox responsibleDistrict;
+	private ComboBox responsibleCommunity;
 
 	public ImmunizationDataForm(boolean isPseudonymized, boolean inJurisdiction, CaseReferenceDto relatedCase, Consumer<Runnable> actionCallback) {
 		super(
@@ -153,7 +167,7 @@ public class ImmunizationDataForm extends AbstractEditForm<ImmunizationDto> {
 			ImmunizationDto.I18N_PREFIX,
 			false,
 			FieldVisibilityCheckers.withCountry(FacadeProvider.getConfigFacade().getCountryLocale()),
-			UiFieldAccessCheckers.forDataAccessLevel(UserProvider.getCurrent().getPseudonymizableDataAccessLevel(inJurisdiction), isPseudonymized));
+			FieldAccessHelper.getFieldAccessCheckers(inJurisdiction, isPseudonymized));
 		this.relatedCase = relatedCase;
 		this.actionCallback = actionCallback;
 		addFields();
@@ -175,12 +189,13 @@ public class ImmunizationDataForm extends AbstractEditForm<ImmunizationDto> {
 		style(externalIdField, ERROR_COLOR_PRIMARY);
 
 		addField(ImmunizationDto.REPORT_DATE, DateField.class);
-		addField(ImmunizationDto.REPORTING_USER, ComboBox.class);
+		UserField reportingUser = addField(ImmunizationDto.REPORTING_USER, UserField.class);
+		reportingUser.setParentPseudonymizedSupplier(() -> getValue().isPseudonymized());
 
-		ComboBox cbDisease = addDiseaseField(ImmunizationDto.DISEASE, false);
+		ComboBox cbDisease = addDiseaseField(ImmunizationDto.DISEASE, false, false);
 		addField(ImmunizationDto.DISEASE_DETAILS, TextField.class);
 
-		ComboBox meansOfImmunizationField = addField(ImmunizationDto.MEANS_OF_IMMUNIZATION, ComboBox.class);
+		meansOfImmunizationField = addField(ImmunizationDto.MEANS_OF_IMMUNIZATION, ComboBox.class);
 		addField(ImmunizationDto.MEANS_OF_IMMUNIZATION_DETAILS, TextField.class);
 
 		overwriteImmunizationManagementStatus = addCustomField(OVERWRITE_IMMUNIZATION_MANAGEMENT_STATUS, Boolean.class, CheckBox.class);
@@ -195,6 +210,7 @@ public class ImmunizationDataForm extends AbstractEditForm<ImmunizationDto> {
 
 		addField(ImmunizationDto.PREVIOUS_INFECTION, NullableOptionGroup.class);
 		addField(ImmunizationDto.LAST_INFECTION_DATE, DateField.class);
+		addField(ImmunizationDto.VACCINATION_INFO_SOURCE, ComboBox.class);
 
 		ComboBox country = addInfrastructureField(ImmunizationDto.COUNTRY);
 		country.addItems(FacadeProvider.getCountryFacade().getAllActiveAsReference());
@@ -209,15 +225,14 @@ public class ImmunizationDataForm extends AbstractEditForm<ImmunizationDto> {
 		jurisdictionHeadingLabel.addStyleName(H3);
 		getContent().addComponent(jurisdictionHeadingLabel, RESPONSIBLE_JURISDICTION_HEADING_LOC);
 
-		ComboBox responsibleRegion = addInfrastructureField(ImmunizationDto.RESPONSIBLE_REGION);
+		responsibleRegion = addInfrastructureField(ImmunizationDto.RESPONSIBLE_REGION);
 		responsibleRegion.setRequired(true);
-		ComboBox responsibleDistrictCombo = addInfrastructureField(ImmunizationDto.RESPONSIBLE_DISTRICT);
-		responsibleDistrictCombo.setRequired(true);
-		ComboBox responsibleCommunityCombo = addInfrastructureField(ImmunizationDto.RESPONSIBLE_COMMUNITY);
-		responsibleCommunityCombo.setNullSelectionAllowed(true);
-		responsibleCommunityCombo.addStyleName(SOFT_REQUIRED);
+		responsibleDistrict = addInfrastructureField(ImmunizationDto.RESPONSIBLE_DISTRICT);
+		responsibleDistrict.setRequired(true);
+		responsibleCommunity = addInfrastructureField(ImmunizationDto.RESPONSIBLE_COMMUNITY);
+		responsibleCommunity.setNullSelectionAllowed(true);
 
-		InfrastructureFieldsHelper.initInfrastructureFields(responsibleRegion, responsibleDistrictCombo, responsibleCommunityCombo);
+		InfrastructureFieldsHelper.initInfrastructureFields(responsibleRegion, responsibleDistrict, responsibleCommunity);
 
 		facilityTypeGroup = ComboBoxHelper.createComboBoxV7();
 		facilityTypeGroup.setId("typeGroup");
@@ -263,9 +278,27 @@ public class ImmunizationDataForm extends AbstractEditForm<ImmunizationDto> {
 			getFieldGroup(),
 			ImmunizationDto.VACCINATIONS,
 			ImmunizationDto.MEANS_OF_IMMUNIZATION,
-			Arrays.asList(MeansOfImmunization.VACCINATION, MeansOfImmunization.VACCINATION_RECOVERY),
+			Arrays.asList(
+				MeansOfImmunization.VACCINATION,
+				MeansOfImmunization.VACCINATION_RECOVERY,
+				MeansOfImmunization.MATERNAL_VACCINATION,
+				MeansOfImmunization.MONOCLONAL_ANTIBODY),
 			false);
-		cbDisease.addValueChangeListener(e -> vaccinationsField.setDisease((Disease) cbDisease.getValue()));
+		cbDisease.addValueChangeListener(e -> {
+			Disease selectedDisease = (Disease) cbDisease.getValue();
+			vaccinationsField.setDisease(selectedDisease);
+
+			// Update means of immunization field based on selected disease using filtered enum data
+			updateMeansOfImmunizationField(selectedDisease);
+		});
+		ComboBox injectionFacilityField = addField(ImmunizationDto.INJECTION_FACILITY, ComboBox.class);
+		// Set conditional visibility for RSV cases only
+		FieldHelper.setVisibleWhen(
+			getFieldGroup(),
+			ImmunizationDto.INJECTION_FACILITY,
+			ImmunizationDto.DISEASE,
+			Arrays.asList(Disease.RESPIRATORY_SYNCYTIAL_VIRUS),
+			true);
 
 		cbDisease.addValueChangeListener((ValueChangeListener) valueChangeEvent -> {
 				Disease disease = (Disease) valueChangeEvent.getProperty().getValue();
@@ -486,7 +519,7 @@ public class ImmunizationDataForm extends AbstractEditForm<ImmunizationDto> {
 			}
 		});
 
-		responsibleDistrictCombo.addValueChangeListener(e -> {
+		responsibleDistrict.addValueChangeListener(e -> {
 			FieldHelper.removeItems(facilityCombo);
 			DistrictReferenceDto districtDto = (DistrictReferenceDto) e.getProperty().getValue();
 			if (districtDto != null && facilityType.getValue() != null) {
@@ -497,7 +530,7 @@ public class ImmunizationDataForm extends AbstractEditForm<ImmunizationDto> {
 			}
 		});
 
-		responsibleCommunityCombo.addValueChangeListener(e -> {
+		responsibleCommunity.addValueChangeListener(e -> {
 			FieldHelper.removeItems(facilityCombo);
 			CommunityReferenceDto communityDto = (CommunityReferenceDto) e.getProperty().getValue();
 			if (facilityType.getValue() != null) {
@@ -506,10 +539,10 @@ public class ImmunizationDataForm extends AbstractEditForm<ImmunizationDto> {
 					communityDto != null
 						? FacadeProvider.getFacilityFacade()
 							.getActiveFacilitiesByCommunityAndType(communityDto, (FacilityType) facilityType.getValue(), true, false, true, true)
-						: responsibleDistrictCombo.getValue() != null
+						: responsibleDistrict.getValue() != null
 							? FacadeProvider.getFacilityFacade()
 								.getActiveFacilitiesByDistrictAndType(
-									(DistrictReferenceDto) responsibleDistrictCombo.getValue(),
+									(DistrictReferenceDto) responsibleDistrict.getValue(),
 									(FacilityType) facilityType.getValue(),
 									true,
 									false, true, true)
@@ -529,13 +562,13 @@ public class ImmunizationDataForm extends AbstractEditForm<ImmunizationDto> {
 		});
 		facilityType.addValueChangeListener(e -> {
 			FieldHelper.removeItems(facilityCombo);
-			if (facilityType.getValue() != null && responsibleDistrictCombo.getValue() != null) {
-				if (responsibleCommunityCombo.getValue() != null) {
+			if (facilityType.getValue() != null && responsibleDistrict.getValue() != null) {
+				if (responsibleCommunity.getValue() != null) {
 					FieldHelper.updateItems(
 						facilityCombo,
 						FacadeProvider.getFacilityFacade()
 							.getActiveFacilitiesByCommunityAndType(
-								(CommunityReferenceDto) responsibleCommunityCombo.getValue(),
+								(CommunityReferenceDto) responsibleCommunity.getValue(),
 								(FacilityType) facilityType.getValue(),
 								true,
 								false, true, true));
@@ -544,7 +577,7 @@ public class ImmunizationDataForm extends AbstractEditForm<ImmunizationDto> {
 						facilityCombo,
 						FacadeProvider.getFacilityFacade()
 							.getActiveFacilitiesByDistrictAndType(
-								(DistrictReferenceDto) responsibleDistrictCombo.getValue(),
+								(DistrictReferenceDto) responsibleDistrict.getValue(),
 								(FacilityType) facilityType.getValue(),
 								true,
 								false, true, true));
@@ -605,7 +638,9 @@ public class ImmunizationDataForm extends AbstractEditForm<ImmunizationDto> {
 	}
 
 	private boolean shouldShowVaccinationFields(MeansOfImmunization meansOfImmunization) {
-		return MeansOfImmunization.VACCINATION.equals(meansOfImmunization) || MeansOfImmunization.VACCINATION_RECOVERY.equals(meansOfImmunization);
+		// Use the isVaccination method from the enum to determine vaccination visibility
+		// This includes VACCINATION, VACCINATION_RECOVERY, MATERNAL_VACCINATION, and MONOCLONAL_ANTIBODY
+		return MeansOfImmunization.isVaccination(meansOfImmunization);
 	}
 
 	private boolean shouldShowRecoveryFields(MeansOfImmunization meansOfImmunization) {
@@ -638,12 +673,32 @@ public class ImmunizationDataForm extends AbstractEditForm<ImmunizationDto> {
 		}
 	}
 
+	private void hideJurisdictionFields() {
+
+		getContent().getComponent(RESPONSIBLE_JURISDICTION_HEADING_LOC).setVisible(false);
+		responsibleRegion.setVisible(false);
+		responsibleDistrict.setVisible(false);
+		responsibleCommunity.setVisible(false);
+	}
+
 	@Override
 	public void setValue(ImmunizationDto newFieldValue) throws ReadOnlyException, Converter.ConversionException {
 		ignoreMeansOfImmunizationChange = true;
 		super.setValue(newFieldValue);
+
+		// Initialize means of immunization field based on disease using filtered enum data
+		if (newFieldValue != null && newFieldValue.getDisease() != null) {
+			updateMeansOfImmunizationField(newFieldValue.getDisease());
+		}
+
 		ignoreMeansOfImmunizationChange = false;
-		previousMeansOfImmunization = newFieldValue.getMeansOfImmunization();
+		if (newFieldValue != null) {
+			previousMeansOfImmunization = newFieldValue.getMeansOfImmunization();
+		}
+
+		if (UiUtil.enabled(FeatureType.HIDE_JURISDICTION_FIELDS)) {
+			hideJurisdictionFields();
+		}
 
 		// HACK: Binding to the fields will call field listeners that may clear/modify the values of other fields.
 		// this hopefully resets everything to its correct value
@@ -660,5 +715,26 @@ public class ImmunizationDataForm extends AbstractEditForm<ImmunizationDto> {
 			facilityTypeGroup.setValue(facilityTypeValue.getFacilityTypeGroup());
 		}
 		overwriteImmunizationManagementStatus.setValue(false);
+	}
+
+	/**
+	 * Updates the means of immunization field with disease-specific filtering.
+	 * Uses {@link Diseases} annotations on enum values to determine visibility.
+	 *
+	 * @param disease
+	 *            The selected disease to filter means of immunization options.
+	 */
+	private void updateMeansOfImmunizationField(Disease disease) {
+		List<MeansOfImmunization> filteredValues = Arrays.stream(MeansOfImmunization.values()).filter(value -> {
+			try {
+				java.lang.reflect.Field enumField = MeansOfImmunization.class.getField(value.name());
+				return FieldVisibilityCheckers.withDisease(disease).isVisible(MeansOfImmunization.class, enumField);
+			} catch (NoSuchFieldException e) {
+				// If field doesn't exist, include it by default
+				return true;
+			}
+		}).collect(Collectors.toList());
+
+		FieldHelper.updateEnumData(meansOfImmunizationField, filteredValues);
 	}
 }

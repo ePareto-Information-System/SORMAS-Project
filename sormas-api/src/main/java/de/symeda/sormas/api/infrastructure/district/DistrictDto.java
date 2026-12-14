@@ -21,14 +21,14 @@ import javax.validation.constraints.Size;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import de.symeda.sormas.api.i18n.Validations;
-import de.symeda.sormas.api.infrastructure.InfrastructureDto;
+import de.symeda.sormas.api.infrastructure.InfrastructureDtoWithDefault;
 import de.symeda.sormas.api.infrastructure.region.RegionReferenceDto;
 import de.symeda.sormas.api.utils.DataHelper;
 import de.symeda.sormas.api.utils.FeatureIndependent;
 import de.symeda.sormas.api.utils.FieldConstraints;
 
 @FeatureIndependent
-public class DistrictDto extends InfrastructureDto {
+public class DistrictDto extends InfrastructureDtoWithDefault {
 
 	private static final long serialVersionUID = 8990957700033431836L;
 
@@ -41,6 +41,7 @@ public class DistrictDto extends InfrastructureDto {
 	public static final String EXTERNAL_ID = "externalID";
 	public static final String DISTRICT_LATITUDE = "districtLatitude";
 	public static final String DISTRICT_LONGITUDE = "districtLongitude";
+	public static final String NUTS_CODE = "nutsCode";
 
 	@Size(max = FieldConstraints.CHARACTER_LIMIT_SMALL, message = Validations.textTooLong)
 	private String name;
@@ -50,6 +51,7 @@ public class DistrictDto extends InfrastructureDto {
 	private RegionReferenceDto region;
 	@Size(max = FieldConstraints.CHARACTER_LIMIT_DEFAULT, message = Validations.textTooLong)
 	private String externalID;
+	private String nutsCode;
 
 	private Double districtLatitude;
 	private Double districtLongitude;
@@ -90,8 +92,7 @@ public class DistrictDto extends InfrastructureDto {
 			Double districtLatitude,
 			Double districtLongitude) {
 
-		super(creationDate, changeDate, uuid);
-		this.archived = archived;
+		super(creationDate, changeDate, uuid, archived);
 		this.name = name;
 		this.epidCode = epidCode;
 		this.growthRate = growthRate;
@@ -153,6 +154,14 @@ public class DistrictDto extends InfrastructureDto {
 
 	public void setExternalID(String externalID) {
 		this.externalID = externalID;
+	}
+
+	public String getNutsCode() {
+		return nutsCode;
+	}
+
+	public void setNutsCode(String nutsCode) {
+		this.nutsCode = nutsCode;
 	}
 
 	public DistrictReferenceDto toReference() {

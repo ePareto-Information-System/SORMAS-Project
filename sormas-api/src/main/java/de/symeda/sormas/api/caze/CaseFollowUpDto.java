@@ -23,7 +23,7 @@ import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.followup.FollowUpDto;
 import de.symeda.sormas.api.person.SymptomJournalStatus;
 
-public class CaseFollowUpDto extends FollowUpDto {
+public class CaseFollowUpDto extends FollowUpDto implements IsCase {
 
 	private static final long serialVersionUID = -7782443664670559221L;
 
@@ -33,7 +33,7 @@ public class CaseFollowUpDto extends FollowUpDto {
 	private Boolean isInJurisdiction;
 
 	//@formatter:off
-	public CaseFollowUpDto(String uuid, Date changeDate, String personFirstName, String personLastName,
+	public CaseFollowUpDto(String uuid, String personFirstName, String personLastName,
 						   Date reportDate, Date symptomsOnsetDate, Date followUpUntil, SymptomJournalStatus symptomJournalStatus,
 						   Disease disease,
 						   boolean isInJurisdiction

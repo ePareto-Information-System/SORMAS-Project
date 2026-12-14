@@ -10,6 +10,10 @@ public interface Descriptions {
 	 * 1. java:S115: Violation of name convention for constants of this class is accepted: Close as false positive.
 	 */
 
+	String aefiDashboardDiseaseFilter = "aefiDashboardDiseaseFilter";
+	String aefiDashboardDistrictFilter = "aefiDashboardDistrictFilter";
+	String aefiDashboardRegionFilter = "aefiDashboardRegionFilter";
+	String birthdateFilterPartialMatchDescription = "birthdateFilterPartialMatchDescription";
 	String Campaign_calculatedBasedOn = "Campaign.calculatedBasedOn";
 	String Campaign_campaignPhase = "Campaign.campaignPhase";
 	String CaseData_caseClassification = "CaseData.caseClassification";
@@ -29,6 +33,7 @@ public interface Descriptions {
 	String CaseHospitalization_isolated = "CaseHospitalization.isolated";
 	String CasePreviousHospitalization_admissionDate = "CasePreviousHospitalization.admissionDate";
 	String Contact_community = "Contact.community";
+	String Contact_contactProximities = "Contact.contactProximities";
 	String Contact_contactProximity = "Contact.contactProximity";
 	String Contact_district = "Contact.district";
 	String Contact_followUpStatus = "Contact.followUpStatus";
@@ -140,6 +145,7 @@ public interface Descriptions {
 	String sampleDashboardCountsBySpecimenCondition = "sampleDashboardCountsBySpecimenCondition";
 	String sampleDashboardDiseaseFilter = "sampleDashboardDiseaseFilter";
 	String sampleDashboardDistrictFilter = "sampleDashboardDistrictFilter";
+	String sampleDashboardHumans = "sampleDashboardHumans";
 	String sampleDashboardRegionFilter = "sampleDashboardRegionFilter";
 	String SormasToSormasOptions_comment = "SormasToSormasOptions.comment";
 	String SurveillanceReport_associatedMessage = "SurveillanceReport.associatedMessage";

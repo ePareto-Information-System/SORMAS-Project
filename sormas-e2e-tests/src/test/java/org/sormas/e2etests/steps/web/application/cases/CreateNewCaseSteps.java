@@ -70,6 +70,7 @@ import static org.sormas.e2etests.pages.application.cases.CreateNewCasePage.LINE
 import static org.sormas.e2etests.pages.application.cases.CreateNewCasePage.LINE_LISTING_DISEASE_COMBOBOX;
 import static org.sormas.e2etests.pages.application.cases.CreateNewCasePage.NAME_UUID_EXTERNAL_ID_TOKEN_LIKE;
 import static org.sormas.e2etests.pages.application.cases.CreateNewCasePage.NATIONAL_HEALTH_ID_ATTRIBUTE;
+import static org.sormas.e2etests.pages.application.cases.CreateNewCasePage.NEW_CASE_FACILITY_TYPE_COMBOBOX;
 import static org.sormas.e2etests.pages.application.cases.CreateNewCasePage.NEW_DOCUMENT_BUTTON;
 import static org.sormas.e2etests.pages.application.cases.CreateNewCasePage.NICKNAME_ATTRIBUTE;
 import static org.sormas.e2etests.pages.application.cases.CreateNewCasePage.PASSPORT_NUMBER_ATTRIBUTE;
@@ -107,6 +108,7 @@ import static org.sormas.e2etests.pages.application.cases.EditCasePage.CASE_SAVE
 import static org.sormas.e2etests.pages.application.cases.EditCasePage.CREATE_NEW_CASE_CHECKBOX;
 import static org.sormas.e2etests.pages.application.cases.EditCasePage.CREATE_NEW_PERSON_CHECKBOX;
 import static org.sormas.e2etests.pages.application.cases.EditCasePage.DISCARD_BUTTON_POPUP;
+import static org.sormas.e2etests.pages.application.cases.EditCasePage.PICK_AN_EXISTING_CASE_POPUP_HEADER;
 import static org.sormas.e2etests.pages.application.cases.EditCasePage.PICK_OR_CREATE_CASE_POPUP_HEADER;
 import static org.sormas.e2etests.pages.application.cases.EditCasePage.PICK_OR_CREATE_PERSON_POPUP_HEADER;
 import static org.sormas.e2etests.pages.application.cases.EditCasePage.PICK_OR_CREATE_PERSON_TITLE;
@@ -125,6 +127,9 @@ import static org.sormas.e2etests.pages.application.entries.CreateNewTravelEntry
 import static org.sormas.e2etests.pages.application.entries.EditTravelEntryPage.DISCARD_TASK_BUTTON;
 import static org.sormas.e2etests.pages.application.entries.TravelEntryPage.NEW_PERSON_RADIOBUTTON_DE;
 import static org.sormas.e2etests.pages.application.entries.TravelEntryPage.PICK_OR_CREATE_PERSON_HEADER_DE;
+import static org.sormas.e2etests.pages.application.events.EventParticipantsPage.CREATE_NEW_CASE_RADIO_BUTTON;
+import static org.sormas.e2etests.pages.application.events.EventParticipantsPage.PICK_OR_CASE_PERSON_POPUP;
+import static org.sormas.e2etests.pages.application.events.EventParticipantsPage.PICK_OR_CASE_POPUP_SAVE_BUTTON;
 import static org.sormas.e2etests.pages.application.persons.PersonDirectoryPage.SEARCH_PERSON_BY_FREE_TEXT;
 import static org.sormas.e2etests.pages.application.shares.EditSharesPage.SHARE_UUID_CASE_TITLE;
 import static org.sormas.e2etests.steps.web.application.cases.EditCaseSteps.aCase;
@@ -337,6 +342,7 @@ public class CreateNewCaseSteps implements En {
         "I select ([^\"]*) created case for person from Cases list",
         (String option) -> {
           if (option.equals("first")) {
+            webDriverHelpers.waitForPageLoadingSpinnerToDisappear(120);
             webDriverHelpers.fillInWebElement(
                 CASE_DIRECTORY_DETAILED_PAGE_FILTER_INPUT, casesUUID.get(0));
             TimeUnit.SECONDS.sleep(3);
@@ -344,6 +350,7 @@ public class CreateNewCaseSteps implements En {
             webDriverHelpers.waitForPageLoadingSpinnerToDisappear(40);
           }
           if (option.equals("second")) {
+            webDriverHelpers.waitForPageLoadingSpinnerToDisappear(120);
             webDriverHelpers.fillInWebElement(
                 CASE_DIRECTORY_DETAILED_PAGE_FILTER_INPUT, casesUUID.get(1));
             webDriverHelpers.clickOnWebElementBySelector(CASE_APPLY_FILTERS_BUTTON);
@@ -568,8 +575,18 @@ public class CreateNewCaseSteps implements En {
           webDriverHelpers.waitForPageLoadingSpinnerToDisappear(20);
           webDriverHelpers.waitUntilElementIsVisibleAndClickable(EditCasePage.REPORT_DATE_INPUT);
           webDriverHelpers.clickOnWebElementBySelector(CASE_SAVED_POPUP);
+        });
 
-          TimeUnit.SECONDS.sleep(2);
+    When(
+        "^I create a new case for the same person$",
+        () -> {
+          fillAllCaseFieldsForTheSamePerson(caze);
+          webDriverHelpers.waitUntilIdentifiedElementIsVisibleAndClickable(CONFIRM_BUTTON_POPUP);
+          webDriverHelpers.clickOnWebElementBySelector(CONFIRM_BUTTON_POPUP);
+          if (webDriverHelpers.isElementVisibleWithTimeout(PICK_OR_CASE_PERSON_POPUP, 15)) {
+            webDriverHelpers.clickOnWebElementBySelector(CREATE_NEW_CASE_RADIO_BUTTON);
+            webDriverHelpers.clickOnWebElementBySelector(PICK_OR_CASE_POPUP_SAVE_BUTTON);
+          }
         });
 
     Then(
@@ -684,7 +701,7 @@ public class CreateNewCaseSteps implements En {
         (String placeOfStay, String facilityCategory, String facilityType) -> {
           selectPlaceOfStay(placeOfStay);
           selectFacilityCategory(facilityCategory);
-          selectFacilityType(facilityType);
+          selectNewCaseFacilityType(facilityType);
           selectFacility("Other facility");
           fillPlaceDescription(caze.getPlaceDescription());
         });
@@ -854,6 +871,15 @@ public class CreateNewCaseSteps implements En {
           webDriverHelpers.clickOnWebElementBySelector(SAVE_BUTTON);
         });
 
+    When(
+        "^I click on pick an existing case popup button option",
+        () -> {
+          webDriverHelpers.waitUntilIdentifiedElementIsVisibleAndClickable(
+              PICK_AN_EXISTING_CASE_POPUP_HEADER);
+          webDriverHelpers.clickOnWebElementBySelector(PICK_AN_EXISTING_CASE_POPUP_HEADER);
+          TimeUnit.SECONDS.sleep(2);
+          webDriverHelpers.clickOnWebElementBySelector(CONFIRM_BUTTON_POPUP);
+        });
     When(
         "^I create a new case with specific data using line listing feature$",
         () -> {
@@ -1047,7 +1073,7 @@ public class CreateNewCaseSteps implements En {
     When(
         "^I check that ([^\"]*) is not visible in Person search popup$",
         (String option) -> {
-          webDriverHelpers.waitForPageLoadingSpinnerToDisappear(10);
+          webDriverHelpers.waitForPageLoadingSpinnerToDisappear(40);
           String selector =
               "//div[@class='popupContent']//div[contains(@class,'v-grid-column-header-content') and text()=\"%s\"]";
           Boolean elementVisible = true;
@@ -1189,6 +1215,13 @@ public class CreateNewCaseSteps implements En {
               CASE_DIRECTORY_DETAILED_PAGE_FILTER_INPUT, casesUUID.get(0));
           webDriverHelpers.clickOnWebElementBySelector(CASE_APPLY_FILTERS_BUTTON);
           webDriverHelpers.waitForPageLoadingSpinnerToDisappear(40);
+        });
+
+    When(
+        "I fill case UUID field for the last created case",
+        () -> {
+          webDriverHelpers.fillInWebElement(
+              CASE_DIRECTORY_DETAILED_PAGE_FILTER_INPUT, casesUUID.get(0));
         });
 
     And(
@@ -1594,7 +1627,7 @@ public class CreateNewCaseSteps implements En {
           selectResponsibleDistrict(survnetCase.getResponsibleDistrict());
           selectPlaceOfStay(survnetCase.getPlaceOfStay());
           selectFacilityCategory(survnetCase.getFacilityCategory());
-          selectFacilityType(survnetCase.getFacilityType());
+          selectNewCaseFacilityType(survnetCase.getFacilityType());
           selectFacility(survnetCase.getFacility());
           fillFirstName(survnetCase.getFirstName());
           fillLastName(survnetCase.getLastName());
@@ -1750,6 +1783,10 @@ public class CreateNewCaseSteps implements En {
     webDriverHelpers.selectFromCombobox(FACILITY_TYPE_COMBOBOX, selectFacilityType);
   }
 
+  private void selectNewCaseFacilityType(String facilityType) {
+    webDriverHelpers.selectFromCombobox(NEW_CASE_FACILITY_TYPE_COMBOBOX, facilityType);
+  }
+
   private void selectFacility(String selectFacility) {
     webDriverHelpers.selectFromCombobox(FACILITY_COMBOBOX, selectFacility);
   }
@@ -1830,6 +1867,21 @@ public class CreateNewCaseSteps implements En {
     fillPlaceDescription(caze.getPlaceDescription());
   }
 
+  private void fillAllCaseFieldsForTheSamePerson(Case caze) {
+    selectCaseOrigin(caze.getCaseOrigin());
+    fillDisease(caze.getDisease());
+    selectResponsibleRegion(caze.getResponsibleRegion());
+    selectResponsibleDistrict(caze.getResponsibleDistrict());
+    selectResponsibleCommunity(caze.getResponsibleCommunity());
+    selectPlaceOfStay(caze.getPlaceOfStay());
+    selectPresentConditionOfPerson(caze.getPresentConditionOfPerson());
+    fillDateOfSymptomOnset(caze.getDateOfSymptomOnset(), Locale.ENGLISH);
+    fillPrimaryPhoneNumber(caze.getPrimaryPhoneNumber());
+    fillPrimaryEmailAddress(caze.getPrimaryEmailAddress());
+    fillDateOfReport(caze.getDateOfReport(), Locale.ENGLISH);
+    fillPlaceDescription(caze.getPlaceDescription());
+  }
+
   private void fillAllCaseFieldsWithSpecificRegion(Case caze, String region) {
     selectCaseOrigin(caze.getCaseOrigin());
     fillDisease(caze.getDisease());
@@ -1843,6 +1895,16 @@ public class CreateNewCaseSteps implements En {
         selectResponsibleRegion("Saarland");
         selectResponsibleDistrict("LK Saarlouis");
         selectResponsibleCommunity("Lebach");
+        break;
+      case "Berlin":
+        selectResponsibleRegion("Berlin");
+        selectResponsibleDistrict("SK Berlin Charlottenburg-Wilmersdorf");
+        selectResponsibleCommunity("Charlottenburg-Nord");
+        break;
+      case "Baden-W\u00FCrttemberg":
+        selectResponsibleRegion("Baden-W\u00FCrttemberg");
+        selectResponsibleDistrict("LK Alb-Donau-Kreis");
+        selectResponsibleCommunity("Allmendingen");
         break;
     }
     selectPlaceOfStay(caze.getPlaceOfStay());

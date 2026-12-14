@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import org.apache.commons.collections.CollectionUtils;
+import org.apache.commons.collections4.CollectionUtils;
 
 import com.vaadin.server.Sizeable;
 import com.vaadin.ui.CustomLayout;
@@ -50,6 +50,7 @@ import de.symeda.sormas.api.infrastructure.facility.FacilityTypeGroup;
 import de.symeda.sormas.api.infrastructure.region.RegionReferenceDto;
 import de.symeda.sormas.api.person.PersonDto;
 import de.symeda.sormas.api.person.PresentCondition;
+import de.symeda.sormas.api.sample.PathogenTestDto;
 import de.symeda.sormas.api.user.JurisdictionLevel;
 import de.symeda.sormas.api.user.UserDto;
 import de.symeda.sormas.api.user.UserRight;
@@ -61,8 +62,8 @@ import de.symeda.sormas.api.utils.criteria.CriteriaDateType;
 import de.symeda.sormas.api.utils.criteria.CriteriaDateTypeHelper;
 import de.symeda.sormas.api.utils.fieldvisibility.FieldVisibilityCheckers;
 import de.symeda.sormas.ui.UiUtil;
-import de.symeda.sormas.ui.UserProvider;
 import de.symeda.sormas.ui.utils.AbstractFilterForm;
+import de.symeda.sormas.ui.utils.BirthdateRangeFilterComponent;
 import de.symeda.sormas.ui.utils.CssStyles;
 import de.symeda.sormas.ui.utils.EpiWeekAndDateFilterComponent;
 import de.symeda.sormas.ui.utils.FieldConfiguration;
@@ -73,6 +74,7 @@ public class CaseFilterForm extends AbstractFilterForm<CaseCriteria> {
 	private static final long serialVersionUID = -8326451364091398731L;
 
 	private static final String WEEK_AND_DATE_FILTER = "moreFilters";
+	private static final String BIRTHDATE_RANGE_FILTER = "birthdateRangeFilter";
 
 	private static final String MORE_FILTERS_HTML_LAYOUT = filterLocs(
 		CaseCriteria.PRESENT_CONDITION,
@@ -93,6 +95,8 @@ public class CaseFilterForm extends AbstractFilterForm<CaseCriteria> {
 		ContactCriteria.SYMPTOM_JOURNAL_STATUS,
 		CaseCriteria.VACCINATION_STATUS,
 		CaseCriteria.REINFECTION_STATUS,
+		CaseCriteria.PATHOGEN_TEST_RESULT,
+		CaseCriteria.SEROGROUP,
 		CaseCriteria.BIRTHDATE_YYYY,
 		CaseCriteria.BIRTHDATE_MM,
 		CaseCriteria.BIRTHDATE_DD)
@@ -115,10 +119,16 @@ public class CaseFilterForm extends AbstractFilterForm<CaseCriteria> {
 			CaseCriteria.ONLY_ENTITIES_SHARED_WITH_EXTERNAL_SURV_TOOL,
 			CaseCriteria.ONLY_ENTITIES_CHANGED_SINCE_LAST_SHARED_WITH_EXTERNAL_SURV_TOOL,
 			CaseCriteria.ONLY_CASES_WITH_DONT_SHARE_WITH_EXTERNAL_SURV_TOOL)
-		+ loc(WEEK_AND_DATE_FILTER);
+		+ loc(WEEK_AND_DATE_FILTER)
+		+ loc(BIRTHDATE_RANGE_FILTER)
+		+ filterLocs(CaseCriteria.SURVEY, CaseCriteria.SURVEY_RESPONSE_STATUS, CaseCriteria.SURVEY_ASSIGNED_FROM, CaseCriteria.SURVEY_ASSIGNED_TO);
 
 	protected CaseFilterForm() {
-		super(CaseCriteria.class, CaseDataDto.I18N_PREFIX, FieldVisibilityCheckers.withCountry(FacadeProvider.getConfigFacade().getCountryLocale()));
+		super(
+			CaseCriteria.class,
+			CaseDataDto.I18N_PREFIX,
+			FieldVisibilityCheckers.withCountry(FacadeProvider.getConfigFacade().getCountryLocale()),
+			JurisdictionFieldConfig.of(CaseDataDto.REGION, CaseDataDto.DISTRICT, CaseDataDto.COMMUNITY));
 	}
 
 	@Override
@@ -144,7 +154,7 @@ public class CaseFilterForm extends AbstractFilterForm<CaseCriteria> {
 	@Override
 	protected void addFields() {
 
-		if (!UserProvider.getCurrent().isPortHealthUser()) {
+		if (!UiUtil.isPortHealthUser()) {
 			addField(getContent(), FieldConfiguration.pixelSized(CaseDataDto.CASE_ORIGIN, 140));
 		}
 		addFields(FieldConfiguration.pixelSized(CaseDataDto.OUTCOME, 140), FieldConfiguration.pixelSized(CaseDataDto.DISEASE, 140));
@@ -184,12 +194,20 @@ public class CaseFilterForm extends AbstractFilterForm<CaseCriteria> {
 
 		UserDto user = currentUserDto();
 
-		ComboBox presentConditionField = addField(moreFiltersContainer, FieldConfiguration.pixelSized(CaseCriteria.PRESENT_CONDITION, 140));
-		presentConditionField.setInputPrompt(I18nProperties.getPrefixCaption(PersonDto.I18N_PREFIX, PersonDto.PRESENT_CONDITION));
+		ComboBox presentConditionField = addField(
+			moreFiltersContainer,
+			FieldConfiguration.withCaptionAndPixelSized(
+				CaseCriteria.PRESENT_CONDITION,
+				I18nProperties.getPrefixCaption(PersonDto.I18N_PREFIX, PersonDto.PRESENT_CONDITION),
+				140));
 
-		ComboBox jurisdictionTypeField = addField(moreFiltersContainer, FieldConfiguration.pixelSized(CaseCriteria.JURISDICTION_TYPE, 140));
-		jurisdictionTypeField.setInputPrompt(I18nProperties.getCaption(Captions.caseJurisdictionType));
-		FieldHelper.updateEnumData(jurisdictionTypeField, Arrays.asList(CaseJurisdictionType.values()));
+		if (UiUtil.disabled(FeatureType.HIDE_JURISDICTION_FIELDS)) {
+			ComboBox jurisdictionTypeField = addField(
+				moreFiltersContainer,
+				FieldConfiguration
+					.withCaptionAndPixelSized(CaseCriteria.JURISDICTION_TYPE, I18nProperties.getCaption(Captions.caseJurisdictionType), 140));
+			FieldHelper.updateEnumData(jurisdictionTypeField, Arrays.asList(CaseJurisdictionType.values()));
+		}
 
 		ComboBox regionField = null;
 		if (user.getRegion() == null) {
@@ -202,15 +220,21 @@ public class CaseFilterForm extends AbstractFilterForm<CaseCriteria> {
 
 		addField(moreFiltersContainer, FieldConfiguration.pixelSized(CaseDataDto.COMMUNITY, 140));
 
-		if (!UserProvider.getCurrent().isPortHealthUser()) {
+		if (!UiUtil.isPortHealthUser()) {
 
-			ComboBox typeGroup = addField(moreFiltersContainer, FieldConfiguration.pixelSized(CaseCriteria.FACILITY_TYPE_GROUP, 140));
-			typeGroup.setInputPrompt(I18nProperties.getCaption(Captions.Facility_typeGroup));
+			ComboBox typeGroup = addField(
+				moreFiltersContainer,
+				FieldConfiguration
+					.withCaptionAndPixelSized(CaseCriteria.FACILITY_TYPE_GROUP, I18nProperties.getCaption(Captions.Facility_typeGroup), 140));
 			typeGroup.removeAllItems();
 			FieldHelper.updateEnumData(typeGroup, FacilityTypeGroup.getAccomodationGroups());
 
-			ComboBox type = addField(moreFiltersContainer, FieldConfiguration.pixelSized(CaseCriteria.FACILITY_TYPE, 140));
-			type.setInputPrompt(I18nProperties.getPrefixCaption(FacilityDto.I18N_PREFIX, FacilityDto.TYPE));
+			ComboBox type = addField(
+				moreFiltersContainer,
+				FieldConfiguration.withCaptionAndPixelSized(
+					CaseCriteria.FACILITY_TYPE,
+					I18nProperties.getPrefixCaption(FacilityDto.I18N_PREFIX, FacilityDto.TYPE),
+					140));
 			type.removeAllItems();
 
 			ComboBox facilityField = addField(moreFiltersContainer, FieldConfiguration.pixelSized(CaseDataDto.HEALTH_FACILITY, 140));
@@ -218,7 +242,7 @@ public class CaseFilterForm extends AbstractFilterForm<CaseCriteria> {
 
 		}
 
-		if (UserProvider.getCurrent().hasUserRight(UserRight.PORT_HEALTH_INFO_VIEW)) {
+		if (UiUtil.permitted(UserRight.PORT_HEALTH_INFO_VIEW)) {
 			ComboBox pointOfEntryField = addField(moreFiltersContainer, FieldConfiguration.pixelSized(CaseDataDto.POINT_OF_ENTRY, 140));
 			pointOfEntryField.setDescription(I18nProperties.getDescription(Descriptions.descPointOfEntryFilter));
 		}
@@ -228,7 +252,7 @@ public class CaseFilterForm extends AbstractFilterForm<CaseCriteria> {
 		officerField
 			.addItems(FacadeProvider.getUserFacade().getUsersByRegionAndRights(user.getRegion(), selectedDisease, UserRight.CASE_RESPONSIBLE));
 
-		if (FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.CASE_FOLLOWUP)) {
+		if (UiUtil.enabled(FeatureType.CASE_FOLLOWUP)) {
 			Field<?> followUpUntilTo = addField(
 				moreFiltersContainer,
 				FieldConfiguration.withCaptionAndPixelSized(
@@ -250,14 +274,30 @@ public class CaseFilterForm extends AbstractFilterForm<CaseCriteria> {
 			addField(moreFiltersContainer, FieldConfiguration.pixelSized(CaseCriteria.REINFECTION_STATUS, 140));
 		}
 
+		// Lab filters: test result (combo over PathogenTestResultType) + serogroup (free-text serotype match).
+		addField(
+			moreFiltersContainer,
+			FieldConfiguration.withCaptionAndPixelSized(
+				CaseCriteria.PATHOGEN_TEST_RESULT,
+				I18nProperties.getPrefixCaption(PathogenTestDto.I18N_PREFIX, PathogenTestDto.TEST_RESULT),
+				140));
+		addField(
+			moreFiltersContainer,
+			TextField.class,
+			FieldConfiguration.withCaptionAndPixelSized(CaseCriteria.SEROGROUP, I18nProperties.getCaption(Captions.serogroup), 200));
+
 		ComboBox reportedByField = addField(
 			moreFiltersContainer,
 			FieldConfiguration.withCaptionAndPixelSized(CaseCriteria.REPORTING_USER_ROLE, I18nProperties.getString(Strings.reportedBy), 140));
 		reportedByField.addItems(FacadeProvider.getUserRoleFacade().getAllActiveAsReference());
 
-		TextField reportingUserField = addField(moreFiltersContainer, FieldConfiguration.pixelSized(CaseCriteria.REPORTING_USER_LIKE, 200));
+		TextField reportingUserField = addField(
+			moreFiltersContainer,
+			FieldConfiguration.withCaptionAndPixelSized(
+				CaseCriteria.REPORTING_USER_LIKE,
+				I18nProperties.getPrefixCaption(propertyI18nPrefix, CaseDataDto.REPORTING_USER),
+				200));
 		reportingUserField.setNullRepresentation("");
-		reportingUserField.setInputPrompt(I18nProperties.getPrefixCaption(propertyI18nPrefix, CaseDataDto.REPORTING_USER));
 
 		addField(
 			moreFiltersContainer,
@@ -280,7 +320,7 @@ public class CaseFilterForm extends AbstractFilterForm<CaseCriteria> {
 				I18nProperties.getDescription(Descriptions.descCaseFilterWithoutGeo),
 				CssStyles.CHECKBOX_FILTER_INLINE));
 
-		if (UserProvider.getCurrent().hasUserRight(UserRight.PORT_HEALTH_INFO_VIEW)) {
+		if (UiUtil.permitted(UserRight.PORT_HEALTH_INFO_VIEW)) {
 			addField(
 				moreFiltersContainer,
 				CheckBox.class,
@@ -291,8 +331,7 @@ public class CaseFilterForm extends AbstractFilterForm<CaseCriteria> {
 					CssStyles.CHECKBOX_FILTER_INLINE));
 		}
 
-		if (UserProvider.getCurrent().hasUserRight(UserRight.CLINICAL_COURSE_VIEW)
-			|| UserProvider.getCurrent().hasUserRight(UserRight.THERAPY_VIEW)) {
+		if (UiUtil.permitted(UserRight.CLINICAL_COURSE_VIEW) || UiUtil.permitted(UserRight.THERAPY_VIEW)) {
 			addField(
 				moreFiltersContainer,
 				CheckBox.class,
@@ -346,7 +385,8 @@ public class CaseFilterForm extends AbstractFilterForm<CaseCriteria> {
 				CaseCriteria.ONLY_CASES_WITH_EVENTS,
 				I18nProperties.getCaption(Captions.caseFilterRelatedToEvent),
 				I18nProperties.getDescription(Descriptions.descCaseFilterRelatedToEvent),
-				CssStyles.CHECKBOX_FILTER_INLINE)).setVisible(UiUtil.permitted(UserRight.EVENT_VIEW));
+				CssStyles.CHECKBOX_FILTER_INLINE))
+			.setVisible(UiUtil.permitted(UserRight.EVENT_VIEW));
 
 		addField(
 			moreFiltersContainer,
@@ -377,14 +417,14 @@ public class CaseFilterForm extends AbstractFilterForm<CaseCriteria> {
 					CssStyles.CHECKBOX_FILTER_INLINE));
 		}
 
-		final JurisdictionLevel userJurisdictionLevel = UserProvider.getCurrent().getJurisdictionLevel();
+		final JurisdictionLevel userJurisdictionLevel = UiUtil.getJurisdictionLevel();
 		if (userJurisdictionLevel != JurisdictionLevel.NATION && userJurisdictionLevel != JurisdictionLevel.NONE) {
 			addField(
 				moreFiltersContainer,
 				CheckBox.class,
 				FieldConfiguration.withCaptionAndStyle(
 					CaseCriteria.INCLUDE_CASES_FROM_OTHER_JURISDICTIONS,
-					I18nProperties.getCaption(Captions.caseFilterInludeCasesFromOtherJurisdictions),
+					I18nProperties.getCaption(Captions.caseFilterIncludeCasesFromOtherJurisdictions),
 					I18nProperties.getDescription(Descriptions.descCaseFilterIncludeCasesFromOtherJurisdictions),
 					CssStyles.CHECKBOX_FILTER_INLINE));
 		}
@@ -429,6 +469,11 @@ public class CaseFilterForm extends AbstractFilterForm<CaseCriteria> {
 		}
 
 		moreFiltersContainer.addComponent(buildWeekAndDateFilter(isExternalShareEnabled), WEEK_AND_DATE_FILTER);
+
+		moreFiltersContainer.addComponent(buildBirthdayRangeFilter(), BIRTHDATE_RANGE_FILTER);
+		if (UiUtil.enabled(FeatureType.SURVEYS) && UiUtil.permitted(UserRight.SURVEY_VIEW)) {
+			buildSurveyFilters(moreFiltersContainer);
+		}
 	}
 
 	@Override
@@ -437,9 +482,6 @@ public class CaseFilterForm extends AbstractFilterForm<CaseCriteria> {
 
 		final CaseCriteria criteria = getValue();
 
-		final ComboBox regionField = getField(CaseDataDto.REGION);
-		final ComboBox districtField = getField(CaseDataDto.DISTRICT);
-		final ComboBox communityField = getField(CaseDataDto.COMMUNITY);
 		final ComboBox facilityTypeGroupField = getField(CaseCriteria.FACILITY_TYPE_GROUP);
 		final ComboBox facilityTypeField = getField(CaseCriteria.FACILITY_TYPE);
 		final ComboBox facilityField = getField(CaseDataDto.HEALTH_FACILITY);
@@ -448,7 +490,7 @@ public class CaseFilterForm extends AbstractFilterForm<CaseCriteria> {
 
 		final UserDto user = currentUserDto();
 		final DistrictReferenceDto currentDistrict =
-			user.getDistrict() != null ? user.getDistrict() : (DistrictReferenceDto) districtField.getValue();
+			user.getDistrict() != null ? user.getDistrict() : (DistrictReferenceDto) districtFilter.getValue();
 		final CaseOrigin currentCaseOrigin =
 			caseOriginField != null ? (CaseOrigin) getField(CaseDataDto.CASE_ORIGIN).getValue() : CaseOrigin.POINT_OF_ENTRY;
 
@@ -460,15 +502,15 @@ public class CaseFilterForm extends AbstractFilterForm<CaseCriteria> {
 				final ComboBox officerField = getField(CaseDataDto.SURVEILLANCE_OFFICER);
 				officerField.removeAllItems();
 				if (region != null) {
-					enableFields(districtField);
-					FieldHelper.updateItems(districtField, FacadeProvider.getDistrictFacade().getAllActiveByRegion(region.getUuid()));
+					enableFields(districtFilter);
+					FieldHelper.updateItems(districtFilter, FacadeProvider.getDistrictFacade().getAllActiveByRegion(region.getUuid()));
 
 					disableFields(pointOfEntryField);
-					clearAndDisableFields(communityField, facilityField, facilityTypeField, facilityTypeGroupField);
+					clearAndDisableFields(communityFilter, facilityField, facilityTypeField, facilityTypeGroupField);
 
 					addOfficers(officerField, region);
 				} else {
-					clearAndDisableFields(districtField, communityField, facilityField, facilityTypeField, facilityTypeGroupField);
+					clearAndDisableFields(districtFilter, communityFilter, facilityField, facilityTypeField, facilityTypeGroupField);
 					disableFields(pointOfEntryField);
 					addOfficers(officerField, user.getRegion());
 				}
@@ -483,7 +525,7 @@ public class CaseFilterForm extends AbstractFilterForm<CaseCriteria> {
 				final ComboBox officerField = getField(CaseDataDto.SURVEILLANCE_OFFICER);
 				officerField.removeAllItems();
 				if (newDistrict != null) {
-					enableFields(communityField, facilityTypeGroupField);
+					enableFields(communityFilter, facilityTypeGroupField);
 
 					clearAndDisableFields(facilityField);
 					if (facilityTypeGroupField != null) {
@@ -498,7 +540,7 @@ public class CaseFilterForm extends AbstractFilterForm<CaseCriteria> {
 						}
 					}
 
-					FieldHelper.updateItems(communityField, FacadeProvider.getCommunityFacade().getAllActiveByDistrict(newDistrict.getUuid()));
+					FieldHelper.updateItems(communityFilter, FacadeProvider.getCommunityFacade().getAllActiveByDistrict(newDistrict.getUuid()));
 
 					if (pointOfEntryField != null && currentCaseOrigin == CaseOrigin.POINT_OF_ENTRY) {
 						pointOfEntryField.setEnabled(true);
@@ -510,9 +552,9 @@ public class CaseFilterForm extends AbstractFilterForm<CaseCriteria> {
 					officerField
 						.addItems(FacadeProvider.getUserFacade().getUserRefsByDistrict(newDistrict, selectedDisease, UserRight.CASE_RESPONSIBLE));
 				} else {
-					clearAndDisableFields(communityField, pointOfEntryField, facilityField, facilityTypeField, facilityTypeGroupField);
+					clearAndDisableFields(communityFilter, pointOfEntryField, facilityField, facilityTypeField, facilityTypeGroupField);
 
-					final RegionReferenceDto region = regionField != null ? (RegionReferenceDto) regionField.getValue() : null;
+					final RegionReferenceDto region = regionFilter != null ? (RegionReferenceDto) regionFilter.getValue() : null;
 					addOfficers(officerField, region != null ? region : user.getRegion());
 				}
 			}
@@ -568,7 +610,7 @@ public class CaseFilterForm extends AbstractFilterForm<CaseCriteria> {
 					enableFields(facilityField);
 					facilityField.setValue(null);
 
-					CommunityReferenceDto community = (CommunityReferenceDto) communityField.getValue();
+					CommunityReferenceDto community = (CommunityReferenceDto) communityFilter.getValue();
 					if (community != null) {
 						FieldHelper.updateItems(
 							facilityField,
@@ -659,7 +701,7 @@ public class CaseFilterForm extends AbstractFilterForm<CaseCriteria> {
 	protected void applyDependenciesOnNewValue(CaseCriteria criteria) {
 
 		final UserDto user = currentUserDto();
-		final JurisdictionLevel userJurisdictionLevel = UserProvider.getCurrent().getJurisdictionLevel();
+		final JurisdictionLevel userJurisdictionLevel = UiUtil.getJurisdictionLevel();
 
 		final ComboBox districtField = getField(CaseDataDto.DISTRICT);
 		final ComboBox communityField = getField(CaseDataDto.COMMUNITY);
@@ -733,14 +775,14 @@ public class CaseFilterForm extends AbstractFilterForm<CaseCriteria> {
 
 		// Disable fields according to user & jurisdiction
 		if (userJurisdictionLevel == JurisdictionLevel.DISTRICT) {
-			clearAndDisableFields(districtField);
+			disableFields(districtField);
 		} else if (userJurisdictionLevel == JurisdictionLevel.COMMUNITY) {
-			clearAndDisableFields(districtField, communityField);
+			disableFields(districtField, communityField);
 		} else if (userJurisdictionLevel == JurisdictionLevel.HEALTH_FACILITY) {
-			clearAndDisableFields(districtField, communityField, facilityTypeGroupField, facilityTypeField, facilityField);
+			disableFields(districtField, communityField, facilityTypeGroupField, facilityTypeField, facilityField);
 		}
 
-		if (UserProvider.getCurrent().hasUserRight(UserRight.PORT_HEALTH_INFO_VIEW)) {
+		if (UiUtil.permitted(UserRight.PORT_HEALTH_INFO_VIEW)) {
 			getField(CaseCriteria.MUST_BE_PORT_HEALTH_CASE_WITHOUT_FACILITY).setEnabled(criteria.getCaseOrigin() != CaseOrigin.IN_COUNTRY);
 		}
 
@@ -763,6 +805,14 @@ public class CaseFilterForm extends AbstractFilterForm<CaseCriteria> {
 				weekAndDateFilter.getDateToFilter().setValue(criteria.getNewCaseDateTo());
 			}
 		}
+
+		//Birthdate Filter
+		HorizontalLayout birthdateFilterForm = (HorizontalLayout) getMoreFiltersContainer().getComponent(BIRTHDATE_RANGE_FILTER);
+		BirthdateRangeFilterComponent birtdateFilter = (BirthdateRangeFilterComponent) birthdateFilterForm.getComponent(0);
+		birtdateFilter.getDateFromFilter().setValue(criteria.getBirthdateFrom());
+		birtdateFilter.getDateToFilter().setValue(criteria.getBirthdateTo());
+		birtdateFilter.getIncludePartialMatch().setValue(criteria.isIncludePartialMatch());
+
 		ComboBox birthDateDD = getField(CaseCriteria.BIRTHDATE_DD);
 		if (getField(CaseCriteria.BIRTHDATE_YYYY).getValue() != null && getField(CaseCriteria.BIRTHDATE_MM).getValue() != null) {
 			birthDateDD.addItems(
@@ -815,6 +865,39 @@ public class CaseFilterForm extends AbstractFilterForm<CaseCriteria> {
 		return dateFilterRowLayout;
 	}
 
+	private HorizontalLayout buildBirthdayRangeFilter() {
+		BirthdateRangeFilterComponent birthdateRangeFilterComponent = new BirthdateRangeFilterComponent(false, this);
+		addApplyHandler(e -> onApplyClick(birthdateRangeFilterComponent));
+
+		HorizontalLayout dateFilterRowLayout = new HorizontalLayout();
+		dateFilterRowLayout.setSpacing(true);
+		dateFilterRowLayout.setSizeUndefined();
+
+		dateFilterRowLayout.addComponent(birthdateRangeFilterComponent);
+
+		return dateFilterRowLayout;
+	}
+
+	private void buildSurveyFilters(CustomLayout layout) {
+
+		ComboBox surveyCombo =
+			addField(layout, FieldConfiguration.withCaptionAndPixelSized(CaseCriteria.SURVEY, I18nProperties.getString(Strings.promptSurvey), 200));
+		FieldHelper.updateItems(surveyCombo, FacadeProvider.getSurveyFacade().getAllAsReference());
+		addField(
+			layout,
+			FieldConfiguration
+				.withCaptionAndPixelSized(CaseCriteria.SURVEY_RESPONSE_STATUS, I18nProperties.getString(Strings.promptSurveyResponseStatus), 200));
+		addField(
+			layout,
+			FieldConfiguration
+				.withCaptionAndPixelSized(CaseCriteria.SURVEY_ASSIGNED_FROM, I18nProperties.getString(Strings.promptSurveyAssignedFrom), 200));
+		addField(
+			layout,
+			FieldConfiguration
+				.withCaptionAndPixelSized(CaseCriteria.SURVEY_ASSIGNED_TO, I18nProperties.getString(Strings.promptSurveyAssignedTo), 200));
+
+	}
+
 	private void onApplyClick(EpiWeekAndDateFilterComponent<CriteriaDateType> weekAndDateFilter) {
 		DateFilterOption dateFilterOption = (DateFilterOption) weekAndDateFilter.getDateFilterOptionFilter().getValue();
 		Date fromDate, toDate;
@@ -836,6 +919,18 @@ public class CaseFilterForm extends AbstractFilterForm<CaseCriteria> {
 		} else {
 			weekAndDateFilter.setNotificationsForMissingFilters();
 		}
+	}
+
+	private void onApplyClick(BirthdateRangeFilterComponent birthdateRangeFilter) {
+		Date birthdateFrom, birthdateTo;
+		Date dateFrom = birthdateRangeFilter.getDateFromFilter().getValue();
+		birthdateFrom = dateFrom != null ? DateHelper.getStartOfDay(dateFrom) : null;
+		Date dateTo = birthdateRangeFilter.getDateToFilter().getValue();
+		birthdateTo = dateTo != null ? DateHelper.getEndOfDay(dateTo) : null;
+		CaseCriteria criteria = getValue();
+		criteria.setBirthdateFrom(birthdateFrom);
+		criteria.setBirthdateTo(birthdateTo);
+		criteria.setIncludePartialMatch(birthdateRangeFilter.getIncludePartialMatch().getValue());
 	}
 
 	@Override

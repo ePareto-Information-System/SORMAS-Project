@@ -44,14 +44,12 @@ import javax.persistence.PersistenceContext;
 import javax.persistence.criteria.CriteriaBuilder;
 import javax.persistence.criteria.CriteriaQuery;
 import javax.persistence.criteria.Expression;
-import javax.persistence.criteria.Join;
-import javax.persistence.criteria.JoinType;
 import javax.persistence.criteria.Order;
 import javax.persistence.criteria.Predicate;
 import javax.persistence.criteria.Root;
 import javax.validation.Valid;
 
-import org.apache.commons.collections.CollectionUtils;
+import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.FillPatternType;
@@ -176,6 +174,13 @@ public class UserRoleFacadeEjb implements UserRoleFacade {
 		Map<UserRight, Set<UserRight>> missingDependencies = new HashMap<>();
 		for (UserRight missingRight : missingRights) {
 			Set<UserRight> requiredRights = UserRight.requiredRightFromUserRights(missingRight, userRights);
+			// Ghana Hospital Supervisors can bulk-archive events without gaining event-edit rights.
+			if (source.getLinkedDefaultUserRole() == DefaultUserRole.HOSPITAL_SUPERVISOR
+				&& missingRight == UserRight.EVENT_EDIT
+				&& userRights.contains(UserRight.EVENT_ARCHIVE)
+				&& requiredRights.equals(Collections.singleton(UserRight.PERFORM_BULK_OPERATIONS_EVENT))) {
+				continue;
+			}
 			missingDependencies.put(missingRight, requiredRights);
 		}
 
@@ -282,6 +287,7 @@ public class UserRoleFacadeEjb implements UserRoleFacade {
 		target.setSmsNotificationTypes(source.getSmsNotificationTypes());
 		target.setJurisdictionLevel(source.getJurisdictionLevel());
 		target.setLinkedDefaultUserRole(source.getLinkedDefaultUserRole());
+		target.setRestrictAccessToAssignedEntities(source.isRestrictAccessToAssignedEntities());
 
 		return target;
 	}
@@ -306,6 +312,7 @@ public class UserRoleFacadeEjb implements UserRoleFacade {
 		target.setSmsNotificationTypes(new HashSet<>(source.getSmsNotificationTypes()));
 		target.setJurisdictionLevel(source.getJurisdictionLevel());
 		target.setLinkedDefaultUserRole(source.getLinkedDefaultUserRole());
+		target.setRestrictAccessToAssignedEntities(source.isRestrictAccessToAssignedEntities());
 
 		return target;
 	}
@@ -389,12 +396,12 @@ public class UserRoleFacadeEjb implements UserRoleFacade {
 		CriteriaBuilder cb = em.getCriteriaBuilder();
 		CriteriaQuery<Long> cq = cb.createQuery(Long.class);
 		Root<UserRole> root = cq.from(UserRole.class);
-		Join<UserRole, UserRight> userRightsJoin = root.join(UserRole.USER_RIGHTS, JoinType.LEFT);
+		UserRoleJoins joins = new UserRoleJoins(root);
 
 		Predicate filter = null;
 
 		if (userRoleCriteria != null) {
-			filter = userRoleService.buildCriteriaFilter(userRoleCriteria, cb, root, userRightsJoin);
+			filter = userRoleService.buildCriteriaFilter(userRoleCriteria, cb, root, joins);
 		}
 
 		if (filter != null) {
@@ -410,29 +417,30 @@ public class UserRoleFacadeEjb implements UserRoleFacade {
 		CriteriaBuilder cb = em.getCriteriaBuilder();
 		CriteriaQuery<UserRole> cq = cb.createQuery(UserRole.class);
 		Root<UserRole> userRole = cq.from(UserRole.class);
-		Join<UserRole, UserRight> userRightsJoin = userRole.join(UserRole.USER_RIGHTS, JoinType.LEFT);
+		UserRoleJoins joins = new UserRoleJoins(userRole);
 
 		Predicate filter = null;
 
 		if (userRoleCriteria != null) {
-			filter = userRoleService.buildCriteriaFilter(userRoleCriteria, cb, userRole, userRightsJoin);
+			filter = userRoleService.buildCriteriaFilter(userRoleCriteria, cb, userRole, joins);
 		}
 
 		if (filter != null) {
 			cq.where(filter);
 		}
 
-		cq.distinct(true);
 		if (sortProperties != null && !sortProperties.isEmpty()) {
 			List<Order> order = new ArrayList<>(sortProperties.size());
 			for (SortProperty sortProperty : sortProperties) {
 				Expression<?> expression;
 				switch (sortProperty.propertyName) {
 				case UserRoleDto.UUID:
-				case UserRoleDto.CAPTION:
 				case UserRoleDto.JURISDICTION_LEVEL:
-				case UserRoleDto.DESCRIPTION:
 					expression = userRole.get(sortProperty.propertyName);
+					break;
+				case UserRoleDto.CAPTION:
+				case UserRoleDto.DESCRIPTION:
+					expression = cb.lower(userRole.get(sortProperty.propertyName));
 					break;
 				default:
 					throw new IllegalArgumentException(sortProperty.propertyName);

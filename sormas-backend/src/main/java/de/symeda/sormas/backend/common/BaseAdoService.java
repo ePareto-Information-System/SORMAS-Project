@@ -65,6 +65,8 @@ import org.slf4j.LoggerFactory;
 
 import de.symeda.sormas.api.EntityDto;
 import de.symeda.sormas.api.ReferenceDto;
+import de.symeda.sormas.api.common.progress.ProcessedEntity;
+import de.symeda.sormas.api.common.progress.ProcessedEntityStatus;
 import de.symeda.sormas.api.user.UserRight;
 import de.symeda.sormas.api.utils.DateHelper;
 import de.symeda.sormas.backend.user.CurrentUserService;
@@ -94,6 +96,10 @@ public class BaseAdoService<ADO extends AbstractDomainObject> implements AdoServ
 
 	public User getCurrentUser() {
 		return currentUserService.getCurrentUser();
+	}
+
+	public boolean isRestrictedToAssignedEntities() {
+		return currentUserService.isRestrictedToAssignedEntities();
 	}
 
 	public boolean hasRight(UserRight right) {
@@ -181,7 +187,8 @@ public class BaseAdoService<ADO extends AbstractDomainObject> implements AdoServ
 		cq.distinct(true);
 
 		List<AdoAttributes> attributes = getBatchedAttributesQueryResults(cb, cq, from, batchSize);
-		List<Long> ids = attributes.stream().map(AdoAttributes::getId).limit(batchSize == null ? Long.MAX_VALUE : batchSize).collect(Collectors.toList());
+		List<Long> ids =
+			attributes.stream().map(AdoAttributes::getId).limit(batchSize == null ? Long.MAX_VALUE : batchSize).collect(Collectors.toList());
 		logger.trace(
 			"getList: Unique ids identified. batchSize:{}, attributes:{}, ids:{}, {} ms",
 			batchSize,
@@ -367,9 +374,9 @@ public class BaseAdoService<ADO extends AbstractDomainObject> implements AdoServ
 	 * Override this method to eagerly fetch entity references in {@link #getByIds(List)}.
 	 */
 	protected void fetchReferences(From<?, ADO> from) {
-		referencesToBeFetched().forEach( s -> from.fetch(s));
+		referencesToBeFetched().forEach(s -> from.fetch(s));
 	}
-	
+
 	protected List<String> referencesToBeFetched() {
 		return Collections.EMPTY_LIST;
 	}
@@ -483,7 +490,8 @@ public class BaseAdoService<ADO extends AbstractDomainObject> implements AdoServ
 				hints.put("javax.persistence.fetchgraph", entityGraph);
 				return em.find(getElementClass(), id, hints);
 			} else {
-				return em.find(getElementClass(), id);
+				ADO ado = em.find(getElementClass(), id);
+				return ado;
 			}
 		} else {
 			return null;
@@ -603,9 +611,10 @@ public class BaseAdoService<ADO extends AbstractDomainObject> implements AdoServ
 	}
 
 	@Override
-	public void deletePermanent(ADO ado) {
+	public boolean deletePermanent(ADO ado) {
 		em.remove(em.contains(ado) ? ado : em.merge(ado)); // todo: investigate why the entity might be detached (example: AdditionalTest)
 		em.flush();
+		return false;
 	}
 
 	@TransactionAttribute(TransactionAttributeType.REQUIRES_NEW)
@@ -618,7 +627,7 @@ public class BaseAdoService<ADO extends AbstractDomainObject> implements AdoServ
 		em.flush();
 	}
 
-	public boolean exists(ExistsPredicateBuilder<ADO> filterBuilder) {
+	public boolean exists(PredicateBuilder<ADO> filterBuilder) {
 
 		final CriteriaBuilder cb = em.getCriteriaBuilder();
 
@@ -646,12 +655,23 @@ public class BaseAdoService<ADO extends AbstractDomainObject> implements AdoServ
 		}
 	}
 
+	public List<ADO> getByPredicate(PredicateBuilder<ADO> filterBuilder) {
+
+		final CriteriaBuilder cb = em.getCriteriaBuilder();
+		final CriteriaQuery<ADO> cq = cb.createQuery(getElementClass());
+		final Root<ADO> from = cq.from(getElementClass());
+
+		cq.where(filterBuilder.buildPredicate(cb, from, cq));
+
+		return em.createQuery(cq).getResultList();
+	}
+
 	public void incrementChangeDate(ADO ado) {
 		Session session = em.unwrap(Session.class);
 		session.lock(ado, LockMode.OPTIMISTIC_FORCE_INCREMENT);
 	}
 
-	public interface ExistsPredicateBuilder<ADO extends AbstractDomainObject> {
+	public interface PredicateBuilder<ADO extends AbstractDomainObject> {
 
 		Predicate buildPredicate(CriteriaBuilder cb, Root<ADO> root, CriteriaQuery<?> cq);
 	}
@@ -680,6 +700,10 @@ public class BaseAdoService<ADO extends AbstractDomainObject> implements AdoServ
 //
 //		return em.createQuery(cq).getResultList();
 //	}
+
+	public List<ProcessedEntity> buildProcessedEntities(List<String> entityUuids, ProcessedEntityStatus processedEntityStatus) {
+		return entityUuids.stream().map(uuid -> new ProcessedEntity(uuid, processedEntityStatus)).collect(Collectors.toList());
+	}
 
 	protected <T> TypedQuery<T> createQuery(CriteriaQuery<T> cq, Integer first, Integer max) {
 

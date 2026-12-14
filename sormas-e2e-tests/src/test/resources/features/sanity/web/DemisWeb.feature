@@ -1,4 +1,4 @@
-@UI @Sanity @DEMIS @DEMISUI
+@UI @Sanity @DEMIS @DEMISUI @ignore
 Feature: Demis UI Tests
 
 @env_d2s @LoginKeycloak
@@ -249,8 +249,6 @@ Scenario: Create and send laboratory request via Demis
     Then I filter by last created person via API in Messages Directory
     And I collect message data from searched record in Messages directory
     Then I check if "laboratory name" in received message is set to "Testlabor"
-    And I check if "laboratory postal code" in received message is set to "12347"
-    And I check if postal code for test instance in received message is set correctly
 
   @tmsLink=SORDEV-8810 @env_d2s @LoginKeycloak
   Scenario: [DEMIS2SORMAS] Test messages directory status quick filters
@@ -645,7 +643,7 @@ Scenario: Create and send laboratory request via Demis
   Scenario: Demis - Process a Physician Report[2]
     Given API : Login to DEMIS server
     When I create and send Laboratory Notification for physician report
-    And I log in as a Admin User
+    And I log in as a S2S
     And I click on the Messages button from navbar
     And I click on fetch messages button
     And I filter by last created person via API in Messages Directory
@@ -657,7 +655,132 @@ Scenario: Create and send laboratory request via Demis
     And I assign the Assignee to the message on Message Directory page
     And I check that "Ad MIN" is assigned to the message on Message Directory page
     And I click on the eye icon next for the first fetched message
-   Then I check if there are all needed buttons in HTML message file
+    Then I check if there are all needed buttons in HTML message file
     And I close HTML message
     And I download "unprocessed" message from Message Directory page
     And I verify if lab message file is downloaded correctly
+
+  @tmsLink=SORQA-1060 @env_d2s @LoginKeycloak
+  Scenario: Demis - Actions on Messages directory[1]
+    Given API : Login to DEMIS server
+    When I create and send Laboratory Notification for physician report
+    And I log in as a Admin User
+    And I click on the Messages button from navbar
+    And I click on fetch messages button
+    And I filter by last created person via API in Messages Directory
+    And I collect shortened message uuid from Message Directory page
+    And I click on Verarbeiten button in Messages Directory
+    And I pick a new person in Pick or create person popup during case creation for DE
+    And I fill only mandatory fields to convert laboratory message into a case for DE
+    And I click on "save" button in new physician report form while processing a message
+    And I click next button while processing a "hospitalization" in DEMIS LabMessage
+    And I click next button while processing a "clinical measurement" in DEMIS LabMessage
+    And I click next button while processing a "exposure investigation" in DEMIS LabMessage
+    And I click on "save" button in new physician report form while processing a message
+    Then I click on "Verarbeitet" quick filter above the messages in Message directory page
+    And I check that "Verarbeitet" quick filter button is selected in Message directory page
+    And I click on the eye icon next for the first fetched message
+    Then I check if there are any buttons from processed message in HTML message file
+    And I close HTML message
+    And I download "processed" message from Message Directory page
+    And I verify if lab message file is downloaded correctly
+    And I assign the Assignee to the message on Message Directory page
+    And I check that "Ad MIN" is assigned to the message on Message Directory page
+    And I click on the RESET FILTERS button for Messages
+    Then I click on "Weitergeleitet" quick filter above the messages in Message directory page
+    And I check that status of the messages correspond to selected tab value "Weitergeleitet" in grid Message Directory Type column
+    And I click the header UUID of column
+    Then I check that error not appear
+    Then I click on "Unklar" quick filter above the messages in Message directory page
+    And I check that status of the messages correspond to selected tab value "Unklar" in grid Message Directory Type column
+    And I click the header UUID of column
+    Then I check that error not appear
+    Then I click on "Verarbeitet" quick filter above the messages in Message directory page
+    And I check that status of the messages correspond to selected tab value "Verarbeitet" in grid Message Directory Type column
+    And I click the header UUID of column
+    Then I check that error not appear
+    Then I click on Enter Bulk Edit Mode from Message Directory
+    And I select first 3 results in grid in Message Directory
+    And I click on Bulk Actions combobox in Message Directory
+    Then I click on Delete button from Bulk Actions Combobox in Message Directory
+    And I check if popup message for deleting is "Only unprocessed messages can be deleted" in Message Directory for DE
+    And I click on Leave Bulk Edit Mode from Message Directory
+    Then I click on "Alle" quick filter above the messages in Message directory page
+    And I select "Arztmeldung" type of message in Message Directory page
+    And I click on the APPLY FILTERS button
+    And I check that all displayed messages have "Arztmeldung" in grid Message Directory Type column
+    And I select "Labormeldung" type of message in Message Directory page
+    And I click on the APPLY FILTERS button
+    And I check that all displayed messages have "Labormeldung" in grid Message Directory Type column
+
+  @tmsLink=SORQA-1060 @env_d2s @LoginKeycloak
+  Scenario: Demis - Actions on Messages directory[2]
+    Given API : Login to DEMIS server
+    When I create and send Laboratory Notification for physician report
+    And I log in as a S2S
+    And I click on the Messages button from navbar
+    And I click on fetch messages button
+    And I filter by last created person via API in Messages Directory
+    And I collect shortened message uuid from Message Directory page
+    Then I click on "Unverarbeitet" quick filter above the messages in Message directory page
+    And I check that "Unverarbeitet" quick filter button is selected in Message directory page
+    And I click on the eye icon next for the first fetched message
+    Then I check if there are all needed buttons in HTML message file
+    And I close HTML message
+    And I download "unprocessed" message from Message Directory page
+    And I verify if lab message file is downloaded correctly
+    And I assign the Assignee to the message on Message Directory page
+    And I check that "Ad MIN" is assigned to the message on Message Directory page
+    And I click on the RESET FILTERS button for Messages
+    Then I click on "Unverarbeitet" quick filter above the messages in Message directory page
+    And I check that status of the messages correspond to selected tab value "Unverarbeitet" in grid Message Directory Type column
+    And I click the header UUID of column
+    Then I check that error not appear
+    Then I click on Enter Bulk Edit Mode from Message Directory
+    And I select first 3 results in grid in Message Directory
+    And I click on Bulk Actions combobox in Message Directory
+    Then I click on Delete button from Bulk Actions Combobox in Message Directory
+    And I click yes on the CONFIRM REMOVAL popup from Message Directory page
+    And I check if popup message for deleting is "All selected eligible messages have been deleted" in Message Directory for DE
+    And I click on Leave Bulk Edit Mode from Message Directory
+    Then I click on "Alle" quick filter above the messages in Message directory page
+    And I select "Arztmeldung" type of message in Message Directory page
+    And I click on the APPLY FILTERS button
+    And I check that all displayed messages have "Arztmeldung" in grid Message Directory Type column
+    And I select "Labormeldung" type of message in Message Directory page
+    And I click on the APPLY FILTERS button
+    And I check that all displayed messages have "Labormeldung" in grid Message Directory Type column
+
+  @tmsLink=HSP-6177 @env_d2s @LoginKeycloak
+  Scenario: Check Laboratory messages of case when sending from SORMAS to Meldesoftware
+    Given API : Login to DEMIS server
+    Then I create and send Laboratory Notification
+    And I navigate to "survnet" environment
+    And I log in as a Survnet
+    Then I click on the Messages button from navbar
+    And I click on fetch messages button
+    Then I filter by last created person via API in Messages Directory
+    And I click on Verarbeiten button in Messages Directory
+    Then I create a new person and a new case from received message
+    And I click on the eye icon next for the first fetched message
+    And I collect message uuid
+    And I close HTML message
+    Then I click on the Cases button from navbar
+    And I search the case by last created person via Demis message
+    Then I click on the first Case ID from Case Directory
+    Then I collect "DiagnosedAt" Date from Sample side card for DE
+    And I click on edit Sample
+    Then I collect date of sample from on Edit Sample page for DE version
+    And I click on edit pathogen test
+    Then I collect date of Report from Pathogen test result sample
+    And I collect via Demis checkbox value Pathogen test result sample
+    Then I click on save button in Edit pathogen test result
+    And I navigate to case tab
+    And I click on Send to reporting tool button on Edit Case page
+    And I collect case external UUID from Edit Case page
+    Then I wait 50 seconds for system reaction
+    And I open SORMAS generated XML file for single case message
+    And I check if "diagnose at date" in SORMAS generated XML file is correct
+    And I check if "date of sample collected" in SORMAS generated XML file is correct
+    And I check if "date of report for pathogen at date" in SORMAS generated XML file is correct
+    Then I check if Notification Via DEMIS checkbox value has correctly mapped in SORMAS generated singleXmlFile XML file

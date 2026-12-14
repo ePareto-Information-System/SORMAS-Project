@@ -17,6 +17,8 @@
  *******************************************************************************/
 package de.symeda.sormas.ui.events;
 
+import static de.symeda.sormas.api.user.UserRight.EVENT_ARCHIVE;
+import static de.symeda.sormas.api.user.UserRight.EVENT_VIEW_ARCHIVED;
 import static de.symeda.sormas.ui.docgeneration.DocGenerationHelper.isDocGenerationAllowed;
 
 import java.util.ArrayList;
@@ -53,7 +55,7 @@ import de.symeda.sormas.api.FacadeProvider;
 import de.symeda.sormas.api.action.ActionDto;
 import de.symeda.sormas.api.action.ActionStatus;
 import de.symeda.sormas.api.caze.CaseReferenceDto;
-import de.symeda.sormas.api.common.CoreEntityType;
+import de.symeda.sormas.api.common.DeletableEntityType;
 import de.symeda.sormas.api.event.EventActionExportDto;
 import de.symeda.sormas.api.event.EventActionIndexDto;
 import de.symeda.sormas.api.event.EventCriteria;
@@ -74,7 +76,7 @@ import de.symeda.sormas.api.user.UserRight;
 import de.symeda.sormas.ui.ControllerProvider;
 import de.symeda.sormas.ui.SearchSpecificLayout;
 import de.symeda.sormas.ui.SormasUI;
-import de.symeda.sormas.ui.UserProvider;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.ViewModelProviders;
 import de.symeda.sormas.ui.events.importer.EventImportLayout;
 import de.symeda.sormas.ui.utils.AbstractView;
@@ -183,7 +185,7 @@ public class EventsView extends AbstractView {
 		eventsViewSwitcher.addItem(EventsViewType.ACTIONS);
 		eventsViewSwitcher.setItemCaption(EventsViewType.ACTIONS, I18nProperties.getCaption(Captions.eventActionsView));
 
-		boolean eventGroupsFeatureEnabled = FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.EVENT_GROUPS);
+		boolean eventGroupsFeatureEnabled = UiUtil.enabled(FeatureType.EVENT_GROUPS);
 		if (eventGroupsFeatureEnabled) {
 			eventsViewSwitcher.addItem(EventsViewType.GROUPS);
 			eventsViewSwitcher.setItemCaption(EventsViewType.GROUPS, I18nProperties.getCaption(Captions.eventGroupsView));
@@ -198,7 +200,7 @@ public class EventsView extends AbstractView {
 		});
 		addHeaderComponent(eventsViewSwitcher);
 
-		if (isDefaultViewType() && UserProvider.getCurrent().hasUserRight(UserRight.EVENT_IMPORT)) {
+		if (isDefaultViewType() && UiUtil.permitted(UserRight.EVENT_IMPORT)) {
 			Button importButton = ButtonHelper.createIconButton(Captions.actionImport, VaadinIcons.UPLOAD, e -> {
 				Window popupWindow = VaadinUiUtil.showPopupWindow(new EventImportLayout());
 				popupWindow.setCaption(I18nProperties.getString(Strings.headingImportEvent));
@@ -208,7 +210,7 @@ public class EventsView extends AbstractView {
 			addHeaderComponent(importButton);
 		}
 
-		if (UserProvider.getCurrent().hasUserRight(UserRight.EVENT_EXPORT)) {
+		if (UiUtil.permitted(UserRight.EVENT_EXPORT)) {
 			VerticalLayout exportLayout = new VerticalLayout();
 			{
 				exportLayout.setSpacing(true);
@@ -275,7 +277,7 @@ public class EventsView extends AbstractView {
 			}
 		}
 
-		if (UserProvider.getCurrent().hasUserRight(UserRight.EVENT_CREATE)) {
+		if (UiUtil.permitted(UserRight.EVENT_CREATE)) {
 			createButton = ButtonHelper.createIconButton(
 				Captions.eventNewEvent,
 				VaadinIcons.PLUS_CIRCLE,
@@ -287,7 +289,8 @@ public class EventsView extends AbstractView {
 
 		final PopupMenu moreButton = new PopupMenu(I18nProperties.getCaption(Captions.moreActions));
 
-		if (UserProvider.getCurrent().hasUserRight(UserRight.PERFORM_BULK_OPERATIONS_EVENT) && isDefaultViewType()) {
+		if (UiUtil.permitted(UserRight.PERFORM_BULK_OPERATIONS_EVENT) && isDefaultViewType()) {
+
 			Button btnEnterBulkEditMode = ButtonHelper.createIconButton(Captions.actionEnterBulkEditMode, VaadinIcons.CHECK_SQUARE_O, null);
 			{
 				btnEnterBulkEditMode.setVisible(!viewConfiguration.isInEagerMode());
@@ -491,7 +494,7 @@ public class EventsView extends AbstractView {
 		actionButtonsLayout.setSpacing(true);
 		{
 			// Show active/archived/all dropdown
-			if (UserProvider.getCurrent().hasUserRight(UserRight.EVENT_VIEW)) {
+			if (UiUtil.permitted(UserRight.EVENT_VIEW)) {
 				if (isGroupViewType()) {
 					groupRelevanceStatusFilter =
 						buildRelevanceStatus(Captions.eventActiveGroups, Captions.eventArchivedGroups, Captions.eventAllGroups);
@@ -502,10 +505,14 @@ public class EventsView extends AbstractView {
 					});
 					actionButtonsLayout.addComponent(groupRelevanceStatusFilter);
 				} else {
-					if (FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.AUTOMATIC_ARCHIVING, CoreEntityType.EVENT)) {
+					if (UiUtil.enabled(FeatureType.AUTOMATIC_ARCHIVING, DeletableEntityType.EVENT)) {
 
 						int daysAfterEventGetsArchived = FacadeProvider.getFeatureConfigurationFacade()
-							.getProperty(FeatureType.AUTOMATIC_ARCHIVING, CoreEntityType.EVENT, FeatureTypeProperty.THRESHOLD_IN_DAYS, Integer.class);
+							.getProperty(
+								FeatureType.AUTOMATIC_ARCHIVING,
+								DeletableEntityType.EVENT,
+								FeatureTypeProperty.THRESHOLD_IN_DAYS,
+								Integer.class);
 						if (daysAfterEventGetsArchived > 0) {
 							relevanceStatusInfoLabel = new Label(
 								VaadinIcons.INFO_CIRCLE.getHtml() + " "
@@ -524,6 +531,12 @@ public class EventsView extends AbstractView {
 						if (relevanceStatusInfoLabel != null) {
 							relevanceStatusInfoLabel.setVisible(EntityRelevanceStatus.ARCHIVED.equals(e.getProperty().getValue()));
 						}
+
+						if (grid.getColumn(grid.DELETE_REASON_COLUMN) != null) {
+							grid.getColumn(grid.DELETE_REASON_COLUMN)
+								.setHidden(!eventRelevanceStatusFilter.getValue().equals(EntityRelevanceStatus.DELETED));
+						}
+
 						eventCriteria.relevanceStatus((EntityRelevanceStatus) e.getProperty().getValue());
 						navigateTo(eventCriteria);
 					});
@@ -532,19 +545,20 @@ public class EventsView extends AbstractView {
 			}
 
 			// Bulk operation dropdown
-			if (UserProvider.getCurrent().hasUserRight(UserRight.PERFORM_BULK_OPERATIONS_EVENT) && isDefaultViewType()) {
+			if (UiUtil.permitted(UserRight.PERFORM_BULK_OPERATIONS_EVENT) && isDefaultViewType()) {
+
 				EventGrid eventGrid = (EventGrid) grid;
 				List<MenuBarHelper.MenuBarItem> bulkActions = new ArrayList<>();
-				if (UserProvider.getCurrent().hasUserRight(UserRight.EVENT_EDIT)) {
-					bulkActions.add(
-						new MenuBarHelper.MenuBarItem(
-							I18nProperties.getCaption(Captions.bulkEdit),
-							VaadinIcons.ELLIPSIS_H,
-							mi -> grid.bulkActionHandler(
-								items -> ControllerProvider.getEventController().showBulkEventDataEditComponent(items, (EventGrid) grid))));
-				}
-				if (UserProvider.getCurrent().hasUserRight(UserRight.EVENT_DELETE)) {
-					if (eventCriteria.getRelevanceStatus() != EntityRelevanceStatus.DELETED) {
+				if (eventCriteria.getRelevanceStatus() != EntityRelevanceStatus.DELETED) {
+					if (UiUtil.permitted(UserRight.EVENT_EDIT)) {
+						bulkActions.add(
+							new MenuBarHelper.MenuBarItem(
+								I18nProperties.getCaption(Captions.bulkEdit),
+								VaadinIcons.ELLIPSIS_H,
+								mi -> grid.bulkActionHandler(
+									items -> ControllerProvider.getEventController().showBulkEventDataEditComponent(items, (EventGrid) grid))));
+					}
+					if (UiUtil.permitted(UserRight.EVENT_DELETE)) {
 						bulkActions.add(
 							new MenuBarHelper.MenuBarItem(
 								I18nProperties.getCaption(Captions.bulkDelete),
@@ -552,24 +566,14 @@ public class EventsView extends AbstractView {
 								mi -> grid.bulkActionHandler(
 									items -> ControllerProvider.getEventController().deleteAllSelectedItems(items, (EventGrid) grid),
 									true)));
-					} else {
-						bulkActions.add(
-							new MenuBarHelper.MenuBarItem(
-								I18nProperties.getCaption(Captions.bulkRestore),
-								VaadinIcons.ARROW_BACKWARD,
-								mi -> grid.bulkActionHandler(
-									items -> ControllerProvider.getEventController().restoreSelectedEvents(items, (EventGrid) grid),
-									true)));
 					}
-				}
-				if (UserProvider.getCurrent().hasUserRight(UserRight.EVENT_ARCHIVE)) {
 					bulkActions.add(
 						new MenuBarHelper.MenuBarItem(
 							I18nProperties.getCaption(Captions.actionArchiveCoreEntity),
 							VaadinIcons.ARCHIVE,
 							mi -> grid
 								.bulkActionHandler(items -> ControllerProvider.getEventController().archiveAllSelectedItems(items, eventGrid), true),
-							EntityRelevanceStatus.ACTIVE.equals(eventCriteria.getRelevanceStatus())));
+							UiUtil.permitted(EVENT_ARCHIVE) && EntityRelevanceStatus.ACTIVE.equals(eventCriteria.getRelevanceStatus())));
 					bulkActions.add(
 						new MenuBarHelper.MenuBarItem(
 							I18nProperties.getCaption(Captions.actionDearchiveCoreEntity),
@@ -578,51 +582,61 @@ public class EventsView extends AbstractView {
 								items -> ControllerProvider.getEventController()
 									.dearchiveAllSelectedItems(eventGrid.asMultiSelect().getSelectedItems(), eventGrid),
 								true),
-							EntityRelevanceStatus.ARCHIVED.equals(eventCriteria.getRelevanceStatus())));
-				}
-				if (UserProvider.getCurrent().hasUserRight(UserRight.EVENTGROUP_CREATE)
-					&& UserProvider.getCurrent().hasUserRight(UserRight.EVENTGROUP_LINK)) {
+							UiUtil.permitted(EVENT_ARCHIVE, EVENT_VIEW_ARCHIVED)
+								&& EntityRelevanceStatus.ARCHIVED.equals(eventCriteria.getRelevanceStatus())));
+
+					if (UiUtil.permitted(UserRight.EVENTGROUP_CREATE, UserRight.EVENTGROUP_LINK)) {
+						bulkActions.add(
+							new MenuBarHelper.MenuBarItem(
+								I18nProperties.getCaption(Captions.actionGroupEvent),
+								VaadinIcons.FILE_TREE,
+								mi -> grid.bulkActionHandler(
+									items -> ControllerProvider.getEventController()
+										.linkAllToGroup(eventGrid.asMultiSelect().getSelectedItems(), eventGrid))));
+					}
 					bulkActions.add(
 						new MenuBarHelper.MenuBarItem(
-							I18nProperties.getCaption(Captions.actionGroupEvent),
-							VaadinIcons.FILE_TREE,
+							I18nProperties.getCaption(Captions.ExternalSurveillanceToolGateway_send),
+							VaadinIcons.SHARE,
 							mi -> grid.bulkActionHandler(
 								items -> ControllerProvider.getEventController()
-									.linkAllToGroup(eventGrid.asMultiSelect().getSelectedItems(), eventGrid))));
-				}
-				bulkActions.add(
-					new MenuBarHelper.MenuBarItem(
-						I18nProperties.getCaption(Captions.ExternalSurveillanceToolGateway_send),
-						VaadinIcons.SHARE,
-						mi -> grid.bulkActionHandler(
-							items -> ControllerProvider.getEventController()
-								.sendAllSelectedToExternalSurveillanceTool(eventGrid.asMultiSelect().getSelectedItems(), eventGrid)),
-						FacadeProvider.getExternalSurveillanceToolFacade().isFeatureEnabled()));
+									.sendAllSelectedToExternalSurveillanceTool(eventGrid.asMultiSelect().getSelectedItems(), eventGrid)),
+							UiUtil.permitted(UserRight.EXTERNAL_SURVEILLANCE_SHARE)
+								&& FacadeProvider.getExternalSurveillanceToolFacade().isFeatureEnabled()));
 
-				if (isDocGenerationAllowed()) {
+					if (isDocGenerationAllowed()) {
+						bulkActions.add(
+							new MenuBarHelper.MenuBarItem(I18nProperties.getCaption(Captions.bulkActionCreatDocuments), VaadinIcons.FILE_TEXT, mi -> {
+								grid.bulkActionHandler(items -> {
+
+									EventGrid eventGrid1 = (EventGrid) this.grid;
+									List<EventReferenceDto> references = eventGrid1.asMultiSelect()
+										.getSelectedItems()
+										.stream()
+										.map(EventIndexDto::toReference)
+										.collect(Collectors.toList());
+									if (references.size() == 0) {
+										new Notification(
+											I18nProperties.getString(Strings.headingNoEventsSelected),
+											I18nProperties.getString(Strings.headingNoEventsSelected),
+											Notification.Type.WARNING_MESSAGE,
+											false).show(Page.getCurrent());
+
+										return;
+									}
+
+									ControllerProvider.getDocGenerationController().showEventDocumentDialog(references);
+								});
+							}));
+					}
+				} else if (UiUtil.permitted(UserRight.EVENT_DELETE)) {
 					bulkActions.add(
-						new MenuBarHelper.MenuBarItem(I18nProperties.getCaption(Captions.bulkActionCreatDocuments), VaadinIcons.FILE_TEXT, mi -> {
-							grid.bulkActionHandler(items -> {
-
-								EventGrid eventGrid1 = (EventGrid) this.grid;
-								List<EventReferenceDto> references = eventGrid1.asMultiSelect()
-									.getSelectedItems()
-									.stream()
-									.map(EventIndexDto::toReference)
-									.collect(Collectors.toList());
-								if (references.size() == 0) {
-									new Notification(
-										I18nProperties.getString(Strings.headingNoEventsSelected),
-										I18nProperties.getString(Strings.headingNoEventsSelected),
-										Notification.Type.WARNING_MESSAGE,
-										false).show(Page.getCurrent());
-
-									return;
-								}
-
-								ControllerProvider.getDocGenerationController().showEventDocumentDialog(references);
-							});
-						}));
+						new MenuBarHelper.MenuBarItem(
+							I18nProperties.getCaption(Captions.bulkRestore),
+							VaadinIcons.ARROW_BACKWARD,
+							mi -> grid.bulkActionHandler(
+								items -> ControllerProvider.getEventController().restoreSelectedEvents(items, (EventGrid) grid),
+								true)));
 				}
 
 				bulkOperationsDropdown = MenuBarHelper.createDropDown(Captions.bulkActions, bulkActions);
@@ -733,38 +747,52 @@ public class EventsView extends AbstractView {
 	}
 
 	private ExportConfigurationDto buildDetailedExportConfiguration() {
-		ExportConfigurationDto config = ExportConfigurationDto.build(UserProvider.getCurrent().getUserReference(), null);
-		boolean eventGroupFeatureEnabled = FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.EVENT_GROUPS);
+		ExportConfigurationDto config = ExportConfigurationDto.build(UiUtil.getUserReference(), null);
+		boolean eventGroupFeatureEnabled = UiUtil.enabled(FeatureType.EVENT_GROUPS);
 		config.setProperties(
 			ImportExportUtils
 				.getEventExportProperties(
 					EventDownloadUtil::getPropertyCaption,
 					eventGroupFeatureEnabled,
-					FacadeProvider.getConfigFacade().getCountryLocale())
+					FacadeProvider.getConfigFacade().getCountryLocale(),
+					FacadeProvider.getFeatureConfigurationFacade().getActiveServerFeatureConfigurations())
 				.stream()
 				.map(ExportPropertyMetaInfo::getPropertyId)
 				.collect(Collectors.toSet()));
 		return config;
 	}
 
-	private ComboBox buildRelevanceStatus(String eventActiveCaption, String eventArchivedCaption, String eventAllCaption) {
+	private ComboBox buildRelevanceStatus(String activeCaption, String archivedCaption, String allCaption) {
 		ComboBox relevanceStatusFilter = ComboBoxHelper.createComboBoxV7();
 		relevanceStatusFilter.setId("relevanceStatusFilter");
 		relevanceStatusFilter.setWidth(210, Unit.PIXELS);
 		relevanceStatusFilter.setNullSelectionAllowed(false);
 		relevanceStatusFilter.setTextInputAllowed(false);
 		relevanceStatusFilter.addItems((Object[]) EntityRelevanceStatus.values());
-		relevanceStatusFilter.setItemCaption(EntityRelevanceStatus.ACTIVE, I18nProperties.getCaption(eventActiveCaption));
-		relevanceStatusFilter.setItemCaption(EntityRelevanceStatus.ARCHIVED, I18nProperties.getCaption(eventArchivedCaption));
-		relevanceStatusFilter.setItemCaption(EntityRelevanceStatus.ACTIVE_AND_ARCHIVED, I18nProperties.getCaption(eventAllCaption));
+		relevanceStatusFilter.setItemCaption(EntityRelevanceStatus.ACTIVE, I18nProperties.getCaption(activeCaption));
 
-		if (UserProvider.getCurrent().hasUserRight(UserRight.EVENT_DELETE)) {
-			relevanceStatusFilter.setItemCaption(EntityRelevanceStatus.DELETED, I18nProperties.getCaption(Captions.eventDeletedEvents));
+		if (isGroupViewType()) {
+			setRelevanceStatusFilterItems(relevanceStatusFilter, UserRight.EVENTGROUP_VIEW_ARCHIVED, archivedCaption, allCaption);
 		} else {
-			relevanceStatusFilter.removeItem(EntityRelevanceStatus.DELETED);
+			setRelevanceStatusFilterItems(relevanceStatusFilter, UserRight.EVENT_VIEW_ARCHIVED, archivedCaption, allCaption);
+			if (UiUtil.permitted(UserRight.EVENT_DELETE)) {
+				relevanceStatusFilter.setItemCaption(EntityRelevanceStatus.DELETED, I18nProperties.getCaption(Captions.eventDeletedEvents));
+			} else {
+				relevanceStatusFilter.removeItem(EntityRelevanceStatus.DELETED);
+			}
 		}
 
 		relevanceStatusFilter.setCaption("");
 		return relevanceStatusFilter;
+	}
+
+	private void setRelevanceStatusFilterItems(ComboBox relevanceStatusFilter, UserRight userRight, String archivedCaption, String allCaption) {
+		if (UiUtil.permitted(userRight)) {
+			relevanceStatusFilter.setItemCaption(EntityRelevanceStatus.ARCHIVED, I18nProperties.getCaption(archivedCaption));
+			relevanceStatusFilter.setItemCaption(EntityRelevanceStatus.ACTIVE_AND_ARCHIVED, I18nProperties.getCaption(allCaption));
+		} else {
+			relevanceStatusFilter.removeItem(EntityRelevanceStatus.ARCHIVED);
+			relevanceStatusFilter.removeItem(EntityRelevanceStatus.ACTIVE_AND_ARCHIVED);
+		}
 	}
 }

@@ -50,6 +50,7 @@ import de.symeda.sormas.api.person.PersonDto;
 import de.symeda.sormas.api.person.Sex;
 import de.symeda.sormas.api.sample.AdditionalTestDto;
 import de.symeda.sormas.api.sample.PathogenTestDto;
+import de.symeda.sormas.api.sample.PathogenTestResultType;
 import de.symeda.sormas.api.sample.PathogenTestType;
 import de.symeda.sormas.api.sample.SampleDto;
 import de.symeda.sormas.api.sample.SampleMaterial;
@@ -195,7 +196,10 @@ public abstract class SormasToSormasTest extends AbstractBeanTest {
 		PathogenTestDto pathogenTest = PathogenTestDto.build(sample.toReference(), userRef);
 		pathogenTest.setTestDateTime(new Date());
 		pathogenTest.setTestResultVerified(true);
-		pathogenTest.setTestType(PathogenTestType.RAPID_TEST);
+		pathogenTest.setTestType(PathogenTestType.LATERAL_FLOW_ASSAY);
+		pathogenTest.setLab(rdcf.facility);
+		pathogenTest.setTestedDisease(Disease.CORONAVIRUS);
+		pathogenTest.setTestResult(PathogenTestResultType.PENDING);
 
 		AdditionalTestDto additionalTest = AdditionalTestDto.build(sample.toReference());
 		additionalTest.setTestDateTime(new Date());

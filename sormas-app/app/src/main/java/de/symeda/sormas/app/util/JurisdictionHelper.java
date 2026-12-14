@@ -9,6 +9,10 @@ import de.symeda.sormas.app.backend.caze.ResponsibleJurisdictionDto;
 import de.symeda.sormas.app.backend.common.DatabaseHelper;
 import de.symeda.sormas.app.backend.contact.Contact;
 import de.symeda.sormas.app.backend.contact.ContactJurisdictionDto;
+import de.symeda.sormas.app.backend.environment.Environment;
+import de.symeda.sormas.app.backend.environment.EnvironmentJurisdictionDto;
+import de.symeda.sormas.app.backend.environment.environmentsample.EnvironmentSample;
+import de.symeda.sormas.app.backend.environment.environmentsample.EnvironmentSampleJurisdictionDto;
 import de.symeda.sormas.app.backend.event.Event;
 import de.symeda.sormas.app.backend.event.EventJurisdictionDto;
 import de.symeda.sormas.app.backend.event.EventParticipant;
@@ -17,6 +21,8 @@ import de.symeda.sormas.app.backend.facility.Facility;
 import de.symeda.sormas.app.backend.immunization.Immunization;
 import de.symeda.sormas.app.backend.immunization.ImmunizationJurisdictionDto;
 import de.symeda.sormas.app.backend.location.Location;
+import de.symeda.sormas.app.backend.person.Person;
+import de.symeda.sormas.app.backend.person.PersonJurisdictionDto;
 import de.symeda.sormas.app.backend.region.Community;
 import de.symeda.sormas.app.backend.region.District;
 import de.symeda.sormas.app.backend.region.Region;
@@ -50,7 +56,7 @@ public class JurisdictionHelper {
 			jurisdiction.setPointOfEntryUuid(user.getPointOfEntry().getUuid());
 		}
 
-		jurisdiction.setLimitedDisease(user.getLimitedDisease());
+		jurisdiction.setLimitedDiseases(user.getLimitedDiseases());
 
 		jurisdiction.setJurisdictionLevel(UserRole.getJurisdictionLevel(user.getUserRoles()));
 
@@ -89,6 +95,9 @@ public class JurisdictionHelper {
 			dto.setSampleLabUuids(
 				samples.stream().filter(sample -> sample.getLab() != null).map(sample -> sample.getLab().getUuid()).collect(Collectors.toList()));
 		}
+		if (caze.getSurveillanceOfficer() != null) {
+			dto.setSurveillanceOfficerUuid(caze.getSurveillanceOfficer().getUuid());
+		}
 
 		return dto;
 	}
@@ -114,6 +123,9 @@ public class JurisdictionHelper {
 			dto.setCaseJurisdiction(JurisdictionHelper.createCaseJurisdictionDto(caseOfContact));
 		}
 
+		if (contact.getContactOfficer() != null) {
+			dto.setContactOfficerUuid(contact.getContactOfficer().getUuid());
+		}
 		return dto;
 	}
 
@@ -135,7 +147,41 @@ public class JurisdictionHelper {
 			immunization.getHealthFacility());
 		immunizationJurisdictionDto.setResponsibleJurisdiction(responsibleJurisdiction);
 
+		Person immunizationPerson = immunization.getPerson();
+		immunizationJurisdictionDto.setPersonJurisdiction(createPersonJurisdictionDto(immunizationPerson));
+
 		return immunizationJurisdictionDto;
+	}
+
+	public static PersonJurisdictionDto createPersonJurisdictionDto(Person person) {
+		if (person == null) {
+			return null;
+		}
+
+		PersonJurisdictionDto personJurisdiction = new PersonJurisdictionDto();
+
+		personJurisdiction.setCaseJurisdictions(
+			DatabaseHelper.getCaseDao()
+				.getByPerson(person)
+				.stream()
+				.map(surveillanceOfficer -> new CaseJurisdictionDto().setSurveillanceOfficerUuid(surveillanceOfficer.getUuid()))
+				.collect(Collectors.toList()));
+
+		personJurisdiction.setContactJurisdictions(
+			DatabaseHelper.getContactDao()
+				.getByPerson(person)
+				.stream()
+				.map(contactOfficer -> new ContactJurisdictionDto().setContactOfficerUuid(contactOfficer.getUuid()))
+				.collect(Collectors.toList()));
+
+		personJurisdiction.setEventJurisdictions(
+			DatabaseHelper.getEventDao()
+				.getByEventParticipantPerson(person)
+				.stream()
+				.map(responsibleUser -> new EventJurisdictionDto().setResponsibleUserUuid(responsibleUser.getUuid()))
+				.collect(Collectors.toList()));
+
+		return personJurisdiction;
 	}
 
 	public static EventJurisdictionDto createEventJurisdictionDto(Event event) {
@@ -195,7 +241,77 @@ public class JurisdictionHelper {
 			jurisdiction.setEventJurisdictionDto(JurisdictionHelper.createEventJurisdictionDto(event));
 		}
 
+		if (event.getResponsibleUser() != null) {
+			jurisdiction.setEventResponsibleUserUuid(event.getResponsibleUser().getUuid());
+		}
+
 		return jurisdiction;
+	}
+
+	public static EnvironmentJurisdictionDto createEnvironmentJurisdictionDto(Environment environment) {
+		if (environment == null) {
+			return null;
+		}
+
+		EnvironmentJurisdictionDto environmentJurisdiction = new EnvironmentJurisdictionDto();
+
+		if (environment.getReportingUser() != null) {
+			environmentJurisdiction.setReportingUserUuid(environment.getReportingUser().getUuid());
+		}
+
+		if (environment.getResponsibleUser() != null) {
+			environmentJurisdiction.setResponsibleUserUuid(environment.getResponsibleUser().getUuid());
+		}
+
+		Location environmentLocation = environment.getLocation();
+		if (environmentLocation != null) {
+			if (environmentLocation.getRegion() != null) {
+				environmentJurisdiction.setRegionUuid(environmentLocation.getRegion().getUuid());
+			}
+
+			if (environmentLocation.getDistrict() != null) {
+				environmentJurisdiction.setDistrictUuid(environmentLocation.getDistrict().getUuid());
+			}
+
+			if (environmentLocation.getCommunity() != null) {
+				environmentJurisdiction.setCommunityUuid(environmentLocation.getCommunity().getUuid());
+			}
+		}
+
+		return environmentJurisdiction;
+	}
+
+	public static EnvironmentSampleJurisdictionDto createEnvironmentSampleJurisdictionDto(EnvironmentSample sample) {
+		if (sample == null) {
+			return null;
+		}
+
+		EnvironmentSampleJurisdictionDto environmentSampleJurisdiction = new EnvironmentSampleJurisdictionDto();
+
+		if (sample.getReportingUser() != null) {
+			environmentSampleJurisdiction.setReportingUserUuid(sample.getReportingUser().getUuid());
+		}
+
+		Location environmentLocation = sample.getLocation();
+		if (environmentLocation != null) {
+			if (environmentLocation.getRegion() != null) {
+				environmentSampleJurisdiction.setRegionUuid(environmentLocation.getRegion().getUuid());
+			}
+
+			if (environmentLocation.getDistrict() != null) {
+				environmentSampleJurisdiction.setDistrictUuid(environmentLocation.getDistrict().getUuid());
+			}
+
+			if (environmentLocation.getCommunity() != null) {
+				environmentSampleJurisdiction.setCommunityUuid(environmentLocation.getCommunity().getUuid());
+			}
+		}
+
+		if (sample.getEnvironment().getResponsibleUser() != null) {
+			environmentSampleJurisdiction.setEnvironmentResponsibleUser(sample.getEnvironment().getResponsibleUser().getUuid());
+		}
+
+		return environmentSampleJurisdiction;
 	}
 
 	public static TaskJurisdictionDto createTaskJurisdictionDto(Task task) {

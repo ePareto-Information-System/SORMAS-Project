@@ -17,7 +17,6 @@
  *******************************************************************************/
 package de.symeda.sormas.ui.action;
 
-import static de.symeda.sormas.ui.utils.CssStyles.SOFT_REQUIRED;
 import static de.symeda.sormas.ui.utils.LayoutUtil.fluidRow;
 import static de.symeda.sormas.ui.utils.LayoutUtil.fluidRowLocs;
 import static de.symeda.sormas.ui.utils.LayoutUtil.loc;
@@ -35,13 +34,14 @@ import de.symeda.sormas.api.action.ActionDto;
 import de.symeda.sormas.api.i18n.Captions;
 import de.symeda.sormas.api.i18n.I18nProperties;
 import de.symeda.sormas.api.user.UserDto;
-import de.symeda.sormas.ui.UserProvider;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.utils.AbstractEditForm;
 import de.symeda.sormas.ui.utils.CssStyles;
 import de.symeda.sormas.ui.utils.DateFormatHelper;
 import de.symeda.sormas.ui.utils.DateTimeField;
 import de.symeda.sormas.ui.utils.FieldHelper;
 import de.symeda.sormas.ui.utils.NullableOptionGroup;
+import de.symeda.sormas.ui.utils.VaadinUiUtil;
 
 public class ActionEditForm extends AbstractEditForm<ActionDto> {
 
@@ -99,10 +99,12 @@ public class ActionEditForm extends AbstractEditForm<ActionDto> {
 
 		addField(ActionDto.ACTION_MEASURE, TextField.class);
 		TextField title = addField(ActionDto.TITLE, TextField.class);
-		title.addStyleName(SOFT_REQUIRED);
 		RichTextArea description = addField(ActionDto.DESCRIPTION, RichTextArea.class);
+
 		description.setNullRepresentation("");
 		description.setImmediate(true);
+		VaadinUiUtil.addGdprMessageOnClick(description);
+
 		RichTextArea reply = addField(ActionDto.REPLY, RichTextArea.class);
 		reply.setNullRepresentation("");
 		reply.setImmediate(true);
@@ -150,7 +152,7 @@ public class ActionEditForm extends AbstractEditForm<ActionDto> {
 		if (value != null) {
 			boolean creating = value.getCreationDate() == null;
 
-			UserDto user = UserProvider.getCurrent().getUser();
+			UserDto user = UiUtil.getUser();
 			boolean creator = user.equals(value.getCreatorUser());
 
 			setVisible(!creating, ActionDto.REPLY);

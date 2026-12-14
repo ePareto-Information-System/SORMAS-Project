@@ -47,7 +47,7 @@ public class ImmunizationReadFragment extends BaseReadFragment<FragmentImmunizat
 			activityRootData,
 			FieldVisibilityCheckers.withDisease(activityRootData.getDisease())
 				.add(new CountryFieldVisibilityChecker(ConfigProvider.getServerLocale())),
-			UiFieldAccessCheckers.getDefault(activityRootData.isPseudonymized()));
+			UiFieldAccessCheckers.getDefault(activityRootData.isPseudonymized(), ConfigProvider.getServerCountryCode()));
 
 		return immunizationReadFragment;
 	}
@@ -86,6 +86,7 @@ public class ImmunizationReadFragment extends BaseReadFragment<FragmentImmunizat
 		if (record.getRelatedCase() == null) {
 			contentBinding.openLinkedCase.setVisibility(View.GONE);
 		}
+		contentBinding.immunizationReportingUser.setPseudonymized(record.isPseudonymized());
 	}
 
 	private void setUpControlListeners(FragmentImmunizationReadLayoutBinding contentBinding) {

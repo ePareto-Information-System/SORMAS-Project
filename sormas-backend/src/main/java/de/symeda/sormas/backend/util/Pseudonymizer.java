@@ -15,7 +15,7 @@
 
 package de.symeda.sormas.backend.util;
 
-import java.lang.reflect.Field;
+import java.util.Arrays;
 import java.util.function.Consumer;
 
 import de.symeda.sormas.api.i18n.Captions;
@@ -24,56 +24,134 @@ import de.symeda.sormas.api.user.JurisdictionLevel;
 import de.symeda.sormas.api.user.UserReferenceDto;
 import de.symeda.sormas.api.utils.DataHelper;
 import de.symeda.sormas.api.utils.fieldaccess.FieldAccessCheckers;
+import de.symeda.sormas.api.utils.fieldaccess.checkers.AnnotationBasedFieldAccessChecker.SpecialAccessCheck;
 import de.symeda.sormas.api.utils.fieldaccess.checkers.PersonalDataFieldAccessChecker;
 import de.symeda.sormas.api.utils.fieldaccess.checkers.SensitiveDataFieldAccessChecker;
 import de.symeda.sormas.api.utils.pseudonymization.DtoPseudonymizer;
-import de.symeda.sormas.api.utils.pseudonymization.PseudonymizableDto;
 import de.symeda.sormas.backend.user.User;
+import de.symeda.sormas.backend.user.UserService;
 
-public class Pseudonymizer extends DtoPseudonymizer {
+public final class Pseudonymizer<T> extends DtoPseudonymizer<T> {
 
-	public static Pseudonymizer getDefault(RightCheck rightCheck) {
-		return new Pseudonymizer(createDefaultFieldAccessCheckers(true, rightCheck), createDefaultFieldAccessCheckers(false, rightCheck), "", true);
+	public static <T> Pseudonymizer<T> getDefault(RightCheck rightCheck) {
+		return getDefault(rightCheck, noopSpecialAccessCheck(), (String) null);
 	}
 
-	public static Pseudonymizer getDefault(RightCheck rightCheck, String stringValuePlaceholder) {
-		return new Pseudonymizer(
-			createDefaultFieldAccessCheckers(true, rightCheck),
-			createDefaultFieldAccessCheckers(false, rightCheck),
+	public static <T> Pseudonymizer<T> getDefault(RightCheck rightCheck, String stringValuePlaceholder) {
+		return getDefault(rightCheck, noopSpecialAccessCheck(), stringValuePlaceholder, null);
+	}
+
+	public static <T> Pseudonymizer<T> getDefaultWithInaccessibleValuePlaceHolder(RightCheck rightCheck) {
+		return getDefault(rightCheck, I18nProperties.getCaption(Captions.inaccessibleValue));
+	}
+
+	public static <T> Pseudonymizer<T> getDefault(UserService userService) {
+		return getDefault(userService::hasRight, noopSpecialAccessCheck(), (String) null);
+	}
+
+	public static <T> Pseudonymizer<T> getDefault(UserService userService, SpecialAccessCheck<T> specialAccessCheck) {
+		return getDefault(userService::hasRight, specialAccessCheck, (String) null);
+	}
+
+	public static <T> Pseudonymizer<T> getDefault(UserService userService, String serverCountry) {
+		return getDefault(userService::hasRight, noopSpecialAccessCheck(), serverCountry);
+	}
+
+	public static <T> Pseudonymizer<T> getDefault(UserService userService, SpecialAccessCheck<T> specialAccessCheck, String serverCountry) {
+		return getDefault(userService::hasRight, specialAccessCheck, serverCountry);
+	}
+
+	public static <T> Pseudonymizer<T> getDefault(
+		UserService userService,
+		SpecialAccessCheck<T> specialAccessCheck,
+		String stringValuePlaceholder,
+		String serverCountry) {
+		return getDefault(userService::hasRight, specialAccessCheck, stringValuePlaceholder, serverCountry);
+	}
+
+	public static <T> Pseudonymizer<T> getDefault(UserService userService, String stringValuePlaceholder, String serverCountry) {
+		return getDefault(userService::hasRight, noopSpecialAccessCheck(), stringValuePlaceholder, serverCountry);
+	}
+
+	private static <T> Pseudonymizer<T> getDefault(RightCheck rightCheck, SpecialAccessCheck<T> specialAccessCheck, String serverCountry) {
+		return new Pseudonymizer<>(
+			createDefaultFieldAccessCheckers(true, rightCheck, specialAccessCheck, serverCountry),
+			createDefaultFieldAccessCheckers(false, rightCheck, specialAccessCheck, serverCountry),
+			"",
+			true);
+	}
+
+	private static <T> Pseudonymizer<T> getDefault(
+		RightCheck rightCheck,
+		SpecialAccessCheck<T> specialAccessCheck,
+		String stringValuePlaceholder,
+		String serverCountry) {
+		return new Pseudonymizer<>(
+			createDefaultFieldAccessCheckers(true, rightCheck, specialAccessCheck, serverCountry),
+			createDefaultFieldAccessCheckers(false, rightCheck, specialAccessCheck, serverCountry),
 			stringValuePlaceholder,
 			true);
 	}
 
-	public static Pseudonymizer getDefaultWithInaccessibleValuePlaceHolder(RightCheck rightCheck) {
-		return getDefault(rightCheck, I18nProperties.getCaption(Captions.inaccessibleValue));
+	public static <T> Pseudonymizer<T> getDefaultWithPlaceHolder(UserService userService, String serverCountry) {
+		return getDefaultWithPlaceHolder(userService, noopSpecialAccessCheck(), serverCountry);
 	}
 
-	public static Pseudonymizer getDefaultNoCheckers(boolean pseudonymizeMandatoryFields) {
-		return new Pseudonymizer(new FieldAccessCheckers(), new FieldAccessCheckers(), "", pseudonymizeMandatoryFields);
+	public static <T> Pseudonymizer<T> getDefaultWithPlaceHolder(
+		UserService userService,
+		SpecialAccessCheck<T> specialAccessCheck,
+		String serverCountry) {
+		return getDefaultWithPlaceHolder(userService::hasRight, specialAccessCheck, serverCountry);
 	}
 
-	public Pseudonymizer(
-		FieldAccessCheckers inJurisdictionCheckers,
-		FieldAccessCheckers outsideJurisdictionCheckers,
+	private static <T> Pseudonymizer<T> getDefaultWithPlaceHolder(
+		RightCheck rightCheck,
+		SpecialAccessCheck<T> specialAccessCheck,
+		String serverCountry) {
+		return getDefault(rightCheck, specialAccessCheck, I18nProperties.getCaption(Captions.inaccessibleValue), serverCountry);
+	}
+
+	public static <T> Pseudonymizer<T> getDefaultNoCheckers(boolean pseudonymizeMandatoryFields) {
+		return new Pseudonymizer<>(new FieldAccessCheckers<>(), new FieldAccessCheckers<>(), "", pseudonymizeMandatoryFields);
+	}
+
+	private static <T> SpecialAccessCheck<T> noopSpecialAccessCheck() {
+		return t -> false;
+	}
+
+	private Pseudonymizer(
+		FieldAccessCheckers<T> inJurisdictionCheckers,
+		FieldAccessCheckers<T> outsideJurisdictionCheckers,
 		String stringValuePlaceholder,
 		boolean pseudonymizeMandatoryFields) {
 		super(inJurisdictionCheckers, outsideJurisdictionCheckers, stringValuePlaceholder, pseudonymizeMandatoryFields);
 	}
 
-	private SensitiveDataFieldAccessChecker getSensitiveDataFieldAccessChecker(boolean inJurisdiction) {
+	private SensitiveDataFieldAccessChecker<T> getSensitiveDataFieldAccessChecker(boolean inJurisdiction) {
+		//noinspection unchecked
 		return getFieldAccessCheckers(inJurisdiction).getCheckerByType(SensitiveDataFieldAccessChecker.class);
 	}
 
-	public boolean pseudonymizeUser(
-		User dtoUser,
-		User currentUser,
-		Consumer<UserReferenceDto> setPseudonymizedValue) {
+	public boolean pseudonymizeUser(User dtoUser, User currentUser, Consumer<UserReferenceDto> setPseudonymizedValue) {
+		return pseudonymizeUser(dtoUser, currentUser, setPseudonymizedValue, null);
+	}
+
+	public boolean pseudonymizeUser(boolean isUserInJurisdiction, Consumer<UserReferenceDto> setPseudonymizedValue) {
+		return pseudonymizeUser(isUserInJurisdiction, setPseudonymizedValue, null);
+	}
+
+	public boolean pseudonymizeUser(User dtoUser, User currentUser, Consumer<UserReferenceDto> setPseudonymizedValue, T dto) {
 		boolean isInJurisdiction = dtoUser == null || isUserInJurisdiction(dtoUser, currentUser);
 
-		SensitiveDataFieldAccessChecker sensitiveDataFieldAccessChecker = getSensitiveDataFieldAccessChecker(isInJurisdiction);
+		return pseudonymizeUser(isInJurisdiction, setPseudonymizedValue, dto);
+	}
+
+	public boolean pseudonymizeUser(boolean isUserInJurisdiction, Consumer<UserReferenceDto> setPseudonymizedValue, T dto) {
+
+		SensitiveDataFieldAccessChecker<T> sensitiveDataFieldAccessChecker = getSensitiveDataFieldAccessChecker(isUserInJurisdiction);
 		boolean isConfiguredToCheck = sensitiveDataFieldAccessChecker != null && pseudonymizeMandatoryFields;
 
-		if (isConfiguredToCheck && !sensitiveDataFieldAccessChecker.hasRight()) {
+		if (isConfiguredToCheck && !sensitiveDataFieldAccessChecker.hasRight(dto)) {
 			setPseudonymizedValue.accept(null);
 
 			return true;
@@ -82,29 +160,17 @@ public class Pseudonymizer extends DtoPseudonymizer {
 		return false;
 	}
 
-	private Field getDtoField(Class<?> dtoClass, String dtoFieldName) {
-		try {
-			return dtoClass.getDeclaredField(dtoFieldName);
-		} catch (NoSuchFieldException e) {
-			throw new RuntimeException(e);
-		}
-	}
-
-	public <DTO extends PseudonymizableDto> void restoreUser(
-		User originalDtoUser,
-		User currentUser,
-		DTO dto,
-		Consumer<UserReferenceDto> setPseudonymizedValue) {
+	public void restoreUser(User originalDtoUser, User currentUser, T dto, Consumer<UserReferenceDto> setPseudonymizedValue) {
 
 		boolean isInJurisdiction = originalDtoUser == null || isUserInJurisdiction(originalDtoUser, currentUser);
 
-		SensitiveDataFieldAccessChecker sensitiveDataFieldAccessChecker = getSensitiveDataFieldAccessChecker(isInJurisdiction);
-		if (sensitiveDataFieldAccessChecker != null && !sensitiveDataFieldAccessChecker.hasRight() || dto.isPseudonymized()) {
+		SensitiveDataFieldAccessChecker<T> sensitiveDataFieldAccessChecker = getSensitiveDataFieldAccessChecker(isInJurisdiction);
+		if (sensitiveDataFieldAccessChecker != null && !sensitiveDataFieldAccessChecker.hasRight(dto) || isPseudonymized(dto)) {
 			setPseudonymizedValue.accept(originalDtoUser != null ? originalDtoUser.toReference() : null);
 		}
 	}
 
-	private boolean isUserInJurisdiction(User user, User currentUser) {
+	private static boolean isUserInJurisdiction(User user, User currentUser) {
 
 		JurisdictionLevel jurisdictionLevel = user.getJurisdictionLevel();
 		if (jurisdictionLevel == JurisdictionLevel.NATION || jurisdictionLevel == JurisdictionLevel.REGION) {
@@ -134,14 +200,18 @@ public class Pseudonymizer extends DtoPseudonymizer {
 		return true;
 	}
 
-	private static FieldAccessCheckers createDefaultFieldAccessCheckers(boolean inJurisdiction, final RightCheck rightCheck) {
-		PersonalDataFieldAccessChecker personalFieldAccessChecker = inJurisdiction
-			? PersonalDataFieldAccessChecker.inJurisdiction(rightCheck::hasRight)
-			: PersonalDataFieldAccessChecker.outsideJurisdiction(rightCheck::hasRight);
-		SensitiveDataFieldAccessChecker sensitiveFieldAccessChecker = inJurisdiction
-			? SensitiveDataFieldAccessChecker.inJurisdiction(rightCheck::hasRight)
-			: SensitiveDataFieldAccessChecker.outsideJurisdiction(rightCheck::hasRight);
+	private static <T> FieldAccessCheckers<T> createDefaultFieldAccessCheckers(
+		boolean inJurisdiction,
+		final RightCheck rightCheck,
+		SpecialAccessCheck<T> specialAccessCheck,
+		String serverCountry) {
+		PersonalDataFieldAccessChecker<T> personalFieldAccessChecker = inJurisdiction
+			? PersonalDataFieldAccessChecker.inJurisdiction(rightCheck::hasRight, specialAccessCheck, serverCountry)
+			: PersonalDataFieldAccessChecker.outsideJurisdiction(rightCheck::hasRight, specialAccessCheck, serverCountry);
+		SensitiveDataFieldAccessChecker<T> sensitiveFieldAccessChecker = inJurisdiction
+			? SensitiveDataFieldAccessChecker.inJurisdiction(rightCheck::hasRight, specialAccessCheck, serverCountry)
+			: SensitiveDataFieldAccessChecker.outsideJurisdiction(rightCheck::hasRight, specialAccessCheck, serverCountry);
 
-		return FieldAccessCheckers.withCheckers(personalFieldAccessChecker, sensitiveFieldAccessChecker);
+		return FieldAccessCheckers.withCheckers(Arrays.asList(personalFieldAccessChecker, sensitiveFieldAccessChecker));
 	}
 }

@@ -30,8 +30,10 @@ import de.symeda.sormas.api.clinicalcourse.HealthConditionsDto;
 import de.symeda.sormas.api.contact.FollowUpStatus;
 import de.symeda.sormas.api.contact.QuarantineType;
 import de.symeda.sormas.api.disease.DiseaseVariant;
+import de.symeda.sormas.api.disease.DiseaseVariantConverter;
 import de.symeda.sormas.api.epidata.EpiDataDto;
 import de.symeda.sormas.api.event.EventStatus;
+import de.symeda.sormas.api.feature.FeatureType;
 import de.symeda.sormas.api.hospitalization.HospitalizationDto;
 import de.symeda.sormas.api.i18n.I18nProperties;
 import de.symeda.sormas.api.immunization.ImmunizationDto;
@@ -50,6 +52,7 @@ import de.symeda.sormas.api.person.ArmedForcesRelationType;
 import de.symeda.sormas.api.person.BurialConductor;
 import de.symeda.sormas.api.person.EducationType;
 import de.symeda.sormas.api.person.OccupationType;
+import de.symeda.sormas.api.person.OccupationTypeConverter;
 import de.symeda.sormas.api.person.PersonDto;
 import de.symeda.sormas.api.person.PresentCondition;
 import de.symeda.sormas.api.person.Salutation;
@@ -58,6 +61,17 @@ import de.symeda.sormas.api.sample.PathogenTestResultType;
 import de.symeda.sormas.api.symptoms.SymptomsDto;
 import de.symeda.sormas.api.user.UserRight;
 import de.symeda.sormas.api.user.UserRoleReferenceDto;
+import de.symeda.sormas.api.utils.DataHelper;
+import de.symeda.sormas.api.utils.DependingOnFeatureType;
+import de.symeda.sormas.api.utils.DependingOnUserRight;
+import de.symeda.sormas.api.utils.EmbeddedSensitiveData;
+import de.symeda.sormas.api.utils.HideForCountries;
+import de.symeda.sormas.api.utils.HideForCountriesExcept;
+import de.symeda.sormas.api.utils.LocationHelper;
+import de.symeda.sormas.api.utils.Order;
+import de.symeda.sormas.api.utils.PersonalData;
+import de.symeda.sormas.api.utils.SensitiveData;
+import de.symeda.sormas.api.utils.YesNoUnknown;
 import de.symeda.sormas.api.utils.pseudonymization.Pseudonymizer;
 import de.symeda.sormas.api.utils.pseudonymization.valuepseudonymizers.PostalCodePseudonymizer;
 import de.symeda.sormas.api.uuid.AbstractUuidDto;
@@ -73,7 +87,7 @@ import de.symeda.sormas.api.vaccination.VaccinationDto;
  * recommended to remove properties that are removed from this file from existing export configurations.
  */
 @ExportEntity(CaseDataDto.class)
-public class CaseExportDto extends AbstractUuidDto {
+public class CaseExportDto extends AbstractUuidDto implements IsCase {
 
 	private static final long serialVersionUID = 8581579464816945555L;
 
@@ -131,6 +145,7 @@ public class CaseExportDto extends AbstractUuidDto {
 	@PersonalData
 	@SensitiveData
 	private String otherName;
+	private String nationalHealthId;
 	private Salutation salutation;
 	@SensitiveData
 	private String otherSalutation;
@@ -138,6 +153,7 @@ public class CaseExportDto extends AbstractUuidDto {
 	private YesNo pregnant;
 	private String approximateAge;
 	private String ageGroup;
+	@EmbeddedSensitiveData
 	private BirthDateDto birthdate;
 	private Date reportDate;
 	private String region;
@@ -189,6 +205,7 @@ public class CaseExportDto extends AbstractUuidDto {
 	private String initialDetectionPlace;
 	private PresentCondition presentCondition;
 	private Date deathDate;
+	@EmbeddedSensitiveData
 	private BurialInfoDto burialInfo;
 	private String addressRegion;
 	private String addressDistrict;
@@ -239,9 +256,10 @@ public class CaseExportDto extends AbstractUuidDto {
 	private boolean traveled;
 	private boolean burialAttended;
 	private YesNo contactWithSourceCaseKnown;
+	@EmbeddedSensitiveData
 	private SymptomsDto symptoms;
 	//	private Date onsetDate;
-//	private String symptoms;
+	//	private String symptoms;
 	private VaccinationStatus vaccinationStatus;
 	private String numberOfDoses;
 	private VaccinationInfoSource vaccinationInfoSource;
@@ -255,12 +273,16 @@ public class CaseExportDto extends AbstractUuidDto {
 	private String vaccineBatchNumber;
 	private String vaccineUniiCode;
 	private String vaccineAtcCode;
+	@SensitiveData
 	private HealthConditionsDto healthConditions;
 	private int numberOfPrescriptions;
 	private int numberOfTreatments;
 	private int numberOfClinicalVisits;
+	@EmbeddedSensitiveData
 	private EmbeddedSampleExportDto sample1 = new EmbeddedSampleExportDto(null);
+	@EmbeddedSensitiveData
 	private EmbeddedSampleExportDto sample2 = new EmbeddedSampleExportDto(null);
+	@EmbeddedSensitiveData
 	private EmbeddedSampleExportDto sample3 = new EmbeddedSampleExportDto(null);
 	private List<EmbeddedSampleExportDto> otherSamples = new ArrayList<>();
 
@@ -310,6 +332,7 @@ public class CaseExportDto extends AbstractUuidDto {
 	private String externalToken;
 	private String internalToken;
 
+	private String caseReferenceNumber;
 	@PersonalData
 	@SensitiveData
 	private String birthName;
@@ -354,8 +377,8 @@ public class CaseExportDto extends AbstractUuidDto {
 	@SuppressWarnings("unchecked")
 	public CaseExportDto(long id, long personId, long personAddressId, Double personAddressLatitude, Double personAddressLongitude, Float personAddressLatLonAcc, long epiDataId, long symptomsId,
 						 long hospitalizationId, long healthConditionsId, String uuid, String epidNumber,
-						 Disease disease, DiseaseVariant diseaseVariant, String diseaseDetails, String diseaseVariantDetails,
-						 String personUuid, String firstName, String lastName, Salutation salutation, String otherSalutation, Sex sex, YesNo pregnant,
+						 Disease disease, String diseaseVariant, String diseaseDetails, String diseaseVariantDetails,
+						 String personUuid, String firstName, String lastName, String otherName, String nationalHealthId, Salutation salutation, String otherSalutation, Sex sex, YesNo pregnant,
 						 Integer approximateAge, ApproximateAgeType approximateAgeType, Integer birthdateDD, Integer birthdateMM,
 						 Integer birthdateYYYY, Date reportDate, String region, String district, String community,
 						 FacilityType facilityType, String healthFacility, String healthFacilityUuid, String healthFacilityDetails, String pointOfEntry,
@@ -381,11 +404,11 @@ public class CaseExportDto extends AbstractUuidDto {
 						 String addressRegion, String addressDistrict, String addressCommunity, String city, String street, String houseNumber, String additionalInformation, String postalCode,
 						 String facility, String facilityUuid, String facilityDetails,
 						 String phone, String phoneOwner, String emailAddress, String otherContactDetails, EducationType educationType, String educationDetails,
-						 OccupationType occupationType, String occupationDetails, ArmedForcesRelationType ArmedForcesRelationType, YesNo contactWithSourceCaseKnown,
+						 String occupationType, String occupationDetails, ArmedForcesRelationType ArmedForcesRelationType, YesNo contactWithSourceCaseKnown,
 						 //Date onsetDate,
 						 VaccinationStatus vaccinationStatus, YesNo postpartum, Trimester trimester,
 						 long eventCount, Long prescriptionCount, Long treatmentCount, Long clinicalVisitCount,
-						 String externalID, String externalToken, String internalToken,
+						 String externalID, String externalToken, String internalToken,String caseReferenceNumber,
 						 String birthName, String birthCountryIsoCode, String birthCountryName, String citizenshipIsoCode, String citizenshipCountryName,
 						 CaseIdentificationSource caseIdentificationSource, ScreeningType screeningType,
 						 // responsible jurisdiction
@@ -412,11 +435,13 @@ public class CaseExportDto extends AbstractUuidDto {
 		this.armedForcesRelationType = ArmedForcesRelationType;
 		this.disease = disease;
 		this.diseaseDetails = diseaseDetails;
-		this.diseaseVariant = diseaseVariant;
+		this.diseaseVariant = new DiseaseVariantConverter().convertToEntityAttribute(disease, diseaseVariant);
 		this.diseaseVariantDetails = diseaseVariantDetails;
 		this.personUuid = personUuid;
 		this.firstName = firstName;
 		this.lastName = lastName;
+		this.otherName = otherName;
+		this.nationalHealthId = nationalHealthId;
 		this.salutation = salutation;
 		this.otherSalutation = otherSalutation;
 		this.sex = sex;
@@ -494,10 +519,10 @@ public class CaseExportDto extends AbstractUuidDto {
 		this.otherContactDetails = otherContactDetails;
 		this.educationType = educationType;
 		this.educationDetails = educationDetails;
-		this.occupationType = occupationType;
+		this.occupationType = new OccupationTypeConverter().convertToEntityAttribute(null, occupationType);
 		this.occupationDetails = occupationDetails;
 		this.contactWithSourceCaseKnown = contactWithSourceCaseKnown;
-//		this.onsetDate = onsetDate;
+		//		this.onsetDate = onsetDate;
 		this.vaccinationStatus = vaccinationStatus;
 
 		this.postpartum = postpartum;
@@ -513,6 +538,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		this.externalID = externalID;
 		this.externalToken = externalToken;
 		this.internalToken = internalToken;
+		this.caseReferenceNumber = caseReferenceNumber;
 		this.birthName = birthName;
 		this.birthCountry = I18nProperties.getCountryName(birthCountryIsoCode, birthCountryName);
 		this.citizenship = I18nProperties.getCountryName(citizenshipIsoCode, citizenshipCountryName);
@@ -646,13 +672,24 @@ public class CaseExportDto extends AbstractUuidDto {
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
+	@ExportProperty(CaseDataDto.CASE_REFERENCE_NUMBER)
+	@ExportGroup(ExportGroupType.CORE)
+	@DependingOnFeatureType(featureType = FeatureType.SELF_REPORTING)
+	public String getCaseReferenceNumber() {
+		return caseReferenceNumber;
+	}
+
+	@Order(8)
+	@ExportTarget(caseExportTypes = {
+		CaseExportType.CASE_SURVEILLANCE,
+		CaseExportType.CASE_MANAGEMENT })
 	@ExportProperty(CaseDataDto.DISEASE)
 	@ExportGroup(ExportGroupType.CORE)
 	public Disease getDisease() {
 		return disease;
 	}
 
-	@Order(8)
+	@Order(9)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -662,7 +699,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return diseaseDetails;
 	}
 
-	@Order(9)
+	@Order(10)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -672,7 +709,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return diseaseVariant;
 	}
 
-	@Order(10)
+	@Order(11)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -682,7 +719,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return diseaseVariantDetails;
 	}
 
-	@Order(11)
+	@Order(12)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -695,20 +732,33 @@ public class CaseExportDto extends AbstractUuidDto {
 		return personUuid;
 	}
 
-	@Order(12)
+	@Order(13)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
 	@ExportEntity(PersonDto.class)
 	@ExportProperty({
-			CaseDataDto.PERSON,
-			PersonDto.FIRST_NAME })
+		CaseDataDto.PERSON,
+		PersonDto.NATIONAL_HEALTH_ID })
+	@ExportGroup(ExportGroupType.SENSITIVE)
+	public String getNationalHealthId() {
+		return nationalHealthId;
+	}
+
+	@Order(14)
+	@ExportTarget(caseExportTypes = {
+		CaseExportType.CASE_SURVEILLANCE,
+		CaseExportType.CASE_MANAGEMENT })
+	@ExportEntity(PersonDto.class)
+	@ExportProperty({
+		CaseDataDto.PERSON,
+		PersonDto.FIRST_NAME })
 	@ExportGroup(ExportGroupType.SENSITIVE)
 	public String getFirstName() {
 		return firstName;
 	}
 
-	@Order(13)
+	@Order(15)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -721,7 +771,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return lastName;
 	}
 
-	@Order(14)
+	@Order(16)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -735,7 +785,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return salutation;
 	}
 
-	@Order(15)
+	@Order(17)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -749,7 +799,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return otherSalutation;
 	}
 
-	@Order(16)
+	@Order(18)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -762,7 +812,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return sex;
 	}
 
-	@Order(17)
+	@Order(19)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -772,7 +822,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return pregnant;
 	}
 
-	@Order(18)
+	@Order(20)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -782,7 +832,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return trimester;
 	}
 
-	@Order(19)
+	@Order(21)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -792,7 +842,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return postpartum;
 	}
 
-	@Order(20)
+	@Order(22)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -805,7 +855,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return approximateAge;
 	}
 
-	@Order(21)
+	@Order(23)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -818,7 +868,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return ageGroup;
 	}
 
-	@Order(22)
+	@Order(24)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -829,7 +879,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return birthdate;
 	}
 
-	@Order(23)
+	@Order(25)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -839,7 +889,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return reportDate;
 	}
 
-	@Order(24)
+	@Order(26)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -849,7 +899,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return responsibleRegion;
 	}
 
-	@Order(25)
+	@Order(27)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -859,7 +909,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return responsibleDistrict;
 	}
 
-	@Order(26)
+	@Order(28)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -869,7 +919,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return responsibleCommunity;
 	}
 
-	@Order(27)
+	@Order(29)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -879,7 +929,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return region;
 	}
 
-	@Order(28)
+	@Order(30)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -889,7 +939,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return district;
 	}
 
-	@Order(29)
+	@Order(31)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -899,7 +949,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return community;
 	}
 
-	@Order(30)
+	@Order(32)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -909,7 +959,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return facilityType;
 	}
 
-	@Order(31)
+	@Order(33)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -919,7 +969,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return healthFacility;
 	}
 
-	@Order(32)
+	@Order(34)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -929,7 +979,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return healthFacilityDetails;
 	}
 
-	@Order(33)
+	@Order(35)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -939,7 +989,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return pointOfEntry;
 	}
 
-	@Order(34)
+	@Order(36)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -949,7 +999,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return pointOfEntryDetails;
 	}
 
-	@Order(35)
+	@Order(37)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -959,7 +1009,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return initialDetectionPlace;
 	}
 
-	@Order(36)
+	@Order(38)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE })
 	@ExportProperty(CaseDataDto.CASE_CLASSIFICATION)
@@ -968,7 +1018,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return caseClassification;
 	}
 
-	@Order(37)
+	@Order(39)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -978,7 +1028,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return clinicalConfirmation;
 	}
 
-	@Order(38)
+	@Order(40)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -988,7 +1038,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return epidemiologicalConfirmation;
 	}
 
-	@Order(39)
+	@Order(41)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -998,7 +1048,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return laboratoryDiagnosticConfirmation;
 	}
 
-	@Order(41)
+	@Order(42)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE })
 	@ExportProperty(CaseDataDto.INVESTIGATION_STATUS)
@@ -1007,7 +1057,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return investigationStatus;
 	}
 
-	@Order(42)
+	@Order(43)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE })
 	@ExportProperty(CaseDataDto.INVESTIGATED_DATE)
@@ -1016,7 +1066,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return investigatedDate;
 	}
 
-	@Order(43)
+	@Order(44)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1026,7 +1076,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return outcome;
 	}
 
-	@Order(44)
+	@Order(45)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1036,7 +1086,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return outcomeDate;
 	}
 
-	@Order(45)
+	@Order(46)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1046,7 +1096,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return sequelae;
 	}
 
-	@Order(46)
+	@Order(47)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1056,7 +1106,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return sequelaeDetails;
 	}
 
-	@Order(47)
+	@Order(48)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1067,7 +1117,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return bloodOrganOrTissueDonated;
 	}
 
-	@Order(48)
+	@Order(49)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1078,7 +1128,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return nosocomialOutbreak;
 	}
 
-	@Order(49)
+	@Order(50)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1089,7 +1139,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return infectionSetting;
 	}
 
-	@Order(50)
+	@Order(51)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1100,7 +1150,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return prohibitionToWork;
 	}
 
-	@Order(51)
+	@Order(52)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1111,7 +1161,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return prohibitionToWorkFrom;
 	}
 
-	@Order(52)
+	@Order(53)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1122,7 +1172,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return prohibitionToWorkUntil;
 	}
 
-	@Order(53)
+	@Order(54)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1133,7 +1183,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return reInfection;
 	}
 
-	@Order(54)
+	@Order(55)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1144,7 +1194,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return previousInfectionDate;
 	}
 
-	@Order(55)
+	@Order(56)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1155,7 +1205,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return reinfectionStatus;
 	}
 
-	@Order(56)
+	@Order(57)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1166,7 +1216,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return reinfectionDetails;
 	}
 
-	@Order(57)
+	@Order(58)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1176,7 +1226,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return quarantine;
 	}
 
-	@Order(58)
+	@Order(59)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1186,7 +1236,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return quarantineTypeDetails;
 	}
 
-	@Order(59)
+	@Order(60)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1196,7 +1246,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return quarantineFrom;
 	}
 
-	@Order(60)
+	@Order(61)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1206,7 +1256,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return quarantineTo;
 	}
 
-	@Order(61)
+	@Order(62)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1216,7 +1266,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return previousQuarantineTo;
 	}
 
-	@Order(62)
+	@Order(63)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1226,7 +1276,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return quarantineChangeComment;
 	}
 
-	@Order(63)
+	@Order(64)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1236,7 +1286,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return quarantineHelpNeeded;
 	}
 
-	@Order(64)
+	@Order(65)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1249,7 +1299,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return quarantineOrderedVerbally;
 	}
 
-	@Order(65)
+	@Order(66)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1262,7 +1312,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return quarantineOrderedOfficialDocument;
 	}
 
-	@Order(66)
+	@Order(67)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1275,7 +1325,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return quarantineOrderedVerballyDate;
 	}
 
-	@Order(67)
+	@Order(68)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1288,7 +1338,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return quarantineOrderedOfficialDocumentDate;
 	}
 
-	@Order(68)
+	@Order(69)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1301,7 +1351,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return quarantineOfficialOrderSent;
 	}
 
-	@Order(69)
+	@Order(70)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1314,7 +1364,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return quarantineOfficialOrderSentDate;
 	}
 
-	@Order(70)
+	@Order(71)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1324,7 +1374,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return quarantineExtended;
 	}
 
-	@Order(71)
+	@Order(72)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1334,7 +1384,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return quarantineReduced;
 	}
 
-	@Order(72)
+	@Order(73)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE })
 	@ExportProperty(MAX_SOURCE_CASE_CLASSIFICATION)
@@ -1343,7 +1393,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return maxSourceCaseClassification;
 	}
 
-	@Order(73)
+	@Order(74)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE })
 	@ExportProperty(ASSOCIATED_WITH_OUTBREAK)
@@ -1356,7 +1406,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		this.maxSourceCaseClassification = maxSourceCaseClassification;
 	}
 
-	@Order(74)
+	@Order(75)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1369,7 +1419,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return admittedToHealthFacility;
 	}
 
-	@Order(75)
+	@Order(76)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1382,7 +1432,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return admissionDate;
 	}
 
-	@Order(76)
+	@Order(77)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1399,7 +1449,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		this.dischargeDate = dischargeDate;
 	}
 
-	@Order(77)
+	@Order(78)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1416,7 +1466,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		this.leftAgainstAdvice = leftAgainstAdvice;
 	}
 
-	@Order(78)
+	@Order(79)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1429,7 +1479,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return presentCondition;
 	}
 
-	@Order(79)
+	@Order(80)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE })
 	@ExportProperty({
@@ -1440,7 +1490,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return deathDate;
 	}
 
-	@Order(80)
+	@Order(81)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE })
 	@ExportProperty(BURIAL_INFO)
@@ -1450,7 +1500,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return burialInfo;
 	}
 
-	@Order(81)
+	@Order(82)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1464,7 +1514,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return addressRegion;
 	}
 
-	@Order(82)
+	@Order(83)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1478,7 +1528,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return addressDistrict;
 	}
 
-	@Order(83)
+	@Order(84)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1492,7 +1542,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return addressCommunity;
 	}
 
-	@Order(84)
+	@Order(85)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1506,7 +1556,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return city;
 	}
 
-	@Order(85)
+	@Order(86)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1520,7 +1570,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return street;
 	}
 
-	@Order(86)
+	@Order(87)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1534,7 +1584,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return houseNumber;
 	}
 
-	@Order(87)
+	@Order(88)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1548,7 +1598,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return additionalInformation;
 	}
 
-	@Order(88)
+	@Order(89)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1562,7 +1612,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return postalCode;
 	}
 
-	@Order(89)
+	@Order(90)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1572,7 +1622,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return addressGpsCoordinates;
 	}
 
-	@Order(90)
+	@Order(91)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1586,7 +1636,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return facility;
 	}
 
-	@Order(91)
+	@Order(92)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1600,7 +1650,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return facilityDetails;
 	}
 
-	@Order(92)
+	@Order(93)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1613,7 +1663,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return phone;
 	}
 
-	@Order(93)
+	@Order(94)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1626,7 +1676,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return phoneOwner;
 	}
 
-	@Order(94)
+	@Order(95)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1639,7 +1689,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return emailAddress;
 	}
 
-	@Order(95)
+	@Order(96)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1652,7 +1702,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return otherContactDetails;
 	}
 
-	@Order(96)
+	@Order(97)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1668,7 +1718,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return educationType;
 	}
 
-	@Order(97)
+	@Order(98)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1681,7 +1731,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return educationDetails;
 	}
 
-	@Order(98)
+	@Order(99)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1694,7 +1744,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return occupationType;
 	}
 
-	@Order(99)
+	@Order(100)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1707,7 +1757,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return occupationDetails;
 	}
 
-	@Order(100)
+	@Order(101)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1720,7 +1770,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return armedForcesRelationType;
 	}
 
-	@Order(101)
+	@Order(102)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE })
 	@ExportProperty(TRAVELED)
@@ -1733,7 +1783,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		this.traveled = traveled;
 	}
 
-	@Order(102)
+	@Order(103)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE })
 	@ExportProperty(TRAVEL_HISTORY)
@@ -1742,7 +1792,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return travelHistory;
 	}
 
-	@Order(103)
+	@Order(104)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE })
 	@ExportProperty(BURIAL_ATTENDED)
@@ -1755,7 +1805,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		this.burialAttended = burialAttended;
 	}
 
-	@Order(104)
+	@Order(105)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE })
 	@ExportEntity(EpiDataDto.class)
@@ -1771,7 +1821,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		this.contactWithSourceCaseKnown = contactWithSourceCaseKnown;
 	}
 
-	@Order(105)
+	@Order(106)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1781,7 +1831,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return vaccinationStatus;
 	}
 
-	@Order(106)
+	@Order(107)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1791,7 +1841,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return numberOfDoses;
 	}
 
-	@Order(107)
+	@Order(108)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1801,7 +1851,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return vaccinationInfoSource;
 	}
 
-	@Order(108)
+	@Order(109)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1811,7 +1861,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return firstVaccinationDate;
 	}
 
-	@Order(109)
+	@Order(110)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1821,7 +1871,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return lastVaccinationDate;
 	}
 
-	@Order(110)
+	@Order(111)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1831,7 +1881,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return vaccineName;
 	}
 
-	@Order(111)
+	@Order(112)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1841,7 +1891,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return otherVaccineName;
 	}
 
-	@Order(112)
+	@Order(113)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1851,7 +1901,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return vaccineManufacturer;
 	}
 
-	@Order(113)
+	@Order(114)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1861,7 +1911,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return otherVaccineManufacturer;
 	}
 
-	@Order(114)
+	@Order(115)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1871,7 +1921,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return vaccineInn;
 	}
 
-	@Order(115)
+	@Order(116)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1881,7 +1931,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return vaccineBatchNumber;
 	}
 
-	@Order(116)
+	@Order(117)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1891,7 +1941,7 @@ public class CaseExportDto extends AbstractUuidDto {
 		return vaccineUniiCode;
 	}
 
-	@Order(117)
+	@Order(118)
 	@ExportTarget(caseExportTypes = {
 			CaseExportType.CASE_SURVEILLANCE,
 			CaseExportType.CASE_MANAGEMENT })
@@ -1901,15 +1951,15 @@ public class CaseExportDto extends AbstractUuidDto {
 		return vaccineAtcCode;
 	}
 
-//	@Order(97)
-//	public Date getOnsetDate() {
-//		return onsetDate;
-//	}
-//
-//	@Order(98)
-//	public String getSymptoms() {
-//		return symptoms;
-//	}
+	//	@Order(97)
+	//	public Date getOnsetDate() {
+	//		return onsetDate;
+	//	}
+	//
+	//	@Order(98)
+	//	public String getSymptoms() {
+	//		return symptoms;
+	//	}
 
 	@Order(121)
 	@ExportTarget(caseExportTypes = {
@@ -2497,7 +2547,13 @@ public class CaseExportDto extends AbstractUuidDto {
 		this.lastName = lastName;
 	}
 
-	public void setOtherName(String otherName) {this.otherName = otherName;}
+	public void setOtherName(String otherName) {
+		this.otherName = otherName;
+	}
+
+	public void setNationalHealthId(String nationalHealthId) {
+		this.nationalHealthId = nationalHealthId;
+	}
 
 	public void setSalutation(Salutation salutation) {
 		this.salutation = salutation;

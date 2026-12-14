@@ -22,15 +22,17 @@ import java.time.Month;
 import java.util.*;
 
 import com.vaadin.v7.ui.*;
+import de.symeda.sormas.api.caze.CaseClassification;
 import de.symeda.sormas.api.caze.IdsrType;
 import de.symeda.sormas.api.infrastructure.facility.*;
 import de.symeda.sormas.api.person.Sex;
 import de.symeda.sormas.api.utils.DateHelper;
 import de.symeda.sormas.ui.ControllerProvider;
-import org.apache.commons.collections.CollectionUtils;
+import org.apache.commons.collections4.CollectionUtils;
 
 import com.google.common.collect.Sets;
 import com.vaadin.ui.Label;
+import com.vaadin.ui.Window;
 import com.vaadin.ui.themes.ValoTheme;
 import com.vaadin.v7.data.util.converter.Converter;
 import com.vaadin.v7.ui.AbstractSelect.ItemCaptionMode;
@@ -42,6 +44,7 @@ import de.symeda.sormas.api.caze.CaseOrigin;
 import de.symeda.sormas.api.customizableenum.CustomizableEnumType;
 import de.symeda.sormas.api.disease.DiseaseVariant;
 import de.symeda.sormas.api.event.TypeOfPlace;
+import de.symeda.sormas.api.feature.FeatureType;
 import de.symeda.sormas.api.i18n.Captions;
 import de.symeda.sormas.api.i18n.I18nProperties;
 import de.symeda.sormas.api.i18n.Strings;
@@ -56,9 +59,10 @@ import de.symeda.sormas.api.travelentry.TravelEntryDto;
 import de.symeda.sormas.api.user.JurisdictionLevel;
 import de.symeda.sormas.api.utils.fieldaccess.UiFieldAccessCheckers;
 import de.symeda.sormas.api.utils.fieldvisibility.FieldVisibilityCheckers;
-import de.symeda.sormas.ui.UserProvider;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.location.LocationEditForm;
 import de.symeda.sormas.ui.person.PersonCreateForm;
+import de.symeda.sormas.ui.person.PersonFormHelper;
 import de.symeda.sormas.ui.utils.AbstractEditForm;
 import de.symeda.sormas.ui.utils.ComboBoxHelper;
 import de.symeda.sormas.ui.utils.CssStyles;
@@ -87,16 +91,20 @@ public class CaseCreateForm extends AbstractEditForm<CaseDataDto> {
     private NullableOptionGroup facilityOrHome;
     private ComboBox facilityTypeGroup;
     private ComboBox facilityType;
+    private ComboBox responsibleRegionCombo;
     private ComboBox responsibleDistrictCombo;
     private ComboBox responsibleCommunityCombo;
     private CheckBox differentPlaceOfStayJurisdiction;
     private CheckBox differentPointOfEntryJurisdiction;
+    private ComboBox regionCombo;
     private ComboBox districtCombo;
     private ComboBox communityCombo;
     private ComboBox facilityCombo;
     private ComboBox pointOfEntryDistrictCombo;
+    private NullableOptionGroup ogCaseOrigin;
     private DateField investigated;
     private PersonCreateForm personCreateForm;
+    private Window warningSimilarPersons;
     private DateField reportDate;
 
     private final boolean showHomeAddressForm;
@@ -116,7 +124,9 @@ public class CaseCreateForm extends AbstractEditForm<CaseDataDto> {
 			+ fluidRowLocs(CaseDataDto.CASE_TRANSMISSION_CLASSIFICATION) +
 			fluidRowLocs(CaseDataDto.CASE_ORIGIN, CaseDataDto.EPID_NUMBER)
 			+ fluidRowLocs(CaseDataDto.REPORT_DATE, CaseDataDto.INVESTIGATED_DATE)
+			+ fluidRowLocs(CaseDataDto.CASE_CLASSIFICATION)
 			+ fluidRowLocs(6,CaseDataDto.EXTERNAL_ID)
+			+ fluidRowLocs(CaseDataDto.CASE_REFERENCE_NUMBER)
 			+ fluidRowLocs(CaseDataDto.DISEASE_VARIANT, CaseDataDto.DISEASE_VARIANT_DETAILS)
 			+ fluidRowLocs(RESPONSIBLE_JURISDICTION_HEADING_LOC)
 			+ fluidRowLocs(CaseDataDto.RESPONSIBLE_REGION, CaseDataDto.RESPONSIBLE_DISTRICT, CaseDataDto.RESPONSIBLE_COMMUNITY)
@@ -129,6 +139,7 @@ public class CaseCreateForm extends AbstractEditForm<CaseDataDto> {
 			+ fluidRowLocs(6,FACILITY_TYPE_GROUP_LOC)
 //			+ fluidRowLocs(CaseDataDto.FACILITY_TYPE, CaseDataDto.HEALTH_FACILITY)
 			+ fluidRowLocs(6, CaseDataDto.HEALTH_FACILITY, 6,CaseDataDto.HEALTH_FACILITY_DETAILS)
+			+ fluidRowLocs(6, CaseDataDto.DEPARTMENT)
 			+ fluidRowLocs(6, CaseDataDto.HOME_ADDRESS_RECREATIONAL)
 			+ fluidRowLocs(CaseDataDto.ADDRESS_MPOX, CaseDataDto.VILLAGE, CaseDataDto.CITY)
 			+ fluidRowLocs(MPOX_COORDINATE_LABEL)
@@ -155,7 +166,8 @@ public class CaseCreateForm extends AbstractEditForm<CaseDataDto> {
                 CaseDataDto.class,
                 CaseDataDto.I18N_PREFIX,
                 false,
-                FieldVisibilityCheckers.withCountry(FacadeProvider.getConfigFacade().getCountryLocale()),
+                FieldVisibilityCheckers.withCountry(FacadeProvider.getConfigFacade().getCountryLocale())
+                    .andWithFeatureType(FacadeProvider.getFeatureConfigurationFacade().getActiveServerFeatureConfigurations()),
                 UiFieldAccessCheckers.getNoop());
         this.convertedTravelEntry = convertedTravelEntry;
         this.showHomeAddressForm = showHomeAddressForm;
@@ -168,7 +180,7 @@ public class CaseCreateForm extends AbstractEditForm<CaseDataDto> {
     @Override
     protected void addFields() {
 
-        NullableOptionGroup ogCaseOrigin = addField(CaseDataDto.CASE_ORIGIN, NullableOptionGroup.class);
+        ogCaseOrigin = addField(CaseDataDto.CASE_ORIGIN, NullableOptionGroup.class);
         ogCaseOrigin.setRequired(true);
 
         TextField epidField = addField(CaseDataDto.EPID_NUMBER, TextField.class);
@@ -183,7 +195,11 @@ public class CaseCreateForm extends AbstractEditForm<CaseDataDto> {
             CaseFormHelper.addDontShareWithReportingTool(getContent(), () -> dontShareCheckbox, DONT_SHARE_WARNING_LOC);
         }
 
+        addField(CaseDataDto.CASE_REFERENCE_NUMBER, TextField.class);
         reportDate = addField(CaseDataDto.REPORT_DATE, DateField.class);
+        NullableOptionGroup caseClassificationGroup = addField(CaseDataDto.CASE_CLASSIFICATION, NullableOptionGroup.class);
+        caseClassificationGroup.removeItem(CaseClassification.CONFIRMED_NO_SYMPTOMS);
+        caseClassificationGroup.removeItem(CaseClassification.CONFIRMED_UNKNOWN_SYMPTOMS);
         ComboBox diseaseField = addDiseaseField(CaseDataDto.DISEASE, false, true);
         diseaseField.removeItem(Disease.DENGUE);
         diseaseVariantField = addField(CaseDataDto.DISEASE_VARIANT, ComboBox.class);
@@ -206,6 +222,11 @@ public class CaseCreateForm extends AbstractEditForm<CaseDataDto> {
         personCreateForm.setWidth(100, Unit.PERCENTAGE);
         getContent().addComponent(personCreateForm, CaseDataDto.PERSON);
 
+        personCreateForm.getNationalHealthIdField().addTextFieldValueChangeListener(e -> {
+            warningSimilarPersons = PersonFormHelper.warningSimilarPersons(
+                personCreateForm.getNationalHealthIdField().getValue(), null, () -> warningSimilarPersons = null);
+        });
+
         differentPlaceOfStayJurisdiction = addCustomField(DIFFERENT_PLACE_OF_STAY_JURISDICTION, Boolean.class, CheckBox.class);
         differentPlaceOfStayJurisdiction.addStyleName(VSPACE_3);
 
@@ -214,8 +235,8 @@ public class CaseCreateForm extends AbstractEditForm<CaseDataDto> {
         getContent().addComponent(placeOfStayHeadingLabel, PLACE_OF_STAY_HEADING_LOC);
 
         //Place of Stay differs
-        ComboBox region = addInfrastructureField(CaseDataDto.REGION);
-        region.setCaption("Resident Region");
+        regionCombo = addInfrastructureField(CaseDataDto.REGION);
+        regionCombo.setCaption("Resident Region");
         districtCombo = addInfrastructureField(CaseDataDto.DISTRICT);
         districtCombo.setCaption("Resident District");
         communityCombo = addInfrastructureField(CaseDataDto.COMMUNITY);
@@ -227,8 +248,8 @@ public class CaseCreateForm extends AbstractEditForm<CaseDataDto> {
         jurisdictionHeadingLabel.addStyleName(H3);
         getContent().addComponent(jurisdictionHeadingLabel, RESPONSIBLE_JURISDICTION_HEADING_LOC);
 
-        ComboBox responsibleRegion = addInfrastructureField(CaseDataDto.RESPONSIBLE_REGION);
-        responsibleRegion.setRequired(true);
+        responsibleRegionCombo = addInfrastructureField(CaseDataDto.RESPONSIBLE_REGION);
+        responsibleRegionCombo.setRequired(true);
         responsibleDistrictCombo = addInfrastructureField(CaseDataDto.RESPONSIBLE_DISTRICT);
         responsibleDistrictCombo.setRequired(true);
         responsibleCommunityCombo = addInfrastructureField(CaseDataDto.RESPONSIBLE_COMMUNITY);
@@ -237,7 +258,7 @@ public class CaseCreateForm extends AbstractEditForm<CaseDataDto> {
         investigated = addField(CaseDataDto.INVESTIGATED_DATE, DateField.class);
         investigated.setVisible(false);
 
-        InfrastructureFieldsHelper.initInfrastructureFields(responsibleRegion, responsibleDistrictCombo, responsibleCommunityCombo);
+        InfrastructureFieldsHelper.initInfrastructureFields(responsibleRegionCombo, responsibleDistrictCombo, responsibleCommunityCombo);
 
         differentPointOfEntryJurisdiction = addCustomField(DIFFERENT_POINT_OF_ENTRY_JURISDICTION, Boolean.class, CheckBox.class);
         differentPointOfEntryJurisdiction.addStyleName(VSPACE_3);
@@ -250,7 +271,7 @@ public class CaseCreateForm extends AbstractEditForm<CaseDataDto> {
 
         FieldHelper.setVisibleWhen(
                 differentPlaceOfStayJurisdiction,
-                Arrays.asList(region, districtCombo, communityCombo),
+                Arrays.asList(regionCombo, districtCombo, communityCombo),
                 Collections.singletonList(Boolean.TRUE),
                 true);
 
@@ -262,7 +283,7 @@ public class CaseCreateForm extends AbstractEditForm<CaseDataDto> {
 
         FieldHelper.setRequiredWhen(
                 differentPlaceOfStayJurisdiction,
-                Arrays.asList(region, districtCombo),
+                Arrays.asList(regionCombo, districtCombo),
                 Collections.singletonList(Boolean.TRUE),
                 false,
                 null);
@@ -304,11 +325,10 @@ public class CaseCreateForm extends AbstractEditForm<CaseDataDto> {
         facilityTypeGroup.addItems(FacilityTypeGroup.getAccomodationGroups());
         facilityTypeGroup.setVisible(false);
         getContent().addComponent(facilityTypeGroup, FACILITY_TYPE_GROUP_LOC);
-        facilityType = ComboBoxHelper.createComboBoxV7();
+        facilityType = addField(CaseDataDto.FACILITY_TYPE, ComboBox.class);
         facilityType.setId("type");
         facilityType.setCaption(I18nProperties.getCaption(Captions.facilityType));
         facilityType.setWidth(100, Unit.PERCENTAGE);
-        getContent().addComponent(facilityType, CaseDataDto.FACILITY_TYPE);
         facilityCombo = addInfrastructureField(CaseDataDto.HEALTH_FACILITY);
         facilityCombo.setImmediate(true);
         facilityCombo.setRequired(true);
@@ -318,6 +338,8 @@ public class CaseCreateForm extends AbstractEditForm<CaseDataDto> {
         cbPointOfEntry.setImmediate(true);
         TextField tfPointOfEntryDetails = addField(CaseDataDto.POINT_OF_ENTRY_DETAILS, TextField.class);
         tfPointOfEntryDetails.setVisible(false);
+        TextField tfDepartment = addField(CaseDataDto.DEPARTMENT, TextField.class);
+        tfDepartment.setVisible(false);
 
 
         if (convertedTravelEntry != null) {
@@ -339,7 +361,7 @@ public class CaseCreateForm extends AbstractEditForm<CaseDataDto> {
             ogCaseOrigin.setReadOnly(true);
         }
 
-        region.addValueChangeListener(e -> {
+        regionCombo.addValueChangeListener(e -> {
             RegionReferenceDto regionDto = (RegionReferenceDto) e.getProperty().getValue();
             FieldHelper
                     .updateItems(districtCombo, regionDto != null ? FacadeProvider.getDistrictFacade().getAllActiveByRegion(regionDto.getUuid()) : null);
@@ -359,8 +381,8 @@ public class CaseCreateForm extends AbstractEditForm<CaseDataDto> {
         communityCombo.addValueChangeListener(e -> updateFacility());
 
         facilityOrHome.addValueChangeListener(e -> {
-            FacilityReferenceDto healthFacility = UserProvider.getCurrent().getUser().getHealthFacility();
-            boolean hasOptionalHealthFacility = UserProvider.getCurrent().hasOptionalHealthFacility();
+            FacilityReferenceDto healthFacility = UiUtil.getUser().getHealthFacility();
+            boolean hasOptionalHealthFacility = UiUtil.hasOptionalHealthFacility();
             if (hasOptionalHealthFacility && healthFacility != null) {
                 String facilityId = healthFacility.getUuid();
                 FacilityDto facilityDto = FacadeProvider.getFacilityFacade().getByUuid(facilityId);
@@ -412,10 +434,13 @@ public class CaseCreateForm extends AbstractEditForm<CaseDataDto> {
                         facilityCombo.setRequired(true);
                     }
                     updateFacilityFields(facilityCombo, facilityDetails);
+                    tfDepartment.setVisible(true);
                 } else if (TypeOfPlace.HOME.equals(facilityOrHome.getValue())
                         || ((facilityOrHome.getValue() instanceof java.util.Set) && TypeOfPlace.HOME.equals(facilityOrHome.getNullableValue()))) {
                     setNoneFacility();
                     facilityCombo.setVisible(false);
+                    tfDepartment.setVisible(false);
+                    tfDepartment.clear();
                 } else {
                     facilityCombo.removeAllItems();
                     facilityCombo.setValue(null);
@@ -428,15 +453,15 @@ public class CaseCreateForm extends AbstractEditForm<CaseDataDto> {
             FieldHelper.updateEnumData(facilityType, FacilityType.getAccommodationTypes((FacilityTypeGroup) facilityTypeGroup.getValue()));
         });
         facilityType.addValueChangeListener(e -> updateFacility());
-        region.addItems(FacadeProvider.getRegionFacade().getAllActiveByServerCountry());
+        regionCombo.addItems(FacadeProvider.getRegionFacade().getAllActiveByServerCountry());
 
         OptionGroup caseTransmissionClassification = addField(CaseDataDto.CASE_TRANSMISSION_CLASSIFICATION, OptionGroup.class);
         caseTransmissionClassification.setVisible(false);
 
-        JurisdictionLevel userJurisdictionLevel = UserProvider.getCurrent().getJurisdictionLevel();
+        JurisdictionLevel userJurisdictionLevel = UiUtil.getJurisdictionLevel();
         if (userJurisdictionLevel == JurisdictionLevel.HEALTH_FACILITY) {
-            region.setReadOnly(true);
-            responsibleRegion.setReadOnly(true);
+            regionCombo.setReadOnly(true);
+            responsibleRegionCombo.setReadOnly(true);
             districtCombo.setReadOnly(true);
             responsibleDistrictCombo.setReadOnly(true);
             communityCombo.setReadOnly(true);
@@ -452,11 +477,11 @@ public class CaseCreateForm extends AbstractEditForm<CaseDataDto> {
             facilityTypeGroup.setReadOnly(true);
             facilityType.setValue(FacilityType.HOSPITAL);
             facilityType.setReadOnly(true);
-            facilityCombo.setValue(UserProvider.getCurrent().getUser().getHealthFacility());
+            facilityCombo.setValue(UiUtil.getUser().getHealthFacility());
             facilityCombo.setReadOnly(true);
         }
 
-        if (!UserProvider.getCurrent().isPortHealthUser()) {
+        if (!UiUtil.isPortHealthUser()) {
             ogCaseOrigin.addValueChangeListener(ev -> {
                 if (ev.getProperty().getValue() == CaseOrigin.IN_COUNTRY) {
                     setVisible(false, CaseDataDto.POINT_OF_ENTRY, CaseDataDto.POINT_OF_ENTRY_DETAILS);
@@ -535,7 +560,6 @@ public class CaseCreateForm extends AbstractEditForm<CaseDataDto> {
 
         facilityCombo.addValueChangeListener(e -> {
             updateFacilityFields(facilityCombo, facilityDetails);
-            this.getValue().setFacilityType((FacilityType) facilityType.getValue());
         });
 
         cbPointOfEntry.addValueChangeListener(e -> {
@@ -543,7 +567,7 @@ public class CaseCreateForm extends AbstractEditForm<CaseDataDto> {
         });
 
         addValueChangeListener(e -> {
-            if (UserProvider.getCurrent().isPortHealthUser()) {
+            if (UiUtil.isPortHealthUser()) {
                 setVisible(false, CaseDataDto.CASE_ORIGIN, CaseDataDto.DISEASE, CaseDataDto.COMMUNITY, CaseDataDto.HEALTH_FACILITY);
                 setVisible(true, CaseDataDto.POINT_OF_ENTRY);
             }
@@ -683,12 +707,39 @@ public class CaseCreateForm extends AbstractEditForm<CaseDataDto> {
         });*/
     }
 
+    private void hideAndFillJurisdictionFields() {
+        ogCaseOrigin.setVisible(false);
+        getContent().getComponent(RESPONSIBLE_JURISDICTION_HEADING_LOC).setVisible(false);
+        getContent().getComponent(PLACE_OF_STAY_HEADING_LOC).setVisible(false);
+        differentPlaceOfStayJurisdiction.setVisible(false);
+        responsibleRegionCombo.setVisible(false);
+        responsibleRegionCombo.setRequired(false);
+        responsibleRegionCombo.setValue(FacadeProvider.getRegionFacade().getDefaultInfrastructureReference());
+        responsibleDistrictCombo.setVisible(false);
+        responsibleDistrictCombo.setRequired(false);
+        responsibleDistrictCombo.setValue(FacadeProvider.getDistrictFacade().getDefaultInfrastructureReference());
+        responsibleCommunityCombo.setVisible(false);
+        responsibleCommunityCombo.setValue(FacadeProvider.getCommunityFacade().getDefaultInfrastructureReference());
+    }
+
     private void updateDiseaseVariant(Disease disease) {
         List<DiseaseVariant> diseaseVariants =
                 FacadeProvider.getCustomizableEnumFacade().getEnumValues(CustomizableEnumType.DISEASE_VARIANT, disease);
         FieldHelper.updateItems(diseaseVariantField, diseaseVariants);
         diseaseVariantField
                 .setVisible(disease != null && isVisibleAllowed(CaseDataDto.DISEASE_VARIANT) && CollectionUtils.isNotEmpty(diseaseVariants));
+        NullableOptionGroup classificationField = getField(CaseDataDto.CASE_CLASSIFICATION);
+        if (disease == Disease.INFLUENZA) {
+            facilityOrHome.setValue(Sets.newHashSet(TypeOfPlace.HOME));
+            facilityOrHome.select(TypeOfPlace.HOME);
+            classificationField.setValue(Sets.newHashSet(CaseClassification.CONFIRMED));
+            classificationField.select(CaseClassification.CONFIRMED);
+        } else {
+            facilityOrHome.setValue(null);
+            facilityOrHome.unselect(TypeOfPlace.HOME);
+            classificationField.setValue(Sets.newHashSet(getValue().getCaseClassification()));
+            classificationField.select(getValue().getCaseClassification());
+        }
     }
 
     private void setNoneFacility() {
@@ -699,7 +750,7 @@ public class CaseCreateForm extends AbstractEditForm<CaseDataDto> {
 
     private void updateFacility() {
 
-        if (UserProvider.getCurrent().getJurisdictionLevel() == JurisdictionLevel.HEALTH_FACILITY) {
+        if (UiUtil.getJurisdictionLevel() == JurisdictionLevel.HEALTH_FACILITY) {
             return;
         }
 
@@ -837,6 +888,10 @@ public class CaseCreateForm extends AbstractEditForm<CaseDataDto> {
         personCreateForm.setPerson(person);
     }
 
+    public void setPerson(PersonDto person, boolean isNewPerson) {
+        personCreateForm.setPerson(person, isNewPerson);
+    }
+
     @Override
     protected String createHtmlLayout() {
         return HTML_LAYOUT;
@@ -845,6 +900,19 @@ public class CaseCreateForm extends AbstractEditForm<CaseDataDto> {
     @Override
     public void setValue(CaseDataDto caseDataDto) throws com.vaadin.v7.data.Property.ReadOnlyException, Converter.ConversionException {
         super.setValue(caseDataDto);
+
+        FacilityReferenceDto healthFacility = caseDataDto.getHealthFacility();
+        if (healthFacility != null) {
+            if (FacilityDto.NONE_FACILITY_UUID.equals(healthFacility.getUuid())) {
+                facilityOrHome.setValue(TypeOfPlace.HOME);
+            } else {
+                facilityOrHome.setValue(TypeOfPlace.FACILITY);
+                facilityTypeGroup.setValue(caseDataDto.getFacilityType().getFacilityTypeGroup());
+                facilityType.setValue(caseDataDto.getFacilityType());
+                facilityCombo.setValue(healthFacility);
+            }
+        }
+
         if (convertedTravelEntry != null) {
             diseaseVariantDetailsField.setValue(convertedTravelEntry.getDiseaseVariantDetails());
         }
@@ -853,11 +921,20 @@ public class CaseCreateForm extends AbstractEditForm<CaseDataDto> {
         String personUuid = casePersonReference == null ? null : casePersonReference.getUuid();
         PersonDto personByUuid = personUuid == null ? null : FacadeProvider.getPersonFacade().getByUuid(personUuid);
         personCreateForm.setPerson(personByUuid);
+        if (caseDataDto.getSymptoms() != null) {
+            personCreateForm.setSymptoms(caseDataDto.getSymptoms());
+        }
+        if (UiUtil.enabled(FeatureType.HIDE_JURISDICTION_FIELDS)) {
+            hideAndFillJurisdictionFields();
+        }
+    }
+
+    public Window getWarningSimilarPersons() {
+        return warningSimilarPersons;
     }
 
     public void setSearchedPerson(PersonDto searchedPerson) {
         personCreateForm.setSearchedPerson(searchedPerson);
     }
-
 }
 

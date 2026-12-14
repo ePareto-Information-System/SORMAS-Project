@@ -39,7 +39,11 @@ window.de_symeda_sormas_ui_map_LeafletMap = function () {
 		"sample case",
 		"sample contact",
 		"sample event-participant",
-		"location marker"
+		"location marker",
+		"sample environment",
+		"aefi serious",
+		"aefi non-serious",
+		"aefi unclassified"
 		];
 	
 	var connector = this;

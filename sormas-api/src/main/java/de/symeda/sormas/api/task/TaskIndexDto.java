@@ -25,6 +25,7 @@ import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.ReferenceDto;
 import de.symeda.sormas.api.caze.CaseReferenceDto;
 import de.symeda.sormas.api.contact.ContactReferenceDto;
+import de.symeda.sormas.api.environment.EnvironmentReferenceDto;
 import de.symeda.sormas.api.event.EventInvestigationStatus;
 import de.symeda.sormas.api.event.EventReferenceDto;
 import de.symeda.sormas.api.event.EventStatus;
@@ -41,7 +42,7 @@ import de.symeda.sormas.api.utils.pseudonymization.PseudonymizableIndexDto;
 import de.symeda.sormas.api.utils.pseudonymization.Pseudonymizer;
 import de.symeda.sormas.api.utils.pseudonymization.valuepseudonymizers.EmptyValuePseudonymizer;
 
-public class TaskIndexDto extends PseudonymizableIndexDto {
+public class TaskIndexDto extends PseudonymizableIndexDto implements IsTask {
 
 	private static final long serialVersionUID = 2439546041916003653L;
 
@@ -54,6 +55,7 @@ public class TaskIndexDto extends PseudonymizableIndexDto {
 	public static final String CONTACT = "contact";
 	public static final String EVENT = "event";
 	public static final String TRAVEL_ENTRY = "travelEntry";
+	public static final String ENVIRONMENT = "environment";
 	public static final String CREATOR_COMMENT = "creatorComment";
 	public static final String CREATOR_USER = "creatorUser";
 	public static final String PRIORITY = "priority";
@@ -87,6 +89,10 @@ public class TaskIndexDto extends PseudonymizableIndexDto {
 	@EmbeddedSensitiveData
 	@Pseudonymizer(EmptyValuePseudonymizer.class)
 	private TravelEntryReferenceDto travelEntry;
+	@EmbeddedPersonalData
+	@EmbeddedSensitiveData
+	@Pseudonymizer(EmptyValuePseudonymizer.class)
+	private EnvironmentReferenceDto environment;
 	private RegionReferenceDto region;
 	private DistrictReferenceDto district;
 	private CommunityReferenceDto community;
@@ -111,15 +117,17 @@ public class TaskIndexDto extends PseudonymizableIndexDto {
 	//@formatter:off
 	public TaskIndexDto(String uuid, TaskContext taskContext, String caseUuid, String caseFirstName, String caseLastName, String caseOtherName,
 			String eventUuid, String eventTitle, Disease eventDisease, String eventDiseaseDetails, EventStatus eventStatus, EventInvestigationStatus eventInvestigationStatus, Date eventDate,
-			String contactUuid, String contactFirstName, String contactLastName, String contactOtherName, String contactCaseFirstName, String contactCaseLastName, String contactCaseOtherName,
-			String travelEntryUuid, String travelEntryExternalId, String travelEntryFirstName, String travelEntryLastName, String travelEntryOtherName,
+			String contactUuid, String contactFirstName, String contactLastName, String contactOtherName,
+			String contactCaseUuid, String contactCaseFirstName, String contactCaseLastName, String contactCaseOtherName,
+			String travelEntryUuid, String travelEntryExternalId, String travelEntryFirstName, String travelEntryLastName, String travelEntryOtherName, String environmentUuid, String environmentName,
 			TaskType taskType, TaskPriority priority, Date dueDate, Date suggestedStart, TaskStatus taskStatus, Disease disease,
 			String creatorUserUuid, String creatorUserFirstName, String creatorUserLastName, String creatorComment,
 			String assigneeUserUuid, String assigneeUserFirstName, String assigneeUserLastName, String assigneeReply,
 			String assignedByUserUuid, String assignedByUserFirstName, String assignedByUsedLastName,
 			String regionUuid, String regionName, String districtUuid, String districtName, String communityUuid, String communityName,
 			String facilityUuid, String facilityName, String pointOfEntryUuid, String pointOfEntryName,
-			boolean isInJurisdiction, boolean isCaseInJurisdiction, boolean isContactInJurisdiction,  boolean isContactCaseInJurisdiction, boolean isEventInJurisdiction, boolean isTravelEntryInJurisdiction) {
+			boolean isInJurisdiction, boolean isCaseInJurisdiction, boolean isContactInJurisdiction,  boolean isContactCaseInJurisdiction, 
+			boolean isEventInJurisdiction, boolean isTravelEntryInJurisdiction, boolean isEnvironmentInJurisdiction) {
 	//@formatter:on
 
 		super(uuid);
@@ -138,11 +146,16 @@ public class TaskIndexDto extends PseudonymizableIndexDto {
 		}
 
 		if (contactUuid != null) {
-			this.contact = new ContactReferenceDto(contactUuid, contactFirstName, contactLastName, contactOtherName,contactCaseFirstName, contactCaseLastName, contactCaseOtherName);
+			this.contact = new ContactReferenceDto(contactUuid, contactFirstName, contactLastName, contactOtherName,
+				contactCaseUuid != null ? new CaseReferenceDto(contactCaseUuid, contactCaseFirstName, contactCaseLastName, contactCaseOtherName) : null);
 		}
 
 		if (travelEntryUuid != null) {
 			this.travelEntry = new TravelEntryReferenceDto(travelEntryUuid, travelEntryExternalId, travelEntryFirstName, travelEntryLastName, travelEntryOtherName);
+		}
+
+		if (environmentUuid != null) {
+			this.environment = new EnvironmentReferenceDto(environmentUuid, environmentName);
 		}
 
 		this.taskType = taskType;
@@ -179,7 +192,8 @@ public class TaskIndexDto extends PseudonymizableIndexDto {
 			isContactInJurisdiction,
 			isContactCaseInJurisdiction,
 			isEventInJurisdiction,
-			isTravelEntryInJurisdiction);
+			isTravelEntryInJurisdiction,
+			isEnvironmentInJurisdiction);
 
 	}
 
@@ -221,6 +235,14 @@ public class TaskIndexDto extends PseudonymizableIndexDto {
 
 	public void setTravelEntry(TravelEntryReferenceDto travelEntry) {
 		this.travelEntry = travelEntry;
+	}
+
+	public EnvironmentReferenceDto getEnvironment() {
+		return environment;
+	}
+
+	public void setEnvironment(EnvironmentReferenceDto environment) {
+		this.environment = environment;
 	}
 
 	public TaskType getTaskType() {
@@ -313,6 +335,8 @@ public class TaskIndexDto extends PseudonymizableIndexDto {
 			return getEvent();
 		case TRAVEL_ENTRY:
 			return getTravelEntry();
+		case ENVIRONMENT:
+			return getEnvironment();
 		case GENERAL:
 			return null;
 		default:

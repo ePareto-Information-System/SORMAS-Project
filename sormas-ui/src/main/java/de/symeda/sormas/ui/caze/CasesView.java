@@ -14,6 +14,7 @@
  */
 package de.symeda.sormas.ui.caze;
 
+import static de.symeda.sormas.ui.UiUtil.permitted;
 import static de.symeda.sormas.ui.docgeneration.DocGenerationHelper.isDocGenerationAllowed;
 import static de.symeda.sormas.ui.utils.FollowUpUtils.createFollowUpLegend;
 
@@ -23,13 +24,13 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import de.symeda.sormas.api.user.DefaultUserRole;
 import de.symeda.sormas.api.user.UserRoleDto;
+import de.symeda.sormas.ui.UserProvider;
 import de.symeda.sormas.ui.caze.importer.DuplicateMergeExcelImportLayout;
 import org.vaadin.hene.popupbutton.PopupButton;
 
@@ -64,7 +65,7 @@ import de.symeda.sormas.api.caze.CaseDataDto;
 import de.symeda.sormas.api.caze.CaseExportType;
 import de.symeda.sormas.api.caze.CaseIndexDto;
 import de.symeda.sormas.api.caze.InvestigationStatus;
-import de.symeda.sormas.api.common.CoreEntityType;
+import de.symeda.sormas.api.common.DeletableEntityType;
 import de.symeda.sormas.api.docgeneneration.DocumentWorkflow;
 import de.symeda.sormas.api.feature.FeatureType;
 import de.symeda.sormas.api.feature.FeatureTypeProperty;
@@ -86,7 +87,7 @@ import de.symeda.sormas.api.utils.UtilDate;
 import de.symeda.sormas.ui.ControllerProvider;
 import de.symeda.sormas.ui.SearchSpecificLayout;
 import de.symeda.sormas.ui.SormasUI;
-import de.symeda.sormas.ui.UserProvider;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.ViewModelProviders;
 import de.symeda.sormas.ui.caze.importer.CaseImportLayout;
 import de.symeda.sormas.ui.caze.importer.LineListingImportLayout;
@@ -94,6 +95,7 @@ import de.symeda.sormas.ui.caze.samplesexport.CaseSamplesDetailedExportsView;
 import de.symeda.sormas.ui.dashboard.DashboardCssStyles;
 import de.symeda.sormas.ui.entitymap.DashboardMapComponent;
 import de.symeda.sormas.ui.customexport.ExportConfigurationsLayout;
+import de.symeda.sormas.ui.samples.HasName;
 import de.symeda.sormas.ui.utils.AbstractView;
 import de.symeda.sormas.ui.utils.ButtonHelper;
 import de.symeda.sormas.ui.utils.CaseDownloadUtil;
@@ -117,7 +119,7 @@ import de.symeda.sormas.ui.utils.components.popupmenu.PopupMenu;
  * See also {@link CaseController} for fetching the data, the actual CRUD
  * operations and controlling the view based on events from outside.
  */
-public class CasesView extends AbstractView {
+public class CasesView extends AbstractView implements HasName {
 
 	private static final long serialVersionUID = -3533557348144005469L;
 
@@ -177,10 +179,10 @@ public class CasesView extends AbstractView {
 
 		super(VIEW_NAME);
 
-		caseFollowUpEnabled = FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.CASE_FOLLOWUP);
-		hasClinicalCourseRight = UserProvider.getCurrent().hasUserRight(UserRight.CLINICAL_COURSE_VIEW);
-		hasTherapyRight = UserProvider.getCurrent().hasUserRight(UserRight.THERAPY_VIEW);
-		hasExportSamplesRight = UserProvider.getCurrent().hasUserRight(UserRight.SAMPLE_EXPORT);
+		caseFollowUpEnabled = UiUtil.enabled(FeatureType.CASE_FOLLOWUP);
+		hasClinicalCourseRight = UiUtil.permitted(UserRight.CLINICAL_COURSE_VIEW);
+		hasTherapyRight = UiUtil.permitted(UserRight.THERAPY_VIEW);
+		hasExportSamplesRight = UiUtil.permitted(UserRight.SAMPLE_EXPORT);
 		detailedExportConfiguration = buildDetailedExportConfiguration();
 		viewConfiguration = ViewModelProviders.of(CasesView.class).get(CasesViewConfiguration.class);
 
@@ -256,19 +258,20 @@ public class CasesView extends AbstractView {
 	}
 
 	private ExportConfigurationDto buildDetailedExportConfiguration() {
-		ExportConfigurationDto config = ExportConfigurationDto.build(UserProvider.getCurrent().getUserReference(), ExportType.CASE);
+		ExportConfigurationDto config = ExportConfigurationDto.build(UiUtil.getUserReference(), ExportType.CASE);
 
 		config.setProperties(
-				ImportExportUtils
-						.getCaseExportProperties(
-								CaseDownloadUtil::getPropertyCaption,
-								caseFollowUpEnabled,
-								hasClinicalCourseRight,
-								hasTherapyRight,
-								FacadeProvider.getConfigFacade().getCountryLocale())
-						.stream()
-						.map(ExportPropertyMetaInfo::getPropertyId)
-						.collect(Collectors.toSet()));
+			ImportExportUtils
+				.getCaseExportProperties(
+					CaseDownloadUtil::getPropertyCaption,
+					caseFollowUpEnabled,
+					hasClinicalCourseRight,
+					hasTherapyRight,
+					FacadeProvider.getConfigFacade().getCountryLocale(),
+					FacadeProvider.getFeatureConfigurationFacade().getActiveServerFeatureConfigurations())
+				.stream()
+				.map(ExportPropertyMetaInfo::getPropertyId)
+				.collect(Collectors.toSet()));
 		return config;
 	}
 
@@ -289,7 +292,7 @@ public class CasesView extends AbstractView {
 		openGuideButton.setWidth(100, Unit.PERCENTAGE);
 		moreButton.addMenuEntry(openGuideButton);
 
-		if (UserProvider.getCurrent().hasUserRight(UserRight.CASE_IMPORT)) {
+		if (UiUtil.permitted(UserRight.CASE_IMPORT)) {
 			VerticalLayout importLayout = new VerticalLayout();
 			importLayout.setSpacing(true);
 			importLayout.setMargin(true);
@@ -312,7 +315,7 @@ public class CasesView extends AbstractView {
 
 
 
-		if (UserProvider.getCurrent().hasUserRight(UserRight.CASE_EXPORT)) {
+		if (UiUtil.permitted(UserRight.CASE_EXPORT)) {
 			VerticalLayout exportLayout = new VerticalLayout();
 			{
 				exportLayout.setSpacing(true);
@@ -391,7 +394,7 @@ public class CasesView extends AbstractView {
 			}
 
 			if (FacadeProvider.getConfigFacade().isConfiguredCountry(CountryHelper.COUNTRY_CODE_SWITZERLAND)
-				&& UserProvider.getCurrent().hasUserRight(UserRight.BAG_EXPORT)) {
+				&& UiUtil.permitted(UserRight.BAG_EXPORT)) {
 				StreamResource bagExportResource = DownloadUtil.createCsvExportStreamResource(
 					BAGExportCaseDto.class,
 					null,
@@ -414,7 +417,8 @@ public class CasesView extends AbstractView {
 							caseFollowUpEnabled,
 							hasClinicalCourseRight,
 							hasTherapyRight,
-							FacadeProvider.getConfigFacade().getCountryLocale()),
+							FacadeProvider.getConfigFacade().getCountryLocale(),
+							FacadeProvider.getFeatureConfigurationFacade().getActiveServerFeatureConfigurations()),
 						customExportWindow::close);
 					customExportsLayout.setExportCallback(
 						(exportConfig) -> Page.getCurrent()
@@ -555,7 +559,7 @@ public class CasesView extends AbstractView {
 			addHeaderComponent(btnLeaveBulkEditMode);
 		}
 
-		if (UserProvider.getCurrent().hasUserRight(UserRight.CASE_MERGE)) {
+		if (UiUtil.permitted(UserRight.CASE_MERGE)) {
 			Button mergeDuplicatesButton = ButtonHelper.createIconButton(
 				Captions.caseMergeDuplicates,
 				VaadinIcons.COMPRESS_SQUARE,
@@ -572,7 +576,7 @@ public class CasesView extends AbstractView {
 		searchSpecificCaseButton.setWidth(100, Unit.PERCENTAGE);
 		moreButton.addMenuEntry(searchSpecificCaseButton);
 
-		if (UserProvider.getCurrent().hasUserRight(UserRight.CASE_CREATE)) {
+		if (UiUtil.permitted(UserRight.CASE_CREATE)) {
 			final ExpandableButton lineListingButton =
 				new ExpandableButton(Captions.lineListing).expand(e -> ControllerProvider.getCaseController().openLineListingWindow());
 			addHeaderComponent(lineListingButton);
@@ -768,11 +772,10 @@ public class CasesView extends AbstractView {
 			}
 
 			// Show active/archived/all dropdown
-			if (Objects.nonNull(UserProvider.getCurrent()) && UserProvider.getCurrent().hasUserRight(UserRight.CASE_VIEW)) {
-
-				if (FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.AUTOMATIC_ARCHIVING, CoreEntityType.CASE)) {
+			if (UiUtil.permitted(UserRight.CASE_VIEW)) {
+				if (UiUtil.enabled(FeatureType.AUTOMATIC_ARCHIVING, DeletableEntityType.CASE)) {
 					int daysAfterCaseGetsArchived = FacadeProvider.getFeatureConfigurationFacade()
-						.getProperty(FeatureType.AUTOMATIC_ARCHIVING, CoreEntityType.CASE, FeatureTypeProperty.THRESHOLD_IN_DAYS, Integer.class);
+						.getProperty(FeatureType.AUTOMATIC_ARCHIVING, DeletableEntityType.CASE, FeatureTypeProperty.THRESHOLD_IN_DAYS, Integer.class);
 					if (daysAfterCaseGetsArchived > 0) {
 						relevanceStatusInfoLabel = new Label(
 							VaadinIcons.INFO_CIRCLE.getHtml() + " "
@@ -790,11 +793,17 @@ public class CasesView extends AbstractView {
 				relevanceStatusFilter.setNullSelectionAllowed(false);
 				relevanceStatusFilter.addItems((Object[]) EntityRelevanceStatus.values());
 				relevanceStatusFilter.setItemCaption(EntityRelevanceStatus.ACTIVE, I18nProperties.getCaption(Captions.caseActiveCases));
-				relevanceStatusFilter.setItemCaption(EntityRelevanceStatus.ARCHIVED, I18nProperties.getCaption(Captions.caseArchivedCases));
-				relevanceStatusFilter
-					.setItemCaption(EntityRelevanceStatus.ACTIVE_AND_ARCHIVED, I18nProperties.getCaption(Captions.caseAllActiveAndArchivedCases));
 
-				if (UserProvider.getCurrent().hasUserRight(UserRight.CASE_DELETE)) {
+				if (UiUtil.permitted(UserRight.CASE_VIEW_ARCHIVED)) {
+					relevanceStatusFilter.setItemCaption(EntityRelevanceStatus.ARCHIVED, I18nProperties.getCaption(Captions.caseArchivedCases));
+					relevanceStatusFilter
+						.setItemCaption(EntityRelevanceStatus.ACTIVE_AND_ARCHIVED, I18nProperties.getCaption(Captions.caseAllActiveAndArchivedCases));
+				} else {
+					relevanceStatusFilter.removeItem(EntityRelevanceStatus.ARCHIVED);
+					relevanceStatusFilter.removeItem(EntityRelevanceStatus.ACTIVE_AND_ARCHIVED);
+				}
+
+				if (UiUtil.permitted(UserRight.CASE_DELETE)) {
 					relevanceStatusFilter.setItemCaption(EntityRelevanceStatus.DELETED, I18nProperties.getCaption(Captions.caseDeletedCases));
 				} else {
 					relevanceStatusFilter.removeItem(EntityRelevanceStatus.DELETED);
@@ -803,6 +812,11 @@ public class CasesView extends AbstractView {
 					if (relevanceStatusInfoLabel != null) {
 						relevanceStatusInfoLabel.setVisible(EntityRelevanceStatus.ARCHIVED.equals(e.getProperty().getValue()));
 					}
+
+					if (grid.getColumn(grid.DELETE_REASON_COLUMN) != null) {
+						grid.getColumn(grid.DELETE_REASON_COLUMN).setHidden(!relevanceStatusFilter.getValue().equals(EntityRelevanceStatus.DELETED));
+					}
+
 					criteria.relevanceStatus((EntityRelevanceStatus) e.getProperty().getValue());
 					navigateTo(criteria);
 				});
@@ -816,124 +830,134 @@ public class CasesView extends AbstractView {
 
 				// Bulk operation dropdown
 				if (isBulkEditAllowed()) {
-					boolean hasBulkOperationsRight = UserProvider.getCurrent().hasUserRight(UserRight.PERFORM_BULK_OPERATIONS_CASE_SAMPLES);
+					boolean hasBulkOperationsRight = UiUtil.permitted(UserRight.PERFORM_BULK_OPERATIONS);
 
 					final List<MenuBarHelper.MenuBarItem> menuBarItems = new ArrayList<>();
 
-					menuBarItems.add(new MenuBarHelper.MenuBarItem(I18nProperties.getCaption(Captions.bulkEdit), VaadinIcons.ELLIPSIS_H, mi -> {
-						grid.bulkActionHandler(
-							items -> ControllerProvider.getCaseController().showBulkCaseDataEditComponent(items, (AbstractCaseGrid<?>) grid));
-					}, hasBulkOperationsRight));
 					if (criteria.getRelevanceStatus() != EntityRelevanceStatus.DELETED) {
+						menuBarItems.add(new MenuBarHelper.MenuBarItem(I18nProperties.getCaption(Captions.bulkEdit), VaadinIcons.ELLIPSIS_H, mi -> {
+							grid.bulkActionHandler(
+								items -> ControllerProvider.getCaseController().showBulkCaseDataEditComponent(items, (AbstractCaseGrid<?>) grid));
+						}, hasBulkOperationsRight && UiUtil.permitted(UserRight.CASE_EDIT)));
 						menuBarItems.add(new MenuBarHelper.MenuBarItem(I18nProperties.getCaption(Captions.bulkDelete), VaadinIcons.TRASH, mi -> {
 							grid.bulkActionHandler(
 								items -> ControllerProvider.getCaseController().deleteAllSelectedItems(items, (AbstractCaseGrid<?>) grid),
 								true);
-						}, hasBulkOperationsRight));
+						}, hasBulkOperationsRight && UiUtil.permitted(UserRight.CASE_DELETE)));
+
+						final boolean isSmsServiceSetUp = FacadeProvider.getConfigFacade().isSmsServiceSetUp();
+						if (isSmsServiceSetUp && UiUtil.permitted(FeatureType.MANUAL_EXTERNAL_MESSAGES, UserRight.SEND_MANUAL_EXTERNAL_MESSAGES)) {
+							menuBarItems.add(
+								new MenuBarHelper.MenuBarItem(I18nProperties.getCaption(Captions.messagesSendSMS), VaadinIcons.MOBILE_RETRO, mi -> {
+									grid.bulkActionHandler(
+										items -> ControllerProvider.getCaseController().sendSmsToAllSelectedItems(items, () -> navigateTo(criteria)));
+								}, hasBulkOperationsRight));
+						}
+						menuBarItems.add(
+							new MenuBarHelper.MenuBarItem(
+								I18nProperties.getCaption(Captions.actionArchiveCoreEntity),
+								VaadinIcons.ARCHIVE,
+								mi -> grid.bulkActionHandler(
+									items -> ControllerProvider.getCaseController().archiveAllSelectedItems(items, (AbstractCaseGrid<?>) grid),
+									true),
+								hasBulkOperationsRight
+									&& UiUtil.permitted(UserRight.CASE_ARCHIVE)
+									&& EntityRelevanceStatus.ACTIVE.equals(criteria.getRelevanceStatus())));
+						menuBarItems.add(
+							new MenuBarHelper.MenuBarItem(
+								I18nProperties.getCaption(Captions.actionDearchiveCoreEntity),
+								VaadinIcons.ARCHIVE,
+								mi -> grid.bulkActionHandler(
+									items -> ControllerProvider.getCaseController().dearchiveAllSelectedItems(items, (AbstractCaseGrid<?>) grid),
+									true),
+								hasBulkOperationsRight
+									&& UiUtil.permitted(UserRight.CASE_ARCHIVE, UserRight.CASE_VIEW_ARCHIVED)
+									&& EntityRelevanceStatus.ARCHIVED.equals(criteria.getRelevanceStatus())));
+						menuBarItems
+							.add(new MenuBarHelper.MenuBarItem(I18nProperties.getCaption(Captions.sormasToSormasShare), VaadinIcons.SHARE, mi -> {
+								grid.bulkActionHandler(
+									items -> ControllerProvider.getSormasToSormasController().shareSelectedCases(items, () -> navigateTo(criteria)));
+							},
+								FacadeProvider.getFeatureConfigurationFacade()
+									.isPropertyValueTrue(FeatureType.CASE_AND_CONTACT_BULK_ACTIONS, FeatureTypeProperty.S2S_SHARING)
+									&& FacadeProvider.getSormasToSormasFacade().isSharingCasesEnabledForUser()));
+						menuBarItems.add(
+							new MenuBarHelper.MenuBarItem(
+								I18nProperties.getCaption(Captions.ExternalSurveillanceToolGateway_send),
+								VaadinIcons.SHARE,
+								mi -> {
+									grid.bulkActionHandler(items -> {
+										if (getSelectedCases(caseGrid).isEmpty()) {
+											showNoCasesSelectedWarning(caseGrid);
+											return;
+										}
+
+										ControllerProvider.getCaseController().sendCasesToExternalSurveillanceTool(items, (AbstractCaseGrid<?>) grid);
+									});
+								},
+								UiUtil.permitted(UserRight.EXTERNAL_SURVEILLANCE_SHARE)
+									&& FacadeProvider.getExternalSurveillanceToolFacade().isFeatureEnabled()));
+
+						if (isDocGenerationAllowed()) {
+							menuBarItems.add(
+								new MenuBarHelper.MenuBarItem(
+									I18nProperties.getCaption(Captions.bulkActionCreatDocuments),
+									VaadinIcons.FILE_TEXT,
+									mi -> {
+										grid.bulkActionHandler(items -> {
+											List<ReferenceDto> references = caseGrid.asMultiSelect()
+												.getSelectedItems()
+												.stream()
+												.map(CaseIndexDto::toReference)
+												.collect(Collectors.toList());
+
+											if (references.size() == 0) {
+												new Notification(
+													I18nProperties.getString(Strings.headingNoCasesSelected),
+													I18nProperties.getString(Strings.messageNoCasesSelected),
+													Notification.Type.WARNING_MESSAGE,
+													false).show(Page.getCurrent());
+												return;
+											}
+
+											ControllerProvider.getDocGenerationController()
+												.showBulkQuarantineOrderDocumentDialog(references, DocumentWorkflow.QUARANTINE_ORDER_CASE);
+										});
+									}));
+						}
+
+						if (permitted(FeatureType.EVENT_SURVEILLANCE, UserRight.EVENT_CREATE, UserRight.EVENTPARTICIPANT_CREATE)) {
+							menuBarItems.add(
+								new MenuBarHelper.MenuBarItem(
+									I18nProperties.getCaption(Captions.bulkLinkToEvent),
+									VaadinIcons.PHONE,
+									mi -> grid.bulkActionHandler(
+										items -> ControllerProvider.getCaseController()
+											.linkSelectedCasesToEvent(items, (AbstractCaseGrid<?>) grid))));
+						}
+
+						if (UiUtil.permitted(UserRight.GRANT_SPECIAL_CASE_ACCESS)) {
+							menuBarItems.add(
+								new MenuBarHelper.MenuBarItem(
+									I18nProperties.getCaption(Captions.bulkSpecialCaseAccess),
+									VaadinIcons.RASTER_LOWER_LEFT,
+									mi -> grid.bulkActionHandler(
+										items -> ControllerProvider.getSpecialCaseAccessController()
+											.createForSelectedCases(items, (AbstractCaseGrid<?>) grid))));
+						}
+						menuBarItems
+							.add(new MenuBarHelper.MenuBarItem(I18nProperties.getCaption(Captions.bulkEmailSend), VaadinIcons.ENVELOPE, mi -> {
+								grid.bulkActionHandler(
+									items -> ControllerProvider.getCaseController().sendEmailsToAllSelectedItems(items, (AbstractCaseGrid<?>) grid),
+									true);
+							}, hasBulkOperationsRight && UiUtil.permitted(UserRight.EXTERNAL_EMAIL_SEND)));
 					} else {
 						menuBarItems
 							.add(new MenuBarHelper.MenuBarItem(I18nProperties.getCaption(Captions.bulkRestore), VaadinIcons.ARROW_BACKWARD, mi -> {
 								grid.bulkActionHandler(
 									items -> ControllerProvider.getCaseController().restoreSelectedCases(items, (AbstractCaseGrid<?>) grid),
 									true);
-							}, hasBulkOperationsRight));
-					}
-					final boolean externalMessagesEnabled =
-						FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.MANUAL_EXTERNAL_MESSAGES);
-					final boolean isSmsServiceSetUp = FacadeProvider.getConfigFacade().isSmsServiceSetUp();
-					if (isSmsServiceSetUp
-						&& externalMessagesEnabled
-						&& UserProvider.getCurrent().hasUserRight(UserRight.SEND_MANUAL_EXTERNAL_MESSAGES)) {
-						menuBarItems
-							.add(new MenuBarHelper.MenuBarItem(I18nProperties.getCaption(Captions.messagesSendSMS), VaadinIcons.MOBILE_RETRO, mi -> {
-								grid.bulkActionHandler(
-									items -> ControllerProvider.getCaseController().sendSmsToAllSelectedItems(items, () -> navigateTo(criteria)));
-							}, hasBulkOperationsRight));
-					}
-					menuBarItems
-						.add(new MenuBarHelper.MenuBarItem(I18nProperties.getCaption(Captions.actionArchiveCoreEntity), VaadinIcons.ARCHIVE, mi -> {
-							grid.bulkActionHandler(
-								items -> ControllerProvider.getCaseController().archiveAllSelectedItems(items, (AbstractCaseGrid<?>) grid),
-								true);
-						}, hasBulkOperationsRight && EntityRelevanceStatus.ACTIVE.equals(criteria.getRelevanceStatus())));
-					menuBarItems
-						.add(new MenuBarHelper.MenuBarItem(I18nProperties.getCaption(Captions.actionDearchiveCoreEntity), VaadinIcons.ARCHIVE, mi -> {
-							grid.bulkActionHandler(
-								items -> ControllerProvider.getCaseController().dearchiveAllSelectedItems(items, (AbstractCaseGrid<?>) grid),
-								true);
-						}, hasBulkOperationsRight && EntityRelevanceStatus.ARCHIVED.equals(criteria.getRelevanceStatus())));
-					menuBarItems.add(new MenuBarHelper.MenuBarItem(I18nProperties.getCaption(Captions.sormasToSormasShare), VaadinIcons.SHARE, mi -> {
-						grid.bulkActionHandler(
-							items -> ControllerProvider.getSormasToSormasController().shareSelectedCases(items, () -> navigateTo(criteria)));
-					},
-						FacadeProvider.getFeatureConfigurationFacade()
-							.isPropertyValueTrue(FeatureType.CASE_AND_CONTACT_BULK_ACTIONS, FeatureTypeProperty.S2S_SHARING)
-							&& FacadeProvider.getSormasToSormasFacade().isSharingCasesEnabledForUser()));
-					menuBarItems.add(
-						new MenuBarHelper.MenuBarItem(
-							I18nProperties.getCaption(Captions.ExternalSurveillanceToolGateway_send),
-							VaadinIcons.SHARE,
-							mi -> {
-								grid.bulkActionHandler(items -> {
-									if (getSelectedCases(caseGrid).isEmpty()) {
-										showNoCasesSelectedWarning(caseGrid);
-										return;
-									}
-
-									ControllerProvider.getCaseController().sendCasesToExternalSurveillanceTool(items, (AbstractCaseGrid<?>) grid);
-								});
-							},
-							FacadeProvider.getExternalSurveillanceToolFacade().isFeatureEnabled()));
-
-					if (isDocGenerationAllowed()) {
-						menuBarItems.add(
-							new MenuBarHelper.MenuBarItem(I18nProperties.getCaption(Captions.bulkActionCreatDocuments), VaadinIcons.FILE_TEXT, mi -> {
-								grid.bulkActionHandler(items -> {
-									List<ReferenceDto> references = caseGrid.asMultiSelect()
-										.getSelectedItems()
-										.stream()
-										.map(CaseIndexDto::toReference)
-										.collect(Collectors.toList());
-
-									if (references.size() == 0) {
-										new Notification(
-											I18nProperties.getString(Strings.headingNoCasesSelected),
-											I18nProperties.getString(Strings.messageNoCasesSelected),
-											Notification.Type.WARNING_MESSAGE,
-											false).show(Page.getCurrent());
-										return;
-									}
-
-									ControllerProvider.getDocGenerationController()
-										.showBulkQuarantineOrderDocumentDialog(references, DocumentWorkflow.QUARANTINE_ORDER_CASE);
-								});
-							}));
-					}
-
-					if (FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.EVENT_SURVEILLANCE)) {
-						menuBarItems.add(
-							new MenuBarHelper.MenuBarItem(
-								I18nProperties.getCaption(Captions.bulkLinkToEvent),
-								VaadinIcons.PHONE,
-								mi -> grid.bulkActionHandler(items -> {
-									List<CaseIndexDto> selectedCases = getSelectedCases(caseGrid);
-									if (selectedCases.isEmpty()) {
-										showNoCasesSelectedWarning(caseGrid);
-										return;
-									}
-
-									if (!selectedCases.stream()
-										.allMatch(caze -> caze.getDisease().equals(selectedCases.stream().findAny().get().getDisease()))) {
-										new Notification(
-											I18nProperties.getString(Strings.messageBulkCasesWithDifferentDiseasesSelected),
-											Notification.Type.WARNING_MESSAGE).show(Page.getCurrent());
-										return;
-									}
-
-									ControllerProvider.getEventController()
-										.selectOrCreateEventForCaseList(
-											selectedCases.stream().map(CaseIndexDto::toReference).collect(Collectors.toList()));
-								})));
+							}, hasBulkOperationsRight && UiUtil.permitted(UserRight.CASE_DELETE)));
 					}
 
 					bulkOperationsDropdown = MenuBarHelper.createDropDown(Captions.bulkActions, menuBarItems);
@@ -1076,9 +1100,8 @@ public class CasesView extends AbstractView {
 	}
 
 	private boolean isBulkEditAllowed() {
-		return FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.CASE_AND_CONTACT_BULK_ACTIONS)
-			&& (UserProvider.getCurrent().hasUserRight(UserRight.PERFORM_BULK_OPERATIONS_CASE_SAMPLES)
-				|| FacadeProvider.getSormasToSormasFacade().isSharingCasesEnabledForUser());
+		return UiUtil.enabled(FeatureType.CASE_AND_CONTACT_BULK_ACTIONS)
+			&& (UiUtil.permitted(UserRight.PERFORM_BULK_OPERATIONS) || FacadeProvider.getSormasToSormasFacade().isSharingCasesEnabledForUser());
 	}
 
 	private HorizontalLayout dateRangeFollowUpVisitsFilterLayout() {
@@ -1211,4 +1234,8 @@ public class CasesView extends AbstractView {
 		return scrollLayout;
 	}
 
+	@Override
+	public String getName() {
+		return VIEW_NAME;
+	}
 }

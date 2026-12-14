@@ -2,12 +2,14 @@ package de.symeda.sormas.api.contact;
 
 import java.io.Serializable;
 import java.util.Date;
+import java.util.Set;
 
 import de.symeda.sormas.api.caze.CaseReferenceDto;
+import de.symeda.sormas.api.utils.EmbeddedPersonalData;
 import de.symeda.sormas.api.utils.PersonalData;
 import de.symeda.sormas.api.utils.pseudonymization.PseudonymizableIndexDto;
 
-public class SimilarContactDto extends PseudonymizableIndexDto implements Serializable {
+public class SimilarContactDto extends PseudonymizableIndexDto implements IsContact, Serializable {
 
 	private static final long serialVersionUID = -7290520732250426907L;
 
@@ -19,7 +21,7 @@ public class SimilarContactDto extends PseudonymizableIndexDto implements Serial
 	public static final String CASE_ID_EXTERNAL_SYSTEM = "caseIdExternalSystem";
 	public static final String CAZE = "caze";
 	public static final String LAST_CONTACT_DATE = "lastContactDate";
-	public static final String CONTACT_PROXIMITY = "contactProximity";
+	public static final String CONTACT_PROXIMITIES = "contactProximities";
 	public static final String CONTACT_CLASSIFICATION = "contactClassification";
 	public static final String CONTACT_STATUS = "contactStatus";
 	public static final String FOLLOW_UP_STATUS = "followUpStatus";
@@ -30,31 +32,34 @@ public class SimilarContactDto extends PseudonymizableIndexDto implements Serial
 	private String lastName;
 	@PersonalData
 	private String otherName;
+	@EmbeddedPersonalData
 	private CaseReferenceDto caze;
 	private String caseIdExternalSystem;
 	private Date lastContactDate;
-	private ContactProximity contactProximity;
+	private Set<ContactProximity> contactProximities;
 	private ContactClassification contactClassification;
 	private ContactStatus contactStatus;
 	private FollowUpStatus followUpStatus;
 	private ContactJurisdictionFlagsDto contactJurisdictionFlagsDto;
+	private Long id;
 
 	//@formatter:off
 	public SimilarContactDto(String firstName, String lastName, String otherName, String uuid,
 							 String cazeUuid, String caseFirstName, String caseLastName, String caseOtherName ,String caseIdExternalSystem,
-							 Date lastContactDate, ContactProximity contactProximity, ContactClassification contactClassification,
+							 Date lastContactDate, Long id, ContactClassification contactClassification,
 							 ContactStatus contactStatus, FollowUpStatus followUpStatus, boolean isInJurisdiction, boolean isCaseInJurisdiction) {
 		//@formatter:on
 		super(uuid);
 		this.firstName = firstName;
 		this.lastName = lastName;
+		this.otherName = otherName;
 
 		if (cazeUuid != null) {
 			this.caze = new CaseReferenceDto(cazeUuid, caseFirstName, caseLastName, caseOtherName);
 		}
 		this.caseIdExternalSystem = caseIdExternalSystem;
 		this.lastContactDate = lastContactDate;
-		this.contactProximity = contactProximity;
+		this.id = id;
 		this.contactClassification = contactClassification;
 		this.contactStatus = contactStatus;
 		this.followUpStatus = followUpStatus;
@@ -85,12 +90,12 @@ public class SimilarContactDto extends PseudonymizableIndexDto implements Serial
 		this.lastContactDate = lastContactDate;
 	}
 
-	public ContactProximity getContactProximity() {
-		return contactProximity;
+	public Set<ContactProximity> getContactProximities() {
+		return contactProximities;
 	}
 
-	public void setContactProximity(ContactProximity contactProximity) {
-		this.contactProximity = contactProximity;
+	public void setContactProximities(Set<ContactProximity> contactProximities) {
+		this.contactProximities = contactProximities;
 	}
 
 	public String getFirstName() {
@@ -107,6 +112,14 @@ public class SimilarContactDto extends PseudonymizableIndexDto implements Serial
 
 	public void setLastName(String lastName) {
 		this.lastName = lastName;
+	}
+
+	public String getOtherName() {
+		return otherName;
+	}
+
+	public void setOtherName(String otherName) {
+		this.otherName = otherName;
 	}
 
 	public ContactClassification getContactClassification() {
@@ -139,5 +152,17 @@ public class SimilarContactDto extends PseudonymizableIndexDto implements Serial
 
 	public Boolean getCaseInJurisdiction() {
 		return contactJurisdictionFlagsDto.getCaseInJurisdiction();
+	}
+
+	public ContactReferenceDto toReference() {
+		return new ContactReferenceDto(getUuid(), getFirstName(), getLastName(), getCaze());
+	}
+
+	public Long getId() {
+		return id;
+	}
+
+	public void setId(Long id) {
+		this.id = id;
 	}
 }

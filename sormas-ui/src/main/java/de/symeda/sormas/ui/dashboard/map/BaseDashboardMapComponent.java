@@ -42,7 +42,7 @@ import de.symeda.sormas.api.i18n.Captions;
 import de.symeda.sormas.api.i18n.I18nProperties;
 import de.symeda.sormas.api.i18n.Strings;
 import de.symeda.sormas.api.user.UserDto;
-import de.symeda.sormas.ui.UserProvider;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.dashboard.AbstractDashboardDataProvider;
 import de.symeda.sormas.ui.dashboard.DashboardCssStyles;
 import de.symeda.sormas.ui.map.LeafletMap;
@@ -57,16 +57,26 @@ public abstract class BaseDashboardMapComponent<C extends BaseDashboardCriteria<
 	protected final P dashboardDataProvider;
 	protected LeafletMap map;
 	// Layouts and components
+	protected HorizontalLayout mapHeaderLayout;
 	private final String headingStringTag;
 	private final String headingInfoTag;
 	private CssLayout overlayBackground;
 	private VerticalLayout overlayLayout;
 	private Label overlayMessageLabel;
+	protected HorizontalLayout mapFooterLayout;
+	protected boolean gisDashboard;
 	private PopupButton legendDropdown;
+
+	private Label headingInfoIcon;
 
 	private Consumer<Boolean> externalExpandListener;
 
 	public BaseDashboardMapComponent(String headingStringTag, P dashboardDataProvider, String headingInfoTag) {
+		this(headingStringTag, dashboardDataProvider, headingInfoTag, false);
+	}
+
+	public BaseDashboardMapComponent(String headingStringTag, P dashboardDataProvider, String headingInfoTag, boolean gisDashboard) {
+		this.gisDashboard = gisDashboard;
 		this.headingStringTag = headingStringTag;
 		this.dashboardDataProvider = dashboardDataProvider;
 		this.headingInfoTag = headingInfoTag;
@@ -100,8 +110,10 @@ public abstract class BaseDashboardMapComponent<C extends BaseDashboardCriteria<
 			hideMapOverlay();
 
 			loadMapData(fromDate, toDate);
-			// Re-create the map key layout to only show the keys for the selected layers
-			legendDropdown.setContent(createLegend());
+			if (!gisDashboard) {
+				// Re-create the map key layout to only show the keys for the selected layers
+				legendDropdown.setContent(createLegend());
+			}
 		}
 	}
 
@@ -129,7 +141,7 @@ public abstract class BaseDashboardMapComponent<C extends BaseDashboardCriteria<
 	}
 
 	private HorizontalLayout createHeader() {
-		HorizontalLayout mapHeaderLayout = new HorizontalLayout();
+		mapHeaderLayout = new HorizontalLayout();
 		mapHeaderLayout.setWidth(100, Unit.PERCENTAGE);
 		mapHeaderLayout.setSpacing(true);
 		CssStyles.style(mapHeaderLayout, CssStyles.VSPACE_4);
@@ -141,12 +153,12 @@ public abstract class BaseDashboardMapComponent<C extends BaseDashboardCriteria<
 
 		Component mapLabelComponent = mapLabel;
 
-		if (headingInfoTag != null) {
-			Label infoIcon = new Label(VaadinIcons.INFO_CIRCLE.getHtml(), ContentMode.HTML);
-			CssStyles.style(infoIcon, CssStyles.H3, CssStyles.VSPACE_4, CssStyles.VSPACE_TOP_NONE, CssStyles.HSPACE_LEFT_4);
-			infoIcon.setDescription(I18nProperties.getString(headingInfoTag));
+		headingInfoIcon = new Label(VaadinIcons.INFO_CIRCLE.getHtml(), ContentMode.HTML);
+		CssStyles.style(headingInfoIcon, CssStyles.H3, CssStyles.VSPACE_4, CssStyles.VSPACE_TOP_NONE, CssStyles.HSPACE_LEFT_4);
 
-			HorizontalLayout mapLabelLayout = new HorizontalLayout(mapLabel, infoIcon);
+		if (headingInfoTag != null) {
+			headingInfoIcon.setDescription(I18nProperties.getString(headingInfoTag));
+			HorizontalLayout mapLabelLayout = new HorizontalLayout(mapLabel, headingInfoIcon);
 			mapLabelLayout.setMargin(false);
 			mapLabelLayout.setSpacing(false);
 
@@ -182,7 +194,7 @@ public abstract class BaseDashboardMapComponent<C extends BaseDashboardCriteria<
 	}
 
 	public HorizontalLayout createFooter() {
-		HorizontalLayout mapFooterLayout = new HorizontalLayout();
+		mapFooterLayout = new HorizontalLayout();
 		mapFooterLayout.setWidth(100, Unit.PERCENTAGE);
 		mapFooterLayout.setSpacing(true);
 		CssStyles.style(mapFooterLayout, CssStyles.VSPACE_4, CssStyles.VSPACE_TOP_3);
@@ -205,10 +217,12 @@ public abstract class BaseDashboardMapComponent<C extends BaseDashboardCriteria<
 			addLayerOptions(layersLayout);
 		}
 
-		PopupButton layersDropdown = ButtonHelper.createPopupButton(Captions.dashboardMapLayers, layersLayout, CssStyles.BUTTON_SUBTLE);
+		if (layersLayout.getComponentCount() > 0) {
+			PopupButton layersDropdown = ButtonHelper.createPopupButton(Captions.dashboardMapLayers, layersLayout, CssStyles.BUTTON_SUBTLE);
 
-		mapFooterLayout.addComponent(layersDropdown);
-		mapFooterLayout.setComponentAlignment(layersDropdown, Alignment.MIDDLE_RIGHT);
+			mapFooterLayout.addComponent(layersDropdown);
+			mapFooterLayout.setComponentAlignment(layersDropdown, Alignment.MIDDLE_RIGHT);
+		}
 
 		return mapFooterLayout;
 	}
@@ -255,7 +269,6 @@ public abstract class BaseDashboardMapComponent<C extends BaseDashboardCriteria<
 		map.addMarkerClickListener(event -> onMarkerClicked(event.getGroupId(), event.getMarkerIndex()));
 
 		{
-
 			GeoShapeProvider geoShapeProvider = FacadeProvider.getGeoShapeProvider();
 
 			final GeoLatLon mapCenter;
@@ -264,7 +277,7 @@ public abstract class BaseDashboardMapComponent<C extends BaseDashboardCriteria<
 				mapCenter = FacadeProvider.getConfigFacade().getCountryCenter();
 				map.setCenter(mapCenter);
 			} else {
-				UserDto user = UserProvider.getCurrent().getUser();
+				UserDto user = UiUtil.getUser();
 				if (user.getRegion() != null) {
 					mapCenter = geoShapeProvider.getCenterOfRegion(user.getRegion());
 				} else {
@@ -309,9 +322,21 @@ public abstract class BaseDashboardMapComponent<C extends BaseDashboardCriteria<
 		overlayLayout.setVisible(false);
 		mapLayout.addComponent(overlayLayout);
 
+		if (gisDashboard) {
+			mapLayout.addComponent(createFooter());
+			mapFooterLayout.setWidthUndefined();
+			CssStyles.style(mapFooterLayout, CssStyles.GIS_DASHBOARD_MAP_FOOTER);
+		}
+
 		addComponent(mapLayout);
 		setExpandRatio(mapLayout, 1);
 
-		addComponent(createFooter());
+		if (!gisDashboard) {
+			addComponent(createFooter());
+		}
+	}
+
+	public void appendHeadingInfo(String description) {
+		headingInfoIcon.setDescription(headingInfoIcon.getDescription() + description);
 	}
 }

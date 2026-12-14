@@ -76,21 +76,22 @@ import de.symeda.sormas.backend.common.ConfigFacadeEjb.ConfigFacadeEjbLocal;
 import de.symeda.sormas.backend.event.EventFacadeEjb;
 import de.symeda.sormas.backend.event.EventService;
 import de.symeda.sormas.backend.immunization.ImmunizationService;
-import de.symeda.sormas.backend.person.PersonFacadeEjb.PersonFacadeEjbLocal;
+import de.symeda.sormas.backend.person.PersonFacadeEjb;
+import de.symeda.sormas.backend.person.PersonService;
 import de.symeda.sormas.backend.sample.PathogenTestFacadeEjb;
 import de.symeda.sormas.backend.sample.PathogenTestService;
 
 /**
  * Stateless instead of Singleton. It's ok to have multiple instances with an
  * individual cache.
- * 
+ *
  * @author Martin Wahnschaffe
  */
 @Stateless(name = "CaseClassificationFacade")
 public class CaseClassificationFacadeEjb implements CaseClassificationFacade {
 
 	@EJB
-	private PersonFacadeEjbLocal personFacade;
+	private PersonService personService;
 	@EJB
 	private EventFacadeEjb.EventFacadeEjbLocal eventFacade;
 	@EJB
@@ -112,7 +113,7 @@ public class CaseClassificationFacadeEjb implements CaseClassificationFacade {
 			buildCriteria();
 		}
 
-		PersonDto person = personFacade.getByUuid(caze.getPerson().getUuid());
+		PersonDto person = PersonFacadeEjb.toPersonDto(personService.getByUuid(caze.getPerson().getUuid()));
 		List<PathogenTestDto> pathogenTests = pathogenTestService.getAllByCase(caze.getUuid())
 			.stream()
 			.map(PathogenTestFacadeEjb.PathogenTestFacadeEjbLocal::toDto)
@@ -120,7 +121,8 @@ public class CaseClassificationFacadeEjb implements CaseClassificationFacade {
 		List<EventDto> caseEvents = eventFacade.getAllByCase(caze);
 		Date lastVaccinationDate = null;
 		if (caze.getDisease() == Disease.YELLOW_FEVER && caze.getVaccinationStatus() == VaccinationStatus.VACCINATED) {
-			lastVaccinationDate = immunizationService.getLastVaccinationDateBefore(person.getUuid(), caze.getDisease(), CaseLogic.getStartDate(caze));
+			lastVaccinationDate =
+				immunizationService.getLastVaccinationDateBefore(caze.getPerson().getUuid(), caze.getDisease(), CaseLogic.getStartDate(caze));
 		}
 
 		DiseaseClassificationCriteriaDto criteria = criteriaMap.get(caze.getDisease());
@@ -211,7 +213,7 @@ public class CaseClassificationFacadeEjb implements CaseClassificationFacade {
 			suspect,
 			positiveTestResult(Disease.EVD, PathogenTestType.IGM_SERUM_ANTIBODY, PathogenTestType.PCR_RT_PCR, PathogenTestType.ISOLATION));
 
-		addCriteria(Disease.EVD, DateHelper.getDateZero(2020, 11, 6), suspect, probable, confirmed, extracted(Disease.EVD));
+		addCriteria(Disease.EVD, DateHelper.getDateZero(2020, 11, 6), suspect, probable, confirmed, notACase(Disease.EVD));
 
 		// CSM
 		suspect = allOf(
@@ -224,7 +226,7 @@ public class CaseClassificationFacadeEjb implements CaseClassificationFacade {
 				symptom(SymptomsDto.BULGING_FONTANELLE)));
 		probable = allOf(caseData(CaseDataDto.OUTCOME, CaseOutcome.DECEASED), suspect, epiData(EpiDataDto.CONTACT_WITH_SOURCE_CASE_KNOWN));
 		confirmed = allOf(suspect, positiveTestResult(Disease.CSM, PathogenTestType.ISOLATION));
-		addCriteria(Disease.CSM, DateHelper.getDateZero(2020, 11, 6), suspect, probable, confirmed, extracted(Disease.CSM));
+		addCriteria(Disease.CSM, DateHelper.getDateZero(2020, 11, 6), suspect, probable, confirmed, notACase(Disease.CSM));
 
 		// Lassa Fever
 		suspect = allOf(
@@ -247,7 +249,7 @@ public class CaseClassificationFacadeEjb implements CaseClassificationFacade {
 		confirmed = allOf(
 			suspect,
 			positiveTestResult(Disease.LASSA, PathogenTestType.IGM_SERUM_ANTIBODY, PathogenTestType.PCR_RT_PCR, PathogenTestType.ISOLATION));
-		addCriteria(Disease.LASSA, DateHelper.getDateZero(2020, 11, 6), suspect, probable, confirmed, extracted(Disease.LASSA));
+		addCriteria(Disease.LASSA, DateHelper.getDateZero(2020, 11, 6), suspect, probable, confirmed, notACase(Disease.LASSA));
 
 		// Yellow fever
 		suspect = allOf(symptom(SymptomsDto.FEVER), symptom(SymptomsDto.JAUNDICE));
@@ -274,7 +276,11 @@ public class CaseClassificationFacadeEjb implements CaseClassificationFacade {
 					noneOf(
 						positiveTestResult(Disease.WEST_NILE_FEVER, PathogenTestType.NEUTRALIZING_ANTIBODIES),
 						positiveTestResult(Disease.DENGUE, PathogenTestType.NEUTRALIZING_ANTIBODIES))),
-				positiveTestResult(Disease.YELLOW_FEVER, PathogenTestType.PCR_RT_PCR, PathogenTestType.ANTIGEN_DETECTION, PathogenTestType.ISOLATION),
+				positiveTestResult(
+					Disease.YELLOW_FEVER,
+					PathogenTestType.PCR_RT_PCR,
+					PathogenTestType.LATERAL_FLOW_ASSAY,
+					PathogenTestType.ISOLATION),
 				sampleTest(
 					PathogenTestDto.FOUR_FOLD_INCREASE_ANTIBODY_TITER,
 					Arrays.asList(
@@ -282,7 +288,7 @@ public class CaseClassificationFacadeEjb implements CaseClassificationFacade {
 							PathogenTestType.IGM_SERUM_ANTIBODY,
 							PathogenTestType.IGG_SERUM_ANTIBODY }),
 					true)));
-		addCriteria(Disease.YELLOW_FEVER, DateHelper.getDateZero(2020, 11, 6), suspect, probable, confirmed, extracted(Disease.YELLOW_FEVER));
+		addCriteria(Disease.YELLOW_FEVER, DateHelper.getDateZero(2020, 11, 6), suspect, probable, confirmed, notACase(Disease.YELLOW_FEVER));
 
 		// Dengue fever
 		suspect = allOf(
@@ -314,7 +320,7 @@ public class CaseClassificationFacadeEjb implements CaseClassificationFacade {
 						new PathogenTestType[] {
 							PathogenTestType.IGG_SERUM_ANTIBODY }),
 					true)));
-		addCriteria(Disease.DENGUE, DateHelper.getDateZero(2020, 11, 6), suspect, probable, confirmed, extracted(Disease.DENGUE));
+		addCriteria(Disease.DENGUE, DateHelper.getDateZero(2020, 11, 6), suspect, probable, confirmed, notACase(Disease.DENGUE));
 
 		// Influenza (new subtype)
 		suspect = allOf(
@@ -339,16 +345,34 @@ public class CaseClassificationFacadeEjb implements CaseClassificationFacade {
 					new PathogenTestType[] {
 						PathogenTestType.IGG_SERUM_ANTIBODY }),
 				true));
-		addCriteria(Disease.NEW_INFLUENZA, DateHelper.getDateZero(2020, 11, 6), suspect, probable, confirmed, extracted(Disease.NEW_INFLUENZA));
+		addCriteria(Disease.NEW_INFLUENZA, DateHelper.getDateZero(2020, 11, 6), suspect, probable, confirmed, notACase(Disease.NEW_INFLUENZA));
 
 		// Measles
 		suspect = allOf(
 			symptom(SymptomsDto.FEVER),
 			symptom(SymptomsDto.SKIN_RASH),
 			xOf(1, symptom(SymptomsDto.COUGH), symptom(SymptomsDto.RUNNY_NOSE), symptom(SymptomsDto.CONJUNCTIVITIS)));
-		probable = epiData(EpiDataDto.CONTACT_WITH_SOURCE_CASE_KNOWN);
-		confirmed = allOf(suspect, positiveTestResult(Disease.MEASLES, PathogenTestType.IGM_SERUM_ANTIBODY));
-		addCriteria(Disease.MEASLES, DateHelper.getDateZero(2020, 11, 6), suspect, probable, confirmed, extracted(Disease.MEASLES));
+		if (configFacade.isConfiguredCountry(CountryHelper.COUNTRY_CODE_LUXEMBOURG)) {
+			probable = allOf(suspect, epiData(EpiDataDto.CONTACT_WITH_SOURCE_CASE_KNOWN));
+			confirmed = allOf(
+				suspect,
+				symptom(SymptomsDto.SKIN_RASH, CountryHelper.COUNTRY_CODE_LUXEMBOURG + "-" + Disease.MEASLES.name()),
+				xOf(
+					1,
+					positiveTestResult(
+						Disease.MEASLES,
+						PathogenTestType.CULTURE,
+						PathogenTestType.IGM_SERUM_ANTIBODY,
+						PathogenTestType.IGA_SERUM_ANTIBODY,
+						PathogenTestType.PCR_RT_PCR,
+						PathogenTestType.SEQUENCING,
+						PathogenTestType.GENOTYPING)));
+			addCriteria(Disease.MEASLES, DateHelper.getDateZero(2020, 11, 6), suspect, probable, confirmed, null);
+		} else {
+			probable = epiData(EpiDataDto.CONTACT_WITH_SOURCE_CASE_KNOWN);
+			confirmed = allOf(suspect, positiveTestResult(Disease.MEASLES, PathogenTestType.IGM_SERUM_ANTIBODY));
+			addCriteria(Disease.MEASLES, DateHelper.getDateZero(2020, 11, 6), suspect, probable, confirmed, notACase(Disease.MEASLES));
+		}
 
 		// Cholera
 		suspect = allOf(
@@ -361,7 +385,7 @@ public class CaseClassificationFacadeEjb implements CaseClassificationFacade {
 					oneOfCompact(caseData(CaseDataDto.OUTCOME, CaseOutcome.DECEASED), exposure(ExposureDto.RISK_AREA, ExposureType.TRAVEL)))));
 		probable = null;
 		confirmed = allOf(suspect, positiveTestResult(Disease.CHOLERA, PathogenTestType.ISOLATION));
-		addCriteria(Disease.CHOLERA, DateHelper.getDateZero(2020, 11, 6), suspect, probable, confirmed, extracted(Disease.CHOLERA));
+		addCriteria(Disease.CHOLERA, DateHelper.getDateZero(2020, 11, 6), suspect, probable, confirmed, notACase(Disease.CHOLERA));
 
 		// Monkey pox
 		suspect = allOf(symptom(SymptomsDto.FEVER), symptom(SymptomsDto.SKIN_RASH));
@@ -369,7 +393,7 @@ public class CaseClassificationFacadeEjb implements CaseClassificationFacade {
 		confirmed = allOf(
 			suspect,
 			positiveTestResult(Disease.MONKEYPOX, PathogenTestType.IGM_SERUM_ANTIBODY, PathogenTestType.PCR_RT_PCR, PathogenTestType.ISOLATION));
-		addCriteria(Disease.MONKEYPOX, DateHelper.getDateZero(2020, 11, 6), suspect, probable, confirmed, extracted(Disease.MONKEYPOX));
+		addCriteria(Disease.MONKEYPOX, DateHelper.getDateZero(2020, 11, 6), suspect, probable, confirmed, notACase(Disease.MONKEYPOX));
 
 		// Plague
 		suspect = allOf(
@@ -388,9 +412,9 @@ public class CaseClassificationFacadeEjb implements CaseClassificationFacade {
 					symptom(SymptomsDto.CHILLS_SWEATS))));
 		probable = allOf(
 			suspect,
-			xOf(1, exposure(ExposureDto.RISK_AREA, ExposureType.TRAVEL), positiveTestResult(Disease.PLAGUE, PathogenTestType.ANTIGEN_DETECTION)));
+			xOf(1, exposure(ExposureDto.RISK_AREA, ExposureType.TRAVEL), positiveTestResult(Disease.PLAGUE, PathogenTestType.LATERAL_FLOW_ASSAY)));
 		confirmed = allOf(suspect, positiveTestResult(Disease.PLAGUE, PathogenTestType.ISOLATION, PathogenTestType.PCR_RT_PCR));
-		addCriteria(Disease.PLAGUE, DateHelper.getDateZero(2020, 11, 6), suspect, probable, confirmed, extracted(Disease.PLAGUE));
+		addCriteria(Disease.PLAGUE, DateHelper.getDateZero(2020, 11, 6), suspect, probable, confirmed, notACase(Disease.PLAGUE));
 
 		// Congenital rubella
 		suspect = allOf(
@@ -453,7 +477,104 @@ public class CaseClassificationFacadeEjb implements CaseClassificationFacade {
 			suspect,
 			probable,
 			confirmed,
-			extracted(Disease.CONGENITAL_RUBELLA));
+			notACase(Disease.CONGENITAL_RUBELLA));
+
+		// Invasive Meningococcal Infection
+		suspect = xOf(
+			1,
+			symptom(SymptomsDto.MENINGEAL_SIGNS),
+			symptom(SymptomsDto.HEMORRHAGIC_RASH),
+			symptom(SymptomsDto.SHOCK),
+			symptom(SymptomsDto.ARTHRITIS));
+
+		probable = allOf(suspect, caseData(CaseDataDto.EPIDEMIOLOGICAL_CONFIRMATION, YesNoUnknown.YES));
+
+		confirmed = allOf(
+			suspect,
+			xOf(
+				1,
+				(positiveTestResult(
+					Disease.INVASIVE_MENINGOCOCCAL_INFECTION,
+					PathogenTestType.MICROSCOPY,
+					PathogenTestType.PCR_RT_PCR,
+					PathogenTestType.LATERAL_FLOW_ASSAY))));
+		addCriteria(Disease.INVASIVE_MENINGOCOCCAL_INFECTION, DateHelper.getDateZero(2020, 11, 6), suspect, probable, confirmed, null);
+
+		//Invasive Pneumococcal Infection
+		suspect = null;
+		probable = null;
+		confirmed = xOf(
+			1,
+			positiveTestResult(
+				Disease.INVASIVE_PNEUMOCOCCAL_INFECTION,
+				PathogenTestType.CULTURE,
+				PathogenTestType.PCR_RT_PCR,
+				PathogenTestType.SEQUENCING));
+		addCriteria(Disease.INVASIVE_PNEUMOCOCCAL_INFECTION, DateHelper.getDateZero(2020, 11, 6), suspect, probable, confirmed, null);
+
+		// Pertusis
+		suspect = xOf(
+			1,
+			allOfTogether(
+				symptom(SymptomsDto.COUGHING_BOUTS, Disease.PERTUSSIS.name()),
+				xOfSub(
+					1,
+					false,
+					symptom(SymptomsDto.WHOOP_SOUND),
+					symptom(SymptomsDto.COUGHS_PROVOKE_VOMITING),
+					symptom(SymptomsDto.NOCTURNAL_COUGH))),
+			symptom(SymptomsDto.APNOEA, Disease.PERTUSSIS.name()),
+			caseData(CaseDataDto.CLINICAL_CONFIRMATION, Disease.PERTUSSIS.name(), YesNoUnknown.YES));
+
+		probable = allOf(suspect, caseData(CaseDataDto.EPIDEMIOLOGICAL_CONFIRMATION, YesNoUnknown.YES));
+
+		confirmed = allOf(
+			suspect,
+			xOf(1, (positiveTestResult(Disease.PERTUSSIS, PathogenTestType.MICROSCOPY, PathogenTestType.PCR_RT_PCR, PathogenTestType.CULTURE))));
+		addCriteria(Disease.PERTUSSIS, DateHelper.getDateZero(2020, 11, 6), suspect, probable, confirmed, null);
+
+		// Giardiasis
+		probable = allOf(
+			xOf(
+				1,
+				symptom(SymptomsDto.DIARRHEA),
+				symptom(SymptomsDto.BLOATING),
+				symptom(SymptomsDto.ABDOMINAL_PAIN),
+				symptom(SymptomsDto.WEIGHT_LOSS)),
+			xOf(
+				1,
+				exposure(ExposureType.ANIMAL_CONTACT),
+				exposure(ExposureType.RECREATIONAL_WATER),
+				exposure(ExposureType.FOOD),
+				exposure(ExposureType.FLOOD_EXPOSURE),
+				exposure(ExposureType.SEXUAL_CONTACT)));
+		confirmed = allOf(
+			xOf(
+				1,
+				symptom(SymptomsDto.DIARRHEA),
+				symptom(SymptomsDto.BLOATING),
+				symptom(SymptomsDto.ABDOMINAL_PAIN),
+				symptom(SymptomsDto.WEIGHT_LOSS)),
+			xOf(1, (positiveTestResult(Disease.GIARDIASIS, PathogenTestType.MICROSCOPY, PathogenTestType.PCR_RT_PCR, PathogenTestType.CULTURE))));
+		addCriteria(Disease.GIARDIASIS, DateHelper.getDateZero(2020, 11, 6), null, probable, confirmed, notACase(Disease.GIARDIASIS));
+
+		// Cryptosporidiosis
+		probable = allOf(
+			xOf(1, symptom(SymptomsDto.DIARRHEA), symptom(SymptomsDto.ABDOMINAL_PAIN)),
+			xOf(
+				1,
+				exposure(ExposureType.FOOD),
+				exposure(ExposureType.RECREATIONAL_WATER),
+				exposure(ExposureType.SEXUAL_CONTACT),
+				exposure(ExposureType.FLOOD_EXPOSURE),
+				exposure(ExposureType.SYMPTOMATIC_CONTACT),
+				exposure(ExposureType.ANIMAL_CONTACT)));
+		confirmed = allOf(
+			xOf(1, symptom(SymptomsDto.DIARRHEA), symptom(SymptomsDto.ABDOMINAL_PAIN)),
+			xOf(
+				1,
+				(positiveTestResult(Disease.CRYPTOSPORIDIOSIS, PathogenTestType.MICROSCOPY, PathogenTestType.PCR_RT_PCR, PathogenTestType.CULTURE))));
+		addCriteria(Disease.CRYPTOSPORIDIOSIS, DateHelper.getDateZero(2020, 11, 6), null, probable, confirmed, notACase(Disease.CRYPTOSPORIDIOSIS));
 
 		// CORONAVIRUS
 		suspect = xOf(
@@ -470,25 +591,25 @@ public class CaseClassificationFacadeEjb implements CaseClassificationFacade {
 
 		probable = allOf(suspect, xOf(1, caseData(CaseDataDto.EPIDEMIOLOGICAL_CONFIRMATION, YesNoUnknown.YES), partOfEventCluster()));
 
-		confirmed = allOf(
-			positiveTestResult(
-				Disease.CORONAVIRUS,
-				PathogenTestType.PCR_RT_PCR,
-				PathogenTestType.ANTIGEN_DETECTION,
-				PathogenTestType.ISOLATION,
-				PathogenTestType.SEQUENCING,
-				PathogenTestType.RAPID_TEST),
-			suspect);
+		confirmed = configFacade.isConfiguredCountry(CountryHelper.COUNTRY_CODE_LUXEMBOURG)
+			? positiveTestResult(Disease.CORONAVIRUS)
+			: allOf(
+				positiveTestResult(
+					Disease.CORONAVIRUS,
+					PathogenTestType.PCR_RT_PCR,
+					PathogenTestType.LATERAL_FLOW_ASSAY,
+					PathogenTestType.ISOLATION,
+					PathogenTestType.SEQUENCING),
+				suspect);
 
 		// confirmed_no_symptoms = positive test AND at least one symptom set to no AND all covid-relevant symptoms are anything but yes
 		confirmedNoSymptoms = allOf(
 			positiveTestResult(
 				Disease.CORONAVIRUS,
 				PathogenTestType.PCR_RT_PCR,
-				PathogenTestType.ANTIGEN_DETECTION,
+				PathogenTestType.LATERAL_FLOW_ASSAY,
 				PathogenTestType.ISOLATION,
-				PathogenTestType.SEQUENCING,
-				PathogenTestType.RAPID_TEST),
+				PathogenTestType.SEQUENCING),
 			anyOfSymptoms(SymptomState.NO, Disease.CORONAVIRUS),
 			noneOf(suspect));
 
@@ -497,13 +618,17 @@ public class CaseClassificationFacadeEjb implements CaseClassificationFacade {
 			positiveTestResult(
 				Disease.CORONAVIRUS,
 				PathogenTestType.PCR_RT_PCR,
-				PathogenTestType.ANTIGEN_DETECTION,
+				PathogenTestType.LATERAL_FLOW_ASSAY,
 				PathogenTestType.ISOLATION,
 				PathogenTestType.SEQUENCING,
 				PathogenTestType.RAPID_TEST),
 			xOf(1, anyOfSymptoms(SymptomState.NO, Disease.CORONAVIRUS), anyOfSymptoms(null, Disease.CORONAVIRUS)),
 			noneOf(anyOfSymptoms(SymptomState.NO, Disease.CORONAVIRUS)),
 			noneOf(suspect));
+
+		ClassificationCriteriaDto notACase = configFacade.isConfiguredCountry(CountryHelper.COUNTRY_CODE_LUXEMBOURG)
+			? negativeTestResult(Disease.CORONAVIRUS)
+			: notACase(Disease.CORONAVIRUS);
 
 		addCriteria(
 			Disease.CORONAVIRUS,
@@ -513,10 +638,10 @@ public class CaseClassificationFacadeEjb implements CaseClassificationFacade {
 			confirmed,
 			confirmedNoSymptoms,
 			confirmedUnknownSymptoms,
-			extracted(Disease.CORONAVIRUS));
+			notACase);
 	}
 
-	private ClassificationAllOfCriteriaDto extracted(Disease disease) {
+	private ClassificationAllOfCriteriaDto notACase(Disease disease) {
 		return allOf(negativeTestResult(disease), otherPositiveTestResult(disease));
 	}
 
@@ -587,12 +712,24 @@ public class CaseClassificationFacadeEjb implements CaseClassificationFacade {
 		return new ClassificationCaseCriteriaDto(propertyId, propertyValues);
 	}
 
+	private ClassificationCaseCriteriaDto caseData(String propertyId, String addition, Object... propertyValues) {
+		return new ClassificationCaseCriteriaDto(propertyId, addition, propertyValues);
+	}
+
 	private ClassificationSymptomsCriteriaDto symptom(String propertyId) {
 		return new ClassificationSymptomsCriteriaDto(propertyId);
 	}
 
+	private ClassificationSymptomsCriteriaDto symptom(String propertyId, String addition) {
+		return new ClassificationSymptomsCriteriaDto(propertyId, addition);
+	}
+
 	private ClassificationEpiDataCriteriaDto epiData(String propertyId) {
 		return new ClassificationEpiDataCriteriaDto(propertyId);
+	}
+
+	private ClassificationExposureCriteriaDto exposure(ExposureType exposureType) {
+		return new ClassificationExposureCriteriaDto(exposureType);
 	}
 
 	private ClassificationExposureCriteriaDto exposure(String propertyId, ExposureType exposureType, Object... propertyValues) {

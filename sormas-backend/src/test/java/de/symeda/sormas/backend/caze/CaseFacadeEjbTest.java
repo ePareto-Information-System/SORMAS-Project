@@ -16,6 +16,7 @@
 package de.symeda.sormas.backend.caze;
 
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.anyOf;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
@@ -45,6 +46,7 @@ import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -63,6 +65,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
 import de.symeda.sormas.api.CaseMeasure;
+import de.symeda.sormas.api.CountryHelper;
 import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.Language;
 import de.symeda.sormas.api.VisitOrigin;
@@ -95,6 +98,8 @@ import de.symeda.sormas.api.clinicalcourse.ClinicalVisitDto;
 import de.symeda.sormas.api.clinicalcourse.HealthConditionsDto;
 import de.symeda.sormas.api.common.DeletionDetails;
 import de.symeda.sormas.api.common.DeletionReason;
+import de.symeda.sormas.api.common.progress.ProcessedEntity;
+import de.symeda.sormas.api.common.progress.ProcessedEntityStatus;
 import de.symeda.sormas.api.contact.ContactCriteria;
 import de.symeda.sormas.api.contact.ContactDto;
 import de.symeda.sormas.api.contact.ContactReferenceDto;
@@ -122,6 +127,7 @@ import de.symeda.sormas.api.immunization.ImmunizationManagementStatus;
 import de.symeda.sormas.api.immunization.ImmunizationStatus;
 import de.symeda.sormas.api.immunization.MeansOfImmunization;
 import de.symeda.sormas.api.importexport.ExportConfigurationDto;
+import de.symeda.sormas.api.importexport.ExportPropertyMetaInfo;
 import de.symeda.sormas.api.importexport.ImportExportUtils;
 import de.symeda.sormas.api.infrastructure.community.CommunityReferenceDto;
 import de.symeda.sormas.api.infrastructure.district.DistrictDto;
@@ -164,6 +170,7 @@ import de.symeda.sormas.api.user.JurisdictionLevel;
 import de.symeda.sormas.api.user.UserDto;
 import de.symeda.sormas.api.user.UserReferenceDto;
 import de.symeda.sormas.api.user.UserRight;
+import de.symeda.sormas.api.utils.AccessDeniedException;
 import de.symeda.sormas.api.utils.DataHelper;
 import de.symeda.sormas.api.utils.DateHelper;
 import de.symeda.sormas.api.utils.OutdatedEntityException;
@@ -180,6 +187,7 @@ import de.symeda.sormas.api.visit.VisitStatus;
 import de.symeda.sormas.backend.AbstractBeanTest;
 import de.symeda.sormas.backend.TestDataCreator;
 import de.symeda.sormas.backend.TestDataCreator.RDCF;
+import de.symeda.sormas.backend.common.ConfigFacadeEjb;
 import de.symeda.sormas.backend.infrastructure.district.District;
 import de.symeda.sormas.backend.infrastructure.region.Region;
 import de.symeda.sormas.backend.share.ExternalShareInfo;
@@ -188,17 +196,21 @@ import de.symeda.sormas.backend.util.DtoHelper;
 public class CaseFacadeEjbTest extends AbstractBeanTest {
 
 	private RDCF rdcf;
+	private RDCF rdcf1;
 	private UserDto nationalUser;
 	private UserDto surveillanceSupervisor;
 	private UserDto surveillanceOfficer;
+	private UserDto surveillanceOfficerWithRestrictedAccessToAssignedEntities;
 
 	@Override
 	public void init() {
 		super.init();
 
 		rdcf = creator.createRDCF("Region", "District", "Community", "Facility");
+		rdcf1 = creator.createRDCF("Region1", "District1", "Community1", "Facility1");
 		surveillanceSupervisor = creator.createSurveillanceSupervisor(rdcf);
 		surveillanceOfficer = creator.createSurveillanceOfficer(rdcf);
+		surveillanceOfficerWithRestrictedAccessToAssignedEntities = creator.createSurveillanceOfficerWithRestrictedAccessToAssignedEntities(rdcf);
 		nationalUser = creator.createNationalUser();
 	}
 
@@ -514,9 +526,32 @@ public class CaseFacadeEjbTest extends AbstractBeanTest {
 		// Follow-up status and duration should be set to no follow-up and null
 		// respectively because
 		// Measles does not require a follow-up
-		contact = getContactFacade().getByUuid(contact.getUuid());
+		// As per latest commit 199db4db282aee51ffed6571fdab208df0569626 Measles required followup
+		contact = getContactFacade().getContactByUuid(contact.getUuid());
+		assertEquals(FollowUpStatus.FOLLOW_UP, contact.getFollowUpStatus());
+		assertEquals(LocalDate.now().plusDays(21), UtilDate.toLocalDate(contact.getFollowUpUntil()));
+
+		caze.setDisease(Disease.DENGUE);
+		getCaseFacade().save(caze);
+
+		// Dengue does not require a follow-up
+		contact = getContactFacade().getContactByUuid(contact.getUuid());
 		assertEquals(FollowUpStatus.NO_FOLLOW_UP, contact.getFollowUpStatus());
 		assertNull(contact.getFollowUpUntil());
+
+		// IPI does not require a follow-up
+		caze.setDisease(Disease.INVASIVE_PNEUMOCOCCAL_INFECTION);
+		getCaseFacade().save(caze);
+		contact = getContactFacade().getContactByUuid(contact.getUuid());
+		assertEquals(FollowUpStatus.NO_FOLLOW_UP, contact.getFollowUpStatus());
+		assertNull(contact.getFollowUpUntil());
+
+		// IMI required the follow-up
+		caze.setDisease(Disease.INVASIVE_MENINGOCOCCAL_INFECTION);
+		getCaseFacade().save(caze);
+		contact = getContactFacade().getContactByUuid(contact.getUuid());
+		assertEquals(FollowUpStatus.FOLLOW_UP, contact.getFollowUpStatus());
+		assertEquals(LocalDate.now().plusDays(7), UtilDate.toLocalDate(contact.getFollowUpUntil()));
 	}
 
 	@Test
@@ -566,6 +601,7 @@ public class CaseFacadeEjbTest extends AbstractBeanTest {
 			caze.toReference(),
 			null,
 			null,
+			null,
 			new Date(),
 			surveillanceOfficer.toReference());
 		TaskDto doneTask = creator.createTask(
@@ -573,6 +609,7 @@ public class CaseFacadeEjbTest extends AbstractBeanTest {
 			TaskType.CASE_INVESTIGATION,
 			TaskStatus.DONE,
 			caze.toReference(),
+			null,
 			null,
 			null,
 			new Date(),
@@ -593,8 +630,8 @@ public class CaseFacadeEjbTest extends AbstractBeanTest {
 		getCaseFacade().save(caze);
 
 		caze = getCaseFacade().getCaseDataByUuid(caze.getUuid());
-		pendingTask = getTaskFacade().getByUuid(pendingTask.getUuid());
-		doneTask = getTaskFacade().getByUuid(doneTask.getUuid());
+		pendingTask = getTaskFacade().getTaskByUuid(pendingTask.getUuid());
+		doneTask = getTaskFacade().getTaskByUuid(doneTask.getUuid());
 
 		// Case should have the new region, district, community and facility set
 		assertEquals(caze.getRegion().getUuid(), newRDCF.region.getUuid());
@@ -634,6 +671,7 @@ public class CaseFacadeEjbTest extends AbstractBeanTest {
 			caze.getDisease(),
 			DateHelper.subtractDays(new Date(), 1),
 			DateHelper.addDays(new Date(), 1),
+			null,
 			null);
 
 		List<MapCaseDto> mapCaseDtos = getCaseFacade().getCasesForMap(
@@ -642,6 +680,7 @@ public class CaseFacadeEjbTest extends AbstractBeanTest {
 			caze.getDisease(),
 			DateHelper.subtractDays(new Date(), 1),
 			DateHelper.addDays(new Date(), 1),
+			null,
 			null);
 
 		// List should have one entry
@@ -655,7 +694,7 @@ public class CaseFacadeEjbTest extends AbstractBeanTest {
 		loginWith(surveillanceOfficer);
 
 		String lastName = "Person";
-		PersonDto cazePerson = creator.createPerson("Case", lastName);
+		PersonDto cazePerson = creator.createPerson("Case", lastName, Sex.UNKNOWN, 1990, 1, 1);
 		creator.createCase(
 			surveillanceSupervisor.toReference(),
 			cazePerson.toReference(),
@@ -807,6 +846,129 @@ public class CaseFacadeEjbTest extends AbstractBeanTest {
 	}
 
 	@Test
+	public void testGetIndexListByARestrictedAccessToAssignedEntities() {
+		loginWith(surveillanceOfficerWithRestrictedAccessToAssignedEntities);
+		assertTrue(getCurrentUserService().isRestrictedToAssignedEntities());
+
+		String lastName = "Person";
+		PersonDto cazePerson = creator.createPerson("Case", lastName, Sex.UNKNOWN, 1990, 1, 1);
+		final CaseDataDto firstCase = creator.createCase(
+			surveillanceSupervisor.toReference(),
+			cazePerson.toReference(),
+			Disease.EVD,
+			CaseClassification.PROBABLE,
+			InvestigationStatus.PENDING,
+			new Date(),
+			rdcf);
+		creator.createCase(
+			surveillanceSupervisor.toReference(),
+			cazePerson.toReference(),
+			Disease.EVD,
+			CaseClassification.PROBABLE,
+			InvestigationStatus.PENDING,
+			new Date(),
+			rdcf,
+			c -> c.setHealthFacilityDetails("abc"));
+		creator.createCase(
+			surveillanceSupervisor.toReference(),
+			cazePerson.toReference(),
+			Disease.EVD,
+			CaseClassification.PROBABLE,
+			InvestigationStatus.PENDING,
+			new Date(),
+			rdcf,
+			c -> c.setHealthFacilityDetails("xyz"));
+
+		List<CaseIndexDto> results = getCaseFacade().getIndexList(
+			null,
+			0,
+			100,
+			Arrays.asList(
+				new SortProperty(CaseIndexDto.DISEASE),
+				new SortProperty(CaseIndexDto.PERSON_FIRST_NAME),
+				new SortProperty(CaseIndexDto.RESPONSIBLE_DISTRICT_NAME),
+				new SortProperty(CaseIndexDto.HEALTH_FACILITY_NAME, false),
+				new SortProperty(CaseIndexDto.SURVEILLANCE_OFFICER_UUID)));
+
+		assertEquals(0, results.size());
+
+		loginWith(nationalUser);
+		firstCase.setSurveillanceOfficer(surveillanceOfficerWithRestrictedAccessToAssignedEntities.toReference());
+		CaseDataDto caze = getCaseFacade().save(firstCase);
+
+		loginWith(surveillanceOfficerWithRestrictedAccessToAssignedEntities);
+		List<CaseIndexDto> results2 = getCaseFacade().getIndexList(
+			null,
+			0,
+			100,
+			Arrays.asList(
+				new SortProperty(CaseIndexDto.DISEASE),
+				new SortProperty(CaseIndexDto.PERSON_FIRST_NAME),
+				new SortProperty(CaseIndexDto.RESPONSIBLE_DISTRICT_NAME),
+				new SortProperty(CaseIndexDto.HEALTH_FACILITY_NAME, false),
+				new SortProperty(CaseIndexDto.SURVEILLANCE_OFFICER_UUID)));
+		assertEquals(1, results2.size());
+	}
+
+	@Test
+	public void testGetIndexListWithLimitedDisease() {
+
+		String lastName = "Person";
+		PersonDto cazePerson1 = creator.createPerson("Case1", lastName);
+		final CaseDataDto case1 = creator.createCase(
+			surveillanceOfficer.toReference(),
+			cazePerson1.toReference(),
+			Disease.EVD,
+			CaseClassification.PROBABLE,
+			InvestigationStatus.PENDING,
+			new Date(),
+			rdcf);
+
+		PersonDto cazePerson2 = creator.createPerson("Case2", lastName);
+		final CaseDataDto case2 = creator.createCase(
+			surveillanceOfficer.toReference(),
+			cazePerson2.toReference(),
+			Disease.CORONAVIRUS,
+			CaseClassification.PROBABLE,
+			InvestigationStatus.PENDING,
+			new Date(),
+			rdcf);
+
+		PersonDto cazePerson3 = creator.createPerson("Case3", lastName);
+		final CaseDataDto case3 = creator.createCase(
+			surveillanceOfficer.toReference(),
+			cazePerson3.toReference(),
+			Disease.EVD,
+			CaseClassification.PROBABLE,
+			InvestigationStatus.PENDING,
+			new Date(),
+			rdcf1);
+
+		PersonDto cazePerson4 = creator.createPerson("Case2", lastName);
+		final CaseDataDto case4 = creator.createCase(
+			surveillanceOfficer.toReference(),
+			cazePerson4.toReference(),
+			Disease.CORONAVIRUS,
+			CaseClassification.PROBABLE,
+			InvestigationStatus.PENDING,
+			new Date(),
+			rdcf1);
+
+		loginWith(nationalAdmin);
+		Set<Disease> diseaseList = new HashSet<>();
+		diseaseList.add(Disease.CORONAVIRUS);
+		surveillanceOfficer.setLimitedDiseases(diseaseList);
+		getUserFacade().saveUser(surveillanceOfficer, false);
+
+		loginWith(surveillanceOfficer);
+		assertEquals(2, getCaseFacade().getIndexList(null, 0, 100, null).size());
+
+		CaseCriteria caseCriteria = new CaseCriteria();
+		caseCriteria.setIncludeCasesFromOtherJurisdictions(true);
+		assertEquals(4, getCaseFacade().getIndexList(caseCriteria, 0, 100, null).size());
+	}
+
+	@Test
 	public void testCaseExportWithPrescriptionsTreatmentsVisits() {
 
 		PersonDto cazePerson = creator.createPerson("Case", "Person");
@@ -841,7 +1003,7 @@ public class CaseFacadeEjbTest extends AbstractBeanTest {
 	@Test
 	public void testCaseExportWithSamples() {
 
-		PersonDto cazePerson = creator.createPerson("Case", "Person");
+		PersonDto cazePerson = creator.createPerson("Case", "Person", Sex.MALE, 1980, 1, 1);
 		CaseDataDto caze = creator.createCase(surveillanceSupervisor.toReference(), cazePerson.toReference(), rdcf);
 		cazePerson.getAddress().setCity("City");
 		getPersonFacade().save(cazePerson);
@@ -905,7 +1067,7 @@ public class CaseFacadeEjbTest extends AbstractBeanTest {
 			DateHelper.subtractDays(new Date(), 10),
 			DateHelper.subtractDays(new Date(), 5),
 			DateHelper.subtractDays(new Date(), 1),
-			null);
+			DateHelper.addDays(new Date(), 1));
 		creator.createImmunization(
 			caze.getDisease(),
 			caze.getPerson(),
@@ -1200,6 +1362,26 @@ public class CaseFacadeEjbTest extends AbstractBeanTest {
 		cases1.add(caze1);
 		assertEquals(getCaseFacade().getRelevantCasesForVaccination(firstRelevantVaccinationForCase1), cases1);
 		assertTrue(getCaseFacade().getRelevantCasesForVaccination(notRelevantVaccinationForCase1).isEmpty());
+		// IPI vaccination test
+		final Date today = new Date();
+		caze1 = creator.createCase(surveillanceSupervisor.toReference(), cazePerson1.toReference(), Disease.INVASIVE_PNEUMOCOCCAL_INFECTION, CaseClassification.PROBABLE,
+				InvestigationStatus.PENDING,
+				DateUtils.addDays(today, -1),
+				rdcf);
+		cases1.add(caze1);
+		VaccinationDto ipiVaccincation = creator.createVaccinationWithDetails(
+				caze1.getReportingUser(),
+				immunization.toReference(),
+				HealthConditionsDto.build(),
+				DateHelper.subtractDays(new Date(), 7),
+				Vaccine.PNEUMOVAX_23_MERCK,
+				VaccineManufacturer.MERCK,
+				VaccinationInfoSource.UNKNOWN,
+				"inn1",
+				"123",
+				"code123",
+				"1");
+		assertEquals(getCaseFacade().getRelevantCasesForVaccination(ipiVaccincation), cases1);
 	}
 
 	/**
@@ -1219,13 +1401,19 @@ public class CaseFacadeEjbTest extends AbstractBeanTest {
 		boolean withFollowUp = true;
 		boolean withClinicalCourse = true;
 		boolean withTherapy = true;
-		String countryLocale = getConfigFacade().getCountryLocale();
 
 		ExportConfigurationDto config = new ExportConfigurationDto();
 		config.setProperties(
-			ImportExportUtils.getCaseExportProperties((a, b) -> "Case", withFollowUp, withClinicalCourse, withTherapy, countryLocale)
+			ImportExportUtils
+				.getCaseExportProperties(
+					(a, b) -> "Case",
+					withFollowUp,
+					withClinicalCourse,
+					withTherapy,
+					getConfigFacade().getCountryLocale(),
+					getFeatureConfigurationFacade().getActiveServerFeatureConfigurations())
 				.stream()
-				.map(e -> e.getPropertyId())
+				.map(ExportPropertyMetaInfo::getPropertyId)
 				.collect(Collectors.toSet()));
 
 		return config;
@@ -1284,6 +1472,7 @@ public class CaseFacadeEjbTest extends AbstractBeanTest {
 			caze.toReference(),
 			null,
 			null,
+			null,
 			new Date(),
 				surveillanceSupervisor.toReference());
 		SampleDto sample = creator.createSample(caze.toReference(), new Date(), new Date(), surveillanceSupervisor.toReference(), SampleMaterial.BLOOD, rdcf.facility);
@@ -1299,11 +1488,11 @@ public class CaseFacadeEjbTest extends AbstractBeanTest {
 
 		// Database should contain the created case, contact, task and sample
 		assertNotNull(getCaseFacade().getCaseDataByUuid(caze.getUuid()));
-		assertNotNull(getContactFacade().getByUuid(contact.getUuid()));
+		assertNotNull(getContactFacade().getContactByUuid(contact.getUuid()));
 		assertNotNull(getSampleFacade().getSampleByUuid(sample.getUuid()));
 		assertNotNull(getPathogenTestFacade().getByUuid(pathogenTest.getUuid()));
 		assertNotNull(getAdditionalTestFacade().getByUuid(additionalTest.getUuid()));
-		assertNotNull(getTaskFacade().getByUuid(task.getUuid()));
+		assertNotNull(getTaskFacade().getTaskByUuid(task.getUuid()));
 
 		getCaseFacade().delete(caze.getUuid(), new DeletionDetails(DeletionReason.OTHER_REASON, "test reason"));
 
@@ -1314,8 +1503,8 @@ public class CaseFacadeEjbTest extends AbstractBeanTest {
 		assertFalse(getSampleFacade().getDeletedUuidsSince(since).contains(sampleAssociatedToContactAndCase.getUuid()));
 		assertTrue(getPathogenTestFacade().getDeletedUuidsSince(since).contains(pathogenTest.getUuid()));
 		assertNotNull(getAdditionalTestFacade().getByUuid(additionalTest.getUuid()));
-		assertNotNull(getTaskFacade().getByUuid(task.getUuid()));
-		assertEquals(DeletionReason.OTHER_REASON, getCaseFacade().getByUuid(caze.getUuid()).getDeletionReason());
+		assertNotNull(getTaskFacade().getTaskByUuid(task.getUuid()));
+		assertEquals(DeletionReason.OTHER_REASON, getCaseFacade().getCaseDataByUuid(caze.getUuid()).getDeletionReason());
 		assertEquals("test reason", getCaseFacade().getByUuid(caze.getUuid()).getOtherDeletionReason());
 
 		getCaseFacade().restore(caze.getUuid());
@@ -1328,9 +1517,9 @@ public class CaseFacadeEjbTest extends AbstractBeanTest {
 		assertFalse(getPathogenTestFacade().getDeletedUuidsSince(since).contains(pathogenTest.getUuid()));
 		assertNotNull(getAdditionalTestFacade().getByUuid(additionalTest.getUuid()));
 		assertNotNull(getAdditionalTestFacade().getByUuid(additionalTest.getUuid()));
-		assertNotNull(getTaskFacade().getByUuid(task.getUuid()));
-		assertNull(getCaseFacade().getByUuid(caze.getUuid()).getDeletionReason());
-		assertNull(getCaseFacade().getByUuid(caze.getUuid()).getOtherDeletionReason());
+		assertNotNull(getTaskFacade().getTaskByUuid(task.getUuid()));
+		assertNull(getCaseFacade().getCaseDataByUuid(caze.getUuid()).getDeletionReason());
+		assertNull(getCaseFacade().getCaseDataByUuid(caze.getUuid()).getOtherDeletionReason());
 	}
 
 	@Test
@@ -1476,6 +1665,61 @@ public class CaseFacadeEjbTest extends AbstractBeanTest {
 	}
 
 	@Test
+	public void testGetCaseDataByUuidForArchivedCase() {
+		RDCF rdcf = creator.createRDCF();
+
+		UserDto user1 = creator.createUser(
+			null,
+			null,
+			null,
+			"User1",
+			"User1",
+			"User1",
+			JurisdictionLevel.NATION,
+			UserRight.CASE_VIEW,
+			UserRight.PERSON_VIEW,
+			UserRight.PERSON_EDIT,
+			UserRight.CONTACT_VIEW,
+			UserRight.CONTACT_EDIT,
+			UserRight.CASE_VIEW_ARCHIVED);
+
+		UserDto user2 = creator.createUser(
+			null,
+			null,
+			null,
+			"User",
+			"User",
+			"User",
+			JurisdictionLevel.NATION,
+			UserRight.CASE_VIEW,
+			UserRight.PERSON_VIEW,
+			UserRight.PERSON_EDIT,
+			UserRight.CONTACT_VIEW,
+			UserRight.CONTACT_EDIT);
+
+		PersonDto cazePerson = creator.createPerson("Case", "Person");
+		CaseDataDto caze = creator.createCase(
+			user1.toReference(),
+			cazePerson.toReference(),
+			Disease.EVD,
+			CaseClassification.PROBABLE,
+			InvestigationStatus.PENDING,
+			new Date(),
+			rdcf);
+
+		CaseFacadeEjb.CaseFacadeEjbLocal cut = getBean(CaseFacadeEjb.CaseFacadeEjbLocal.class);
+		cut.archive(caze.getUuid(), null);
+
+		//user1 has CASE_VIEW_ARCHIVED right
+		loginWith(user1);
+		assertEquals(getCaseFacade().getCaseDataByUuid(caze.getUuid()).getUuid(), caze.getUuid());
+
+		//user2 does not have CASE_VIEW_ARCHIVED right
+		loginWith(user2);
+		assertThrows(AccessDeniedException.class, () -> getCaseFacade().getCaseDataByUuid(caze.getUuid()));
+	}
+
+	@Test
 	public void testGenerateEpidNumber() throws ExternalSurveillanceToolRuntimeException {
 
 		PersonDto cazePerson = creator.createPerson("Case", "Person");
@@ -1587,6 +1831,7 @@ public class CaseFacadeEjbTest extends AbstractBeanTest {
 			otherCaseReference,
 			new ContactReferenceDto(),
 			new EventReferenceDto(),
+			null,
 			new Date(),
 			otherUserReference);
 		TreatmentDto treatment = creator.createTreatment(otherCase);
@@ -1744,7 +1989,7 @@ public class CaseFacadeEjbTest extends AbstractBeanTest {
 		assertEquals(ActivityAsCaseType.GATHERING, activitiesAsCase.get(0).getActivityAsCaseType());
 
 		// Travel entry
-		travelEntry = getTravelEntryFacade().getByUuid(travelEntry.getUuid());
+		travelEntry = getTravelEntryFacade().getTravelEntryByUuid(travelEntry.getUuid());
 		assertEquals(mergedCase.toReference(), travelEntry.getResultingCase());
 	}
 
@@ -2071,7 +2316,8 @@ public class CaseFacadeEjbTest extends AbstractBeanTest {
 		CaseDataDto caze = creator.createCase(informant, person, rdcf);
 
 		List<TaskDto> caseTasks = getTaskFacade().getAllPendingByCase(caze.toReference());
-		assertEquals(surveillanceOfficer.toReference(), caseTasks.get(0).getAssigneeUser());
+		final UserReferenceDto assigneeUser = caseTasks.get(0).getAssigneeUser();
+		assertThat(assigneeUser, anyOf(is(surveillanceOfficer), is(surveillanceOfficerWithRestrictedAccessToAssignedEntities)));
 	}
 
 	@Test
@@ -2819,8 +3065,8 @@ public class CaseFacadeEjbTest extends AbstractBeanTest {
 
 		assertEquals(0, getCaseFacade().getAllActiveUuids().size());
 		assertEquals(0, getContactFacade().getAllActiveUuids().size());
-		assertEquals(DeletionReason.OTHER_REASON, getCaseFacade().getByUuid(caze.getUuid()).getDeletionReason());
-		assertEquals("test reason", getCaseFacade().getByUuid(caze.getUuid()).getOtherDeletionReason());
+		assertEquals(DeletionReason.OTHER_REASON, getCaseFacade().getCaseDataByUuid(caze.getUuid()).getDeletionReason());
+		assertEquals("test reason", getCaseFacade().getCaseDataByUuid(caze.getUuid()).getOtherDeletionReason());
 	}
 
 	@Test
@@ -2840,10 +3086,15 @@ public class CaseFacadeEjbTest extends AbstractBeanTest {
 
 		loginWith(surveillanceOfficer);
 
-		List<String> deleteUuids = getCaseFacade().delete(caseUuidList, new DeletionDetails(DeletionReason.OTHER_REASON, "test reason"));
+		List<ProcessedEntity> processedEntities =
+			getCaseFacade().delete(caseUuidList, new DeletionDetails(DeletionReason.OTHER_REASON, "test reason"));
+		List<String> deletedUuids = processedEntities.stream()
+			.filter(processedEntity -> processedEntity.getProcessedEntityStatus().equals(ProcessedEntityStatus.SUCCESS))
+			.map(ProcessedEntity::getEntityUuid)
+			.collect(Collectors.toList());
 
-		assertEquals(1, deleteUuids.size());
-		assertEquals(caze1.getUuid(), deleteUuids.get(0));
+		assertEquals(1, deletedUuids.size());
+		assertEquals(caze1.getUuid(), deletedUuids.get(0));
 
 		loginWith(nationalUser);
 		getCaseFacade().delete(caseUuidList, new DeletionDetails(DeletionReason.OTHER_REASON, "test reason"));
@@ -2975,6 +3226,43 @@ public class CaseFacadeEjbTest extends AbstractBeanTest {
 	}
 
 	@Test
+	public void testGetCasesByPersonNationalHealthId() {
+		MockProducer.getProperties().setProperty(ConfigFacadeEjb.COUNTRY_LOCALE, CountryHelper.COUNTRY_CODE_LUXEMBOURG);
+		PersonReferenceDto person1 = creator.createPerson().toReference();
+		PersonDto personDto1 = getPersonFacade().getByUuid(person1.getUuid());
+		personDto1.setNationalHealthId("firstNationalId");
+		getPersonFacade().save(personDto1);
+		CaseDataDto case1 = getCaseFacade().save(creator.createCase(surveillanceOfficer.toReference(), person1, rdcf));
+
+		PersonReferenceDto person2 = creator.createPerson().toReference();
+		PersonDto personDto2 = getPersonFacade().getByUuid(person2.getUuid());
+		personDto2.setNationalHealthId("secondNationalId");
+		getPersonFacade().save(personDto2);
+		getCaseFacade().save(creator.createCase(surveillanceOfficer.toReference(), person2, rdcf));
+
+		PersonReferenceDto person3 = creator.createPerson().toReference();
+		PersonDto personDto3 = getPersonFacade().getByUuid(person3.getUuid());
+		personDto3.setNationalHealthId("third");
+		getPersonFacade().save(personDto3);
+		getCaseFacade().save(creator.createCase(surveillanceOfficer.toReference(), person3, rdcf));
+
+		CaseCriteria caseCriteria = new CaseCriteria();
+		caseCriteria.setPersonLike("firstNationalId");
+
+		List<CaseIndexDto> caseIndexDtos1 = getCaseFacade().getIndexList(caseCriteria, 0, 100, null);
+		assertEquals(1, caseIndexDtos1.size());
+		assertEquals(case1.getUuid(), caseIndexDtos1.get(0).getUuid());
+
+		caseCriteria.setPersonLike("National");
+		List<CaseIndexDto> caseIndexDtosNational = getCaseFacade().getIndexList(caseCriteria, 0, 100, null);
+		assertEquals(2, caseIndexDtosNational.size());
+
+		caseCriteria.setPersonLike(null);
+		List<CaseIndexDto> caseIndexDtosAll = getCaseFacade().getIndexList(caseCriteria, 0, 100, null);
+		assertEquals(3, caseIndexDtosAll.size());
+	}
+
+	@Test
 	public void testArchiveAllArchivableCases() {
 
 		PersonReferenceDto person = creator.createPerson("Walter", "Schuster").toReference();
@@ -3103,7 +3391,9 @@ public class CaseFacadeEjbTest extends AbstractBeanTest {
 
 		DiseaseVariant diseaseVariant = creator.createDiseaseVariant("BF.1.2", Disease.CORONAVIRUS);
 		Mockito
-			.when(MockProducer.getCustomizableEnumFacadeForConverter().getEnumValue(CustomizableEnumType.DISEASE_VARIANT, diseaseVariant.getValue()))
+			.when(
+				MockProducer.getCustomizableEnumFacadeForConverter()
+					.getEnumValue(CustomizableEnumType.DISEASE_VARIANT, Disease.CORONAVIRUS, diseaseVariant.getValue()))
 			.thenReturn(diseaseVariant);
 
 		CaseBulkEditData bulkEditData = new CaseBulkEditData();
@@ -3113,12 +3403,12 @@ public class CaseFacadeEjbTest extends AbstractBeanTest {
 
 		getCaseFacade().saveBulkCase(Arrays.asList(case1.getUuid(), case2.getUuid()), bulkEditData, true, true, false, false, false, false);
 
-		case1 = getCaseFacade().getByUuid(case1.getUuid());
+		case1 = getCaseFacade().getCaseDataByUuid(case1.getUuid());
 		assertThat(case1.getDisease(), is(Disease.CORONAVIRUS));
 		assertThat(case1.getDiseaseVariant(), is(diseaseVariant));
 		assertThat(case1.getDiseaseVariantDetails(), is("test variant details"));
 
-		case2 = getCaseFacade().getByUuid(case2.getUuid());
+		case2 = getCaseFacade().getCaseDataByUuid(case2.getUuid());
 		assertThat(case2.getDisease(), is(Disease.CORONAVIRUS));
 		assertThat(case2.getDiseaseVariant(), is(diseaseVariant));
 		assertThat(case2.getDiseaseVariantDetails(), is("test variant details"));
@@ -3126,7 +3416,7 @@ public class CaseFacadeEjbTest extends AbstractBeanTest {
 		// unset variant
 		bulkEditData.setDiseaseVariant(null);
 		getCaseFacade().saveBulkCase(Collections.singletonList(case1.getUuid()), bulkEditData, true, true, false, false, false, false);
-		case1 = getCaseFacade().getByUuid(case1.getUuid());
+		case1 = getCaseFacade().getCaseDataByUuid(case1.getUuid());
 		assertThat(case1.getDisease(), is(Disease.CORONAVIRUS));
 		assertThat(case1.getDiseaseVariant(), is(nullValue()));
 		assertThat(case1.getDiseaseVariantDetails(), is(nullValue()));
@@ -3136,7 +3426,9 @@ public class CaseFacadeEjbTest extends AbstractBeanTest {
 	public void testBulkUpdateBulkEditDiseaseClearVariantOfChangedDisease() {
 		DiseaseVariant diseaseVariant = creator.createDiseaseVariant("BF.1.2", Disease.CORONAVIRUS);
 		Mockito
-			.when(MockProducer.getCustomizableEnumFacadeForConverter().getEnumValue(CustomizableEnumType.DISEASE_VARIANT, diseaseVariant.getValue()))
+			.when(
+				MockProducer.getCustomizableEnumFacadeForConverter()
+					.getEnumValue(CustomizableEnumType.DISEASE_VARIANT, Disease.CORONAVIRUS, diseaseVariant.getValue()))
 			.thenReturn(diseaseVariant);
 		CaseDataDto caze = creator.createCase(surveillanceSupervisor.toReference(), creator.createPerson().toReference(), rdcf, c -> {
 			c.setDisease(Disease.CORONAVIRUS);
@@ -3148,10 +3440,132 @@ public class CaseFacadeEjbTest extends AbstractBeanTest {
 		bulkEditData.setDisease(Disease.ANTHRAX);
 
 		getCaseFacade().saveBulkCase(Collections.singletonList(caze.getUuid()), bulkEditData, true, false, false, false, false, false);
-		caze = getCaseFacade().getByUuid(caze.getUuid());
+		caze = getCaseFacade().getCaseDataByUuid(caze.getUuid());
 		assertThat(caze.getDisease(), is(Disease.ANTHRAX));
 		assertThat(caze.getDiseaseVariant(), is(nullValue()));
 		assertThat(caze.getDiseaseVariantDetails(), is(nullValue()));
+	}
+
+	@Test
+	public void testLabResultsFieldsRoundTrip() {
+		// Guards the hand-written CaseFacadeEjb mapper for the lab-results tab header fields (#13948).
+		CaseDataDto caze = creator.createCase(
+			surveillanceSupervisor.toReference(),
+			creator.createPerson("Lab", "Case").toReference(),
+			Disease.EVD,
+			CaseClassification.PROBABLE,
+			InvestigationStatus.PENDING,
+			new Date(),
+			rdcf);
+
+		// Truncate to day granularity so the round-trip assertion is not brittle to sub-second precision
+		// differences in DB/JPA timestamp handling.
+		Date dateOther = DateHelper.getStartOfDay(new Date());
+		caze.setDateOther(dateOther);
+		caze.setDateOtherDetails("Sampling visit");
+		caze.setExternalComments("Lab sent confirmation");
+		getCaseFacade().save(caze);
+
+		CaseDataDto reloaded = getCaseFacade().getCaseDataByUuid(caze.getUuid());
+		assertEquals(dateOther, reloaded.getDateOther());
+		assertEquals("Sampling visit", reloaded.getDateOtherDetails());
+		assertEquals("Lab sent confirmation", reloaded.getExternalComments());
+	}
+
+	@Test
+	public void testFilterCasesByTestResultAndSerogroup() {
+		// Case A: a POSITIVE sample whose pathogen test has serotype "Serogroup B".
+		CaseDataDto caseA = creator.createCase(
+			surveillanceSupervisor.toReference(),
+			creator.createPerson("Filter", "CaseA").toReference(),
+			Disease.EVD,
+			CaseClassification.PROBABLE,
+			InvestigationStatus.PENDING,
+			new Date(),
+			rdcf);
+		SampleDto sampleA = creator.createSample(
+			caseA.toReference(),
+			surveillanceSupervisor.toReference(),
+			rdcf.facility,
+			s -> s.setPathogenTestResult(PathogenTestResultType.POSITIVE));
+		creator.createPathogenTest(sampleA.toReference(), surveillanceSupervisor.toReference(), t -> {
+			t.setTestedDisease(Disease.EVD);
+			t.setLab(rdcf.facility);
+			t.setSerotypeText("Serogroup B");
+		});
+
+		// Case B: a NEGATIVE sample whose pathogen test has serotype "Type A".
+		CaseDataDto caseB = creator.createCase(
+			surveillanceSupervisor.toReference(),
+			creator.createPerson("Filter", "CaseB").toReference(),
+			Disease.EVD,
+			CaseClassification.PROBABLE,
+			InvestigationStatus.PENDING,
+			new Date(),
+			rdcf);
+		SampleDto sampleB = creator.createSample(
+			caseB.toReference(),
+			surveillanceSupervisor.toReference(),
+			rdcf.facility,
+			s -> s.setPathogenTestResult(PathogenTestResultType.NEGATIVE));
+		creator.createPathogenTest(sampleB.toReference(), surveillanceSupervisor.toReference(), t -> {
+			t.setTestedDisease(Disease.EVD);
+			t.setLab(rdcf.facility);
+			t.setSerotypeText("Type A");
+		});
+
+		// Test-result filter narrows to the matching case only.
+		List<CaseIndexDto> positives = getCaseFacade().getIndexList(new CaseCriteria().pathogenTestResult(PathogenTestResultType.POSITIVE), 0, 100, null);
+		assertEquals(1, positives.size());
+		assertEquals(caseA.getUuid(), positives.get(0).getUuid());
+
+		// Serogroup filter is case-insensitive and partial (matches "Serogroup B" via "serogroup").
+		List<CaseIndexDto> serogroupMatches = getCaseFacade().getIndexList(new CaseCriteria().serogroup("serogroup"), 0, 100, null);
+		assertEquals(1, serogroupMatches.size());
+		assertEquals(caseA.getUuid(), serogroupMatches.get(0).getUuid());
+
+		List<CaseIndexDto> typeAMatches = getCaseFacade().getIndexList(new CaseCriteria().serogroup("type a"), 0, 100, null);
+		assertEquals(1, typeAMatches.size());
+		assertEquals(caseB.getUuid(), typeAMatches.get(0).getUuid());
+
+		// Mismatched combination returns nothing.
+		assertEquals(
+			0,
+			getCaseFacade().getIndexList(new CaseCriteria().pathogenTestResult(PathogenTestResultType.POSITIVE).serogroup("type a"), 0, 100, null)
+				.size());
+
+		// Case C: the result and the serotype live on DIFFERENT samples. The two filters are independent
+		// EXISTS subqueries (result on any sample, serogroup on any sample's test), so a case matches when
+		// each condition is satisfied by a different sample. This documents that intended cross-sample
+		// semantics.
+		CaseDataDto caseC = creator.createCase(
+			surveillanceSupervisor.toReference(),
+			creator.createPerson("Filter", "CaseC").toReference(),
+			Disease.EVD,
+			CaseClassification.PROBABLE,
+			InvestigationStatus.PENDING,
+			new Date(),
+			rdcf);
+		creator.createSample(
+			caseC.toReference(),
+			surveillanceSupervisor.toReference(),
+			rdcf.facility,
+			s -> s.setPathogenTestResult(PathogenTestResultType.POSITIVE));
+		SampleDto caseCSecondSample = creator.createSample(
+			caseC.toReference(),
+			surveillanceSupervisor.toReference(),
+			rdcf.facility,
+			s -> s.setPathogenTestResult(PathogenTestResultType.NEGATIVE));
+		creator.createPathogenTest(caseCSecondSample.toReference(), surveillanceSupervisor.toReference(), t -> {
+			t.setTestedDisease(Disease.EVD);
+			t.setLab(rdcf.facility);
+			t.setSerotypeText("Cross C");
+		});
+
+		List<CaseIndexDto> crossSampleMatches = getCaseFacade()
+			.getIndexList(new CaseCriteria().pathogenTestResult(PathogenTestResultType.POSITIVE).serogroup("cross c"), 0, 100, null);
+		assertEquals(1, crossSampleMatches.size());
+		assertEquals(caseC.getUuid(), crossSampleMatches.get(0).getUuid());
 	}
 
 	private static final String AB = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz ";

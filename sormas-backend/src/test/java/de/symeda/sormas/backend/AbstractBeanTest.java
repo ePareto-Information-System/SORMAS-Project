@@ -23,6 +23,7 @@ import java.lang.annotation.Annotation;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -49,6 +50,20 @@ import de.symeda.sormas.backend.report.AggregateReport;
 import de.symeda.sormas.backend.report.AggregateReportFacadeEjb;
 import de.symeda.sormas.backend.sixtyday.SixtyDayFacadeEjb;
 import org.junit.Before;
+import de.symeda.sormas.api.manualmessagelog.ManualMessageLogFacade;
+import de.symeda.sormas.backend.manualmessagelog.ManualMessageLogFacadeEjb;
+import de.symeda.sormas.backend.manualmessagelog.ManualMessageLogFacadeEjb.ManualMessageLogFacadeEjbLocal;
+import de.symeda.sormas.backend.manualmessagelog.ManualMessageLogService;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.function.Executable;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import de.hilling.junit.cdi.CdiTestJunitExtension;
 import de.hilling.junit.cdi.ContextControlWrapper;
@@ -65,7 +80,7 @@ import de.symeda.sormas.api.caze.porthealthinfo.PortHealthInfoFacade;
 import de.symeda.sormas.api.caze.surveillancereport.SurveillanceReportFacade;
 import de.symeda.sormas.api.clinicalcourse.ClinicalCourseFacade;
 import de.symeda.sormas.api.clinicalcourse.ClinicalVisitFacade;
-import de.symeda.sormas.api.common.CoreEntityType;
+import de.symeda.sormas.api.common.DeletableEntityType;
 import de.symeda.sormas.api.customizableenum.CustomizableEnumFacade;
 import de.symeda.sormas.api.dashboard.DashboardFacade;
 import de.symeda.sormas.api.dashboard.sample.SampleDashboardFacade;
@@ -75,11 +90,17 @@ import de.symeda.sormas.api.docgeneneration.DocumentTemplateFacade;
 import de.symeda.sormas.api.docgeneneration.EventDocumentFacade;
 import de.symeda.sormas.api.docgeneneration.QuarantineOrderFacade;
 import de.symeda.sormas.api.document.DocumentFacade;
+import de.symeda.sormas.api.environment.environmentsample.EnvironmentSampleFacade;
+import de.symeda.sormas.api.externalemail.ExternalEmailFacade;
 import de.symeda.sormas.api.externalmessage.ExternalMessageFacade;
 import de.symeda.sormas.api.externalmessage.labmessage.SampleReportFacade;
 import de.symeda.sormas.api.externalmessage.labmessage.TestReportFacade;
+import de.symeda.sormas.api.externalmessage.processing.ExternalMessageProcessingFacade;
 import de.symeda.sormas.api.externalsurveillancetool.ExternalSurveillanceToolFacade;
 import de.symeda.sormas.api.feature.FeatureConfigurationFacade;
+import de.symeda.sormas.api.feature.FeatureConfigurationIndexDto;
+import de.symeda.sormas.api.feature.FeatureType;
+import de.symeda.sormas.api.feature.FeatureTypeProperty;
 import de.symeda.sormas.api.geo.GeoShapeProvider;
 import de.symeda.sormas.api.i18n.I18nProperties;
 import de.symeda.sormas.api.importexport.ExportFacade;
@@ -95,7 +116,12 @@ import de.symeda.sormas.api.infrastructure.facility.FacilityFacade;
 import de.symeda.sormas.api.infrastructure.pointofentry.PointOfEntryFacade;
 import de.symeda.sormas.api.infrastructure.region.RegionFacade;
 import de.symeda.sormas.api.infrastructure.subcontinent.SubcontinentFacade;
+import de.symeda.sormas.api.manualmessagelog.ManualMessageLogFacade;
 import de.symeda.sormas.api.outbreak.OutbreakFacade;
+import de.symeda.sormas.api.patch.DataPatcher;
+import de.symeda.sormas.api.patch.partial_retrieval.PartialRetriever;
+import de.symeda.sormas.api.person.notifier.NotifierFacade;
+import de.symeda.sormas.api.referencedata.ReferenceDataValueInstanceProvider;
 import de.symeda.sormas.api.report.AggregateReportFacade;
 import de.symeda.sormas.api.report.WeeklyReportFacade;
 import de.symeda.sormas.api.sample.AdditionalTestFacade;
@@ -108,6 +134,11 @@ import de.symeda.sormas.api.sormastosormas.entities.contact.SormasToSormasContac
 import de.symeda.sormas.api.sormastosormas.entities.event.SormasToSormasEventFacade;
 import de.symeda.sormas.api.sormastosormas.entities.externalmessage.SormasToSormasExternalMessageFacade;
 import de.symeda.sormas.api.sormastosormas.share.incoming.SormasToSormasShareRequestFacade;
+import de.symeda.sormas.api.specialcaseaccess.SpecialCaseAccessFacade;
+import de.symeda.sormas.api.survey.SurveyFacade;
+import de.symeda.sormas.api.survey.SurveyTokenFacade;
+import de.symeda.sormas.api.systemconfiguration.SystemConfigurationCategoryFacade;
+import de.symeda.sormas.api.systemconfiguration.SystemConfigurationValueFacade;
 import de.symeda.sormas.api.systemevents.SystemEventFacade;
 import de.symeda.sormas.api.task.TaskFacade;
 import de.symeda.sormas.api.therapy.PrescriptionFacade;
@@ -154,24 +185,32 @@ import de.symeda.sormas.backend.disease.DiseaseConfiguration;
 import de.symeda.sormas.backend.disease.DiseaseConfigurationFacadeEjb.DiseaseConfigurationFacadeEjbLocal;
 import de.symeda.sormas.backend.disease.DiseaseConfigurationService;
 import de.symeda.sormas.backend.docgeneration.DocumentTemplateFacadeEjb.DocumentTemplateFacadeEjbLocal;
+import de.symeda.sormas.backend.docgeneration.DocumentTemplateService;
 import de.symeda.sormas.backend.docgeneration.EventDocumentFacadeEjb;
 import de.symeda.sormas.backend.docgeneration.QuarantineOrderFacadeEjb;
 import de.symeda.sormas.backend.document.DocumentFacadeEjb;
+import de.symeda.sormas.backend.document.DocumentRelatedEntityService;
 import de.symeda.sormas.backend.document.DocumentService;
 import de.symeda.sormas.backend.environment.EnvironmentFacadeEjb.EnvironmentFacadeEjbLocal;
 import de.symeda.sormas.backend.environment.EnvironmentService;
+import de.symeda.sormas.backend.environment.environmentsample.EnvironmentSampleFacadeEjb.EnvironmentSampleFacadeEjbLocal;
+import de.symeda.sormas.backend.environment.environmentsample.EnvironmentSampleService;
 import de.symeda.sormas.backend.event.EventFacadeEjb.EventFacadeEjbLocal;
 import de.symeda.sormas.backend.event.EventParticipantFacadeEjb.EventParticipantFacadeEjbLocal;
 import de.symeda.sormas.backend.event.EventParticipantService;
 import de.symeda.sormas.backend.event.EventService;
+import de.symeda.sormas.backend.externalemail.ExternalEmailFacadeEjb.ExternalEmailFacadeEjbLocal;
 import de.symeda.sormas.backend.externaljournal.ExternalJournalService;
 import de.symeda.sormas.backend.externalmessage.ExternalMessageFacadeEjb.ExternalMessageFacadeEjbLocal;
 import de.symeda.sormas.backend.externalmessage.ExternalMessageService;
+import de.symeda.sormas.backend.externalmessage.labmessage.AutomaticLabMessageProcessor;
+import de.symeda.sormas.backend.externalmessage.labmessage.ExternalMessageProcessingFacadeEjbLocal;
 import de.symeda.sormas.backend.externalmessage.labmessage.SampleReportFacadeEjb;
 import de.symeda.sormas.backend.externalmessage.labmessage.SampleReportService;
 import de.symeda.sormas.backend.externalmessage.labmessage.TestReportFacadeEjb;
 import de.symeda.sormas.backend.externalmessage.labmessage.TestReportService;
 import de.symeda.sormas.backend.externalsurveillancetool.ExternalSurveillanceToolGatewayFacadeEjb.ExternalSurveillanceToolGatewayFacadeEjbLocal;
+import de.symeda.sormas.backend.feature.FeatureConfiguration;
 import de.symeda.sormas.backend.feature.FeatureConfigurationFacadeEjb.FeatureConfigurationFacadeEjbLocal;
 import de.symeda.sormas.backend.geo.GeoShapeProviderEjb.GeoShapeProviderEjbLocal;
 import de.symeda.sormas.backend.geocoding.GeocodingService;
@@ -199,9 +238,15 @@ import de.symeda.sormas.backend.infrastructure.region.RegionFacadeEjb.RegionFaca
 import de.symeda.sormas.backend.infrastructure.region.RegionService;
 import de.symeda.sormas.backend.infrastructure.subcontinent.SubcontinentFacadeEjb;
 import de.symeda.sormas.backend.infrastructure.subcontinent.SubcontinentService;
+import de.symeda.sormas.backend.manualmessagelog.ManualMessageLogFacadeEjb.ManualMessageLogFacadeEjbLocal;
+import de.symeda.sormas.backend.manualmessagelog.ManualMessageLogService;
 import de.symeda.sormas.backend.outbreak.OutbreakFacadeEjb.OutbreakFacadeEjbLocal;
+import de.symeda.sormas.backend.patch.DataPatcherImpl;
+import de.symeda.sormas.backend.patch.partial_retrieval.PartialRetrieverImpl;
 import de.symeda.sormas.backend.person.PersonFacadeEjb.PersonFacadeEjbLocal;
 import de.symeda.sormas.backend.person.PersonService;
+import de.symeda.sormas.backend.person.notifier.NotifierEjb;
+import de.symeda.sormas.backend.person.notifier.NotifierService;
 import de.symeda.sormas.backend.report.AggregateReportFacadeEjb;
 import de.symeda.sormas.backend.report.WeeklyReportFacadeEjb.WeeklyReportFacadeEjbLocal;
 import de.symeda.sormas.backend.sample.AdditionalTestFacadeEjb.AdditionalTestFacadeEjbLocal;
@@ -210,6 +255,8 @@ import de.symeda.sormas.backend.sample.PathogenTestFacadeEjb.PathogenTestFacadeE
 import de.symeda.sormas.backend.sample.PathogenTestService;
 import de.symeda.sormas.backend.sample.SampleFacadeEjb.SampleFacadeEjbLocal;
 import de.symeda.sormas.backend.sample.SampleService;
+import de.symeda.sormas.backend.selfreport.SelfReportFacadeEjb.SelfReportFacadeEjbLocal;
+import de.symeda.sormas.backend.selfreport.SelfReportService;
 import de.symeda.sormas.backend.share.ExternalShareInfoFacadeEjb.ExternalShareInfoFacadeEjbLocal;
 import de.symeda.sormas.backend.share.ExternalShareInfoService;
 import de.symeda.sormas.backend.sormastosormas.SormasToSormasFacadeEjb.SormasToSormasFacadeEjbLocal;
@@ -238,7 +285,17 @@ import de.symeda.sormas.backend.sormastosormas.share.incoming.SormasToSormasShar
 import de.symeda.sormas.backend.sormastosormas.share.outgoing.ShareRequestInfoService;
 import de.symeda.sormas.backend.sormastosormas.share.outgoing.SormasToSormasShareInfoFacadeEjb.SormasToSormasShareInfoFacadeEjbLocal;
 import de.symeda.sormas.backend.sormastosormas.share.outgoing.SormasToSormasShareInfoService;
+import de.symeda.sormas.backend.specialcaseaccess.SpecialCaseAccessFacadeEjb.SpecialCaseAccessFacadeEjbLocal;
+import de.symeda.sormas.backend.specialcaseaccess.SpecialCaseAccessService;
+import de.symeda.sormas.backend.survey.SurveyFacadeEjb.SurveyFacadeEjbLocal;
+import de.symeda.sormas.backend.survey.SurveyService;
+import de.symeda.sormas.backend.survey.SurveyTokenFacadeEjb.SurveyTokenFacadeEjbLocal;
+import de.symeda.sormas.backend.survey.SurveyTokenService;
 import de.symeda.sormas.backend.symptoms.SymptomsService;
+import de.symeda.sormas.backend.systemconfiguration.SystemConfigurationCategoryEjb;
+import de.symeda.sormas.backend.systemconfiguration.SystemConfigurationCategoryService;
+import de.symeda.sormas.backend.systemconfiguration.SystemConfigurationValueEjb;
+import de.symeda.sormas.backend.systemconfiguration.SystemConfigurationValueService;
 import de.symeda.sormas.backend.systemevent.SystemEventFacadeEjb;
 import de.symeda.sormas.backend.task.TaskFacadeEjb.TaskFacadeEjbLocal;
 import de.symeda.sormas.backend.task.TaskService;
@@ -273,6 +330,8 @@ import org.mockito.quality.Strictness;
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 public abstract class AbstractBeanTest {
+
+	protected final Logger logger = LoggerFactory.getLogger(getClass());
 
 	protected final TestDataCreator creator = new TestDataCreator(this);
 
@@ -421,18 +480,36 @@ public abstract class AbstractBeanTest {
 	}
 
 	protected void createDeletionConfigurations() {
-		createDeletionConfigurations(CoreEntityType.CASE, DeletionReference.CREATION);
-		createDeletionConfigurations(CoreEntityType.CONTACT, DeletionReference.CREATION);
-		createDeletionConfigurations(CoreEntityType.EVENT, DeletionReference.CREATION);
-		createDeletionConfigurations(CoreEntityType.EVENT_PARTICIPANT, DeletionReference.CREATION);
-		createDeletionConfigurations(CoreEntityType.IMMUNIZATION, DeletionReference.CREATION);
-		createDeletionConfigurations(CoreEntityType.TRAVEL_ENTRY, DeletionReference.CREATION);
+		createDeletionConfigurations(DeletableEntityType.CASE, DeletionReference.CREATION);
+		createDeletionConfigurations(DeletableEntityType.CONTACT, DeletionReference.CREATION);
+		createDeletionConfigurations(DeletableEntityType.EVENT, DeletionReference.CREATION);
+		createDeletionConfigurations(DeletableEntityType.EVENT_PARTICIPANT, DeletionReference.CREATION);
+		createDeletionConfigurations(DeletableEntityType.IMMUNIZATION, DeletionReference.CREATION);
+		createDeletionConfigurations(DeletableEntityType.TRAVEL_ENTRY, DeletionReference.CREATION);
 	}
 
-	protected void createDeletionConfigurations(CoreEntityType coreEntityType, DeletionReference automaticDeletionReference) {
+	protected void createDeletionConfigurations(DeletableEntityType deletableEntityType, DeletionReference automaticDeletionReference) {
 		DeletionConfigurationService deletionConfigurationService = getBean(DeletionConfigurationService.class);
-		deletionConfigurationService.ensurePersisted(DeletionConfiguration.build(coreEntityType, automaticDeletionReference, 3650));
-		deletionConfigurationService.ensurePersisted(DeletionConfiguration.build(coreEntityType, DeletionReference.MANUAL_DELETION, 90));
+		deletionConfigurationService.ensurePersisted(DeletionConfiguration.build(deletableEntityType, automaticDeletionReference, 3650));
+		deletionConfigurationService.ensurePersisted(DeletionConfiguration.build(deletableEntityType, DeletionReference.MANUAL_DELETION, 90));
+	}
+
+	protected void createFeatureConfiguration(FeatureType featureType, boolean enabled) {
+		createFeatureConfiguration(featureType, enabled, null);
+	}
+
+	protected void createFeatureConfiguration(FeatureType featureType, boolean enabled, Map<FeatureTypeProperty, Object> properties) {
+		FeatureConfigurationIndexDto featureConfiguration =
+			new FeatureConfigurationIndexDto(DataHelper.createUuid(), null, null, null, null, null, enabled, null);
+		getFeatureConfigurationFacade().saveFeatureConfiguration(featureConfiguration, featureType);
+		if (properties != null) {
+			executeInTransaction(em -> {
+				Query query = em.createQuery("select f from featureconfiguration f where featureType = '" + featureType.name() + "'");
+				FeatureConfiguration singleResult = (FeatureConfiguration) query.getSingleResult();
+				singleResult.setProperties(properties);
+				em.persist(singleResult);
+			});
+		}
 	}
 
 	public ConfigFacade getConfigFacade() {
@@ -898,8 +975,12 @@ public abstract class AbstractBeanTest {
 		return getBean(DocumentTemplateFacadeEjbLocal.class);
 	}
 
+	public DocumentTemplateService getDocumentTemplateService() {
+		return getBean(DocumentTemplateService.class);
+	}
+
 	public QuarantineOrderFacade getQuarantineOrderFacade() {
-		return getBean(QuarantineOrderFacadeEjb.class);
+		return getBean(QuarantineOrderFacadeEjb.QuarantineOrderFacadeEjbLocal.class);
 	}
 
 	public EventDocumentFacade getEventDocumentFacade() {
@@ -920,6 +1001,10 @@ public abstract class AbstractBeanTest {
 
 	public DocumentService getDocumentService() {
 		return getBean(DocumentService.class);
+	}
+
+	public DocumentRelatedEntityService getDocumentRelatedEntitiesService() {
+		return getBean(DocumentRelatedEntityService.class);
 	}
 
 	public ExportFacade getExportFacade() {
@@ -1037,5 +1122,118 @@ public abstract class AbstractBeanTest {
 
 	public EnvironmentService getEnvironmentService() {
 		return getBean(EnvironmentService.class);
+	}
+
+	public EnvironmentSampleFacade getEnvironmentSampleFacade() {
+		return getBean(EnvironmentSampleFacadeEjbLocal.class);
+	}
+
+	public EnvironmentSampleService getEnvironmentSampleService() {
+		return getBean(EnvironmentSampleService.class);
+	}
+
+	public AutomaticLabMessageProcessor getAutomaticLabMessageProcessingFlow() {
+		return getBean(AutomaticLabMessageProcessor.class);
+	}
+
+	public ExternalMessageProcessingFacade getExternalMessageProcessingFacade() {
+		return getBean(ExternalMessageProcessingFacadeEjbLocal.class);
+	}
+
+	public ExternalEmailFacade getExternalEmailFacade() {
+		return getBean(ExternalEmailFacadeEjbLocal.class);
+	}
+
+	public ManualMessageLogFacade getManualMessageLogFacade() {
+		return getBean(ManualMessageLogFacadeEjbLocal.class);
+	}
+
+	public ManualMessageLogService getManualMessageLogService() {
+		return getBean(ManualMessageLogService.class);
+	}
+
+	public SpecialCaseAccessFacade getSpecialCaseAccessFacade() {
+		return getBean(SpecialCaseAccessFacadeEjbLocal.class);
+	}
+
+	public SpecialCaseAccessService getSpecialCaseAccessService() {
+		return getBean(SpecialCaseAccessService.class);
+	}
+
+	public SelfReportFacadeEjbLocal getSelfReportFacade() {
+		return getBean(SelfReportFacadeEjbLocal.class);
+	}
+
+	public SelfReportService getSelfReportService() {
+		return getBean(SelfReportService.class);
+	}
+
+	public SurveyFacade getSurveyFacade() {
+		return getBean(SurveyFacadeEjbLocal.class);
+	}
+
+	public SurveyService getSurveyService() {
+		return getBean(SurveyService.class);
+	}
+
+	public SurveyTokenFacade getSurveyTokenFacade() {
+		return getBean(SurveyTokenFacadeEjbLocal.class);
+	}
+
+	public SurveyTokenService getSurveyTokenService() {
+		return getBean(SurveyTokenService.class);
+	}
+
+	public SystemConfigurationCategoryFacade getSystemConfigurationCategoryFacade() {
+		return getBean(SystemConfigurationCategoryEjb.SystemConfigurationCategoryEjbLocal.class);
+	}
+
+	public SystemConfigurationCategoryService getSystemConfigurationCategoryService() {
+		return getBean(SystemConfigurationCategoryService.class);
+	}
+
+	public SystemConfigurationValueFacade getSystemConfigurationValueFacade() {
+		return getBean(SystemConfigurationValueEjb.class);
+	}
+
+	public SystemConfigurationValueService getSystemConfigurationValueService() {
+		return getBean(SystemConfigurationValueService.class);
+	}
+
+	public NotifierFacade getNotifierFacade() {
+		return getBean(NotifierEjb.NotifierEjbLocal.class);
+	}
+
+	public NotifierService getNotifierService() {
+		return getBean(NotifierService.class);
+	}
+
+	public DataPatcher getCaseDataPatcher() {
+		return getBean(DataPatcherImpl.class);
+	}
+
+	public PartialRetriever getPartialRetriever() {
+		return getBean(PartialRetrieverImpl.class);
+	}
+
+	public ReferenceDataValueInstanceProvider getReferenceDataValueInstanceProvider() {
+		return getBean(ReferenceDataValueInstanceProviderImpl.class);
+	}
+
+	/**
+	 * The context of the {@link AbstractBeanTest} does not possess a proper (Initial)Context, therefore if you want to ma
+	 * 
+	 * @param beanClass
+	 *            must be used with the exact class to work.
+	 * @param instance
+	 *            actual instance that will be returned by the context.
+	 */
+	public <T, S extends T> void registerBeanForLookup(Class<T> beanClass, S instance) {
+		String classSimpleName = beanClass.getSimpleName();
+		try {
+			when(MockProducer.initialContext.lookup("java:module/" + classSimpleName)).thenReturn(instance);
+		} catch (NamingException e) {
+			throw new RuntimeException(e);
+		}
 	}
 }

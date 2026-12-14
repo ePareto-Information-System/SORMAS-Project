@@ -19,10 +19,14 @@ import static java.util.Arrays.asList;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
+import javax.annotation.Nonnull;
 import javax.ejb.EJB;
 import javax.ejb.LocalBean;
 import javax.ejb.Stateless;
@@ -37,11 +41,15 @@ import org.apache.tika.mime.MediaType;
 import org.apache.tika.mime.MimeType;
 import org.apache.tika.mime.MimeTypeException;
 
+import de.symeda.sormas.api.DocumentHelper;
 import de.symeda.sormas.api.document.DocumentCriteria;
 import de.symeda.sormas.api.document.DocumentDto;
 import de.symeda.sormas.api.document.DocumentFacade;
+import de.symeda.sormas.api.document.DocumentReferenceDto;
+import de.symeda.sormas.api.document.DocumentRelatedEntityDto;
 import de.symeda.sormas.api.document.DocumentRelatedEntityType;
 import de.symeda.sormas.api.user.UserRight;
+import de.symeda.sormas.api.utils.DataHelper;
 import de.symeda.sormas.api.utils.FileContentsDoNotMatchExtensionException;
 import de.symeda.sormas.api.utils.FileExtensionNotAllowedException;
 import de.symeda.sormas.api.utils.SortProperty;
@@ -52,6 +60,8 @@ import de.symeda.sormas.backend.contact.Contact;
 import de.symeda.sormas.backend.contact.ContactService;
 import de.symeda.sormas.backend.event.Event;
 import de.symeda.sormas.backend.event.EventService;
+import de.symeda.sormas.backend.travelentry.TravelEntry;
+import de.symeda.sormas.backend.travelentry.services.TravelEntryService;
 import de.symeda.sormas.backend.user.UserFacadeEjb;
 import de.symeda.sormas.backend.user.UserService;
 import de.symeda.sormas.backend.util.DtoHelper;
@@ -84,6 +94,8 @@ public class DocumentFacadeEjb implements DocumentFacade {
 	@EJB
 	private DocumentService documentService;
 	@EJB
+	private DocumentRelatedEntityService documentRelatedEntityService;
+	@EJB
 	private DocumentStorageService documentStorageService;
 	@EJB
 	private CaseService caseService;
@@ -92,22 +104,27 @@ public class DocumentFacadeEjb implements DocumentFacade {
 	@EJB
 	private EventService eventService;
 	@EJB
+	private TravelEntryService travelEntryService;
+	@EJB
 	private ConfigFacadeEjb.ConfigFacadeEjbLocal configFacade;
+	@EJB
+	private DocumentRelatedEntityFacadeEjb.DocumentRelatedEntityFacadeEjbLocal documentRelatedEntitiesFacade;
 
 	@Override
 	public DocumentDto getDocumentByUuid(String uuid) {
-		return convertToDto(documentService.getByUuid(uuid), Pseudonymizer.getDefault(userService::hasRight));
+		return convertToDto(documentService.getByUuid(uuid), Pseudonymizer.getDefault(userService, configFacade.getCountryCode()));
 	}
 
 	@Override
 	@RightsAllowed(UserRight._DOCUMENT_UPLOAD)
-	public DocumentDto saveDocument(@Valid DocumentDto dto, byte[] content) throws IOException {
+	public DocumentDto saveDocument(@Valid DocumentDto dto, byte[] content, @Nonnull List<DocumentRelatedEntityDto> relatedEntities)
+		throws IOException {
 		Document existingDocument = dto.getUuid() == null ? null : documentService.getByUuid(dto.getUuid());
 		if (existingDocument != null) {
 			throw new EntityExistsException("Tried to save a document that already exists: " + dto.getUuid());
 		}
 
-		String fileExtension = getFileExtension(dto.getName());
+		String fileExtension = DocumentHelper.getFileExtension(dto.getName());
 		checkFileExtension(fileExtension);
 		checkFileContents(dto.getName(), content, fileExtension);
 
@@ -116,10 +133,31 @@ public class DocumentFacadeEjb implements DocumentFacade {
 		try {
 			document.setStorageReference(storageReference);
 
-			documentService.persist(document);
-			documentService.doFlush();
+			Set<DocumentRelatedEntity> documentRelatedEntitySet = document.getRelatedEntities();
 
-			return convertToDto(document, Pseudonymizer.getDefault(userService::hasRight));
+			//adds new related entities to document or updates the existing ones
+			relatedEntities.forEach(relatedEntity -> {
+				DocumentRelatedEntity documentRelatedEntity = documentRelatedEntitySet.stream()
+					.filter(existingRelatedEntity -> existingRelatedEntity.getUuid().equals(relatedEntity.getUuid()))
+					.findFirst()
+					.orElseGet(() -> null);
+				DocumentRelatedEntity updatedDocumentRelatedEntity =
+					documentRelatedEntitiesFacade.fillOrBuildEntity(relatedEntity, documentRelatedEntity, true);
+				updatedDocumentRelatedEntity.setDocument(document);
+				documentRelatedEntitySet.add(updatedDocumentRelatedEntity);
+			});
+
+			//removes all the related entities of the document which are not present in the related entities list
+			documentRelatedEntitySet.removeAll(
+				documentRelatedEntitySet.stream()
+					.filter(
+						existingRelatedEntity -> relatedEntities.stream()
+							.noneMatch(relatedEntity -> DataHelper.isSame(existingRelatedEntity, relatedEntity)))
+					.collect(Collectors.toSet()));
+
+			document.setRelatedEntities(documentRelatedEntitySet);
+			documentService.ensurePersisted(document);
+			return convertToDto(document, Pseudonymizer.getDefault(userService, configFacade.getCountryCode()));
 		} catch (Throwable t) {
 			try {
 				documentStorageService.delete(storageReference);
@@ -127,15 +165,6 @@ public class DocumentFacadeEjb implements DocumentFacade {
 				t.addSuppressed(t2);
 			}
 			throw t;
-		}
-	}
-
-	private String getFileExtension(String fileName) {
-		int index = fileName.lastIndexOf('.');
-		if (index > 0) {
-			return fileName.substring(index);
-		} else {
-			throw new FileExtensionNotAllowedException(String.format("File name (%s) is not properly formatted", fileName));
 		}
 	}
 
@@ -172,23 +201,50 @@ public class DocumentFacadeEjb implements DocumentFacade {
 
 	@Override
 	@RightsAllowed(UserRight._DOCUMENT_DELETE)
-	public void deleteDocument(String uuid) {
-		// Only mark as delete here; actual deletion will be done in document storage cleanup via cron job
-		documentService.markAsDeleted(documentService.getByUuid(uuid));
+	public void deleteDocumentFromAllRelations(String documentUuid) {
+		// The document is only marked as delete here; actual deletion will be done in document storage cleanup via cron job
+		Document document = documentService.getByUuid(documentUuid);
+		document.getRelatedEntities().clear();
+		documentService.markAsDeleted(document);
+		documentService.ensurePersisted(document);
+	}
+
+	@Override
+	@RightsAllowed(UserRight._DOCUMENT_DELETE)
+	public void deleteDocument(String documentUuid, String relatedEntityUuid, DocumentRelatedEntityType relatedEntityType) {
+		documentRelatedEntityService.deleteDocumentRelatedEntity(documentUuid, relatedEntityUuid, relatedEntityType);
+		Document document = documentService.getByUuid(documentUuid);
+		if (document.getRelatedEntities().isEmpty()) {
+			// The document is only marked as delete here; actual deletion will be done in document storage cleanup via cron job
+			documentService.markAsDeleted(document);
+		}
 	}
 
 	@Override
 	public List<DocumentDto> getDocumentsRelatedToEntity(DocumentRelatedEntityType type, String uuid) {
-		Pseudonymizer pseudonymizer = Pseudonymizer.getDefault(userService::hasRight);
+		Pseudonymizer<DocumentDto> pseudonymizer = Pseudonymizer.getDefault(userService, configFacade.getCountryCode());
 		return documentService.getRelatedToEntity(type, uuid).stream().map(d -> convertToDto(d, pseudonymizer)).collect(Collectors.toList());
 	}
 
 	@Override
+	public List<DocumentReferenceDto> getReferencesRelatedToEntity(DocumentRelatedEntityType type, String uuid, Set<String> fileExtensions) {
+		return documentService.getReferencesRelatedToEntity(type, uuid, fileExtensions);
+	}
+
+	@Override
 	public Map<String, List<DocumentDto>> getDocumentsRelatedToEntities(DocumentCriteria criteria, List<SortProperty> sortProperties) {
-		Pseudonymizer pseudonymizer = Pseudonymizer.getDefault(userService::hasRight);
+		Pseudonymizer<DocumentDto> pseudonymizer = Pseudonymizer.getDefault(userService, configFacade.getCountryCode());
 		List<Document> allDocuments =
 			documentService.getRelatedToEntities(criteria.getDocumentRelatedEntityType(), criteria.getEntityUuids(), sortProperties);
-		return allDocuments.stream().map(d -> convertToDto(d, pseudonymizer)).collect(Collectors.groupingBy(DocumentDto::getRelatedEntityUuid));
+
+		return allDocuments.stream()
+			.flatMap(d -> d.getRelatedEntities().stream().map((relatedEntity) -> Map.entry(relatedEntity.getRelatedEntityUuid(), d)))
+			.map((entry) -> Map.entry(entry.getKey(), convertToDto(entry.getValue(), pseudonymizer)))
+			.collect(Collectors.toMap(Map.Entry::getKey, (entry) -> Collections.singletonList(entry.getValue()), (d1, d2) -> {
+				ArrayList<DocumentDto> documents = new ArrayList<>(d1);
+				documents.addAll(d2);
+				return documents;
+			}));
 	}
 
 	@Override
@@ -208,6 +264,8 @@ public class DocumentFacadeEjb implements DocumentFacade {
 		List<Document> deleted = documentService.getDocumentsMarkedForDeletion();
 		for (Document document : deleted) {
 			documentStorageService.delete(document.getStorageReference());
+			document.getRelatedEntities().clear();
+			documentService.persist(document);
 			documentService.deletePermanent(document);
 		}
 	}
@@ -223,13 +281,11 @@ public class DocumentFacadeEjb implements DocumentFacade {
 		target.setName(source.getName());
 		target.setMimeType(source.getMimeType());
 		target.setSize(source.getSize());
-		target.setRelatedEntityUuid(source.getRelatedEntityUuid());
-		target.setRelatedEntityType(source.getRelatedEntityType());
 
 		return target;
 	}
 
-	public DocumentDto convertToDto(Document source, Pseudonymizer pseudonymizer) {
+	public DocumentDto convertToDto(Document source, Pseudonymizer<DocumentDto> pseudonymizer) {
 		DocumentDto documentDto = toDto(source);
 
 		pseudonymizeDto(source, documentDto, pseudonymizer);
@@ -237,30 +293,40 @@ public class DocumentFacadeEjb implements DocumentFacade {
 		return documentDto;
 	}
 
-	private void pseudonymizeDto(Document document, DocumentDto dto, Pseudonymizer pseudonymizer) {
+	private void pseudonymizeDto(Document document, DocumentDto dto, Pseudonymizer<DocumentDto> pseudonymizer) {
 		if (dto != null) {
-			boolean inJurisdiction = isInJurisdiction(dto);
+			boolean inJurisdiction = isInJurisdiction(document);
 			pseudonymizer.pseudonymizeDto(
 				DocumentDto.class,
 				dto,
 				inJurisdiction,
-				(e) -> pseudonymizer.pseudonymizeUser(document.getUploadingUser(), userService.getCurrentUser(), dto::setUploadingUser));
+				e -> pseudonymizer.pseudonymizeUser(document.getUploadingUser(), userService.getCurrentUser(), dto::setUploadingUser, dto));
 		}
 	}
 
-	private boolean isInJurisdiction(DocumentDto dto) {
-		switch (dto.getRelatedEntityType()) {
-		case CASE:
-			Case caze = caseService.getByUuid(dto.getRelatedEntityUuid());
-			return caseService.inJurisdictionOrOwned(caze);
-		case CONTACT:
-			Contact contact = contactService.getByUuid(dto.getRelatedEntityUuid());
-			return contactService.inJurisdictionOrOwned(contact);
-		case EVENT:
-			Event event = eventService.getByUuid(dto.getRelatedEntityUuid());
-			return eventService.inJurisdictionOrOwned(event);
+	private boolean isInJurisdiction(Document document) {
+		List<String> relatedEntitiesUuids =
+			document.getRelatedEntities().stream().map(DocumentRelatedEntity::getRelatedEntityUuid).collect(Collectors.toList());
+
+		if (!relatedEntitiesUuids.isEmpty()) {
+			// this logic is valid until each document has only one type of related entities linked to it
+			switch (document.getRelatedEntities().iterator().next().getRelatedEntityType()) {
+			case CASE:
+				List<Case> cases = caseService.getByUuids(relatedEntitiesUuids);
+				return !caseService.getInJurisdictionIds(cases).isEmpty();
+			case CONTACT:
+				List<Contact> contacts = contactService.getByUuids(relatedEntitiesUuids);
+				return !contactService.getInJurisdictionIds(contacts).isEmpty();
+			case EVENT:
+				List<Event> events = eventService.getByUuids(relatedEntitiesUuids);
+				return !eventService.getInJurisdictionIds(events).isEmpty();
+			case TRAVEL_ENTRY:
+				List<TravelEntry> travelEntries = travelEntryService.getByUuids(relatedEntitiesUuids);
+				return !travelEntryService.getInJurisdictionIds(travelEntries).isEmpty();
+			}
 		}
-		return true;
+
+		return false;
 	}
 
 	public static DocumentDto toDto(Document source) {
@@ -274,10 +340,16 @@ public class DocumentFacadeEjb implements DocumentFacade {
 		target.setName(source.getName());
 		target.setMimeType(source.getMimeType());
 		target.setSize(source.getSize());
-		target.setRelatedEntityUuid(source.getRelatedEntityUuid());
-		target.setRelatedEntityType(source.getRelatedEntityType());
-
 		return target;
+	}
+
+	public static DocumentReferenceDto toReferenceDto(Document entity) {
+
+		if (entity == null) {
+			return null;
+		}
+
+		return new DocumentReferenceDto(entity.getUuid(), entity.getName());
 	}
 
 	@LocalBean

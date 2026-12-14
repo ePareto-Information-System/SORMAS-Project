@@ -26,6 +26,7 @@ import de.symeda.sormas.api.FacadeProvider;
 import de.symeda.sormas.api.ReferenceDto;
 import de.symeda.sormas.api.caze.CaseReferenceDto;
 import de.symeda.sormas.api.contact.ContactReferenceDto;
+import de.symeda.sormas.api.environment.EnvironmentReferenceDto;
 import de.symeda.sormas.api.event.EventReferenceDto;
 import de.symeda.sormas.api.i18n.Captions;
 import de.symeda.sormas.api.i18n.I18nProperties;
@@ -35,7 +36,7 @@ import de.symeda.sormas.api.task.TaskIndexDto;
 import de.symeda.sormas.api.travelentry.TravelEntryReferenceDto;
 import de.symeda.sormas.api.user.UserRight;
 import de.symeda.sormas.ui.ControllerProvider;
-import de.symeda.sormas.ui.UserProvider;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.utils.PaginationList;
 
 @SuppressWarnings("serial")
@@ -60,6 +61,9 @@ public class TaskList extends PaginationList<TaskIndexDto> {
 			break;
 		case TRAVEL_ENTRY:
 			taskCriteria.travelEntry((TravelEntryReferenceDto) entityRef);
+			break;
+		case ENVIRONMENT:
+			taskCriteria.environment((EnvironmentReferenceDto) entityRef);
 			break;
 		default:
 			throw new IndexOutOfBoundsException(context.toString());
@@ -103,7 +107,7 @@ public class TaskList extends PaginationList<TaskIndexDto> {
 	}
 
 	private boolean hasEditOrDeleteRights() {
-		return UserProvider.getCurrent().hasUserRight(UserRight.TASK_EDIT) || UserProvider.getCurrent().hasUserRight(UserRight.TASK_DELETE);
+		return UiUtil.permitted(UserRight.TASK_EDIT) || UiUtil.permitted(UserRight.TASK_DELETE);
 	}
 
 }

@@ -20,13 +20,14 @@ package de.symeda.sormas.ui.contact;
 import com.vaadin.ui.CustomLayout;
 
 import de.symeda.sormas.api.FacadeProvider;
-import de.symeda.sormas.api.common.CoreEntityType;
+import de.symeda.sormas.api.common.DeletableEntityType;
 import de.symeda.sormas.api.contact.ContactDto;
 import de.symeda.sormas.api.person.PersonContext;
 import de.symeda.sormas.api.person.PersonDto;
 import de.symeda.sormas.api.user.UserRight;
-import de.symeda.sormas.ui.ControllerProvider;
 import de.symeda.sormas.ui.UserProvider;
+import de.symeda.sormas.ui.ControllerProvider;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.person.PersonEditForm;
 import de.symeda.sormas.ui.person.PersonSideComponentsElement;
 import de.symeda.sormas.ui.utils.CommitDiscardWrapperComponent;
@@ -61,11 +62,15 @@ public class ContactPersonView extends AbstractContactView implements PersonSide
 		DetailSubComponentWrapper componentWrapper = addComponentWrapper(editComponent);
 		CustomLayout layout = addPageLayout(componentWrapper, editComponent);
 		setSubComponent(componentWrapper);
-		addSideComponents(layout, CoreEntityType.CONTACT, contact.getUuid(), person.toReference(), this::showUnsavedChangesPopup, isEditAllowed());
-		/*setEditPermission(
-				editComponent,
-				UserProvider.getCurrent().hasUserRight(UserRight.PERSON_EDIT),
-				PersonDto.ADDRESSES,
-				PersonDto.PERSON_CONTACT_DETAILS);*/
+		addSideComponents(
+			layout,
+			DeletableEntityType.CONTACT,
+			contact.getUuid(),
+			person.toReference(),
+			contact.getDisease(),
+			contact.getDiseaseDetails(),
+			this::showUnsavedChangesPopup,
+			isEditAllowed());
+		// Ghana retains the existing contact-person edit access behavior.
 	}
 }

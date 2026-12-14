@@ -35,6 +35,8 @@ import de.symeda.sormas.api.FacadeProvider;
 import de.symeda.sormas.api.caze.CaseReferenceDto;
 import de.symeda.sormas.api.contact.ContactDto;
 import de.symeda.sormas.api.contact.ContactReferenceDto;
+import de.symeda.sormas.api.environment.EnvironmentDto;
+import de.symeda.sormas.api.environment.EnvironmentReferenceDto;
 import de.symeda.sormas.api.event.EventCriteria;
 import de.symeda.sormas.api.event.EventReferenceDto;
 import de.symeda.sormas.api.i18n.Captions;
@@ -42,7 +44,7 @@ import de.symeda.sormas.api.i18n.I18nProperties;
 import de.symeda.sormas.api.i18n.Strings;
 import de.symeda.sormas.api.user.UserRight;
 import de.symeda.sormas.ui.ControllerProvider;
-import de.symeda.sormas.ui.UserProvider;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.utils.ButtonHelper;
 import de.symeda.sormas.ui.utils.CssStyles;
 
@@ -118,6 +120,23 @@ public class EventListComponent extends VerticalLayout {
 		}, isEditAllowed);
 	}
 
+	public EventListComponent(EnvironmentReferenceDto environment, Consumer<Runnable> actionCallback, boolean isEditAllowed) {
+
+		this.actionCallback = actionCallback;
+		EventList eventList = new EventList(environment, actionCallback, isEditAllowed);
+		createEventListComponent(eventList, I18nProperties.getCaption(Captions.environmentEvents), true, () -> {
+			EventCriteria eventCriteria = new EventCriteria();
+			eventCriteria.setEnvironment(environment);
+			EnvironmentDto environmentDto = FacadeProvider.getEnvironmentFacade().getByUuid(environment.getUuid());
+			long events = FacadeProvider.getEventFacade().count(eventCriteria);
+			if (events > 0) {
+				ControllerProvider.getEventController().selectOrCreateEvent(environmentDto);
+			} else {
+				ControllerProvider.getEventController().create(environmentDto);
+			}
+		}, isEditAllowed);
+	}
+
 	private void createEventListComponent(
 		EventList eventList,
 		String heading,
@@ -143,8 +162,7 @@ public class EventListComponent extends VerticalLayout {
 		eventLabel.addStyleName(CssStyles.H3);
 		componentHeader.addComponent(eventLabel);
 
-		if (UserProvider.getCurrent().hasAllUserRights(UserRight.EVENT_CREATE, UserRight.EVENTPARTICIPANT_CREATE, UserRight.EVENTPARTICIPANT_EDIT)
-			&& isEditAllowed) {
+		if (UiUtil.permitted(isEditAllowed, UserRight.EVENT_CREATE, UserRight.EVENTPARTICIPANT_CREATE)) {
 			createButton = ButtonHelper.createButton(I18nProperties.getCaption(Captions.linkEvent));
 			createButton.addStyleName(ValoTheme.BUTTON_PRIMARY);
 			createButton.setIcon(VaadinIcons.PLUS_CIRCLE);

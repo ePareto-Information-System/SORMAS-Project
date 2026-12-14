@@ -36,6 +36,7 @@ import de.symeda.sormas.api.utils.DataHelper;
 import de.symeda.sormas.api.utils.DependingOnFeatureType;
 import de.symeda.sormas.api.utils.FieldConstraints;
 import de.symeda.sormas.api.utils.SensitiveData;
+import de.symeda.sormas.api.utils.YesNoUnknown;
 
 @DependingOnFeatureType(featureType = FeatureType.CASE_SURVEILANCE)
 public class SurveillanceReportDto extends SormasToSormasShareableDto {
@@ -55,22 +56,15 @@ public class SurveillanceReportDto extends SormasToSormasShareableDto {
 	public static final String FACILITY = "facility";
 	public static final String FACILITY_DETAILS = "facilityDetails";
 	public static final String NOTIFICATION_DETAILS = "notificationDetails";
+	public static final String TREATMENT_STARTED = "treatmentStarted";
+	public static final String TREATMENT_NOT_APPLICABLE = "treatmentNotApplicable";
+	public static final String TREATMENT_START_DATE = "treatmentStartDate";
 	private UserReferenceDto reportingUser;
 
 	@NotNull(message = Validations.requiredField)
 	private ReportingType reportingType;
 
 	private String externalId;
-
-	public static SurveillanceReportDto build(CaseReferenceDto caze, UserReferenceDto reportingUser) {
-		SurveillanceReportDto surveillanceReport = new SurveillanceReportDto();
-
-		surveillanceReport.setUuid(DataHelper.createUuid());
-		surveillanceReport.setCaze(caze);
-		surveillanceReport.setReportingUser(reportingUser);
-
-		return surveillanceReport;
-	}
 
 	@NotNull(message = Validations.validReportDateTime)
 	private Date reportDate;
@@ -94,7 +88,23 @@ public class SurveillanceReportDto extends SormasToSormasShareableDto {
 	@Size(max = FieldConstraints.CHARACTER_LIMIT_TEXT, message = Validations.textTooLong)
 	private String notificationDetails;
 
+	private YesNoUnknown treatmentStarted;
+
+	private boolean treatmentNotApplicable;
+
+	private Date treatmentStartDate;
+
 	private CaseReferenceDto caze;
+
+	public static SurveillanceReportDto build(CaseReferenceDto caze, UserReferenceDto reportingUser) {
+		SurveillanceReportDto surveillanceReport = new SurveillanceReportDto();
+
+		surveillanceReport.setUuid(DataHelper.createUuid());
+		surveillanceReport.setCaze(caze);
+		surveillanceReport.setReportingUser(reportingUser);
+
+		return surveillanceReport;
+	}
 
 	public ReportingType getReportingType() {
 		return reportingType;
@@ -184,6 +194,30 @@ public class SurveillanceReportDto extends SormasToSormasShareableDto {
 
 	public void setNotificationDetails(String notificationDetails) {
 		this.notificationDetails = notificationDetails;
+	}
+
+	public YesNoUnknown getTreatmentStarted() {
+		return treatmentStarted;
+	}
+
+	public void setTreatmentStarted(YesNoUnknown treatmentStarted) {
+		this.treatmentStarted = treatmentStarted;
+	}
+
+	public boolean isTreatmentNotApplicable() {
+		return treatmentNotApplicable;
+	}
+
+	public void setTreatmentNotApplicable(boolean treatmentNotApplicable) {
+		this.treatmentNotApplicable = treatmentNotApplicable;
+	}
+
+	public Date getTreatmentStartDate() {
+		return treatmentStartDate;
+	}
+
+	public void setTreatmentStartDate(Date treatmentStartDate) {
+		this.treatmentStartDate = treatmentStartDate;
 	}
 
 	public CaseReferenceDto getCaze() {

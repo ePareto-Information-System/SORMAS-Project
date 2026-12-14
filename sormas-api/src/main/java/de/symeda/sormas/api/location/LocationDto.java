@@ -109,8 +109,10 @@ public class LocationDto extends PseudonymizableDto {
 			CountryHelper.COUNTRY_CODE_GERMANY,
 			CountryHelper.COUNTRY_CODE_FRANCE })
 	private String details;
-	@PersonalData
-	@SensitiveData
+	@PersonalData(excludeForCountries = {
+		CountryHelper.COUNTRY_CODE_LUXEMBOURG })
+	@SensitiveData(excludeForCountries = {
+		CountryHelper.COUNTRY_CODE_LUXEMBOURG })
 	@Size(max = FieldConstraints.CHARACTER_LIMIT_DEFAULT, message = Validations.textTooLong)
 	private String city;
 	@PersonalData
@@ -119,14 +121,14 @@ public class LocationDto extends PseudonymizableDto {
 	@PersonalData
 	@SensitiveData
 	@Pseudonymizer(LatitudePseudonymizer.class)
-	@Min(value = -90, message = Validations.numberTooSmall)
-	@Max(value = 90, message = Validations.numberTooBig)
+	@Min(value = -90, message = Validations.latitudeBetween)
+	@Max(value = 90, message = Validations.latitudeBetween)
 	private Double latitude;
 	@PersonalData
 	@SensitiveData
 	@Pseudonymizer(LongitudePseudonymizer.class)
-	@Min(value = -180, message = Validations.numberTooSmall)
-	@Max(value = 180, message = Validations.numberTooBig)
+	@Min(value = -180, message = Validations.longitudeBetween)
+	@Max(value = 180, message = Validations.longitudeBetween)
 	private Double longitude;
 	private Float latLonAccuracy;
 	@PersonalData()
@@ -486,7 +488,7 @@ public class LocationDto extends PseudonymizableDto {
 		return location;
 	}
 
-	public String buildAddressCaption() {
+	public static String buildAddressCaption(String street, String houseNumber, String postalCode, String city) {
 		String streetAndNumber = DataHelper.toStringNullable(street) + " " + DataHelper.toStringNullable(houseNumber);
 		String postalAndCity = DataHelper.toStringNullable(postalCode) + " " + DataHelper.toStringNullable(city);
 		if (StringUtils.isNotBlank(streetAndNumber)) {

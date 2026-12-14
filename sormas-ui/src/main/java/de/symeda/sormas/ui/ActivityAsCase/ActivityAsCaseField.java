@@ -31,6 +31,7 @@ import com.vaadin.v7.shared.ui.label.ContentMode;
 import com.vaadin.v7.ui.Label;
 import com.vaadin.v7.ui.Table;
 
+import de.symeda.sormas.api.FacadeProvider;
 import de.symeda.sormas.api.activityascase.ActivityAsCaseDto;
 import de.symeda.sormas.api.activityascase.ActivityAsCaseType;
 import de.symeda.sormas.api.event.TypeOfPlace;
@@ -44,7 +45,7 @@ import de.symeda.sormas.api.utils.DataHelper;
 import de.symeda.sormas.api.utils.LocationHelper;
 import de.symeda.sormas.api.utils.fieldaccess.UiFieldAccessCheckers;
 import de.symeda.sormas.api.utils.fieldvisibility.FieldVisibilityCheckers;
-import de.symeda.sormas.ui.UserProvider;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.caze.AbstractTableField;
 import de.symeda.sormas.ui.utils.CommitDiscardWrapperComponent;
 import de.symeda.sormas.ui.utils.DateFormatHelper;
@@ -80,7 +81,9 @@ public class ActivityAsCaseField extends AbstractTableField<ActivityAsCaseDto> {
 			.setVisibleColumns(ACTION_COLUMN_ID, COLUMN_ACTIVITY_AS_CASE_TYPE, COLUMN_TYPE_OF_PLACE, COLUMN_DATE, COLUMN_ADDRESS, COLUMN_DESCRIPTION);
 
 		table.setCellStyleGenerator(
-			FieldAccessCellStyleGenerator.withFieldAccessCheckers(ActivityAsCaseDto.class, UiFieldAccessCheckers.forSensitiveData(isPseudonymized)));
+			FieldAccessCellStyleGenerator.withFieldAccessCheckers(
+				ActivityAsCaseDto.class,
+				UiFieldAccessCheckers.forSensitiveData(isPseudonymized, FacadeProvider.getConfigFacade().getCountryLocale())));
 
 		for (Object columnId : table.getVisibleColumns()) {
 			if (!columnId.equals(ACTION_COLUMN_ID)) {
@@ -164,7 +167,7 @@ public class ActivityAsCaseField extends AbstractTableField<ActivityAsCaseDto> {
 
 		final CommitDiscardWrapperComponent<ActivityAsCaseForm> component = new CommitDiscardWrapperComponent<>(
 			activityAsCaseForm,
-			UserProvider.getCurrent().hasUserRight(UserRight.CASE_EDIT) && isEditAllowed,
+			UiUtil.permitted(isEditAllowed, UserRight.CASE_EDIT),
 			activityAsCaseForm.getFieldGroup());
 		component.getCommitButton().setCaption(I18nProperties.getString(Strings.done));
 
@@ -193,7 +196,7 @@ public class ActivityAsCaseField extends AbstractTableField<ActivityAsCaseDto> {
 
 	@Override
 	protected ActivityAsCaseDto createEntry() {
-		UserDto user = UserProvider.getCurrent().getUser();
+		UserDto user = UiUtil.getUser();
 		ActivityAsCaseDto activityAsCase = ActivityAsCaseDto.build(null);
 		activityAsCase.getLocation().setRegion(user.getRegion());
 		activityAsCase.getLocation().setDistrict(user.getDistrict());

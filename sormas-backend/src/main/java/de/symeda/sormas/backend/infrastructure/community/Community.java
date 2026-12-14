@@ -30,13 +30,13 @@ import javax.persistence.ManyToOne;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 
-import de.symeda.sormas.backend.common.InfrastructureAdo;
+import de.symeda.sormas.backend.infrastructure.InfrastructureAdoWithDefault;
 import de.symeda.sormas.backend.infrastructure.district.District;
 
 @Entity
 @Cacheable
 @Cache(usage = CacheConcurrencyStrategy.NONSTRICT_READ_WRITE)
-public class Community extends InfrastructureAdo {
+public class Community extends InfrastructureAdoWithDefault {
 
 	private static final long serialVersionUID = 1971053920357795693L;
 
@@ -46,11 +46,13 @@ public class Community extends InfrastructureAdo {
 	public static final String DISTRICT = "district";
 	public static final String GROWTH_RATE = "growthRate";
 	public static final String EXTERNAL_ID = "externalID";
+	public static final String NUTS_CODE = "nutsCode";
 
 	private String name;
 	private District district;
 	private Float growthRate;
 	private String externalID;
+	private String nutsCode;
 
 	public String getName() {
 		return name;
@@ -85,5 +87,13 @@ public class Community extends InfrastructureAdo {
 
 	public void setExternalID(String externalID) {
 		this.externalID = externalID;
+	}
+
+	public String getNutsCode() {
+		return nutsCode;
+	}
+
+	public void setNutsCode(String nutsCode) {
+		this.nutsCode = nutsCode;
 	}
 }

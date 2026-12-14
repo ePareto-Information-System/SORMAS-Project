@@ -19,6 +19,7 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.Set;
 
 import org.apache.commons.lang3.StringUtils;
 
@@ -34,6 +35,7 @@ import androidx.annotation.NonNull;
 import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.contact.ContactProximity;
 import de.symeda.sormas.api.contact.FollowUpStatus;
+import de.symeda.sormas.api.user.JurisdictionLevel;
 import de.symeda.sormas.api.utils.DateHelper;
 import de.symeda.sormas.app.backend.caze.Case;
 import de.symeda.sormas.app.backend.clinicalcourse.HealthConditions;
@@ -44,7 +46,11 @@ import de.symeda.sormas.app.backend.common.DatabaseHelper;
 import de.symeda.sormas.app.backend.config.ConfigProvider;
 import de.symeda.sormas.app.backend.epidata.EpiData;
 import de.symeda.sormas.app.backend.exposure.Exposure;
+import de.symeda.sormas.app.backend.facility.Facility;
 import de.symeda.sormas.app.backend.person.Person;
+import de.symeda.sormas.app.backend.pointofentry.PointOfEntry;
+import de.symeda.sormas.app.backend.region.Community;
+import de.symeda.sormas.app.backend.region.District;
 import de.symeda.sormas.app.backend.task.Task;
 import de.symeda.sormas.app.backend.user.User;
 import de.symeda.sormas.app.backend.visit.Visit;
@@ -155,15 +161,16 @@ public class ContactDao extends AbstractAdoDao<Contact> {
 
 	/**
 	 * This is only the status. On the server we also update the follow up unitl field
-	 * 
+	 *
 	 * @param contact
 	 */
 	private void updateFollowUpStatus(Contact contact) {
 		Disease disease = contact.getDisease();
 		boolean changeStatus = contact.getFollowUpStatus() != FollowUpStatus.CANCELED && contact.getFollowUpStatus() != FollowUpStatus.LOST;
 
-		ContactProximity contactProximity = contact.getContactProximity();
-		if (!DiseaseConfigurationCache.getInstance().hasFollowUp(disease) || (contactProximity != null && !contactProximity.hasFollowUp())) {
+		Set<ContactProximity> contactProximities = contact.getContactProximities();
+		boolean noFollowUpProximity = !contactProximities.isEmpty() && contactProximities.stream().noneMatch(ContactProximity::hasFollowUp);
+		if (!DiseaseConfigurationCache.getInstance().hasFollowUp(disease) || noFollowUpProximity) {
 			contact.setFollowUpUntil(null);
 			if (changeStatus) {
 				contact.setFollowUpStatus(FollowUpStatus.NO_FOLLOW_UP);
@@ -191,38 +198,173 @@ public class ContactDao extends AbstractAdoDao<Contact> {
 		}
 	}
 
-	private QueryBuilder<Contact, Long> buildQueryBuilder(ContactCriteria criteria) throws SQLException {
+	public List<Contact> getByPerson(Person person) {
+		try {
+			QueryBuilder qb = queryBuilder();
+			qb.where().eq(Contact.PERSON, person);
+			return qb.query();
+		} catch (SQLException e) {
+			Log.e(getTableName(), "Could not perform queryByCriteria on Contact");
+			throw new RuntimeException(e);
+		}
+	}
+
+	private QueryBuilder<Contact, Long> buildQueryBuilder(ContactCriteria contactCriteria) throws SQLException {
 		QueryBuilder<Contact, Long> queryBuilder = queryBuilder();
-		QueryBuilder<Person, Long> personQueryBuilder = DatabaseHelper.getPersonDao().queryBuilder();
+
+		QueryBuilder<Case, Long> caseQueryBuilder = DatabaseHelper.getCaseDao().queryBuilder();
+		queryBuilder.join(Contact.CASE_UUID, Case.UUID, caseQueryBuilder, QueryBuilder.JoinType.LEFT, QueryBuilder.JoinWhereOperation.AND);
 
 		List<Where<Contact, Long>> whereStatements = new ArrayList<>();
 		Where<Contact, Long> where = queryBuilder.where();
 		whereStatements.add(where.eq(AbstractDomainObject.SNAPSHOT, false));
 
+		// Only use user filter if no restricting case is specified
+		if (contactCriteria.getIncludeContactsFromOtherJurisdictions().equals(false)) {
+//			whereStatements.add(where.or(createJurisdictionFilterForCase(where), createJurisdictionFilter(where)));
+			Where<Contact, Long> caseJurisdictionWhere = createJurisdictionFilterForCase(where);
+			Where<Contact, Long> jurisdictionWhere = createJurisdictionFilter(where);
+			if (caseJurisdictionWhere != null && jurisdictionWhere != null) {
+				whereStatements.add(where.or(caseJurisdictionWhere, jurisdictionWhere));
+			} else {
+				if (caseJurisdictionWhere != null) {
+					whereStatements.add(caseJurisdictionWhere);
+				}
+				if (jurisdictionWhere != null) {
+					whereStatements.add(jurisdictionWhere);
+				}
+			}
+		}
+
+		if (contactCriteria != null) {
+			createCriteriaFilter(whereStatements, where, contactCriteria);
+		}
+
+		if (!whereStatements.isEmpty()) {
+			Where<Contact, Long> whereStatement = where.and(whereStatements.size());
+			queryBuilder.setWhere(whereStatement);
+		}
+
+		return queryBuilder;
+	}
+
+	public Where<Contact, Long> createJurisdictionFilterForCase(Where<Contact, Long> where) {
+		List<Where<Contact, Long>> whereJurisdictionFilterStatements = new ArrayList<>();
+
+		User currentUser = ConfigProvider.getUser();
+		if (currentUser == null) {
+			return null;
+		}
+
+		final JurisdictionLevel jurisdictionLevel = currentUser.getJurisdictionLevel();
+
+		switch (jurisdictionLevel) {
+		case DISTRICT:
+			District district = currentUser.getDistrict();
+			if (district != null) {
+				whereJurisdictionFilterStatements.add(
+					where.or(
+						where.raw(Case.TABLE_NAME + "." + Case.DISTRICT + "= '" + district + "'"),
+						where.raw(Case.TABLE_NAME + "." + Case.RESPONSIBLE_DISTRICT + "= '" + district.getId() + "'")));
+			}
+			break;
+
+		case HEALTH_FACILITY:
+			Facility healthFacility = currentUser.getHealthFacility();
+			if (healthFacility != null) {
+				whereJurisdictionFilterStatements.add(where.raw(Case.TABLE_NAME + "." + Case.HEALTH_FACILITY + "= '" + healthFacility + "'"));
+			}
+			break;
+
+		case COMMUNITY:
+			Community community = currentUser.getCommunity();
+			if (community != null) {
+				whereJurisdictionFilterStatements.add(
+					where.or(
+						where.raw(Case.TABLE_NAME + "." + Case.COMMUNITY + "= '" + community + "'"),
+						where.raw(Case.TABLE_NAME + "." + Case.RESPONSIBLE_COMMUNITY + "= '" + community.getId() + "'")));
+			}
+			break;
+
+		case POINT_OF_ENTRY:
+			PointOfEntry pointOfEntry = currentUser.getPointOfEntry();
+			if (pointOfEntry != null) {
+				whereJurisdictionFilterStatements.add(where.raw(Case.TABLE_NAME + "." + Case.POINT_OF_ENTRY + "= '" + pointOfEntry.getId() + "'"));
+			}
+			break;
+		default:
+		}
+
+		if (!whereJurisdictionFilterStatements.isEmpty()) {
+			where.or(whereJurisdictionFilterStatements.size());
+			return where;
+		}
+		return null;
+	}
+
+	public Where<Contact, Long> createJurisdictionFilter(Where<Contact, Long> where) throws SQLException {
+		List<Where<Contact, Long>> whereUserFilterStatements = new ArrayList<>();
+
+		User currentUser = ConfigProvider.getUser();
+		if (currentUser == null) {
+			return null;
+		}
+
+		final JurisdictionLevel jurisdictionLevel = currentUser.getJurisdictionLevel();
+
+		switch (jurisdictionLevel) {
+		case DISTRICT:
+			District district = currentUser.getDistrict();
+			if (district != null) {
+				whereUserFilterStatements.add(where.eq(Contact.DISTRICT, currentUser.getDistrict().getId()));
+			}
+			break;
+
+		case COMMUNITY:
+			Community community = currentUser.getCommunity();
+			if (community != null) {
+				whereUserFilterStatements.add(where.eq(Contact.COMMUNITY, currentUser.getCommunity().getId()));
+			}
+			break;
+		default:
+		}
+
+		if (!whereUserFilterStatements.isEmpty()) {
+			where.or(whereUserFilterStatements.size());
+			return where;
+		}
+
+		return null;
+	}
+
+	public Where<Contact, Long> createCriteriaFilter(List<Where<Contact, Long>> whereStatements, Where<Contact, Long> where, ContactCriteria criteria)
+		throws SQLException {
+		List<Where> whereCriteriaFilterStatements = new ArrayList<>();
+
 		if (criteria.getCaze() != null) {
-			whereStatements.add(where.eq(Contact.CASE_UUID, criteria.getCaze().getUuid()));
+			whereCriteriaFilterStatements.add(where.eq(Contact.CASE_UUID, criteria.getCaze().getUuid()));
 		} else {
 			if (criteria.getFollowUpStatus() != null) {
-				whereStatements.add(where.eq(Contact.FOLLOW_UP_STATUS, criteria.getFollowUpStatus()));
+				whereCriteriaFilterStatements.add(where.eq(Contact.FOLLOW_UP_STATUS, criteria.getFollowUpStatus()));
 			}
 			if (criteria.getContactClassification() != null) {
-				whereStatements.add(where.eq(Contact.CONTACT_CLASSIFICATION, criteria.getContactClassification()));
+				whereCriteriaFilterStatements.add(where.eq(Contact.CONTACT_CLASSIFICATION, criteria.getContactClassification()));
 			}
 			if (criteria.getDisease() != null) {
-				whereStatements.add(where.eq("caseDisease", criteria.getDisease()));
+				whereCriteriaFilterStatements.add(where.eq("caseDisease", criteria.getDisease()));
 			}
 			if (criteria.getReportDateFrom() != null) {
-				whereStatements.add(where.ge(Contact.REPORT_DATE_TIME, DateHelper.getStartOfDay(criteria.getReportDateFrom())));
+				whereCriteriaFilterStatements.add(where.ge(Contact.REPORT_DATE_TIME, DateHelper.getStartOfDay(criteria.getReportDateFrom())));
 			}
 			if (criteria.getReportDateTo() != null) {
-				whereStatements.add(where.le(Contact.REPORT_DATE_TIME, DateHelper.getEndOfDay(criteria.getReportDateTo())));
+				whereCriteriaFilterStatements.add(where.le(Contact.REPORT_DATE_TIME, DateHelper.getEndOfDay(criteria.getReportDateTo())));
 			}
 			if (!StringUtils.isEmpty(criteria.getTextFilter())) {
 				String[] textFilters = criteria.getTextFilter().split("\\s+");
 				for (String filter : textFilters) {
 					String textFilter = "%" + filter.toLowerCase() + "%";
 					if (!StringUtils.isEmpty(textFilter)) {
-						whereStatements.add(
+						whereCriteriaFilterStatements.add(
 							where.or(
 								where.raw(Contact.TABLE_NAME + "." + Contact.UUID + " LIKE '" + textFilter.replaceAll("'", "''") + "'"),
 								where.raw(Person.TABLE_NAME + "." + Person.FIRST_NAME + " LIKE '" + textFilter.replaceAll("'", "''") + "'"),
@@ -232,12 +374,12 @@ public class ContactDao extends AbstractAdoDao<Contact> {
 			}
 		}
 
-		if (!whereStatements.isEmpty()) {
-			Where<Contact, Long> whereStatement = where.and(whereStatements.size());
-			queryBuilder.setWhere(whereStatement);
+		if (!whereCriteriaFilterStatements.isEmpty()) {
+			where.and(whereCriteriaFilterStatements.size());
+			whereStatements.add(where);
 		}
-		queryBuilder = queryBuilder.leftJoin(personQueryBuilder);
-		return queryBuilder;
+
+		return where;
 	}
 
 	public void deleteContactAndAllDependingEntities(String contactUuid) throws SQLException {

@@ -17,6 +17,7 @@ package de.symeda.sormas.api.caze;
 
 import static de.symeda.sormas.api.CountryHelper.COUNTRY_CODE_FRANCE;
 import static de.symeda.sormas.api.CountryHelper.COUNTRY_CODE_GERMANY;
+import static de.symeda.sormas.api.CountryHelper.COUNTRY_CODE_LUXEMBOURG;
 import static de.symeda.sormas.api.CountryHelper.COUNTRY_CODE_SWITZERLAND;
 import static de.symeda.sormas.api.utils.FieldConstraints.CHARACTER_LIMIT_BIG;
 
@@ -62,6 +63,7 @@ import de.symeda.sormas.api.exposure.ExposureDto;
 import de.symeda.sormas.api.feature.FeatureType;
 import de.symeda.sormas.api.hospitalization.HospitalizationDto;
 import de.symeda.sormas.api.i18n.Validations;
+import de.symeda.sormas.api.immunization.InformationReliability;
 import de.symeda.sormas.api.infrastructure.community.CommunityReferenceDto;
 import de.symeda.sormas.api.infrastructure.district.DistrictReferenceDto;
 import de.symeda.sormas.api.infrastructure.facility.FacilityReferenceDto;
@@ -70,6 +72,7 @@ import de.symeda.sormas.api.infrastructure.pointofentry.PointOfEntryReferenceDto
 import de.symeda.sormas.api.infrastructure.region.RegionReferenceDto;
 import de.symeda.sormas.api.person.PersonDto;
 import de.symeda.sormas.api.person.PersonReferenceDto;
+import de.symeda.sormas.api.person.notifier.NotifierReferenceDto;
 import de.symeda.sormas.api.sormastosormas.S2SIgnoreProperty;
 import de.symeda.sormas.api.sormastosormas.SormasToSormasConfig;
 import de.symeda.sormas.api.sormastosormas.SormasToSormasShareableDto;
@@ -78,12 +81,25 @@ import de.symeda.sormas.api.therapy.TherapyDto;
 import de.symeda.sormas.api.travelentry.TravelEntryDto;
 import de.symeda.sormas.api.user.UserReferenceDto;
 import de.symeda.sormas.api.user.UserRight;
+import de.symeda.sormas.api.utils.DataHelper;
+import de.symeda.sormas.api.utils.DependingOnFeatureType;
+import de.symeda.sormas.api.utils.DependingOnUserRight;
+import de.symeda.sormas.api.utils.Diseases;
+import de.symeda.sormas.api.utils.EmbeddedPersonalData;
+import de.symeda.sormas.api.utils.EmbeddedSensitiveData;
+import de.symeda.sormas.api.utils.FieldConstraints;
+import de.symeda.sormas.api.utils.HideForCountries;
+import de.symeda.sormas.api.utils.HideForCountriesExcept;
+import de.symeda.sormas.api.utils.Outbreaks;
+import de.symeda.sormas.api.utils.PersonalData;
+import de.symeda.sormas.api.utils.SensitiveData;
+import de.symeda.sormas.api.utils.YesNoUnknown;
 import de.symeda.sormas.api.utils.pseudonymization.Pseudonymizer;
 import de.symeda.sormas.api.utils.pseudonymization.valuepseudonymizers.LatitudePseudonymizer;
 import de.symeda.sormas.api.utils.pseudonymization.valuepseudonymizers.LongitudePseudonymizer;
 
 @DependingOnFeatureType(featureType = FeatureType.CASE_SURVEILANCE)
-public class CaseDataDto extends SormasToSormasShareableDto implements Serializable{
+public class CaseDataDto extends SormasToSormasShareableDto implements IsCase, Serializable {
 
 	private static final long serialVersionUID = 5007131477733638086L;
 	private static final long MILLISECONDS_30_DAYS = 30L * 24L * 60L * 60L * 1000L;
@@ -150,6 +166,7 @@ public class CaseDataDto extends SormasToSormasShareableDto implements Serializa
 	public static final String EPI_DATA = "epiData";
 	public static final String THERAPY = "therapy";
 	public static final String CLINICAL_COURSE = "clinicalCourse";
+	public static final String LAB_RESULTS = "labResults";
 	public static final String MATERNAL_HISTORY = "maternalHistory";
 	public static final String PORT_HEALTH_INFO = "portHealthInfo";
 	public static final String HEALTH_CONDITIONS = "healthConditions";
@@ -162,6 +179,10 @@ public class CaseDataDto extends SormasToSormasShareableDto implements Serializa
 	public static final String NUMBER_OF_DOSES = "numberOfDoses";
 	public static final String VACCINATION_DATE = "vaccinationDate";
 	public static final String LAST_VACCINATION_DATE = "lastVaccinationDate";
+	public static final String VACCINATION_STATUS_DETAILS = "vaccinationStatusDetails";
+	public static final String VACCINATION_STATUS_LAST_UPDATED = "vaccinationStatusLastUpdated";
+		public static final String VACCINATION_NUMBER_OF_DOSES = "vaccinationNumberOfDoses";
+	public static final String INFORMATION_RELIABILITY = "informationReliability";
 	public static final String SMALLPOX_VACCINATION_SCAR = "smallpoxVaccinationScar";
 	public static final String SMALLPOX_VACCINATION_RECEIVED = "smallpoxVaccinationReceived";
 	public static final String SMALLPOX_LAST_VACCINATION_DATE = "smallpoxLastVaccinationDate";
@@ -194,9 +215,13 @@ public class CaseDataDto extends SormasToSormasShareableDto implements Serializa
 	public static final String POINT_OF_ENTRY_DETAILS = "pointOfEntryDetails";
 	public static final String HOSPITAL_NAME = "hospitalName";
 	public static final String ADDITIONAL_DETAILS = "additionalDetails";
+	public static final String DATE_OTHER = "dateOther";
+	public static final String DATE_OTHER_DETAILS = "dateOtherDetails";
+	public static final String EXTERNAL_COMMENTS = "externalComments";
 	public static final String EXTERNAL_ID = "externalID";
 	public static final String EXTERNAL_TOKEN = "externalToken";
 	public static final String INTERNAL_TOKEN = "internalToken";
+	public static final String CASE_REFERENCE_NUMBER = "caseReferenceNumber";
 	public static final String SHARED_TO_COUNTRY = "sharedToCountry";
 	public static final String NOSOCOMIAL_OUTBREAK = "nosocomialOutbreak";
 	public static final String INFECTION_SETTING = "infectionSetting";
@@ -244,6 +269,7 @@ public class CaseDataDto extends SormasToSormasShareableDto implements Serializa
 	public static final String RE_INFECTION = "reInfection";
 	public static final String PREVIOUS_INFECTION_DATE = "previousInfectionDate";
 	public static final String REINFECTION_STATUS = "reinfectionStatus";
+	public static final String REINFECTION_DETAILS = "reinfectionDetails";
 
 	public static final String BLOOD_ORGAN_OR_TISSUE_DONATED = "bloodOrganOrTissueDonated";
 
@@ -262,6 +288,12 @@ public class CaseDataDto extends SormasToSormasShareableDto implements Serializa
 	public static final String EXTERNAL_DATA = "externalData";
 	public static final String DELETION_REASON = "deletionReason";
 	public static final String OTHER_DELETION_REASON = "otherDeletionReason";
+	public static final String POST_MORTEM = "postMortem";
+	public static final String DEPARTMENT = "department";
+
+	public static final String NOTIFIER = "notifier";
+	public static final String RADIOGRAPHY_COMPATIBILITY = "radiographyCompatibility";
+	public static final String OTHER_DIAGNOSTIC_CRITERIA = "otherDiagnosticCriteria";
 
 	public static final String NEW_EXISTING = "existingCase";
 
@@ -303,6 +335,9 @@ public class CaseDataDto extends SormasToSormasShareableDto implements Serializa
 	public static final String FORM_COMPLETED_BY_CELL_PHONE_NO = "formCompletedByCellPhoneNo";
 	public static final String NAME_OF_VILLAGE_PERSON_GOT_ILL = "nameOfVillagePersonGotIll";
 	public static final String AGE_YEAR_MONTH = "ageYearMonth";
+	public static final String TREATMENT_STARTED = "treatmentStarted";
+	public static final String TREATMENT_NOT_APPLICABLE = "treatmentNotApplicable";
+	public static final String TREATMENT_START_DATE = "treatmentStartDate";
 
 	// Fields are declared in the order they should appear in the import template
 
@@ -349,31 +384,38 @@ public class CaseDataDto extends SormasToSormasShareableDto implements Serializa
 	@HideForCountries(countries = {
 		COUNTRY_CODE_FRANCE,
 		COUNTRY_CODE_GERMANY,
-		COUNTRY_CODE_SWITZERLAND })
+		COUNTRY_CODE_SWITZERLAND,
+		COUNTRY_CODE_LUXEMBOURG })
 	private Date regionLevelDate;
 	@HideForCountries(countries = {
 		COUNTRY_CODE_FRANCE,
 		COUNTRY_CODE_GERMANY,
-		COUNTRY_CODE_SWITZERLAND })
+		COUNTRY_CODE_SWITZERLAND,
+		COUNTRY_CODE_LUXEMBOURG })
 	private Date nationalLevelDate;
 	@Outbreaks
 	@HideForCountries(countries = {
 		COUNTRY_CODE_FRANCE,
 		COUNTRY_CODE_GERMANY,
-		COUNTRY_CODE_SWITZERLAND })
+		COUNTRY_CODE_SWITZERLAND,
+		COUNTRY_CODE_LUXEMBOURG })
 	private Date districtLevelDate;
 	private Date dateFormSentToDistrict;
 	@Outbreaks
+	@Diseases(value = Disease.RESPIRATORY_SYNCYTIAL_VIRUS, hide = true)
 	private CaseClassification caseClassification;
 	@HideForCountriesExcept
 	private CaseIdentificationSource caseIdentificationSource;
 	@HideForCountriesExcept
 	private ScreeningType screeningType;
 	@Outbreaks
+	@Diseases(value = Disease.RESPIRATORY_SYNCYTIAL_VIRUS, hide = true)
 	private UserReferenceDto classificationUser;
 	@Outbreaks
+	@Diseases(value = Disease.RESPIRATORY_SYNCYTIAL_VIRUS, hide = true)
 	private Date classificationDate;
 	@Outbreaks
+	@Diseases(value = Disease.RESPIRATORY_SYNCYTIAL_VIRUS, hide = true)
 	@SensitiveData
 	@Size(max = FieldConstraints.CHARACTER_LIMIT_DEFAULT, message = Validations.textTooLong)
 	private String classificationComment;
@@ -428,6 +470,14 @@ public class CaseDataDto extends SormasToSormasShareableDto implements Serializa
 	private String familyLinkWithPatient;
 
 	@Valid
+	@EmbeddedPersonalData
+	@EmbeddedSensitiveData
+	@SensitiveData
+	@Diseases(value = {
+		Disease.INVASIVE_MENINGOCOCCAL_INFECTION,
+		Disease.INVASIVE_PNEUMOCOCCAL_INFECTION,
+		Disease.GIARDIASIS,
+		Disease.CRYPTOSPORIDIOSIS }, hide = true)
 	private HealthConditionsDto healthConditions;
 
 	private YesNo pregnant;
@@ -446,12 +496,22 @@ public class CaseDataDto extends SormasToSormasShareableDto implements Serializa
 		Disease.ANTHRAX,
 		Disease.CORONAVIRUS,
 		Disease.CHOLERA,
+		Disease.RESPIRATORY_SYNCYTIAL_VIRUS,
 		Disease.OTHER })
 	@Outbreaks
 	private VaccinationStatus vaccinationStatus;
 
 	private VaccinationRoutine vaccinationRoutine;
 
+	@Diseases(value = Disease.SALMONELLOSIS, hide = true)
+	@Outbreaks
+	@Size(max = FieldConstraints.CHARACTER_LIMIT_DEFAULT, message = Validations.textTooLong)
+	private String vaccinationStatusDetails;
+	private Date vaccinationStatusLastUpdated;
+	@Outbreaks
+	private Integer vaccinationNumberOfDoses;
+	@Outbreaks
+	private InformationReliability informationReliability;
 	@Diseases({
 		Disease.MONKEYPOX })
 	private YesNoUnknown smallpoxVaccinationScar;
@@ -521,14 +581,21 @@ public class CaseDataDto extends SormasToSormasShareableDto implements Serializa
 	@Valid
 	private RiskFactorDto riskFactor;
 	@Valid
+	@EmbeddedPersonalData
+	@EmbeddedSensitiveData
 	private SymptomsDto symptoms;
 	@Valid
 	private EpiDataDto epiData;
 	@Valid
 	private TherapyDto therapy;
+	private YesNoUnknown treatmentStarted;
+	private boolean treatmentNotApplicable;
+	private Date treatmentStartDate;
 	@Valid
 	private ClinicalCourseDto clinicalCourse;
 	@Valid
+	@EmbeddedPersonalData
+	@EmbeddedSensitiveData
 	private MaternalHistoryDto maternalHistory;
 	@Size(max = 32, message = Validations.textTooLong)
 	private String creationVersion;
@@ -547,6 +614,15 @@ public class CaseDataDto extends SormasToSormasShareableDto implements Serializa
 	@SensitiveData
 	@Size(max = FieldConstraints.CHARACTER_LIMIT_TEXT, message = Validations.textTooLong)
 	private String additionalDetails;
+	@S2SIgnoreProperty(configProperty = SormasToSormasConfig.SORMAS2SORMAS_IGNORE_ADDITIONAL_DETAILS)
+	private Date dateOther;
+	@S2SIgnoreProperty(configProperty = SormasToSormasConfig.SORMAS2SORMAS_IGNORE_ADDITIONAL_DETAILS)
+	@Size(max = FieldConstraints.CHARACTER_LIMIT_DEFAULT, message = Validations.textTooLong)
+	private String dateOtherDetails;
+	@S2SIgnoreProperty(configProperty = SormasToSormasConfig.SORMAS2SORMAS_IGNORE_ADDITIONAL_DETAILS)
+	@SensitiveData
+	@Size(max = FieldConstraints.CHARACTER_LIMIT_TEXT, message = Validations.textTooLong)
+	private String externalComments;
 	@HideForCountriesExcept(countries = {
 		COUNTRY_CODE_GERMANY,
 		COUNTRY_CODE_SWITZERLAND })
@@ -559,58 +635,96 @@ public class CaseDataDto extends SormasToSormasShareableDto implements Serializa
 	@S2SIgnoreProperty(configProperty = SormasToSormasConfig.SORMAS2SORMAS_IGNORE_INTERNAL_TOKEN)
 	@Size(max = FieldConstraints.CHARACTER_LIMIT_TEXT, message = Validations.textTooLong)
 	private String internalToken;
+	@Size(max = FieldConstraints.CHARACTER_LIMIT_DEFAULT, message = Validations.textTooLong)
+	@DependingOnFeatureType(featureType = FeatureType.SELF_REPORTING)
+	private String caseReferenceNumber;
 	private boolean sharedToCountry;
 	@HideForCountriesExcept
 	private boolean nosocomialOutbreak;
 	@HideForCountriesExcept
 	private InfectionSetting infectionSetting;
+	@Diseases(value = {
+		Disease.MALARIA }, hide = true)
 	private QuarantineType quarantine;
 	@SensitiveData
 	@Size(max = FieldConstraints.CHARACTER_LIMIT_DEFAULT, message = Validations.textTooLong)
+	@Diseases(value = {
+		Disease.MALARIA }, hide = true)
 	private String quarantineTypeDetails;
+	@Diseases(value = {
+		Disease.MALARIA }, hide = true)
 	private Date quarantineFrom;
+	@Diseases(value = {
+		Disease.MALARIA }, hide = true)
 	private Date quarantineTo;
 	@SensitiveData
 	@Size(max = FieldConstraints.CHARACTER_LIMIT_DEFAULT, message = Validations.textTooLong)
+	@Diseases(value = {
+		Disease.MALARIA }, hide = true)
 	private String quarantineHelpNeeded;
 	@HideForCountriesExcept(countries = {
 		COUNTRY_CODE_GERMANY,
 		COUNTRY_CODE_SWITZERLAND })
+	@Diseases(value = {
+		Disease.MALARIA }, hide = true)
 	private boolean quarantineOrderedVerbally;
 	@HideForCountriesExcept(countries = {
 		COUNTRY_CODE_GERMANY,
 		COUNTRY_CODE_SWITZERLAND })
+	@Diseases(value = {
+		Disease.MALARIA }, hide = true)
 	private boolean quarantineOrderedOfficialDocument;
 	@HideForCountriesExcept(countries = {
 		COUNTRY_CODE_GERMANY,
 		COUNTRY_CODE_SWITZERLAND })
+	@Diseases(value = {
+		Disease.MALARIA }, hide = true)
 	private Date quarantineOrderedVerballyDate;
 	@HideForCountriesExcept(countries = {
 		COUNTRY_CODE_GERMANY,
 		COUNTRY_CODE_SWITZERLAND })
+	@Diseases(value = {
+		Disease.MALARIA }, hide = true)
 	private Date quarantineOrderedOfficialDocumentDate;
 	@HideForCountriesExcept
+	@Diseases(value = {
+		Disease.MALARIA }, hide = true)
 	private YesNoUnknown quarantineHomePossible;
 	@HideForCountriesExcept
 	@SensitiveData
 	@Size(max = FieldConstraints.CHARACTER_LIMIT_DEFAULT, message = Validations.textTooLong)
+	@Diseases(value = {
+		Disease.MALARIA }, hide = true)
 	private String quarantineHomePossibleComment;
 	@HideForCountriesExcept
+	@Diseases(value = {
+		Disease.MALARIA }, hide = true)
 	private YesNoUnknown quarantineHomeSupplyEnsured;
 	@HideForCountriesExcept
 	@SensitiveData
 	@Size(max = FieldConstraints.CHARACTER_LIMIT_DEFAULT, message = Validations.textTooLong)
+	@Diseases(value = {
+		Disease.MALARIA }, hide = true)
 	private String quarantineHomeSupplyEnsuredComment;
+	@Diseases(value = {
+		Disease.MALARIA }, hide = true)
 	private boolean quarantineExtended;
+	@Diseases(value = {
+		Disease.MALARIA }, hide = true)
 	private boolean quarantineReduced;
 	@HideForCountriesExcept(countries = {
 		COUNTRY_CODE_GERMANY,
 		COUNTRY_CODE_SWITZERLAND })
+	@Diseases(value = {
+		Disease.MALARIA }, hide = true)
 	private boolean quarantineOfficialOrderSent;
 	@HideForCountriesExcept(countries = {
 		COUNTRY_CODE_GERMANY,
 		COUNTRY_CODE_SWITZERLAND })
+	@Diseases(value = {
+		Disease.MALARIA }, hide = true)
 	private Date quarantineOfficialOrderSentDate;
+	@SensitiveData
 	private YesNo postpartum;
 	private Trimester trimester;
 	private FollowUpStatus followUpStatus;
@@ -665,21 +779,32 @@ public class CaseDataDto extends SormasToSormasShareableDto implements Serializa
 	private YesNoUnknown bloodOrganOrTissueDonated;
 
 	@HideForCountriesExcept
+	@Diseases(value = {
+		Disease.RESPIRATORY_SYNCYTIAL_VIRUS }, hide = true)
 	private boolean notACaseReasonNegativeTest;
 
 	@HideForCountriesExcept
+	@Diseases(value = {
+		Disease.RESPIRATORY_SYNCYTIAL_VIRUS }, hide = true)
 	private boolean notACaseReasonPhysicianInformation;
 
 	@HideForCountriesExcept
+	@Diseases(value = {
+		Disease.RESPIRATORY_SYNCYTIAL_VIRUS }, hide = true)
 	private boolean notACaseReasonDifferentPathogen;
 
 	@HideForCountriesExcept
+	@Diseases(value = {
+		Disease.RESPIRATORY_SYNCYTIAL_VIRUS }, hide = true)
 	private boolean notACaseReasonOther;
 
 	@HideForCountriesExcept
 	@SensitiveData
+	@Diseases(value = {
+		Disease.RESPIRATORY_SYNCYTIAL_VIRUS }, hide = true)
 	@Size(max = FieldConstraints.CHARACTER_LIMIT_TEXT, message = Validations.textTooLong)
 	private String notACaseReasonDetails;
+
 	private Date followUpStatusChangeDate;
 	private UserReferenceDto followUpStatusChangeUser;
 
@@ -691,6 +816,8 @@ public class CaseDataDto extends SormasToSormasShareableDto implements Serializa
 	private Date previousQuarantineTo;
 	@SensitiveData
 	@Size(max = CHARACTER_LIMIT_BIG, message = Validations.textTooLong)
+	@Diseases(value = {
+		Disease.MALARIA }, hide = true)
 	private String quarantineChangeComment;
 
 	private Map<String, String> externalData;
@@ -699,6 +826,18 @@ public class CaseDataDto extends SormasToSormasShareableDto implements Serializa
 	@SensitiveData
 	@Size(max = FieldConstraints.CHARACTER_LIMIT_TEXT, message = Validations.textTooLong)
 	private String otherDeletionReason;
+	@HideForCountriesExcept(countries = COUNTRY_CODE_LUXEMBOURG)
+	@Diseases(value = {
+		Disease.TUBERCULOSIS })
+	private boolean postMortem;
+	@HideForCountriesExcept(countries = COUNTRY_CODE_LUXEMBOURG)
+	private String department;
+
+	private NotifierReferenceDto notifier;
+	@Diseases(value = {
+		Disease.TUBERCULOSIS })
+	private RadiographyCompatibility radiographyCompatibility;
+	private String otherDiagnosticCriteria;
 
 	@Outbreaks
 	private CardOrHistory vaccinationType;
@@ -755,6 +894,10 @@ public class CaseDataDto extends SormasToSormasShareableDto implements Serializa
 	}
 
 	public static CaseDataDto build(PersonReferenceDto person, Disease disease, HealthConditionsDto healthConditions) {
+		return build(person, disease, healthConditions, FacadeProvider.getUserFacade().getCurrentUser());
+	}
+
+	public static CaseDataDto build(PersonReferenceDto person, Disease disease, HealthConditionsDto healthConditions, UserDto currentUser) {
 		CaseDataDto caze = new CaseDataDto();
 		caze.setUuid(DataHelper.createUuid());
 		caze.setPerson(person);
@@ -779,7 +922,6 @@ public class CaseDataDto extends SormasToSormasShareableDto implements Serializa
 		// TODO This is a workaround for transferring the followup comment while converting a contact to a case. This can be removed if the followup for cases is implemented in the mobile app
 		caze.setFollowUpStatus(FollowUpStatus.NO_FOLLOW_UP);
 
-		UserDto currentUser = FacadeProvider.getUserFacade().getCurrentUser();
 		if (currentUser != null) {
 			caze.setHealthFacility(currentUser.getHealthFacility());
 		}
@@ -794,6 +936,10 @@ public class CaseDataDto extends SormasToSormasShareableDto implements Serializa
 	 *         environment.
 	 */
 	public static CaseDataDto buildFromContact(ContactDto contact) {
+		return buildFromContact(contact, FacadeProvider.getUserFacade().getCurrentUser());
+	}
+
+	public static CaseDataDto buildFromContact(ContactDto contact, UserDto currentUser) {
 
 		HealthConditionsDto healthConditionsClone = null;
 		try {
@@ -802,7 +948,7 @@ public class CaseDataDto extends SormasToSormasShareableDto implements Serializa
 		} catch (CloneNotSupportedException e) {
 			throw new RuntimeException(e);
 		}
-		CaseDataDto cazeData = CaseDataDto.build(contact.getPerson(), contact.getDisease(), healthConditionsClone);
+		CaseDataDto cazeData = CaseDataDto.build(contact.getPerson(), contact.getDisease(), healthConditionsClone, currentUser);
 		copyEpiData(contact, cazeData);
 		List<ExposureDto> exposures = cazeData.getEpiData().getExposures();
 		if (exposures.size() == 1) {
@@ -1358,6 +1504,38 @@ public class CaseDataDto extends SormasToSormasShareableDto implements Serializa
 		this.vaccinationDate = vaccinationDate;
 	}
 
+	public String getVaccinationStatusDetails() {
+		return vaccinationStatusDetails;
+	}
+
+	public void setVaccinationStatusDetails(String vaccinationStatusDetails) {
+		this.vaccinationStatusDetails = vaccinationStatusDetails;
+	}
+
+	public Date getVaccinationStatusLastUpdated() {
+		return vaccinationStatusLastUpdated;
+	}
+
+	public void setVaccinationStatusLastUpdated(Date vaccinationStatusLastUpdated) {
+		this.vaccinationStatusLastUpdated = vaccinationStatusLastUpdated;
+	}
+
+	public Integer getVaccinationNumberOfDoses() {
+		return vaccinationNumberOfDoses;
+	}
+
+	public void setVaccinationNumberOfDoses(Integer vaccinationNumberOfDoses) {
+		this.vaccinationNumberOfDoses = vaccinationNumberOfDoses;
+	}
+
+	public InformationReliability getInformationReliability() {
+		return informationReliability;
+	}
+
+	public void setInformationReliability(InformationReliability informationReliability) {
+		this.informationReliability = informationReliability;
+	}
+
 	public YesNoUnknown getSmallpoxVaccinationScar() {
 		return smallpoxVaccinationScar;
 	}
@@ -1503,6 +1681,30 @@ public class CaseDataDto extends SormasToSormasShareableDto implements Serializa
 		this.additionalDetails = additionalDetails;
 	}
 
+	public Date getDateOther() {
+		return dateOther;
+	}
+
+	public void setDateOther(Date dateOther) {
+		this.dateOther = dateOther;
+	}
+
+	public String getDateOtherDetails() {
+		return dateOtherDetails;
+	}
+
+	public void setDateOtherDetails(String dateOtherDetails) {
+		this.dateOtherDetails = dateOtherDetails;
+	}
+
+	public String getExternalComments() {
+		return externalComments;
+	}
+
+	public void setExternalComments(String externalComments) {
+		this.externalComments = externalComments;
+	}
+
 	public String getExternalID() {
 		return externalID;
 	}
@@ -1525,6 +1727,14 @@ public class CaseDataDto extends SormasToSormasShareableDto implements Serializa
 
 	public void setInternalToken(String internalToken) {
 		this.internalToken = internalToken;
+	}
+
+	public String getCaseReferenceNumber() {
+		return caseReferenceNumber;
+	}
+
+	public void setCaseReferenceNumber(String caseReferenceNumber) {
+		this.caseReferenceNumber = caseReferenceNumber;
 	}
 
 	public boolean isSharedToCountry() {
@@ -2031,6 +2241,70 @@ public class CaseDataDto extends SormasToSormasShareableDto implements Serializa
 
 	public void setHealthConditions(HealthConditionsDto healthConditions) {
 		this.healthConditions = healthConditions;
+	}
+
+	public NotifierReferenceDto getNotifier() {
+		return notifier;
+	}
+
+	public void setNotifier(NotifierReferenceDto notifier) {
+		this.notifier = notifier;
+	}
+
+	public boolean isPostMortem() {
+		return postMortem;
+	}
+
+	public void setPostMortem(boolean postMortem) {
+		this.postMortem = postMortem;
+	}
+
+	public String getDepartment() {
+		return department;
+	}
+
+	public void setDepartment(String department) {
+		this.department = department;
+	}
+
+	public RadiographyCompatibility getRadiographyCompatibility() {
+		return radiographyCompatibility;
+	}
+
+	public void setRadiographyCompatibility(RadiographyCompatibility radiographyCompatibility) {
+		this.radiographyCompatibility = radiographyCompatibility;
+	}
+
+	public String getOtherDiagnosticCriteria() {
+		return otherDiagnosticCriteria;
+	}
+
+	public void setOtherDiagnosticCriteria(String otherDiagnosticCriteria) {
+		this.otherDiagnosticCriteria = otherDiagnosticCriteria;
+	}
+
+	public YesNoUnknown getTreatmentStarted() {
+		return treatmentStarted;
+	}
+
+	public void setTreatmentStarted(YesNoUnknown treatmentStarted) {
+		this.treatmentStarted = treatmentStarted;
+	}
+
+	public boolean isTreatmentNotApplicable() {
+		return treatmentNotApplicable;
+	}
+
+	public void setTreatmentNotApplicable(boolean treatmentNotApplicable) {
+		this.treatmentNotApplicable = treatmentNotApplicable;
+	}
+
+	public Date getTreatmentStartDate() {
+		return treatmentStartDate;
+	}
+
+	public void setTreatmentStartDate(Date treatmentStartDate) {
+		this.treatmentStartDate = treatmentStartDate;
 	}
 
 	@JsonIgnore

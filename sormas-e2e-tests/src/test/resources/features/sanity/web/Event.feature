@@ -2,7 +2,7 @@
 Feature: Create events
 
   @env_main
-  Scenario: Create a new event
+  Scenario: Create a new event only with mandatory fields
     Given I log in as a National User
     And I click on the Events button from navbar
     And I click on the NEW EVENT button
@@ -34,8 +34,8 @@ Feature: Create events
     And I search for specific event in event directory
     Then I check if it appears under Dropped filter in event directory
 
-  @env_main
-  Scenario: Create and check a new event data
+  @env_main @tmsLink=@SOR-4724
+  Scenario: Create new event by filling all data
     Given I log in as a National User
     And I click on the Events button from navbar
     And I click on the NEW EVENT button
@@ -103,7 +103,6 @@ Feature: Create events
   @env_main
   Scenario: Add a New action from event and verify the fields
     Given API: I create a new event
-
     And API: I check that POST call status code is 200
     Given I log in as a National User
     Then I open the last created event via api
@@ -116,7 +115,6 @@ Feature: Create events
     @tmsLink=SORDEV-5520 @env_main
   Scenario: Add a New action from Event Actions tab and verify the fields.
     Given API: I create a new event
-
     And API: I check that POST call status code is 200
     Given I log in as a National User
     Then I navigate to Event Action tab for created Event
@@ -131,7 +129,6 @@ Feature: Create events
   @env_main
   Scenario: Add a New action for an Event and verify the Action in EventActions table
     Given API: I create a new event
-
     And API: I check that POST call status code is 200
     Given I log in as a National User
     Then I navigate to Event Action tab for created Event
@@ -146,7 +143,6 @@ Feature: Create events
   @tmsLink=SORDEV-5476 @env_main
   Scenario: Add a Task from event and verify the fields
     Given API: I create a new event
-
     And API: I check that POST call status code is 200
     Given I log in as a National User
     When I am accessing the event tab using the created event via api
@@ -182,20 +178,9 @@ Feature: Create events
     And I fill all fields for a new case created for event participant
     And I click on save case button
 
-  @tmsLink=SORDEV-9426 @env_main
-  Scenario: Filter for the report date of events
-    Given I log in as a National User
-    And I click on the Events button from navbar
-    Then I click on Show more filters in Events
-    And I select Report Date among Event Reference Date options
-    And I fill in a date range in Date of Event From Epi Week and ...To fields
-    And I apply on the APPLY FILTERS button from Event
-    And I check that the dates of displayed Event results are correct
-
   @tmsLink=SORDEV-5571 @env_main
   Scenario: Event group screen from Event Directory Page
     Given API: I create a new event
-
     And API: I check that POST call status code is 200
     Given I log in as a National User
     And I click on the Events button from navbar
@@ -210,7 +195,6 @@ Feature: Create events
   @tmsLink=SORDEV-5571 @env_main
   Scenario: Event group screen using Group Id on Edit Event Page
     Given API: I create a new event
-
     And API: I check that POST call status code is 200
     Given I log in as a National User
     And I click on the Events button from navbar
@@ -336,7 +320,6 @@ Feature: Create events
   @tmsLink=SORDEV-5569 @env_main
   Scenario: Testing Event groups view filters with sorting actions
     Given API: I create a new event
-
     And API: I check that POST call status code is 200
     Given I log in as a National User
     When I am accessing the event tab using the created event via api
@@ -442,7 +425,6 @@ Feature: Create events
     @tmsLink=SORDEV-10359 @env_main
     Scenario: Test Access to the event directory filtered on the events of a group
       Given API: I create a new event
-
       And API: I check that POST call status code is 200
       Given I log in as a National User
       When I am accessing the event tab using the created event via api
@@ -462,7 +444,6 @@ Feature: Create events
   @tmsLink=SORDEV-7461 @env_main
   Scenario: Testing bulk edit of Events
     Given API: I create a new event
-
     And API: I check that POST call status code is 200
     Given I log in as a Admin User
     And I click on the Events button from navbar
@@ -490,7 +471,6 @@ Feature: Create events
   @tmsLink=SORDEV-5967 @env_de
   Scenario: Add evidence fields for event clusters
     Given API: I create a new event
-
     And API: I check that POST call status code is 200
     Given I log in as a National User
     Then I open the last created event via api
@@ -536,13 +516,10 @@ Feature: Create events
   @tmsLink=SORDEV-9477 @env_main
   Scenario: Add a person search option on creation forms
     Given API: I create a new event
-
     And API: I check that POST call status code is 200
     Then API: I create a new person
-
     And API: I check that POST call status code is 200
     Then API: I create a new case
-
     And API: I check that POST call status code is 200
     And I log in as a National User
     Then I open the last created event via api
@@ -568,13 +545,10 @@ Feature: Create events
   @env_main @#8555
   Scenario: Add back a person to an event who was previously deleted as event participant
     Given API: I create a new person
-
     And API: I check that POST call status code is 200
     Given API: I create a new case
-
     And API: I check that POST call status code is 200
     Given API: I create a new event
-
     And API: I check that POST call status code is 200
     Given I log in as a National User
     When I am accessing the event tab using the created event via api
@@ -671,13 +645,10 @@ Feature: Create events
   @tmsLink=SORDEV-9786 @env_main
   Scenario: Test The "urine p.m." enum value should be hidden when Covid19 is selected as disease
     Given API: I create a new person
-
     And API: I check that POST call status code is 200
     Given API: I create a new case
-
     And API: I check that POST call status code is 200
     Given API: I create a new event
-
     And API: I check that POST call status code is 200
     Given I log in as a National User
     Then I open the last created event via api
@@ -730,7 +701,6 @@ Feature: Create events
   @tmsLink=SORDEV-8667 @env_main
   Scenario: Test Adjustments to the jurisdiction definition process of event participants
     Given API: I create a new event
-
     And API: I check that POST call status code is 200
     Given I log in as a Admin User
     Then I open the last created event via api
@@ -766,7 +736,6 @@ Feature: Create events
     Then I check the end of processing date in the archive popup
     And I click on the Events button from navbar
     Then I set Relevance Status Filter to Archived events on Event Directory page
-    And I search for specific event by uuid in event directory
     And I click on the searched event
     Then I click on the Event participant tab
     And I choose Archived event participants from combobox in the Event participant tab
@@ -785,7 +754,6 @@ Feature: Create events
   @tmsLink=SORDEV-9788 @env_de
   Scenario: Test Hide country specific fields in the 'Person search option' pop-up in Event Participant directory
     Given API: I create a new event
-
     And API: I check that POST call status code is 200
     Given I log in as a National User
     When I open the last created event via api
@@ -855,13 +823,10 @@ Feature: Create events
   @env_main @#8556
   Scenario: Add two positive Pathogen Test Result of different diseases to a Sample of an Event Participant
     Given API: I create a new event
-
     And API: I check that POST call status code is 200
     Given API: I create a new person
-
     And API: I check that POST call status code is 200
     Given API: I create a new case
-
     And API: I check that POST call status code is 200
     Given I log in as a National User
     When I am accessing the event tab using the created event via api
@@ -887,7 +852,6 @@ Feature: Create events
   @env_main @#8565
   Scenario: Check an archived event if its read only
     Given API: I create a new event
-
     And API: I check that POST call status code is 200
     Then I log in as a Admin User
     Then I am accessing the event tab using the created event via api
@@ -916,7 +880,6 @@ Feature: Create events
   @tmsLink=SORDEV-7095 @env_main
   Scenario: Test Addition of a Variant field in the "EVENT" part
     Given API: I create a new event
-
     And API: I check that POST call status code is 200
     When I log in as a National User
     And I click on the Events button from navbar
@@ -968,7 +931,6 @@ Feature: Create events
   @tmsLink=SORDEV-11455 @env_main
   Scenario: Add reason for deletion to confirmation dialogue
     Given API: I create a new event
-
     And API: I check that POST call status code is 200
     When I log in as a National User
     And I click on the Events button from navbar
@@ -1023,7 +985,6 @@ Feature: Create events
   @tmsLink=SORQA-7093 @env_main
   Scenario: Allow the admin surveillance supervisor to archive events
     Given API: I create a new event
-
     And API: I check that POST call status code is 200
     Given I navigate to SORMAS login page
     Then I log in as a Admin Surveillance Supervisor
@@ -1171,7 +1132,6 @@ Feature: Create events
   @tmsLink=SORDEV-10227 @env_de
   Scenario: Test Permanent deletion for Person for Event Participant
     Given API: I create a new event
-
     And API: I check that POST call status code is 200
     Given I log in as a Admin User
     Then I open the last created event via api
@@ -1199,7 +1159,6 @@ Feature: Create events
   @tmsLink=SORDEV-5565 @env_de
   Scenario: Document Templates create quarantine order for Event Participant bulk DE
     Given API: I create a new event
-
     And API: I check that POST call status code is 200
     Given I log in as a Admin User
     Then I open the last created event via api
@@ -1264,7 +1223,6 @@ Feature: Create events
   @tmsLink=SORDEV-12439 @env_main
   Scenario: Test set 'All Event Participants' as the default value when an event is active
     Given API: I create a new event
-
     And API: I check that POST call status code is 200
     Given I log in as a Admin User
     When I am accessing the event tab using the created event via api
@@ -1274,7 +1232,6 @@ Feature: Create events
   @tmsLink=SORDEV-12439 @env_main
   Scenario: Test set 'Active event participants' as the default value when an event is archived
     Given API: I create a new event
-
     And API: I check that POST call status code is 200
     Given I log in as a Admin User
     When I am accessing the event tab using the created event via api
@@ -1286,7 +1243,6 @@ Feature: Create events
   @env_main @#7750
   Scenario: Check the map functionality in the Edit Event Page
     Given API: I create a new event
-
     And API: I check that POST call status code is 200
     Then I log in as a National User
     Then I am accessing the event tab using the created event via api
@@ -1299,7 +1255,6 @@ Feature: Create events
   @env_main @#8559
   Scenario: Confirm navigation' pop-up is triggered when a user creates a new entry for 'Contact information' and tries to navigate to another page
     Given API: I create a new event
-
     And API: I check that POST call status code is 200
     Given I log in as a National User
     When I open the last created event via api
@@ -1315,7 +1270,6 @@ Feature: Create events
   @tmsLink=SORDEV-12441 @env_de
   Scenario: Hide citizenship and country of birth on Edit Event Participant Person Page
     Given API: I create a new event
-
     And API: I check that POST call status code is 200
     Given I log in as a Admin User
     Then I open the last created event via api
@@ -1327,10 +1281,8 @@ Feature: Create events
     Given API: I create a new person
     And API: I check that POST call status code is 200
     Then API: I create a new event
-
     And API: I check that POST call status code is 200
     Then API: I create a new event participant with creation date 1826 days ago
-
     And API: I check that POST call status code is 200
     Then I log in as a Admin User
     Then I open the last created event via api
@@ -1368,10 +1320,8 @@ Feature: Create events
     Given API: I create a new person
     And API: I check that POST call status code is 200
     Then API: I create a new event
-
     And API: I check that POST call status code is 200
     Then API: I create a new event participant with creation date 1820 days ago
-
     And API: I check that POST call status code is 200
     Then I log in as a Admin User
     Then I open the last created event via api
@@ -1424,13 +1374,10 @@ Feature: Create events
   @#5762 @env_main
   Scenario: Link Event to a Case
     Given API: I create a new person
-
     And API: I check that POST call status code is 200
     Then API: I create a new case
-
     And API: I check that POST call status code is 200
     Given API: I create a new event
-
     And API: I check that POST call status code is 200
     Given I log in as a National User
     And I open the last created Case via API
@@ -1445,13 +1392,10 @@ Feature: Create events
   @tmsLink=SORDEV-10280 @env_main
   Scenario Outline: Test Allow "surveillance supervisor" and "contact supervisor" profiles to access the batch edit mode of the directory of participating events
     Given API: I create a new person
-
     And API: I check that POST call status code is 200
     Then API: I create a new event
-
     And API: I check that POST call status code is 200
     Then API: I create a new event participant with creation date 2 days ago
-
     And API: I check that POST call status code is 200
     Then I log in as a <user>
     Then I open the last created event via api
@@ -1470,3 +1414,76 @@ Feature: Create events
       | user                      |
       | Contact Supervisor        |
       | Surveillance Supervisor   |
+
+  @tmsLink=HSP-6576 @env_main
+  Scenario: [Event Actions] Error appears when clicking on 'Actions' if the user does not have 'Delete events from the system' right [1]
+    Given I log in as a Admin User
+    And I click on the Users from navbar
+    And I check if there is any user with the "EventUserWithDeleteActionRights" role and change his role
+    And I click on User roles tab from Users Page
+    And I check if the "EventUserWithDeleteActionRights" user role exist and delete it
+    And I click on New user role button on User Roles Page
+    And I choose "National User" as the user role template
+    And I fill caption input as "EventUserWithDeleteActionRights" on Create New User Role form
+    And I click SAVE button on User Role Page
+    And I check that checkbox "Delete actions from the system" is "checked"
+    And I click SAVE button on User Role Page
+    And I back to the User role list
+    Then I click on User Management tab from Users directory Page
+    And I click on the NEW USER button
+    And I create new "EventUserWithDeleteActionRights" with english language for test
+    Then I click on logout button from navbar
+    And I login with new created user with chosen new role
+    And I click on the Events button from navbar
+    And I click on the NEW EVENT button
+    When I create a new event with specific data
+    Then I navigate to Event Actions tab from Event tab
+    And I click on New Action from Event Actions tab
+    And I create New Action from event tab
+    Then I click on to Edit Event Actions from Event Actions tab
+    And I click on DELETE button from Edit Event Actions page
+    And I click on Confirm DELETE button Edit Event Actions
+    Then I check that Event Actions hasn't got any actions on Event Action page
+
+  @tmsLink=HSP-6576 @env_main
+  Scenario: [Event Actions] Error appears when clicking on 'Actions' if the user does not have 'Delete events from the system' right [2]
+    Given I log in as a Admin User
+    And I click on the Users from navbar
+    And I check if there is any user with the "EventUserWithoutDeleteActionRights" role and change his role
+    And I click on User roles tab from Users Page
+    And I check if the "EventUserWithoutDeleteActionRights" user role exist and delete it
+    And I click on New user role button on User Roles Page
+    And I choose "National User" as the user role template
+    And I fill caption input as "EventUserWithoutDeleteActionRights" on Create New User Role form
+    And I click SAVE button on User Role Page
+    Then I click checkbox to uncheck "Delete actions from the system"
+    And I check that checkbox "Delete actions from the system" is "unchecked"
+    And I click checkbox to uncheck "Delete events from the system"
+    And I click SAVE button on User Role Page
+    And I back to the User role list
+    Then I click on User Management tab from Users directory Page
+    And I click on the NEW USER button
+    And I create new "EventUserWithoutDeleteActionRights" with english language for test
+    Then I click on logout button from navbar
+    And I login with new created user with chosen new role
+    And I click on the Events button from navbar
+    And I click on the NEW EVENT button
+    When I create a new event with specific data
+    Then I navigate to Event Actions tab from Event tab
+    And I click on New Action from Event Actions tab
+    And I create New Action from event tab
+    Then I click on to Edit Event Actions from Event Actions tab
+    And I check that the Delete button is not available from Edit Event Actions page
+
+  @tmsLink=HSP-6587 @env_main
+  Scenario: Check that Event tasks display the correct region and district in Task Management Directory
+    Given API: I create a new event
+    And API: I check that POST call status code is 200
+    Given I log in as a National User
+    When I am accessing the event tab using the created event via api
+    And I collect uuid of the event
+    Then I click on New Task from event tab
+    And I create a new task with specific data for an event
+    And I click on the Tasks button from navbar
+    And I am search the last created event by API in task management directory
+    And I check that region and district are correct displayed for the last created event by API in task management

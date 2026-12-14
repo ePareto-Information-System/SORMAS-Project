@@ -1,34 +1,36 @@
 /*
  * SORMAS® - Surveillance Outbreak Response Management & Analysis System
  * Copyright © 2016-2022 Helmholtz-Zentrum für Infektionsforschung GmbH (HZI)
- *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
- *
  * This program is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
  * GNU General Public License for more details.
- *
  * You should have received a copy of the GNU General Public License
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
-*/
+ */
 
 package de.symeda.sormas.backend.infrastructure.facility;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.BiFunction;
 import java.util.stream.Collectors;
 
 import javax.ejb.EJB;
 import javax.ejb.LocalBean;
 import javax.ejb.Stateless;
+import javax.persistence.NoResultException;
+import javax.persistence.NonUniqueResultException;
 import javax.persistence.TypedQuery;
 import javax.persistence.criteria.*;
 import javax.validation.constraints.NotNull;
+
+import org.apache.commons.lang3.StringUtils;
 
 import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.EntityRelevanceStatus;
@@ -37,9 +39,9 @@ import de.symeda.sormas.api.infrastructure.facility.FacilityCriteria;
 import de.symeda.sormas.api.infrastructure.facility.FacilityDto;
 import de.symeda.sormas.api.infrastructure.facility.FacilityType;
 import de.symeda.sormas.api.utils.DataHelper;
-import de.symeda.sormas.backend.common.AbstractInfrastructureAdoService;
 import de.symeda.sormas.backend.common.CriteriaBuilderHelper;
 import de.symeda.sormas.backend.disease.DiseaseConfiguration;
+import de.symeda.sormas.backend.infrastructure.AbstractInfrastructureAdoService;
 import de.symeda.sormas.backend.infrastructure.community.Community;
 import de.symeda.sormas.backend.infrastructure.country.Country;
 import de.symeda.sormas.backend.infrastructure.country.CountryFacadeEjb.CountryFacadeEjbLocal;
@@ -63,6 +65,36 @@ public class FacilityService extends AbstractInfrastructureAdoService<Facility, 
 
 	public FacilityService() {
 		super(Facility.class);
+	}
+
+	public List<Facility> getActiveFacilitiesByType(FacilityType type, boolean includeOtherFacility, boolean includeNoneFacility) {
+
+		CriteriaBuilder cb = em.getCriteriaBuilder();
+		CriteriaQuery<Facility> cq = cb.createQuery(getElementClass());
+		Root<Facility> from = cq.from(getElementClass());
+
+		Predicate filter = createBasicFilter(cb, from);
+
+		Join<Facility, Region> regionJoin = from.join(Facility.REGION, JoinType.LEFT);
+		Join<Region, Country> countryJoin = regionJoin.join(Region.COUNTRY, JoinType.LEFT);
+
+		filter = cb.and(filter, cb.equal(from.get(Facility.TYPE), type));
+		filter = cb.and(filter, cb.isFalse(countryJoin.get(Country.ARCHIVED)));
+
+		cq.where(filter);
+		cq.distinct(true);
+		cq.orderBy(cb.asc(from.get(Facility.NAME)));
+
+		List<Facility> facilities = em.createQuery(cq).getResultList();
+
+		if (includeOtherFacility) {
+			facilities.add(getByUuid(FacilityDto.OTHER_FACILITY_UUID));
+		}
+		if (includeNoneFacility) {
+			facilities.add(getByUuid(FacilityDto.NONE_FACILITY_UUID));
+		}
+
+		return facilities;
 	}
 
 	public List<Facility> getActiveFacilitiesByCommunityAndType(
@@ -300,6 +332,38 @@ public class FacilityService extends AbstractInfrastructureAdoService<Facility, 
 		return em.createQuery(cq).getResultList();
 	}
 
+	public Facility getByAddress(String street, String houseNumber, String postalCode, String city) {
+
+		if (StringUtils.isAnyBlank(street, postalCode, city)) {
+			return null;
+		}
+
+		CriteriaBuilder cb = em.getCriteriaBuilder();
+		CriteriaQuery<Facility> cq = cb.createQuery(getElementClass());
+		Root<Facility> from = cq.from(getElementClass());
+
+		Predicate filter = cb.and(
+			createBasicFilter(cb, from),
+			cb.equal(cb.lower(cb.trim(from.get(Facility.STREET))), street.trim().toLowerCase()),
+			cb.equal(
+				cb.lower(cb.trim(from.get(Facility.HOUSE_NUMBER))),
+				Optional.ofNullable(houseNumber).map(s -> s.trim().toLowerCase()).orElse(null)),
+			cb.equal(cb.lower(cb.trim(from.get(Facility.POSTAL_CODE))), postalCode.trim().toLowerCase()),
+			cb.equal(cb.lower(cb.trim(from.get(Facility.CITY))), city.trim().toLowerCase()));
+
+		cq.where(filter);
+
+		try {
+			return em.createQuery(cq).getSingleResult();
+		} catch (NonUniqueResultException e) {
+			logger.warn("getByAddress returned more than one result for the specified street, postal code, and city");
+			return null;
+		} catch (NoResultException e) {
+			logger.warn("getByAddress returned no result for the specified street, postal code, and city");
+			return null;
+		}
+	}
+
 	public List<Facility> getFacilitiesByExternalIdAndType(@NotNull String externalId, FacilityType type,
 			boolean includeArchivedEntities) {
 
@@ -334,8 +398,8 @@ public class FacilityService extends AbstractInfrastructureAdoService<Facility, 
 
 		// these two facilities are constant and created on startup by createConstantFacilities()
 		Predicate excludeConstantFacilities = cb.and(
-				cb.notEqual(root.get(Facility.UUID), FacilityDto.OTHER_FACILITY_UUID),
-				cb.notEqual(root.get(Facility.UUID), FacilityDto.NONE_FACILITY_UUID));
+			cb.notEqual(root.get(Facility.UUID), FacilityDto.OTHER_FACILITY_UUID),
+			cb.notEqual(root.get(Facility.UUID), FacilityDto.NONE_FACILITY_UUID));
 
 		if (facilityCriteria == null) {
 			return excludeConstantFacilities;

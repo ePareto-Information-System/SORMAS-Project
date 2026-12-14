@@ -5,14 +5,13 @@ import java.util.Date;
 
 import de.symeda.sormas.api.caze.VaccinationStatus;
 import de.symeda.sormas.api.common.DeletionReason;
-import de.symeda.sormas.api.person.ApproximateAgeType;
 import de.symeda.sormas.api.person.Sex;
 import de.symeda.sormas.api.sample.PathogenTestResultType;
 import de.symeda.sormas.api.utils.PersonalData;
 import de.symeda.sormas.api.utils.SensitiveData;
 import de.symeda.sormas.api.utils.pseudonymization.PseudonymizableIndexDto;
 
-public class EventParticipantIndexDto extends PseudonymizableIndexDto implements Serializable {
+public class EventParticipantIndexDto extends PseudonymizableIndexDto implements IsEventParticipant, Serializable {
 
 	private static final long serialVersionUID = 1136399297437006739L;
 
@@ -37,6 +36,7 @@ public class EventParticipantIndexDto extends PseudonymizableIndexDto implements
 	@PersonalData
 	@SensitiveData
 	private String firstName;
+	@PersonalData
 	@SensitiveData
 	private String lastName;
 
@@ -69,12 +69,10 @@ public class EventParticipantIndexDto extends PseudonymizableIndexDto implements
 		String otherName,
 		Sex sex,
 		Integer approximateAge,
-		ApproximateAgeType approximateAgeType,
 		String involvementDescription,
 		PathogenTestResultType pathogenTestResult,
 		Date sampleDateTime,
 		VaccinationStatus vaccinationStatus,
-		String reportingUserUuid,
 		DeletionReason deletionReason,
 		String otherDeletionReason,
 		boolean isInJurisdiction,

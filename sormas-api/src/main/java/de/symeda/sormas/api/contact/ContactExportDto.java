@@ -25,11 +25,14 @@ import de.symeda.sormas.api.caze.BirthDateDto;
 import de.symeda.sormas.api.caze.CaseClassification;
 import de.symeda.sormas.api.caze.CaseDataDto;
 import de.symeda.sormas.api.caze.CaseExportType;
+import de.symeda.sormas.api.caze.CaseReferenceDto;
+import de.symeda.sormas.api.caze.IsCase;
 import de.symeda.sormas.api.caze.VaccinationInfoSource;
 import de.symeda.sormas.api.caze.VaccinationStatus;
 import de.symeda.sormas.api.caze.Vaccine;
 import de.symeda.sormas.api.caze.VaccineManufacturer;
 import de.symeda.sormas.api.epidata.EpiDataDto;
+import de.symeda.sormas.api.feature.FeatureType;
 import de.symeda.sormas.api.i18n.I18nProperties;
 import de.symeda.sormas.api.immunization.ImmunizationDto;
 import de.symeda.sormas.api.importexport.ExportEntity;
@@ -43,12 +46,15 @@ import de.symeda.sormas.api.person.ApproximateAgeType;
 import de.symeda.sormas.api.person.ApproximateAgeType.ApproximateAgeHelper;
 import de.symeda.sormas.api.person.ArmedForcesRelationType;
 import de.symeda.sormas.api.person.OccupationType;
+import de.symeda.sormas.api.person.OccupationTypeConverter;
 import de.symeda.sormas.api.person.PersonDto;
 import de.symeda.sormas.api.person.PresentCondition;
 import de.symeda.sormas.api.person.Salutation;
 import de.symeda.sormas.api.person.Sex;
 import de.symeda.sormas.api.person.SymptomJournalStatus;
 import de.symeda.sormas.api.user.UserRoleReferenceDto;
+import de.symeda.sormas.api.utils.DependingOnFeatureType;
+import de.symeda.sormas.api.utils.EmbeddedPersonalData;
 import de.symeda.sormas.api.utils.HideForCountriesExcept;
 import de.symeda.sormas.api.utils.Order;
 import de.symeda.sormas.api.utils.PersonalData;
@@ -61,7 +67,7 @@ import de.symeda.sormas.api.uuid.AbstractUuidDto;
 import de.symeda.sormas.api.vaccination.VaccinationDto;
 
 @ExportEntity(ContactDto.class)
-public class ContactExportDto extends AbstractUuidDto {
+public class ContactExportDto extends AbstractUuidDto implements IsContact {
 
 	private static final long serialVersionUID = 2054231712903661096L;
 
@@ -95,6 +101,8 @@ public class ContactExportDto extends AbstractUuidDto {
 	private Date creationDate;
 	private String personUuid;
 	@PersonalData
+	private String nationalHealthId;
+	@PersonalData
 	private String firstName;
 	@PersonalData
 	private String lastName;
@@ -105,6 +113,7 @@ public class ContactExportDto extends AbstractUuidDto {
 	@SensitiveData
 	private String otherSalutation;
 	private Sex sex;
+	@EmbeddedPersonalData
 	private BirthDateDto birthdate;
 	private String approximateAge;
 	private Date reportDate;
@@ -114,7 +123,7 @@ public class ContactExportDto extends AbstractUuidDto {
 	private TracingApp tracingApp;
 	@SensitiveData
 	private String tracingAppDetails;
-	private ContactProximity contactProximity;
+	private Set<ContactProximity> contactProximities;
 	private ContactStatus contactStatus;
 	private Float completeness;
 	private FollowUpStatus followUpStatus;
@@ -218,6 +227,7 @@ public class ContactExportDto extends AbstractUuidDto {
 	private String externalID;
 	private String externalToken;
 	private String internalToken;
+	private String caseReferenceNumber;
 
 	@PersonalData
 	@SensitiveData
@@ -240,13 +250,17 @@ public class ContactExportDto extends AbstractUuidDto {
 	private Boolean isInJurisdiction;
 
 	//@formatter:off
+	/**
+	 * Constructor for JPA queries where contactProximities cannot be directly selected (ElementCollection limitation).
+	 * ContactProximities should be populated separately after query execution.
+	 */
 	public ContactExportDto(long id, long personId, String uuid, String sourceCaseUuid, CaseClassification caseClassification, Disease disease, String diseaseDetails,
-							ContactClassification contactClassification, boolean multiDayContact, Date firstContactDate, Date lastContactDate, Date creationDate,
-							String personUuid, String firstName, String lastName, String otherName,
+							ContactClassification contactClassification, Boolean multiDayContact, Date firstContactDate, Date lastContactDate, Date creationDate,
+							String personUuid, String firstName, String lastName, String otherName, String nationalHealthId,
 							Salutation salutation, String otherSalutation, Sex sex,
 							Integer birthdateDD, Integer birthdateMM, Integer birthdateYYYY,
 							Integer approximateAge, ApproximateAgeType approximateAgeType, Date reportDate, ContactIdentificationSource contactIdentificationSource,
-							String contactIdentificationSourceDetails, TracingApp tracingApp, String tracingAppDetails, ContactProximity contactProximity,
+							String contactIdentificationSourceDetails, TracingApp tracingApp, String tracingAppDetails, Long contactIdPlaceholder,
 							ContactStatus contactStatus, Float completeness, FollowUpStatus followUpStatus, Date followUpUntil,
 							QuarantineType quarantine, String quarantineTypeDetails, Date quarantineFrom, Date quarantineTo, String quarantineHelpNeeded,
 							boolean quarantineOrderedVerbally, boolean quarantineOrderedOfficialDocument, Date quarantineOrderedVerballyDate, Date quarantineOrderedOfficialDocumentDate,
@@ -255,10 +269,10 @@ public class ContactExportDto extends AbstractUuidDto {
 							PresentCondition presentCondition, Date deathDate,
 							String addressRegion, String addressDistrict, String addressCommunity, String city, String street, String houseNumber, String additionalInformation, String postalCode,
 							String facility, String facilityUuid, String facilityDetails,
-							String phone, String phoneOwner, String emailAddress, String otherContactDetails, OccupationType occupationType, String occupationDetails, ArmedForcesRelationType armedForcesRelationType,
+							String phone, String phoneOwner, String emailAddress, String otherContactDetails, String occupationType, String occupationDetails, ArmedForcesRelationType armedForcesRelationType,
 							String region, String district, String community,
 							long epiDataId, YesNo contactWithSourceCaseKnown, YesNoUnknown returningTraveler,
-							VaccinationStatus vaccinationStatus, String externalID, String externalToken, String internalToken,
+							VaccinationStatus vaccinationStatus, String externalID, String externalToken, String internalToken, String caseReferenceNumber,
 							String birthName, String birthCountryIsoCode, String birthCountryName, String citizenshipIsoCode, String citizenshipCountryName,
 							String reportingDistrict,
 							SymptomJournalStatus symptomJournalStatus,
@@ -281,6 +295,7 @@ public class ContactExportDto extends AbstractUuidDto {
 		this.lastContactDate = lastContactDate;
 		this.creationDate = creationDate;
 		this.personUuid = personUuid;
+		this.nationalHealthId = nationalHealthId;
 		this.firstName = firstName;
 		this.lastName = lastName;
 		this.otherName = otherName;
@@ -294,7 +309,7 @@ public class ContactExportDto extends AbstractUuidDto {
 		this.contactIdentificationSourceDetails = contactIdentificationSourceDetails;
 		this.tracingApp = tracingApp;
 		this.tracingAppDetails = tracingAppDetails;
-		this.contactProximity = contactProximity;
+		// contactProximities intentionally not set here - populated separately after query
 		this.contactStatus = contactStatus;
 		this.completeness = completeness;
 		this.followUpStatus = followUpStatus;
@@ -334,7 +349,7 @@ public class ContactExportDto extends AbstractUuidDto {
 //			this.otherContactDetails += this.otherContactDetails.equals("") ? otherContactDetail : ", " + otherContactDetail;
 //		}
 		this.otherContactDetails = otherContactDetails;
-		this.occupationType = occupationType;
+		this.occupationType = new OccupationTypeConverter().convertToEntityAttribute(null, occupationType);
 		this.occupationDetails = occupationDetails;
 		this.armedForcesRelationType = armedForcesRelationType;
 		this.region = region;
@@ -348,6 +363,7 @@ public class ContactExportDto extends AbstractUuidDto {
 		this.externalID = externalID;
 		this.externalToken = externalToken;
 		this.internalToken = internalToken;
+		this.caseReferenceNumber = caseReferenceNumber;
 		this.birthName = birthName;
 		this.birthCountry = I18nProperties.getCountryName(birthCountryIsoCode, birthCountryName);
 		this.citizenship = I18nProperties.getCountryName(citizenshipIsoCode, citizenshipCountryName);
@@ -469,13 +485,22 @@ public class ContactExportDto extends AbstractUuidDto {
 	@Order(12)
 	@ExportProperty({
 		CaseDataDto.PERSON,
+		PersonDto.NATIONAL_HEALTH_ID })
+	@ExportGroup(ExportGroupType.SENSITIVE)
+	public String getNationalHealthId() {
+		return nationalHealthId;
+	}
+
+	@Order(13)
+	@ExportProperty({
+		CaseDataDto.PERSON,
 		PersonDto.FIRST_NAME })
 	@ExportGroup(ExportGroupType.SENSITIVE)
 	public String getFirstName() {
 		return firstName;
 	}
 
-	@Order(13)
+	@Order(14)
 	@ExportProperty({
 		CaseDataDto.PERSON,
 		PersonDto.LAST_NAME })
@@ -484,7 +509,7 @@ public class ContactExportDto extends AbstractUuidDto {
 		return lastName;
 	}
 
-	@Order(14)
+	@Order(15)
 	@ExportProperty({
 		CaseDataDto.PERSON,
 		PersonDto.OTHER_NAME })
@@ -493,7 +518,7 @@ public class ContactExportDto extends AbstractUuidDto {
 		return otherName;
 	}
 
-	@Order(15)
+	@Order(16)
 	@ExportProperty({
 		CaseDataDto.PERSON,
 		PersonDto.SALUTATION })
@@ -503,7 +528,7 @@ public class ContactExportDto extends AbstractUuidDto {
 		return salutation;
 	}
 
-	@Order(16)
+	@Order(17)
 	@ExportProperty({
 		CaseDataDto.PERSON,
 		PersonDto.OTHER_SALUTATION })
@@ -513,7 +538,7 @@ public class ContactExportDto extends AbstractUuidDto {
 		return otherSalutation;
 	}
 
-	@Order(17)
+	@Order(18)
 	@ExportProperty({
 		CaseDataDto.PERSON,
 		PersonDto.SEX })
@@ -522,14 +547,14 @@ public class ContactExportDto extends AbstractUuidDto {
 		return sex;
 	}
 
-	@Order(18)
+	@Order(19)
 	@ExportProperty(BIRTH_DATE)
 	@ExportGroup(ExportGroupType.SENSITIVE)
 	public BirthDateDto getBirthdate() {
 		return birthdate;
 	}
 
-	@Order(19)
+	@Order(20)
 	@ExportProperty({
 		CaseDataDto.PERSON,
 		PersonDto.APPROXIMATE_AGE })
@@ -538,56 +563,56 @@ public class ContactExportDto extends AbstractUuidDto {
 		return approximateAge;
 	}
 
-	@Order(20)
+	@Order(21)
 	@ExportProperty(ContactDto.REPORT_DATE_TIME)
 	@ExportGroup(ExportGroupType.CORE)
 	public Date getReportDate() {
 		return reportDate;
 	}
 
-	@Order(21)
+	@Order(22)
 	@ExportProperty(ContactDto.REGION)
 	@ExportGroup(ExportGroupType.CORE)
 	public String getRegion() {
 		return region;
 	}
 
-	@Order(22)
+	@Order(23)
 	@ExportProperty(ContactDto.DISTRICT)
 	@ExportGroup(ExportGroupType.CORE)
 	public String getDistrict() {
 		return district;
 	}
 
-	@Order(23)
+	@Order(24)
 	@ExportProperty(ContactDto.COMMUNITY)
 	@ExportGroup(ExportGroupType.CORE)
 	public String getCommunity() {
 		return community;
 	}
 
-	@Order(24)
+	@Order(25)
 	@ExportProperty(ContactDto.CONTACT_IDENTIFICATION_SOURCE)
 	@ExportGroup(ExportGroupType.CORE)
 	public ContactIdentificationSource getContactIdentificationSource() {
 		return contactIdentificationSource;
 	}
 
-	@Order(25)
+	@Order(26)
 	@ExportProperty(ContactDto.CONTACT_IDENTIFICATION_SOURCE_DETAILS)
 	@ExportGroup(ExportGroupType.ADDITIONAL)
 	public String getContactIdentificationSourceDetails() {
 		return contactIdentificationSourceDetails;
 	}
 
-	@Order(26)
+	@Order(27)
 	@ExportProperty(ContactDto.TRACING_APP)
 	@ExportGroup(ExportGroupType.ADDITIONAL)
 	public TracingApp getTracingApp() {
 		return tracingApp;
 	}
 
-	@Order(27)
+	@Order(28)
 	@ExportProperty(ContactDto.TRACING_APP_DETAILS)
 	@ExportGroup(ExportGroupType.ADDITIONAL)
 	public String getTracingAppDetails() {
@@ -595,90 +620,90 @@ public class ContactExportDto extends AbstractUuidDto {
 	}
 
 	@Order(28)
-	@ExportProperty(ContactDto.CONTACT_PROXIMITY)
+	@ExportProperty(ContactDto.CONTACT_PROXIMITIES)
 	@ExportGroup(ExportGroupType.CORE)
-	public ContactProximity getContactProximity() {
-		return contactProximity;
+	public Set<ContactProximity> getContactProximities() {
+		return contactProximities;
 	}
 
-	@Order(29)
+	@Order(30)
 	@ExportProperty(ContactDto.CONTACT_STATUS)
 	@ExportGroup(ExportGroupType.CORE)
 	public ContactStatus getContactStatus() {
 		return contactStatus;
 	}
 
-	@Order(30)
+	@Order(31)
 	@ExportProperty(COMPLETENESS)
 	@ExportGroup(ExportGroupType.CORE)
 	public Float getCompleteness() {
 		return completeness;
 	}
 
-	@Order(31)
+	@Order(32)
 	@ExportProperty(ContactDto.FOLLOW_UP_STATUS)
 	@ExportGroup(ExportGroupType.FOLLOW_UP)
 	public FollowUpStatus getFollowUpStatus() {
 		return followUpStatus;
 	}
 
-	@Order(32)
+	@Order(33)
 	@ExportProperty(ContactDto.FOLLOW_UP_UNTIL)
 	@ExportGroup(ExportGroupType.FOLLOW_UP)
 	public Date getFollowUpUntil() {
 		return followUpUntil;
 	}
 
-	@Order(33)
+	@Order(34)
 	@ExportProperty(value = QUARANTINE_INFORMATION, combined = true)
 	@ExportGroup(ExportGroupType.ADDITIONAL)
 	public QuarantineType getQuarantine() {
 		return quarantine;
 	}
 
-	@Order(34)
+	@Order(35)
 	@ExportProperty(value = QUARANTINE_INFORMATION, combined = true)
 	@ExportGroup(ExportGroupType.ADDITIONAL)
 	public String getQuarantineTypeDetails() {
 		return quarantineTypeDetails;
 	}
 
-	@Order(35)
+	@Order(36)
 	@ExportProperty(value = QUARANTINE_INFORMATION, combined = true)
 	@ExportGroup(ExportGroupType.ADDITIONAL)
 	public Date getQuarantineFrom() {
 		return quarantineFrom;
 	}
 
-	@Order(36)
+	@Order(37)
 	@ExportProperty(value = QUARANTINE_INFORMATION, combined = true)
 	@ExportGroup(ExportGroupType.ADDITIONAL)
 	public Date getQuarantineTo() {
 		return quarantineTo;
 	}
 
-	@Order(37)
+	@Order(38)
 	@ExportProperty(value = QUARANTINE_INFORMATION, combined = true)
 	@ExportGroup(ExportGroupType.ADDITIONAL)
 	public Date getPreviousQuarantineTo() {
 		return previousQuarantineTo;
 	}
 
-	@Order(37)
+	@Order(38)
 	@ExportProperty(value = QUARANTINE_INFORMATION, combined = true)
 	@ExportGroup(ExportGroupType.ADDITIONAL)
 	public String getQuarantineChangeComment() {
 		return quarantineChangeComment;
 	}
 
-	@Order(38)
+	@Order(39)
 	@ExportProperty(value = QUARANTINE_INFORMATION, combined = true)
 	@ExportGroup(ExportGroupType.ADDITIONAL)
 	public String getQuarantineHelpNeeded() {
 		return quarantineHelpNeeded;
 	}
 
-	@Order(39)
+	@Order(40)
 	@ExportProperty(value = QUARANTINE_INFORMATION, combined = true)
 	@ExportGroup(ExportGroupType.ADDITIONAL)
 	@HideForCountriesExcept(countries = {
@@ -688,7 +713,7 @@ public class ContactExportDto extends AbstractUuidDto {
 		return quarantineOrderedVerbally;
 	}
 
-	@Order(40)
+	@Order(41)
 	@ExportProperty(value = QUARANTINE_INFORMATION, combined = true)
 	@ExportGroup(ExportGroupType.ADDITIONAL)
 	@HideForCountriesExcept(countries = {
@@ -698,7 +723,7 @@ public class ContactExportDto extends AbstractUuidDto {
 		return quarantineOrderedOfficialDocument;
 	}
 
-	@Order(41)
+	@Order(42)
 	@ExportProperty(value = QUARANTINE_INFORMATION, combined = true)
 	@ExportGroup(ExportGroupType.ADDITIONAL)
 	@HideForCountriesExcept(countries = {
@@ -708,7 +733,7 @@ public class ContactExportDto extends AbstractUuidDto {
 		return quarantineOrderedVerballyDate;
 	}
 
-	@Order(42)
+	@Order(43)
 	@ExportProperty(value = QUARANTINE_INFORMATION, combined = true)
 	@ExportGroup(ExportGroupType.ADDITIONAL)
 	@HideForCountriesExcept(countries = {
@@ -718,7 +743,7 @@ public class ContactExportDto extends AbstractUuidDto {
 		return quarantineOrderedOfficialDocumentDate;
 	}
 
-	@Order(43)
+	@Order(44)
 	@ExportProperty(value = QUARANTINE_INFORMATION, combined = true)
 	@ExportGroup(ExportGroupType.ADDITIONAL)
 	@HideForCountriesExcept(countries = {
@@ -728,7 +753,7 @@ public class ContactExportDto extends AbstractUuidDto {
 		return quarantineOfficialOrderSent;
 	}
 
-	@Order(44)
+	@Order(45)
 	@ExportProperty(value = QUARANTINE_INFORMATION, combined = true)
 	@ExportGroup(ExportGroupType.ADDITIONAL)
 	@HideForCountriesExcept(countries = {
@@ -738,42 +763,42 @@ public class ContactExportDto extends AbstractUuidDto {
 		return quarantineOfficialOrderSentDate;
 	}
 
-	@Order(45)
+	@Order(46)
 	@ExportProperty(value = QUARANTINE_INFORMATION, combined = true)
 	@ExportGroup(ExportGroupType.ADDITIONAL)
 	public boolean isQuarantineExtended() {
 		return quarantineExtended;
 	}
 
-	@Order(46)
+	@Order(47)
 	@ExportProperty(value = QUARANTINE_INFORMATION, combined = true)
 	@ExportGroup(ExportGroupType.ADDITIONAL)
 	public boolean isQuarantineReduced() {
 		return quarantineReduced;
 	}
 
-	@Order(47)
+	@Order(48)
 	@ExportProperty(value = ContactDto.PROHIBITION_TO_WORK, combined = true)
 	@ExportGroup(ExportGroupType.ADDITIONAL)
 	public YesNoUnknown getProhibitionToWork() {
 		return prohibitionToWork;
 	}
 
-	@Order(48)
+	@Order(49)
 	@ExportProperty(value = ContactDto.PROHIBITION_TO_WORK, combined = true)
 	@ExportGroup(ExportGroupType.ADDITIONAL)
 	public Date getProhibitionToWorkFrom() {
 		return prohibitionToWorkFrom;
 	}
 
-	@Order(49)
+	@Order(50)
 	@ExportProperty(value = ContactDto.PROHIBITION_TO_WORK, combined = true)
 	@ExportGroup(ExportGroupType.ADDITIONAL)
 	public Date getProhibitionToWorkUntil() {
 		return prohibitionToWorkUntil;
 	}
 
-	@Order(50)
+	@Order(51)
 	@ExportProperty({
 		CaseDataDto.PERSON,
 		PersonDto.PRESENT_CONDITION })
@@ -782,7 +807,7 @@ public class ContactExportDto extends AbstractUuidDto {
 		return presentCondition;
 	}
 
-	@Order(51)
+	@Order(52)
 	@ExportProperty({
 		CaseDataDto.PERSON,
 		PersonDto.DEATH_DATE })
@@ -791,7 +816,7 @@ public class ContactExportDto extends AbstractUuidDto {
 		return deathDate;
 	}
 
-	@Order(53)
+	@Order(55)
 	@ExportProperty({
 		CaseDataDto.PERSON,
 		PersonDto.ADDRESS,
@@ -801,7 +826,7 @@ public class ContactExportDto extends AbstractUuidDto {
 		return addressRegion;
 	}
 
-	@Order(54)
+	@Order(56)
 	@ExportProperty({
 		CaseDataDto.PERSON,
 		PersonDto.ADDRESS,
@@ -811,7 +836,7 @@ public class ContactExportDto extends AbstractUuidDto {
 		return addressDistrict;
 	}
 
-	@Order(55)
+	@Order(57)
 	@ExportProperty({
 		CaseDataDto.PERSON,
 		PersonDto.ADDRESS,
@@ -821,7 +846,7 @@ public class ContactExportDto extends AbstractUuidDto {
 		return addressCommunity;
 	}
 
-	@Order(56)
+	@Order(58)
 	@ExportProperty({
 		CaseDataDto.PERSON,
 		PersonDto.ADDRESS,
@@ -831,7 +856,7 @@ public class ContactExportDto extends AbstractUuidDto {
 		return city;
 	}
 
-	@Order(57)
+	@Order(59)
 	@ExportProperty({
 		CaseDataDto.PERSON,
 		PersonDto.ADDRESS,
@@ -841,7 +866,7 @@ public class ContactExportDto extends AbstractUuidDto {
 		return street;
 	}
 
-	@Order(58)
+	@Order(60)
 	@ExportProperty({
 		CaseDataDto.PERSON,
 		PersonDto.ADDRESS,
@@ -851,7 +876,7 @@ public class ContactExportDto extends AbstractUuidDto {
 		return houseNumber;
 	}
 
-	@Order(59)
+	@Order(61)
 	@ExportProperty({
 		CaseDataDto.PERSON,
 		PersonDto.ADDRESS,
@@ -861,7 +886,7 @@ public class ContactExportDto extends AbstractUuidDto {
 		return additionalInformation;
 	}
 
-	@Order(60)
+	@Order(62)
 	@ExportProperty({
 		CaseDataDto.PERSON,
 		PersonDto.ADDRESS,
@@ -871,7 +896,7 @@ public class ContactExportDto extends AbstractUuidDto {
 		return postalCode;
 	}
 
-	@Order(61)
+	@Order(63)
 	@ExportProperty({
 		CaseDataDto.PERSON,
 		PersonDto.ADDRESS,
@@ -881,7 +906,7 @@ public class ContactExportDto extends AbstractUuidDto {
 		return facility;
 	}
 
-	@Order(62)
+	@Order(64)
 	@ExportProperty({
 		CaseDataDto.PERSON,
 		PersonDto.ADDRESS,
@@ -891,7 +916,7 @@ public class ContactExportDto extends AbstractUuidDto {
 		return facilityDetails;
 	}
 
-	@Order(68)
+	@Order(70)
 	@ExportProperty({
 		CaseDataDto.PERSON,
 		PersonDto.PHONE })
@@ -900,7 +925,7 @@ public class ContactExportDto extends AbstractUuidDto {
 		return phone;
 	}
 
-	@Order(69)
+	@Order(71)
 	@ExportProperty({
 		CaseDataDto.PERSON,
 		PersonDto.PHONE_OWNER })
@@ -909,7 +934,7 @@ public class ContactExportDto extends AbstractUuidDto {
 		return phoneOwner;
 	}
 
-	@Order(70)
+	@Order(72)
 	@ExportProperty({
 		CaseDataDto.PERSON,
 		PersonDto.EMAIL_ADDRESS })
@@ -918,7 +943,7 @@ public class ContactExportDto extends AbstractUuidDto {
 		return emailAddress;
 	}
 
-	@Order(71)
+	@Order(73)
 	@ExportProperty({
 		ContactDto.PERSON,
 		PersonDto.OTHER_CONTACT_DETAILS })
@@ -927,7 +952,7 @@ public class ContactExportDto extends AbstractUuidDto {
 		return otherContactDetails;
 	}
 
-	@Order(72)
+	@Order(74)
 	@ExportProperty({
 		CaseDataDto.PERSON,
 		PersonDto.OCCUPATION_TYPE })
@@ -936,7 +961,7 @@ public class ContactExportDto extends AbstractUuidDto {
 		return occupationType;
 	}
 
-	@Order(73)
+	@Order(75)
 	@ExportProperty({
 		CaseDataDto.PERSON,
 		PersonDto.OCCUPATION_DETAILS })
@@ -945,7 +970,7 @@ public class ContactExportDto extends AbstractUuidDto {
 		return occupationDetails;
 	}
 
-	@Order(74)
+	@Order(76)
 	@ExportProperty({
 		CaseDataDto.PERSON,
 		PersonDto.ARMED_FORCES_RELATION_TYPE })
@@ -954,35 +979,35 @@ public class ContactExportDto extends AbstractUuidDto {
 		return armedForcesRelationType;
 	}
 
-	@Order(78)
+	@Order(80)
 	@ExportProperty(NUMBER_OF_VISITS)
 	@ExportGroup(ExportGroupType.FOLLOW_UP)
 	public int getNumberOfVisits() {
 		return numberOfVisits;
 	}
 
-	@Order(79)
+	@Order(81)
 	@ExportProperty(LAST_COOPERATIVE_VISIT_SYMPTOMATIC)
 	@ExportGroup(ExportGroupType.FOLLOW_UP)
 	public YesNoUnknown getLastCooperativeVisitSymptomatic() {
 		return lastCooperativeVisitSymptomatic;
 	}
 
-	@Order(80)
+	@Order(82)
 	@ExportProperty(LAST_COOPERATIVE_VISIT_DATE)
 	@ExportGroup(ExportGroupType.FOLLOW_UP)
 	public Date getLastCooperativeVisitDate() {
 		return lastCooperativeVisitDate;
 	}
 
-	@Order(81)
+	@Order(83)
 	@ExportProperty(LAST_COOPERATIVE_VISIT_SYMPTOMS)
 	@ExportGroup(ExportGroupType.FOLLOW_UP)
 	public String getLastCooperativeVisitSymptoms() {
 		return lastCooperativeVisitSymptoms;
 	}
 
-	@Order(82)
+	@Order(84)
 	@ExportProperty(TRAVELED)
 	@ExportGroup(ExportGroupType.EPIDEMIOLOGICAL)
 	public boolean isTraveled() {
@@ -993,7 +1018,7 @@ public class ContactExportDto extends AbstractUuidDto {
 		this.traveled = traveled;
 	}
 
-	@Order(83)
+	@Order(85)
 	@ExportProperty(TRAVEL_HISTORY)
 	@ExportGroup(ExportGroupType.EPIDEMIOLOGICAL)
 	public String getTravelHistory() {
@@ -1004,7 +1029,7 @@ public class ContactExportDto extends AbstractUuidDto {
 		this.travelHistory = travelHistory;
 	}
 
-	@Order(84)
+	@Order(86)
 	@ExportProperty(BURIAL_ATTENDED)
 	@ExportGroup(ExportGroupType.EPIDEMIOLOGICAL)
 	public boolean isBurialAttended() {
@@ -1015,7 +1040,7 @@ public class ContactExportDto extends AbstractUuidDto {
 		this.burialAttended = burialAttended;
 	}
 
-	@Order(85)
+	@Order(87)
 	@ExportProperty({
 		CaseDataDto.EPI_DATA,
 		EpiDataDto.CONTACT_WITH_SOURCE_CASE_KNOWN })
@@ -1024,7 +1049,7 @@ public class ContactExportDto extends AbstractUuidDto {
 		return contactWithSourceCaseKnown;
 	}
 
-	@Order(86)
+	@Order(88)
 	@ExportProperty(ContactDto.RETURNING_TRAVELER)
 	@ExportGroup(ExportGroupType.ADDITIONAL)
 	public YesNoUnknown getReturningTraveler() {
@@ -1035,98 +1060,98 @@ public class ContactExportDto extends AbstractUuidDto {
 		this.returningTraveler = returningTraveler;
 	}
 
-	@Order(93)
+	@Order(94)
 	@ExportProperty(ContactDto.VACCINATION_STATUS)
 	@ExportGroup(ExportGroupType.VACCINATION)
 	public VaccinationStatus getVaccinationStatus() {
 		return vaccinationStatus;
 	}
 
-	@Order(94)
+	@Order(95)
 	@ExportProperty(ImmunizationDto.NUMBER_OF_DOSES)
 	@ExportGroup(ExportGroupType.VACCINATION)
 	public String getNumberOfDoses() {
 		return numberOfDoses;
 	}
 
-	@Order(95)
+	@Order(96)
 	@ExportProperty(VaccinationDto.VACCINATION_INFO_SOURCE)
 	@ExportGroup(ExportGroupType.VACCINATION)
 	public VaccinationInfoSource getVaccinationInfoSource() {
 		return vaccinationInfoSource;
 	}
 
-	@Order(96)
+	@Order(97)
 	@ExportProperty(ImmunizationDto.FIRST_VACCINATION_DATE)
 	@ExportGroup(ExportGroupType.VACCINATION)
 	public Date getFirstVaccinationDate() {
 		return firstVaccinationDate;
 	}
 
-	@Order(97)
+	@Order(98)
 	@ExportProperty(ImmunizationDto.LAST_VACCINATION_DATE)
 	@ExportGroup(ExportGroupType.VACCINATION)
 	public Date getLastVaccinationDate() {
 		return lastVaccinationDate;
 	}
 
-	@Order(98)
+	@Order(99)
 	@ExportProperty(VaccinationDto.VACCINE_NAME)
 	@ExportGroup(ExportGroupType.VACCINATION)
 	public Vaccine getVaccineName() {
 		return vaccineName;
 	}
 
-	@Order(99)
+	@Order(100)
 	@ExportProperty(VaccinationDto.OTHER_VACCINE_NAME)
 	@ExportGroup(ExportGroupType.VACCINATION)
 	public String getOtherVaccineName() {
 		return otherVaccineName;
 	}
 
-	@Order(100)
+	@Order(101)
 	@ExportProperty(VaccinationDto.VACCINE_MANUFACTURER)
 	@ExportGroup(ExportGroupType.VACCINATION)
 	public VaccineManufacturer getVaccineManufacturer() {
 		return vaccineManufacturer;
 	}
 
-	@Order(101)
+	@Order(102)
 	@ExportProperty(VaccinationDto.OTHER_VACCINE_MANUFACTURER)
 	@ExportGroup(ExportGroupType.VACCINATION)
 	public String getOtherVaccineManufacturer() {
 		return otherVaccineManufacturer;
 	}
 
-	@Order(102)
+	@Order(103)
 	@ExportProperty(VaccinationDto.VACCINE_INN)
 	@ExportGroup(ExportGroupType.VACCINATION)
 	public String getVaccineInn() {
 		return vaccineInn;
 	}
 
-	@Order(103)
+	@Order(104)
 	@ExportProperty(VaccinationDto.VACCINE_BATCH_NUMBER)
 	@ExportGroup(ExportGroupType.VACCINATION)
 	public String getVaccineBatchNumber() {
 		return vaccineBatchNumber;
 	}
 
-	@Order(104)
+	@Order(105)
 	@ExportProperty(VaccinationDto.VACCINE_UNII_CODE)
 	@ExportGroup(ExportGroupType.VACCINATION)
 	public String getVaccineUniiCode() {
 		return vaccineUniiCode;
 	}
 
-	@Order(105)
+	@Order(106)
 	@ExportProperty(VaccinationDto.VACCINE_ATC_CODE)
 	@ExportGroup(ExportGroupType.VACCINATION)
 	public String getVaccineAtcCode() {
 		return vaccineAtcCode;
 	}
 
-	@Order(113)
+	@Order(114)
 	@ExportProperty(LATEST_EVENT_ID)
 	@ExportGroup(ExportGroupType.EVENT)
 	public String getLatestEventId() {
@@ -1137,7 +1162,7 @@ public class ContactExportDto extends AbstractUuidDto {
 		this.latestEventId = latestEventId;
 	}
 
-	@Order(114)
+	@Order(115)
 	@ExportProperty(LATEST_EVENT_TITLE)
 	@ExportGroup(ExportGroupType.EVENT)
 	public String getLatestEventTitle() {
@@ -1148,14 +1173,14 @@ public class ContactExportDto extends AbstractUuidDto {
 		this.latestEventTitle = latestEventTitle;
 	}
 
-	@Order(115)
+	@Order(116)
 	@ExportProperty(EVENT_COUNT)
 	@ExportGroup(ExportGroupType.EVENT)
 	public Long getEventCount() {
 		return eventCount;
 	}
 
-	@Order(116)
+	@Order(117)
 	@ExportProperty({
 		CaseDataDto.PERSON,
 		PersonDto.BIRTH_NAME })
@@ -1165,7 +1190,7 @@ public class ContactExportDto extends AbstractUuidDto {
 		return birthName;
 	}
 
-	@Order(117)
+	@Order(118)
 	@ExportProperty({
 		CaseDataDto.PERSON,
 		PersonDto.BIRTH_COUNTRY })
@@ -1175,7 +1200,7 @@ public class ContactExportDto extends AbstractUuidDto {
 		return birthCountry;
 	}
 
-	@Order(118)
+	@Order(119)
 	@ExportProperty({
 		CaseDataDto.PERSON,
 		PersonDto.CITIZENSHIP })
@@ -1185,7 +1210,7 @@ public class ContactExportDto extends AbstractUuidDto {
 		return citizenship;
 	}
 
-	@Order(119)
+	@Order(120)
 	@ExportProperty(ContactDto.REPORTING_DISTRICT)
 	@ExportGroup(ExportGroupType.ADDITIONAL)
 	@HideForCountriesExcept
@@ -1193,21 +1218,29 @@ public class ContactExportDto extends AbstractUuidDto {
 		return reportingDistrict;
 	}
 
-	@Order(120)
+	@Order(121)
 	@ExportProperty(ContactDto.EXTERNAL_TOKEN)
 	@ExportGroup(ExportGroupType.CORE)
 	public String getExternalToken() {
 		return externalToken;
 	}
 
-	@Order(121)
+	@Order(122)
 	@ExportProperty(ContactDto.INTERNAL_TOKEN)
 	@ExportGroup(ExportGroupType.CORE)
 	public String getInternalToken() {
 		return internalToken;
 	}
 
-	@Order(122)
+	@Order(123)
+	@ExportProperty(ContactDto.CASE_REFERENCE_NUMBER)
+	@ExportGroup(ExportGroupType.CORE)
+	@DependingOnFeatureType(featureType = FeatureType.SELF_REPORTING)
+	public String getCaseReferenceNumber() {
+		return caseReferenceNumber;
+	}
+
+	@Order(124)
 	@ExportProperty({
 		ContactDto.PERSON,
 		PersonDto.SYMPTOM_JOURNAL_STATUS })
@@ -1224,7 +1257,7 @@ public class ContactExportDto extends AbstractUuidDto {
 		return followUpStatusChangeUserId;
 	}
 
-	@Order(175)
+	@Order(176)
 	@ExportTarget(caseExportTypes = {
 		CaseExportType.CASE_SURVEILLANCE,
 		CaseExportType.CASE_MANAGEMENT })
@@ -1238,7 +1271,7 @@ public class ContactExportDto extends AbstractUuidDto {
 		this.reportingUserName = reportingUserName;
 	}
 
-	@Order(176)
+	@Order(177)
 	@ExportTarget(caseExportTypes = {
 		CaseExportType.CASE_SURVEILLANCE,
 		CaseExportType.CASE_MANAGEMENT })
@@ -1252,7 +1285,7 @@ public class ContactExportDto extends AbstractUuidDto {
 		this.reportingUserRoles = roles.stream().map(ReferenceDto::buildCaption).collect(Collectors.joining(", "));;
 	}
 
-	@Order(177)
+	@Order(178)
 	@ExportTarget(caseExportTypes = {
 		CaseExportType.CASE_SURVEILLANCE,
 		CaseExportType.CASE_MANAGEMENT })
@@ -1266,7 +1299,7 @@ public class ContactExportDto extends AbstractUuidDto {
 		this.followUpStatusChangeUserName = followUpStatusChangeUserName;
 	}
 
-	@Order(178)
+	@Order(179)
 	@ExportTarget(caseExportTypes = {
 		CaseExportType.CASE_SURVEILLANCE,
 		CaseExportType.CASE_MANAGEMENT })
@@ -1312,6 +1345,10 @@ public class ContactExportDto extends AbstractUuidDto {
 		this.creationDate = creationDate;
 	}
 
+	public void setNationalHealthId(String nationalHealthId) {
+		this.nationalHealthId = nationalHealthId;
+	}
+
 	public void setFirstName(String firstName) {
 		this.firstName = firstName;
 	}
@@ -1348,8 +1385,8 @@ public class ContactExportDto extends AbstractUuidDto {
 		this.tracingAppDetails = tracingAppDetails;
 	}
 
-	public void setContactProximity(ContactProximity contactProximity) {
-		this.contactProximity = contactProximity;
+	public void setContactProximities(Set<ContactProximity> contactProximities) {
+		this.contactProximities = contactProximities;
 	}
 
 	public void setContactStatus(ContactStatus contactStatus) {
@@ -1486,5 +1523,10 @@ public class ContactExportDto extends AbstractUuidDto {
 
 	public void setQuarantineChangeComment(String quarantineChangeComment) {
 		this.quarantineChangeComment = quarantineChangeComment;
+	}
+
+	@Override
+	public IsCase getCaze() {
+		return new CaseReferenceDto(sourceCaseUuid);
 	}
 }

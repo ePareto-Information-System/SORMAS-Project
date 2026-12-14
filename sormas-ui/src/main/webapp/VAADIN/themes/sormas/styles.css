@@ -15286,6 +15286,10 @@ div.v-layout.v-horizontal.v-widget {
 	display: block;
 }
 
+.sormas .v-caption.v-caption-no-uppercase {
+	text-transform: none;
+}
+
 .sormas .v-caption-multiline {
 	white-space: normal;
 }
@@ -15442,6 +15446,10 @@ div.v-layout.v-horizontal.v-widget {
 	margin-top: 2px;
 }
 
+.sormas .vspace-top-6 {
+	margin-top: -8px;
+}
+
 .sormas .vspace-top-none {
 	margin-top: 0 !important;
 }
@@ -15468,6 +15476,10 @@ div.v-layout.v-horizontal.v-widget {
 
 .sormas .hspace-left-5 {
 	margin-left: 2px;
+}
+
+.sormas .hspace-left-6 {
+	margin-left: -50px;
 }
 
 .sormas .hspace-left-none {
@@ -15512,6 +15524,27 @@ div.v-layout.v-horizontal.v-widget {
 
 .sormas .indent-left-3 {
 	margin-left: 45px;
+}
+
+.sormas .margin-x-4 {
+	margin-left: 4px;
+	margin-right: 4px;
+}
+
+.sormas .margin-top-4 {
+	margin-top: 4px;
+}
+
+.sormas .padding-none {
+	padding: 0 !important;
+}
+
+.sormas .padding-x-8 {
+	padding: 0 8px !important;
+}
+
+.sormas .padding-x-20 {
+	padding: 0 20px !important;
 }
 
 .sormas .vertical-rule {
@@ -15658,6 +15691,76 @@ div.v-layout.v-horizontal.v-widget {
 	padding: 6px;
 }
 
+.sormas .grid-row-gap-1 > div:first-child {
+	padding-right: 0 !important;
+}
+
+.sormas .view-section {
+	width: 99% !important;
+	padding: 5px 8px;
+	margin-left: 4px;
+	border-radius: 8px;
+	background-color: #ffffff;
+	border-width: 0;
+	border-style: solid;
+	border-color: #ffffff;
+	-webkit-box-shadow: 0 0 2px rgba(0, 0, 0, 0.12), 0 2px 4px rgba(0, 0, 0, 0.14);
+	box-shadow: 0 0 2px rgba(0, 0, 0, 0.12), 0 2px 4px rgba(0, 0, 0, 0.14);
+}
+
+.sormas .view-section-width-auto {
+	width: auto !important;
+	padding: 5px 8px;
+	margin-left: 4px;
+	border-radius: 4px;
+	background-color: #ffffff;
+	border-width: 0;
+	border-style: solid;
+	border-color: #ffffff;
+	-webkit-box-shadow: 0 0 2px rgba(0, 0, 0, 0.12), 0 2px 4px rgba(0, 0, 0, 0.14);
+	box-shadow: 0 0 2px rgba(0, 0, 0, 0.12), 0 2px 4px rgba(0, 0, 0, 0.14);
+}
+
+.sormas .page-title {
+	font-size: 24px !important;
+}
+
+.sormas .rounded-border {
+	border-radius: 8px;
+}
+
+.sormas .rounded-border-top {
+	border-top-left-radius: 8px;
+	border-top-right-radius: 8px;
+}
+
+.sormas .rounded-border-bottom {
+	border-bottom-left-radius: 8px;
+	border-bottom-right-radius: 8px;
+}
+
+.sormas .rounded-border-sm {
+	border-radius: 4px;
+}
+
+.sormas .rounded-border-sm-top {
+	border-top-left-radius: 4px;
+	border-top-right-radius: 4px;
+}
+
+.sormas .rounded-border-sm-bottom {
+	border-bottom-left-radius: 4px;
+	border-bottom-right-radius: 4px;
+}
+
+.sormas .form-section-accordion-panel-title-button {
+	font-size: 16px !important;
+	font-weight: 600;
+	color: #6591C4;
+	text-decoration: none !important;
+	padding-left: 0;
+}
+
 .sormas .spacing-small .v-spacing {
 	width: 4px;
 }
@@ -15716,6 +15819,87 @@ div.v-layout.v-horizontal.v-widget {
 	word-break: break-word;
 	overflow-wrap: break-word;
 	text-transform: none;
+}
+
+.sormas .system-configuration-dynamic-input .system-configuration-dynamic-input-fixed-size {
+	height: 30rem;
+	overflow: auto;
+}
+
+.sormas .system-configuration-dynamic-input .v-select-optiongroup-wrapping-checkbox-group {
+	display: flex;
+	flex-wrap: wrap;
+}
+
+.sormas .system-configuration-dynamic-input .v-select-optiongroup-wrapping-checkbox-group > .v-checkbox {
+	display: flex;
+	width: calc(33.33% - 1.5rem);
+}
+
+.sormas .system-configuration-dynamic-input .toggle-password .v-spacing {
+	display: none;
+}
+
+.sormas .system-configuration-dynamic-input .toggle-password .v-slot {
+	width: 100% !important;
+}
+
+.sormas .system-configuration-dynamic-input .toggle-password input {
+	height: 36px;
+}
+
+.sormas .system-configuration-dynamic-input .toggle-password .v-button, .sormas .system-configuration-dynamic-input .toggle-password .sormas .v-link.v-link-button {
+	margin-left: -4rem;
+	margin-top: 2px;
+}
+
+.sormas .case-notifier-side-view {
+	border-top: 1px solid #CDD8EC;
+	padding: 9px 0;
+}
+
+.sormas .gis-dashboard-map-header {
+	position: relative;
+	margin: 12px 0px -80px !important;
+	padding-left: 70px;
+	float: left;
+	clear: both;
+	z-index: 5;
+}
+
+.sormas .gis-dashboard-map-header .v-button, .sormas .gis-dashboard-map-header .sormas .v-link.v-link-button {
+	color: #000000 !important;
+	font-weight: 600;
+	background-color: #FFFFFF !important;
+	border-radius: 24px;
+}
+
+.sormas .gis-dashboard-map-footer {
+	position: relative;
+	margin: -60px 0px 0px;
+	padding-right: 10px;
+	float: right;
+	clear: both;
+	z-index: 5;
+}
+
+.sormas .gis-dashboard-map-footer .v-button, .sormas .gis-dashboard-map-footer .sormas .v-link.v-link-button {
+	color: #000000 !important;
+	font-weight: 600;
+	background-color: #FFFFFF !important;
+	border-radius: 24px;
+}
+
+.sormas .underline {
+	text-decoration: underline;
+}
+
+.sormas .front-element {
+	z-index: 99999 !important;
+}
+
+.sormas .min-row-height {
+	min-height: 79px;
 }
 
 .sormas .v-button, .sormas .v-link.v-link-button {
@@ -15880,6 +16064,58 @@ div.v-layout.v-horizontal.v-widget {
 	vertical-align: top;
 }
 
+.sormas .v-horizontallayout.yes-no-unknown-group {
+	display: flex;
+	align-items: center;
+	margin-bottom: 1rem;
+}
+
+.sormas .v-horizontallayout.yes-no-unknown-group .v-slot {
+	margin-right: -2px;
+}
+
+.sormas .v-horizontallayout.yes-no-unknown-group .v-button, .sormas .v-horizontallayout.yes-no-unknown-group .sormas .v-link.v-link-button {
+	border: 2px solid #CDD8EC;
+	border-radius: 0;
+	background: #FEFEFE;
+	box-shadow: none;
+	font-size: 11px;
+	text-transform: uppercase;
+	height: 28px;
+	padding: 0;
+	min-width: 0;
+}
+
+.sormas .v-horizontallayout.yes-no-unknown-group .v-button .v-button-wrap, .sormas .v-horizontallayout.yes-no-unknown-group .sormas .v-link.v-link-button .v-button-wrap {
+	padding: 4px 8px;
+	height: 28px;
+	line-height: 20px;
+}
+
+.sormas .v-horizontallayout.yes-no-unknown-group .v-button:first-child, .sormas .v-horizontallayout.yes-no-unknown-group .sormas .v-link.v-link-button:first-child {
+	border-radius: 4px 0 0 4px;
+}
+
+.sormas .v-horizontallayout.yes-no-unknown-group .v-button:last-child, .sormas .v-horizontallayout.yes-no-unknown-group .sormas .v-link.v-link-button:last-child {
+	border-radius: 0 4px 4px 0;
+}
+
+.sormas .v-horizontallayout.yes-no-unknown-group .v-button.yes-no-unknown-selected, .sormas .v-horizontallayout.yes-no-unknown-group .sormas .yes-no-unknown-selected.v-link.v-link-button {
+	background: #CDD8EC;
+}
+
+.sormas .v-horizontallayout.yes-no-unknown-group .v-button.yes-no-unknown-selected .v-button-wrap {
+	padding: 4px 8px;
+}
+
+.sormas .v-horizontallayout.yes-no-unknown-group .v-button:hover:not(.v-disabled), .sormas .v-horizontallayout.yes-no-unknown-group .sormas .v-link.v-link-button:hover:not(.v-disabled) {
+	background: #afc1e1;
+}
+
+.sormas .v-horizontallayout.yes-no-unknown-group .v-button.v-disabled, .sormas .v-horizontallayout.yes-no-unknown-group .sormas .v-disabled.v-link.v-link-button {
+	opacity: 0.5;
+}
+
 .sormas .v-checkbox.filter-inline {
 	margin-top: 8px;
 }
@@ -16002,6 +16238,19 @@ div.v-layout.v-horizontal.v-widget {
 	border-color: #c80000;
 }
 
+.sormas .customizable-fields-group {
+	background-color: #fffcf6;
+	border-radius: 0 4px 4px 0;
+	padding-bottom: 8px;
+	margin-bottom: 0.5rem;
+	font-size: 0.95em;
+	color: #5a6a78;
+}
+
+.sormas .customizable-fields-group .v-caption {
+	font-style: italic;
+}
+
 .sormas .v-datefield [class*="textfield"] {
 	background-color: #FEFEFE;
 }
@@ -16092,6 +16341,26 @@ div.v-layout.v-horizontal.v-widget {
 .sormas .v-grid .v-grid-row .v-grid-cell.warning, .sormas .v-grid .v-grid-row .v-treegrid-cell.warning, .sormas .v-grid .v-treegrid-row .v-grid-cell.warning, .sormas .v-grid .v-treegrid-row .v-treegrid-cell.warning, .sormas .v-treegrid .v-grid-row .v-grid-cell.warning, .sormas .v-treegrid .v-grid-row .v-treegrid-cell.warning, .sormas .v-treegrid .v-treegrid-row .v-grid-cell.warning, .sormas .v-treegrid .v-treegrid-row .v-treegrid-cell.warning {
 	color: #be6900;
 	font-weight: 600;
+}
+
+.sormas .v-grid .v-grid-row .v-grid-cell.status-pending, .sormas .v-grid .v-grid-row .v-treegrid-cell.status-pending, .sormas .v-grid .v-treegrid-row .v-grid-cell.status-pending, .sormas .v-grid .v-treegrid-row .v-treegrid-cell.status-pending, .sormas .v-treegrid .v-grid-row .v-grid-cell.status-pending, .sormas .v-treegrid .v-grid-row .v-treegrid-cell.status-pending, .sormas .v-treegrid .v-treegrid-row .v-grid-cell.status-pending, .sormas .v-treegrid .v-treegrid-row .v-treegrid-cell.status-pending {
+	color: #be6900;
+}
+
+.sormas .v-grid .v-grid-row .v-grid-cell.status-in-progress, .sormas .v-grid .v-grid-row .v-treegrid-cell.status-in-progress, .sormas .v-grid .v-treegrid-row .v-grid-cell.status-in-progress, .sormas .v-grid .v-treegrid-row .v-treegrid-cell.status-in-progress, .sormas .v-treegrid .v-grid-row .v-grid-cell.status-in-progress, .sormas .v-treegrid .v-grid-row .v-treegrid-cell.status-in-progress, .sormas .v-treegrid .v-treegrid-row .v-grid-cell.status-in-progress, .sormas .v-treegrid .v-treegrid-row .v-treegrid-cell.status-in-progress {
+	color: #00BFFF;
+}
+
+.sormas .v-grid .v-grid-row .v-grid-cell.status-completed, .sormas .v-grid .v-grid-row .v-treegrid-cell.status-completed, .sormas .v-grid .v-treegrid-row .v-grid-cell.status-completed, .sormas .v-grid .v-treegrid-row .v-treegrid-cell.status-completed, .sormas .v-treegrid .v-grid-row .v-grid-cell.status-completed, .sormas .v-treegrid .v-grid-row .v-treegrid-cell.status-completed, .sormas .v-treegrid .v-treegrid-row .v-grid-cell.status-completed, .sormas .v-treegrid .v-treegrid-row .v-treegrid-cell.status-completed {
+	color: #32CD32;
+}
+
+.sormas .v-grid .v-grid-row .v-grid-cell.status-failed, .sormas .v-grid .v-grid-row .v-treegrid-cell.status-failed, .sormas .v-grid .v-treegrid-row .v-grid-cell.status-failed, .sormas .v-grid .v-treegrid-row .v-treegrid-cell.status-failed, .sormas .v-treegrid .v-grid-row .v-grid-cell.status-failed, .sormas .v-treegrid .v-grid-row .v-treegrid-cell.status-failed, .sormas .v-treegrid .v-treegrid-row .v-grid-cell.status-failed, .sormas .v-treegrid .v-treegrid-row .v-treegrid-cell.status-failed {
+	color: #c80000;
+}
+
+.sormas .v-grid .v-grid-row .v-grid-cell.status-cancelled, .sormas .v-grid .v-grid-row .v-treegrid-cell.status-cancelled, .sormas .v-grid .v-treegrid-row .v-grid-cell.status-cancelled, .sormas .v-grid .v-treegrid-row .v-treegrid-cell.status-cancelled, .sormas .v-treegrid .v-grid-row .v-grid-cell.status-cancelled, .sormas .v-treegrid .v-grid-row .v-treegrid-cell.status-cancelled, .sormas .v-treegrid .v-treegrid-row .v-grid-cell.status-cancelled, .sormas .v-treegrid .v-treegrid-row .v-treegrid-cell.status-cancelled {
+	color: #394C5B;
 }
 
 .sormas .v-grid .v-grid-row .v-grid-cell.odd, .sormas .v-grid .v-grid-row .v-treegrid-cell.odd, .sormas .v-grid .v-treegrid-row .v-grid-cell.odd, .sormas .v-grid .v-treegrid-row .v-treegrid-cell.odd, .sormas .v-treegrid .v-grid-row .v-grid-cell.odd, .sormas .v-treegrid .v-grid-row .v-treegrid-cell.odd, .sormas .v-treegrid .v-treegrid-row .v-grid-cell.odd, .sormas .v-treegrid .v-treegrid-row .v-treegrid-cell.odd {
@@ -16518,7 +16787,7 @@ div.v-layout.v-horizontal.v-widget {
 .sormas .valo-menu .valo-menu-item.selected::before {
 	position: absolute;
 	top: -12px;
-	right: 0px;
+	right: 0;
 	width: 4px;
 	height: 74px;
 	background-color: #005A9C;
@@ -16526,7 +16795,7 @@ div.v-layout.v-horizontal.v-widget {
 }
 
 .sormas .valo-menu .v-menubar-user-menu {
-	margin: 8px 0px;
+	margin: 8px 0;
 	text-align: left;
 }
 
@@ -16565,6 +16834,14 @@ div.v-layout.v-horizontal.v-widget {
 
 .sormas .v-ui[width-range~="0-500px"] .valo-menu .v-menubar-user-menu .v-menubar-menuitem-caption {
 	width: auto;
+}
+
+.sormas .top-menu-container {
+	max-height: 115px;
+}
+
+.sormas .menu-subtitle {
+	font-size: 24px;
 }
 
 .sormas .v-Notification {
@@ -17478,6 +17755,14 @@ div.v-layout.v-horizontal.v-widget {
 	font-size: 16px;
 }
 
+.sormas .popupContent .marker.aefi {
+	position: relative;
+}
+
+.sormas .popupContent .marker.aefi:after {
+	font-size: 16px;
+}
+
 .sormas .background-disease-afp {
 	background-color: #00E0A1;
 	fill: #00E0A1;
@@ -17655,7 +17940,7 @@ div.v-layout.v-horizontal.v-widget {
 
 .sormas .background-disease-undefined.background-darker {
 	background-color: #d9d9d9;
-	filled: #d9d9d9;
+	fill: #d9d9d9;
 }
 
 .sormas .background-disease-rabies {
@@ -17665,7 +17950,7 @@ div.v-layout.v-horizontal.v-widget {
 
 .sormas .background-disease-rabies.background-darker {
 	background-color: #e04a5b;
-	filled: #e04a5b;
+	fill: #e04a5b;
 }
 
 .sormas .background-disease-anthrax {
@@ -17675,7 +17960,7 @@ div.v-layout.v-horizontal.v-widget {
 
 .sormas .background-disease-anthrax.background-darker {
 	background-color: #3b7fed;
-	filled: #3b7fed;
+	fill: #3b7fed;
 }
 
 .sormas .background-disease-coronavirus {
@@ -17685,7 +17970,437 @@ div.v-layout.v-horizontal.v-widget {
 
 .sormas .background-disease-coronavirus.background-darker {
 	background-color: #b0796b;
-	filled: #b0796b;
+	fill: #b0796b;
+}
+
+.sormas .background-disease-pneumonia {
+	background-color: #b0c4de;
+	fill: #b0c4de;
+}
+
+.sormas .background-disease-pneumonia.background-darker {
+	background-color: #7b8fa3;
+	fill: #7b8fa3;
+}
+
+.sormas .background-disease-malaria {
+	background-color: #7ed957;
+	fill: #7ed957;
+}
+
+.sormas .background-disease-malaria.background-darker {
+	background-color: #5fa23f;
+	fill: #5fa23f;
+}
+
+.sormas .background-disease-typhoid-fever {
+	background-color: #f7b267;
+	fill: #f7b267;
+}
+
+.sormas .background-disease-typhoid-fever.background-darker {
+	background-color: #d9983a;
+	fill: #d9983a;
+}
+
+.sormas .background-disease-acute-viral-hepatitis {
+	background-color: #f9e79f;
+	fill: #f9e79f;
+}
+
+.sormas .background-disease-acute-viral-hepatitis.background-darker {
+	background-color: #f7ca18;
+	fill: #f7ca18;
+}
+
+.sormas .background-disease-non-neonatal-tetanus {
+	background-color: #b2bec3;
+	fill: #b2bec3;
+}
+
+.sormas .background-disease-non-neonatal-tetanus.background-darker {
+	background-color: #636e72;
+	fill: #636e72;
+}
+
+.sormas .background-disease-hiv {
+	background-color: #e17055;
+	fill: #e17055;
+}
+
+.sormas .background-disease-hiv.background-darker {
+	background-color: #b03a2e;
+	fill: #b03a2e;
+}
+
+.sormas .background-disease-schistosomiasis {
+	background-color: #00b894;
+	fill: #00b894;
+}
+
+.sormas .background-disease-schistosomiasis.background-darker {
+	background-color: #00897b;
+	fill: #00897b;
+}
+
+.sormas .background-disease-soil-transmitted-helminths {
+	background-color: #a0522d;
+	fill: #a0522d;
+}
+
+.sormas .background-disease-soil-transmitted-helminths.background-darker {
+	background-color: #6e2c00;
+	fill: #6e2c00;
+}
+
+.sormas .background-disease-trypanosomiasis {
+	background-color: #6c3483;
+	fill: #6c3483;
+}
+
+.sormas .background-disease-trypanosomiasis.background-darker {
+	background-color: #512e5f;
+	fill: #512e5f;
+}
+
+.sormas .background-disease-diarrhea-dehydration {
+	background-color: #85c1e9;
+	fill: #85c1e9;
+}
+
+.sormas .background-disease-diarrhea-dehydration.background-darker {
+	background-color: #2874a6;
+	fill: #2874a6;
+}
+
+.sormas .background-disease-diarrhea-blood {
+	background-color: #c0392b;
+	fill: #c0392b;
+}
+
+.sormas .background-disease-diarrhea-blood.background-darker {
+	background-color: #922b21;
+	fill: #922b21;
+}
+
+.sormas .background-disease-snake-bite {
+	background-color: #a3a847;
+	fill: #a3a847;
+}
+
+.sormas .background-disease-snake-bite.background-darker {
+	background-color: #7d8334;
+	fill: #7d8334;
+}
+
+.sormas .background-disease-rubella {
+	background-color: #f1948a;
+	fill: #f1948a;
+}
+
+.sormas .background-disease-rubella.background-darker {
+	background-color: #c0392b;
+	fill: #c0392b;
+}
+
+.sormas .background-disease-tuberculosis {
+	background-color: #b9770e;
+	fill: #b9770e;
+}
+
+.sormas .background-disease-tuberculosis.background-darker {
+	background-color: #7e5109;
+	fill: #7e5109;
+}
+
+.sormas .background-disease-leprosy {
+	background-color: #f5cba7;
+	fill: #f5cba7;
+}
+
+.sormas .background-disease-leprosy.background-darker {
+	background-color: #ca6f1e;
+	fill: #ca6f1e;
+}
+
+.sormas .background-disease-lymphatic-filariasis {
+	background-color: #48c9b0;
+	fill: #48c9b0;
+}
+
+.sormas .background-disease-lymphatic-filariasis.background-darker {
+	background-color: #148f77;
+	fill: #148f77;
+}
+
+.sormas .background-disease-buruli-ulcer {
+	background-color: #f7cac9;
+	fill: #f7cac9;
+}
+
+.sormas .background-disease-buruli-ulcer.background-darker {
+	background-color: #e9967a;
+	fill: #e9967a;
+}
+
+.sormas .background-disease-pertussis {
+	background-color: #f8c471;
+	fill: #f8c471;
+}
+
+.sormas .background-disease-pertussis.background-darker {
+	background-color: #b9770e;
+	fill: #b9770e;
+}
+
+.sormas .background-disease-neonatal-tetanus {
+	background-color: #f9e79f;
+	fill: #f9e79f;
+}
+
+.sormas .background-disease-neonatal-tetanus.background-darker {
+	background-color: #f7ca18;
+	fill: #f7ca18;
+}
+
+.sormas .background-disease-onchocerciasis {
+	background-color: #34495e;
+	fill: #34495e;
+}
+
+.sormas .background-disease-onchocerciasis.background-darker {
+	background-color: #212f3c;
+	fill: #212f3c;
+}
+
+.sormas .background-disease-diphteria {
+	background-color: #e67e22;
+	fill: #e67e22;
+}
+
+.sormas .background-disease-diphteria.background-darker {
+	background-color: #ca6f1e;
+	fill: #ca6f1e;
+}
+
+.sormas .background-disease-trachoma {
+	background-color: #aed6f1;
+	fill: #aed6f1;
+}
+
+.sormas .background-disease-trachoma.background-darker {
+	background-color: #5499c7;
+	fill: #5499c7;
+}
+
+.sormas .background-disease-yaws-endemic-syphilis {
+	background-color: #f5b7b1;
+	fill: #f5b7b1;
+}
+
+.sormas .background-disease-yaws-endemic-syphilis.background-darker {
+	background-color: #c0392b;
+	fill: #c0392b;
+}
+
+.sormas .background-disease-maternal-deaths {
+	background-color: #f1948a;
+	fill: #f1948a;
+}
+
+.sormas .background-disease-maternal-deaths.background-darker {
+	background-color: #922b21;
+	fill: #922b21;
+}
+
+.sormas .background-disease-perinatal-deaths {
+	background-color: #f7dc6f;
+	fill: #f7dc6f;
+}
+
+.sormas .background-disease-perinatal-deaths.background-darker {
+	background-color: #b7950b;
+	fill: #b7950b;
+}
+
+.sormas .background-disease-influenza {
+	background-color: #5dade2;
+	fill: #5dade2;
+}
+
+.sormas .background-disease-influenza.background-darker {
+	background-color: #21618c;
+	fill: #21618c;
+}
+
+.sormas .background-disease-influenza-a {
+	background-color: #2874a6;
+	fill: #2874a6;
+}
+
+.sormas .background-disease-influenza-a.background-darker {
+	background-color: #154360;
+	fill: #154360;
+}
+
+.sormas .background-disease-influenza-b {
+	background-color: #85c1e9;
+	fill: #85c1e9;
+}
+
+.sormas .background-disease-influenza-b.background-darker {
+	background-color: #2874a6;
+	fill: #2874a6;
+}
+
+.sormas .background-disease-h-metapneumovirus {
+	background-color: #a569bd;
+	fill: #a569bd;
+}
+
+.sormas .background-disease-h-metapneumovirus.background-darker {
+	background-color: #76448a;
+	fill: #76448a;
+}
+
+.sormas .background-disease-respiratory-syncytial-virus {
+	background-color: #48c9b0;
+	fill: #48c9b0;
+}
+
+.sormas .background-disease-respiratory-syncytial-virus.background-darker {
+	background-color: #148f77;
+	fill: #148f77;
+}
+
+.sormas .background-disease-parainfluenza-1-4 {
+	background-color: #f7ca18;
+	fill: #f7ca18;
+}
+
+.sormas .background-disease-parainfluenza-1-4.background-darker {
+	background-color: #b7950b;
+	fill: #b7950b;
+}
+
+.sormas .background-disease-adenovirus {
+	background-color: #f5b041;
+	fill: #f5b041;
+}
+
+.sormas .background-disease-adenovirus.background-darker {
+	background-color: #b9770e;
+	fill: #b9770e;
+}
+
+.sormas .background-disease-rhinovirus {
+	background-color: #76d7c4;
+	fill: #76d7c4;
+}
+
+.sormas .background-disease-rhinovirus.background-darker {
+	background-color: #117864;
+	fill: #117864;
+}
+
+.sormas .background-disease-enterovirus {
+	background-color: #f1948a;
+	fill: #f1948a;
+}
+
+.sormas .background-disease-enterovirus.background-darker {
+	background-color: #922b21;
+	fill: #922b21;
+}
+
+.sormas .background-disease-m-pneumoniae {
+	background-color: #f7cac9;
+	fill: #f7cac9;
+}
+
+.sormas .background-disease-m-pneumoniae.background-darker {
+	background-color: #e9967a;
+	fill: #e9967a;
+}
+
+.sormas .background-disease-c-pneumoniae {
+	background-color: #f9e79f;
+	fill: #f9e79f;
+}
+
+.sormas .background-disease-c-pneumoniae.background-darker {
+	background-color: #f7ca18;
+	fill: #f7ca18;
+}
+
+.sormas .background-disease-ari {
+	background-color: #aed6f1;
+	fill: #aed6f1;
+}
+
+.sormas .background-disease-ari.background-darker {
+	background-color: #5499c7;
+	fill: #5499c7;
+}
+
+.sormas .background-disease-chikungunya {
+	background-color: #e67e22;
+	fill: #e67e22;
+}
+
+.sormas .background-disease-chikungunya.background-darker {
+	background-color: #ca6f1e;
+	fill: #ca6f1e;
+}
+
+.sormas .background-disease-post-immunization-adverse-events-mild {
+	background-color: #f7cac9;
+	fill: #f7cac9;
+}
+
+.sormas .background-disease-post-immunization-adverse-events-mild.background-darker {
+	background-color: #e9967a;
+	fill: #e9967a;
+}
+
+.sormas .background-disease-post-immunization-adverse-events-severe {
+	background-color: #c0392b;
+	fill: #c0392b;
+}
+
+.sormas .background-disease-post-immunization-adverse-events-severe.background-darker {
+	background-color: #922b21;
+	fill: #922b21;
+}
+
+.sormas .background-disease-fha {
+	background-color: #f5b7b1;
+	fill: #f5b7b1;
+}
+
+.sormas .background-disease-fha.background-darker {
+	background-color: #c0392b;
+	fill: #c0392b;
+}
+
+.sormas .background-disease-invasive-meningococcal-infection {
+	background-color: #00E0A1;
+	fill: #00E0A1;
+}
+
+.sormas .background-disease-invasive-meningococcal-infection.background-darker {
+	background-color: #00B582;
+	fill: #00B582;
+}
+
+.sormas .background-disease-invasive-pneumococcal-infection {
+	background-color: #e67e22;
+	fill: #e67e22;
+}
+
+.sormas .background-disease-invasive-pneumococcal-infection.background-darker {
+	background-color: #ca6f1e;
+	fill: #ca6f1e;
 }
 
 .sormas .disease-detail-card-display-top {
@@ -17745,9 +18460,57 @@ div.v-layout.v-horizontal.v-widget {
 	margin-top: -7px;
 }
 
+.sormas .background-disease-giardiasis {
+	background-color: #22b8e6;
+	fill: #22b8e6;
+}
+
+.sormas .background-disease-giardiasis.background-darker {
+	background-color: #064c63;
+	fill: #064c63;
+}
+
+.sormas .background-disease-cryptosporidiosis {
+	background-color: #9938ca;
+	fill: #9938ca;
+}
+
+.sormas .background-disease-cryptosporidiosis.background-darker {
+	background-color: #4b066a;
+	fill: #4b066a;
+}
+
+.sormas .background-disease-salmonellosis {
+	background-color: #d35400;
+	fill: #d35400;
+}
+
+.sormas .background-disease-salmonellosis.background-darker {
+	background-color: #a04000;
+	fill: #a04000;
+}
+
+.sormas .background-disease-shigellosis {
+	background-color: #bd1307;
+	fill: #bd1307;
+}
+
+.sormas .background-disease-shigellosis.background-darker {
+	background-color: #DAAA69;
+	fill: #DAAA69;
+}
+
 .sormas .lab-message-details {
 	word-break: break-word;
 	user-select: text;
+}
+
+.sormas .lab-message-structured-view .v-customlayout {
+	min-width: 500px;
+}
+
+.sormas .lab-message-detailed-view .v-customlayout {
+	min-width: max-content;
 }
 
 .sormas .lab-message-processable .lab-message-details, .sormas .lab-message-slider .lab-message-details {

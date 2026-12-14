@@ -71,42 +71,25 @@ public class CaseListCriteriaBuilder {
 	@Inject
 	private CurrentUserService currentUserService;
 
-	public CriteriaQuery<CaseIndexDto> buildIndexCriteria(CaseCriteria caseCriteria, List<SortProperty> sortProperties, List<Long> ids) {
-		return buildIndexCriteria(CaseIndexDto.class, this::getCaseIndexSelections, caseCriteria, this::getIndexOrders, sortProperties, false, ids);
+	public CriteriaQuery<Tuple> buildIndexCriteria(CaseCriteria caseCriteria, List<SortProperty> sortProperties, List<Long> ids) {
+		return buildIndexCriteria(this::getCaseIndexSelections, caseCriteria, this::getIndexOrders, sortProperties, false, ids);
 	}
 
-//	public CriteriaQuery<CaseIndexDetailedDto> buildIndexDetailedCriteria(
-//		CaseCriteria caseCriteria,
-//		List<SortProperty> sortProperties) {
-//
-//		return buildIndexCriteria(
-//			CaseIndexDetailedDto.class,
-//			this::getCaseIndexDetailedSelections,
-//			caseCriteria,
-//			this::getIndexDetailOrders,
-//			sortProperties,
-//			true,
-//			ids);
-//	}
+	public CriteriaQuery<Tuple> buildIndexDetailedCriteria(CaseCriteria caseCriteria, List<SortProperty> sortProperties, List<Long> ids) {
+
+		return buildIndexCriteria(this::getCaseIndexDetailedSelections, caseCriteria, this::getIndexDetailOrders, sortProperties, true, ids);
+	}
 
 	public CriteriaQuery<Tuple> buildIndexCriteriaPrefetchIds(CaseCriteria caseCriteria, List<SortProperty> sortProperties) {
-		return buildIndexCriteria(Tuple.class, this::getCaseIndexSelections, caseCriteria, this::getIndexOrders, sortProperties, false, null);
+		return buildIndexCriteria(this::getCaseIndexSelections, caseCriteria, this::getIndexOrders, sortProperties, false, null);
 	}
 
 	public CriteriaQuery<Tuple> buildIndexDetailedCriteriaPrefetchIds(CaseCriteria caseCriteria, List<SortProperty> sortProperties) {
 
-		return buildIndexCriteria(
-			Tuple.class,
-			this::getCaseIndexDetailedSelections,
-			caseCriteria,
-			this::getIndexDetailOrders,
-			sortProperties,
-			true,
-			null);
+		return buildIndexCriteria(this::getCaseIndexDetailedSelections, caseCriteria, this::getIndexDetailOrders, sortProperties, true, null);
 	}
 
-	private <T> CriteriaQuery<T> buildIndexCriteria(
-		Class<T> type,
+	private CriteriaQuery<Tuple> buildIndexCriteria(
 		BiFunction<Root<Case>, CaseQueryContext, List<Selection<?>>> selectionProvider,
 		CaseCriteria caseCriteria,
 		OrderExpressionProvider orderExpressionProvider,
@@ -117,7 +100,7 @@ public class CaseListCriteriaBuilder {
 		boolean prefetchIds = ids == null;
 
 		CriteriaBuilder cb = em.getCriteriaBuilder();
-		CriteriaQuery<T> cq = cb.createQuery(type);
+		CriteriaQuery<Tuple> cq = cb.createQuery(Tuple.class);
 		Root<Case> caze = cq.from(Case.class);
 		final CaseQueryContext caseQueryContext = new CaseQueryContext(cb, cq, caze);
 		final CaseJoins joins = caseQueryContext.getJoins();
@@ -132,23 +115,22 @@ public class CaseListCriteriaBuilder {
 		Expression<Date> latestChangedDateFunction =
 			cb.function(ExtendedPostgreSQL94Dialect.GREATEST, Date.class, caze.get(Contact.CHANGE_DATE), joins.getPerson().get(Person.CHANGE_DATE));
 
-		List<Selection<?>> selectionListPrefetchIds = new ArrayList<>();
+		List<Selection<?>> orderBySelections = new ArrayList<>();
 		if (!CollectionUtils.isEmpty(sortProperties)) {
 			List<Order> order = new ArrayList<>(sortProperties.size());
 			for (SortProperty sortProperty : sortProperties) {
 				List<Expression<?>> expressions = orderExpressionProvider.forProperty(sortProperty, caze, joins, cb);
-				selectionListPrefetchIds.addAll(expressions);
+				orderBySelections.addAll(expressions);
 				order.addAll(expressions.stream().map(e -> sortProperty.ascending ? cb.asc(e) : cb.desc(e)).collect(Collectors.toList()));
 			}
 			cq.orderBy(order);
 		} else {
-			selectionListPrefetchIds.add(latestChangedDateFunction);
+			orderBySelections.add(latestChangedDateFunction);
 			cq.orderBy(cb.desc(latestChangedDateFunction));
 		}
 
 		if (prefetchIds) {
 			selectionList.add(caze.get(AbstractDomainObject.ID));
-			selectionList.addAll(selectionListPrefetchIds);
 		} else {
 			selectionList.addAll(selectionProvider.apply(caze, caseQueryContext));
 			selectionList.add(visitCountSq);
@@ -190,10 +172,10 @@ public class CaseListCriteriaBuilder {
 				sampleCountSq.select(cb.countDistinct(sampleCountRoot.get(AbstractDomainObject.ID)));
 				selectionList.add(sampleCountSq);
 			}
-
-			// This is needed in selection because of the combination of distinct and orderBy clauses - every operator in the orderBy has to be part of the select IF distinct is used
-			selectionList.add(latestChangedDateFunction);
 		}
+
+		// include order by in the select
+		selectionList.addAll(orderBySelections);
 
 		cq.multiselect(selectionList);
 		cq.distinct(true);
@@ -202,6 +184,7 @@ public class CaseListCriteriaBuilder {
 		if (caseCriteria != null) {
 			caseUserFilterCriteria.setIncludeCasesFromOtherJurisdictions(caseCriteria.getIncludeCasesFromOtherJurisdictions());
 		}
+
 		Predicate filter = caseService.createUserFilter(caseQueryContext, caseUserFilterCriteria);
 
 		if (!prefetchIds) {
@@ -231,12 +214,14 @@ public class CaseListCriteriaBuilder {
 			root.get(Case.EXTERNAL_ID),
 			root.get(Case.EXTERNAL_TOKEN),
 			root.get(Case.INTERNAL_TOKEN),
+			root.get(Case.CASE_REFERENCE_NUMBER),
 			joins.getPerson().get(Person.UUID),
+			joins.getPerson().get(Person.NATIONAL_HEALTH_ID),
 			joins.getPerson().get(Person.FIRST_NAME),
 			joins.getPerson().get(Person.LAST_NAME),
 			joins.getPerson().get(Person.OTHER_NAME),
 			root.get(Case.DISEASE),
-			root.get(Case.DISEASE_VARIANT),
+			root.get(Case.DISEASE_VARIANT_VALUE),
 			root.get(Case.DISEASE_DETAILS),
 			root.get(Case.CASE_CLASSIFICATION),
 			root.get(Case.INVESTIGATION_STATUS),
@@ -279,19 +264,55 @@ public class CaseListCriteriaBuilder {
 
 	private List<Expression<?>> getIndexOrders(SortProperty sortProperty, Root<Case> caze, CaseJoins joins, CriteriaBuilder cb) {
 
+		// be careful to not put in the wrong place with the "leaky" switch case usage.
+
 		switch (sortProperty.propertyName) {
+		// person fields
+		case CaseIndexDto.PERSON_UUID:
+			return Collections.singletonList(joins.getPerson().get(Person.UUID));
+		case CaseIndexDto.PERSON_NATIONAL_HEALTH_ID:
+			return Collections.singletonList(CriteriaBuilderHelper.lowerAndEmptyToNull(cb, joins.getPerson().get(Person.NATIONAL_HEALTH_ID)));
+		case CaseIndexDto.PERSON_FIRST_NAME:
+			return Collections.singletonList(cb.lower(joins.getPerson().get(Person.FIRST_NAME)));
+		case CaseIndexDto.PERSON_LAST_NAME:
+			return Collections.singletonList(cb.lower(joins.getPerson().get(Person.LAST_NAME)));
+		case CaseIndexDto.PERSON_OTHER_NAME:
+			return Collections.singletonList(cb.lower(joins.getPerson().get(Person.OTHER_NAME)));
+		case CaseIndexDto.PRESENT_CONDITION:
+		case CaseIndexDto.SEX:
+		case ContactIndexDto.SYMPTOM_JOURNAL_STATUS:
+			return Collections.singletonList(joins.getPerson().get(sortProperty.propertyName));
+		case CaseIndexDto.AGE_AND_BIRTH_DATE:
+			return Collections.singletonList(joins.getPerson().get(Person.APPROXIMATE_AGE));
+
+		// other
+		case CaseIndexDto.REGION_UUID:
+			return Collections.singletonList(joins.getRegion().get(Region.UUID));
+		case CaseIndexDto.DISTRICT_UUID:
+			return Collections.singletonList(joins.getDistrict().get(District.UUID));
+		case CaseIndexDto.RESPONSIBLE_DISTRICT_NAME:
+			return Collections.singletonList(cb.lower(joins.getResponsibleDistrict().get(District.NAME)));
+		case CaseIndexDto.HEALTH_FACILITY_UUID:
+			return Collections.singletonList(joins.getFacility().get(Facility.UUID));
+		case CaseIndexDto.HEALTH_FACILITY_NAME:
+			return Arrays.asList(joins.getFacility(), cb.lower(caze.get(Case.HEALTH_FACILITY_DETAILS)));
+		case CaseIndexDto.POINT_OF_ENTRY_NAME:
+			return Collections.singletonList(cb.lower(joins.getPointOfEntry().get(PointOfEntry.NAME)));
+		case CaseIndexDto.SURVEILLANCE_OFFICER_UUID:
+			return Collections.singletonList(joins.getSurveillanceOfficer().get(User.UUID));
+
+		// case fields
+		case CaseIndexDto.DISEASE_VARIANT:
+			return Collections.singletonList(caze.get(Case.DISEASE_VARIANT_VALUE));
+		// 		case normal fields
+		case CaseIndexDto.REPORT_DATE:
+		case CaseIndexDto.CREATION_DATE:
 		case CaseIndexDto.ID:
 		case CaseIndexDto.UUID:
 		case CaseIndexDto.EPID_NUMBER:
-		case CaseIndexDto.EXTERNAL_ID:
-		case CaseIndexDto.EXTERNAL_TOKEN:
-		case CaseIndexDto.INTERNAL_TOKEN:
 		case CaseIndexDto.DISEASE:
-		case CaseIndexDto.DISEASE_DETAILS:
 		case CaseIndexDto.CASE_CLASSIFICATION:
 		case CaseIndexDto.INVESTIGATION_STATUS:
-		case CaseIndexDto.REPORT_DATE:
-		case CaseIndexDto.CREATION_DATE:
 		case CaseIndexDto.OUTCOME:
 		case CaseIndexDetailedDto.RE_INFECTION:
 		case CaseIndexDto.QUARANTINE_TO:
@@ -301,36 +322,13 @@ public class CaseListCriteriaBuilder {
 		case CaseIndexDto.VACCINATION_STATUS:
 		case CaseIndexDto.VACCINATION_TYPE:
 		case CaseIndexDto.VACCINATION_DATE:
-		case CaseIndexDto.DISEASE_VARIANT:
 			return Collections.singletonList(caze.get(sortProperty.propertyName));
-		case CaseIndexDto.PERSON_UUID:
-			return Collections.singletonList(joins.getPerson().get(Person.UUID));
-		case CaseIndexDto.PERSON_FIRST_NAME:
-			return Collections.singletonList(joins.getPerson().get(Person.FIRST_NAME));
-		case CaseIndexDto.PERSON_LAST_NAME:
-			return Collections.singletonList(joins.getPerson().get(Person.LAST_NAME));
-		case CaseIndexDto.PERSON_OTHER_NAME:
-				return Collections.singletonList(joins.getPerson().get(Person.OTHER_NAME));
-		case CaseIndexDto.PRESENT_CONDITION:
-		case CaseIndexDto.SEX:
-		case ContactIndexDto.SYMPTOM_JOURNAL_STATUS:
-			return Collections.singletonList(joins.getPerson().get(sortProperty.propertyName));
-		case CaseIndexDto.AGE_AND_BIRTH_DATE:
-			return Collections.singletonList(joins.getPerson().get(Person.APPROXIMATE_AGE));
-		case CaseIndexDto.REGION_UUID:
-			return Collections.singletonList(joins.getRegion().get(Region.UUID));
-		case CaseIndexDto.DISTRICT_UUID:
-			return Collections.singletonList(joins.getDistrict().get(District.UUID));
-		case CaseIndexDto.RESPONSIBLE_DISTRICT_NAME:
-			return Collections.singletonList(joins.getResponsibleDistrict().get(District.NAME));
-		case CaseIndexDto.HEALTH_FACILITY_UUID:
-			return Collections.singletonList(joins.getFacility().get(Facility.UUID));
-		case CaseIndexDto.HEALTH_FACILITY_NAME:
-			return Arrays.asList(joins.getFacility(), caze.get(Case.HEALTH_FACILITY_DETAILS));
-		case CaseIndexDto.POINT_OF_ENTRY_NAME:
-			return Collections.singletonList(joins.getPointOfEntry().get(PointOfEntry.NAME));
-		case CaseIndexDto.SURVEILLANCE_OFFICER_UUID:
-			return Collections.singletonList(joins.getSurveillanceOfficer().get(User.UUID));
+		case CaseIndexDto.EXTERNAL_ID:
+		case CaseIndexDto.EXTERNAL_TOKEN:
+		case CaseIndexDto.INTERNAL_TOKEN:
+		case CaseIndexDto.CASE_REFERENCE_NUMBER:
+		case CaseIndexDto.DISEASE_DETAILS:
+			return Collections.singletonList(CriteriaBuilderHelper.lowerAndEmptyToNull(cb, caze.get(sortProperty.propertyName)));
 		default:
 			throw new IllegalArgumentException(sortProperty.propertyName);
 		}
@@ -375,17 +373,17 @@ public class CaseListCriteriaBuilder {
 		case CaseIndexDetailedDto.HOUSE_NUMBER:
 		case CaseIndexDetailedDto.ADDITIONAL_INFORMATION:
 		case CaseIndexDetailedDto.POSTAL_CODE:
-			return Collections.singletonList(joins.getPersonAddress().get(sortProperty.propertyName));
+			return Collections.singletonList(cb.lower(joins.getPersonAddress().get(sortProperty.propertyName)));
 		case CaseIndexDetailedDto.PHONE:
 			return Collections.singletonList(joins.getPersonJoins().getPhone().get(PersonContactDetail.CONTACT_INFORMATION));
 		case CaseIndexDetailedDto.REPORTING_USER:
-			return Arrays.asList(joins.getReportingUser().get(User.FIRST_NAME), joins.getReportingUser().get(User.LAST_NAME));
+			return Arrays.asList(cb.lower(joins.getReportingUser().get(User.FIRST_NAME)), cb.lower(joins.getReportingUser().get(User.LAST_NAME)));
 		case CaseIndexDetailedDto.SYMPTOM_ONSET_DATE:
 			return Collections.singletonList(joins.getSymptoms().get(Symptoms.ONSET_DATE));
 		case CaseIndexDetailedDto.RESPONSIBLE_REGION:
-			return Collections.singletonList(joins.getResponsibleRegion().get(Region.NAME));
+			return Collections.singletonList(cb.lower(joins.getResponsibleRegion().get(Region.NAME)));
 		case CaseIndexDetailedDto.RESPONSIBLE_COMMUNITY:
-			return Collections.singletonList(joins.getResponsibleCommunity().get(Community.NAME));
+			return Collections.singletonList(cb.lower(joins.getResponsibleCommunity().get(Community.NAME)));
 		default:
 			return getIndexOrders(sortProperty, caze, joins, cb);
 		}

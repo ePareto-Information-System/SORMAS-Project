@@ -68,6 +68,7 @@ public class UserRole extends AbstractDomainObject {
 	public static final String LINKED_DEFAULT_USER_ROLE = "linkedDefaultUserRole";
 	public static final String EMAIL_NOTIFICATIONS = "emailNotificationTypes";
 	public static final String SMS_NOTIFICATIONS = "smsNotificationTypes";
+	public static final String RESTRICT_ACCESS_TO_ASSIGNED_ENTITIES = "restrictAccessToAssignedEntities";
 
 	private Set<UserRight> userRights;
 	private boolean enabled = true;
@@ -80,6 +81,7 @@ public class UserRole extends AbstractDomainObject {
 	private JurisdictionLevel jurisdictionLevel;
 	private Set<NotificationType> emailNotificationTypes = Collections.emptySet();
 	private Set<NotificationType> smsNotificationTypes = Collections.emptySet();
+	private boolean restrictAccessToAssignedEntities;
 
 	@ElementCollection(fetch = FetchType.EAGER)
 	@Enumerated(EnumType.STRING)
@@ -151,6 +153,15 @@ public class UserRole extends AbstractDomainObject {
 		this.portHealthUser = portHealthUser;
 	}
 
+	@Column
+	public boolean isRestrictAccessToAssignedEntities() {
+		return restrictAccessToAssignedEntities;
+	}
+
+	public void setRestrictAccessToAssignedEntities(boolean restrictAccessToAssignedEntities) {
+		this.restrictAccessToAssignedEntities = restrictAccessToAssignedEntities;
+	}
+
 	@Enumerated(EnumType.STRING)
 	public JurisdictionLevel getJurisdictionLevel() {
 		return jurisdictionLevel;
@@ -170,6 +181,7 @@ public class UserRole extends AbstractDomainObject {
 	}
 
 	@ElementCollection(fetch = FetchType.LAZY)
+	@Cache(usage = CacheConcurrencyStrategy.NONSTRICT_READ_WRITE)
 	@Enumerated(EnumType.STRING)
 	@CollectionTable(name = TABLE_NAME_EMAIL_NOTIFICATIONS,
 		joinColumns = @JoinColumn(name = "userrole_id", referencedColumnName = UserRole.ID, nullable = false),
@@ -186,6 +198,7 @@ public class UserRole extends AbstractDomainObject {
 	}
 
 	@ElementCollection(fetch = FetchType.LAZY)
+	@Cache(usage = CacheConcurrencyStrategy.NONSTRICT_READ_WRITE)
 	@Enumerated(EnumType.STRING)
 	@CollectionTable(name = TABLE_NAME_SMS_NOTIFICATIONS,
 		joinColumns = @JoinColumn(name = "userrole_id", referencedColumnName = UserRole.ID, nullable = false),

@@ -26,6 +26,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import javax.ejb.EJB;
 import javax.ejb.LocalBean;
@@ -51,14 +52,18 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import de.symeda.sormas.api.EditPermissionType;
-import de.symeda.sormas.api.caze.BirthDateDto;
 import de.symeda.sormas.api.caze.CaseReferenceDto;
+import de.symeda.sormas.api.caze.IsCase;
 import de.symeda.sormas.api.common.Page;
+import de.symeda.sormas.api.common.progress.ProcessedEntity;
+import de.symeda.sormas.api.common.progress.ProcessedEntityStatus;
 import de.symeda.sormas.api.contact.ContactReferenceDto;
+import de.symeda.sormas.api.environment.EnvironmentReferenceDto;
 import de.symeda.sormas.api.event.EventReferenceDto;
-import de.symeda.sormas.api.i18n.Captions;
 import de.symeda.sormas.api.i18n.I18nProperties;
+import de.symeda.sormas.api.i18n.Strings;
 import de.symeda.sormas.api.i18n.Validations;
+import de.symeda.sormas.api.task.IsTask;
 import de.symeda.sormas.api.task.TaskContext;
 import de.symeda.sormas.api.task.TaskCriteria;
 import de.symeda.sormas.api.task.TaskDto;
@@ -72,9 +77,11 @@ import de.symeda.sormas.api.travelentry.TravelEntryReferenceDto;
 import de.symeda.sormas.api.user.NotificationType;
 import de.symeda.sormas.api.user.UserReferenceDto;
 import de.symeda.sormas.api.user.UserRight;
+import de.symeda.sormas.api.utils.AccessDeniedException;
 import de.symeda.sormas.api.utils.DataHelper;
 import de.symeda.sormas.api.utils.SortProperty;
 import de.symeda.sormas.api.utils.ValidationRuntimeException;
+import de.symeda.sormas.api.utils.fieldaccess.checkers.AnnotationBasedFieldAccessChecker.SpecialAccessCheck;
 import de.symeda.sormas.backend.FacadeHelper;
 import de.symeda.sormas.backend.caze.Case;
 import de.symeda.sormas.backend.caze.CaseFacadeEjb;
@@ -94,6 +101,9 @@ import de.symeda.sormas.backend.contact.Contact;
 import de.symeda.sormas.backend.contact.ContactFacadeEjb;
 import de.symeda.sormas.backend.contact.ContactQueryContext;
 import de.symeda.sormas.backend.contact.ContactService;
+import de.symeda.sormas.backend.environment.SignalVerification;
+import de.symeda.sormas.backend.environment.EnvironmentFacadeEjb;
+import de.symeda.sormas.backend.environment.EnvironmentService;
 import de.symeda.sormas.backend.event.Event;
 import de.symeda.sormas.backend.event.EventFacadeEjb;
 import de.symeda.sormas.backend.event.EventService;
@@ -105,12 +115,14 @@ import de.symeda.sormas.backend.infrastructure.region.Region;
 import de.symeda.sormas.backend.location.Location;
 import de.symeda.sormas.backend.location.LocationJoins;
 import de.symeda.sormas.backend.person.Person;
+import de.symeda.sormas.backend.specialcaseaccess.SpecialCaseAccessService;
 import de.symeda.sormas.backend.travelentry.TravelEntry;
 import de.symeda.sormas.backend.travelentry.TravelEntryFacadeEjb;
 import de.symeda.sormas.backend.travelentry.services.TravelEntryService;
 import de.symeda.sormas.backend.user.User;
 import de.symeda.sormas.backend.user.UserFacadeEjb;
 import de.symeda.sormas.backend.user.UserService;
+import de.symeda.sormas.backend.util.AssociableDtoPseudonymizer;
 import de.symeda.sormas.backend.util.DtoHelper;
 import de.symeda.sormas.backend.util.IterableHelper;
 import de.symeda.sormas.backend.util.JurisdictionHelper;
@@ -150,7 +162,11 @@ public class TaskFacadeEjb implements TaskFacade {
 	@EJB
 	private TravelEntryFacadeEjb.TravelEntryFacadeEjbLocal travelEntryFacade;
 	@EJB
+	private EnvironmentService environmentService;
+	@EJB
 	private NotificationService notificationService;
+	@EJB
+	private SpecialCaseAccessService specialCaseAccessService;
 
 	public Task fillOrBuildEntity(TaskDto source, Task target, boolean checkChangeDate) {
 		if (source == null) {
@@ -193,30 +209,42 @@ public class TaskFacadeEjb implements TaskFacade {
 				target.setContact(null);
 				target.setEvent(null);
 				target.setTravelEntry(null);
+				target.setEnvironment(null);
 				break;
 			case CONTACT:
 				target.setCaze(null);
 				target.setContact(contactService.getByReferenceDto(source.getContact()));
 				target.setEvent(null);
 				target.setTravelEntry(null);
+				target.setEnvironment(null);
 				break;
 			case EVENT:
 				target.setCaze(null);
 				target.setContact(null);
 				target.setEvent(eventService.getByReferenceDto(source.getEvent()));
 				target.setTravelEntry(null);
+				target.setEnvironment(null);
 				break;
 			case TRAVEL_ENTRY:
 				target.setCaze(null);
 				target.setContact(null);
 				target.setEvent(null);
 				target.setTravelEntry(travelEntryService.getByReferenceDto(source.getTravelEntry()));
+				target.setEnvironment(null);
+				break;
+			case ENVIRONMENT:
+				target.setCaze(null);
+				target.setContact(null);
+				target.setEvent(null);
+				target.setTravelEntry(null);
+				target.setEnvironment(environmentService.getByReferenceDto(source.getEnvironment()));
 				break;
 			case GENERAL:
 				target.setCaze(null);
 				target.setContact(null);
 				target.setEvent(null);
 				target.setTravelEntry(null);
+				target.setEnvironment(null);
 				break;
 			default:
 				throw new UnsupportedOperationException(source.getTaskContext() + " is not implemented");
@@ -230,7 +258,7 @@ public class TaskFacadeEjb implements TaskFacade {
 		return target;
 	}
 
-	public TaskDto toDto(Task source, Pseudonymizer pseudonymizer) {
+	public TaskDto toDto(Task source, TaskPseudonymizer<TaskDto> pseudonymizer) {
 
 		if (source == null) {
 			return null;
@@ -239,7 +267,7 @@ public class TaskFacadeEjb implements TaskFacade {
 		return toDto(source, pseudonymizer, taskService.getJurisdictionFlags(source));
 	}
 
-	private TaskDto toDto(Task source, Pseudonymizer pseudonymizer, TaskJurisdictionFlagsDto jurisdictionFlags) {
+	private TaskDto toDto(Task source, TaskPseudonymizer<TaskDto> pseudonymizer, TaskJurisdictionFlagsDto jurisdictionFlags) {
 
 		TaskDto target = new TaskDto();
 
@@ -269,6 +297,7 @@ public class TaskFacadeEjb implements TaskFacade {
 		} else {
 			target.setTravelEntry(null);
 		}
+		target.setEnvironment(EnvironmentFacadeEjb.toReferenceDto(source.getEnvironment()));
 
 		target.setClosedLat(source.getClosedLat());
 		target.setClosedLon(source.getClosedLon());
@@ -276,7 +305,7 @@ public class TaskFacadeEjb implements TaskFacade {
 
 		pseudonymizer.pseudonymizeDto(TaskDto.class, target, jurisdictionFlags.getInJurisdiction(), t -> {
 			if (source.getCaze() != null) {
-				pseudonymizer.pseudonymizeDto(CaseReferenceDto.class, target.getCaze(), jurisdictionFlags.getCaseInJurisdiction(), null);
+				pseudonymizer.pseudonymizeCaseReference(target.getCaze(), jurisdictionFlags.getCaseInJurisdiction());
 			}
 
 			if (source.getContact() != null) {
@@ -288,12 +317,14 @@ public class TaskFacadeEjb implements TaskFacade {
 			}
 
 			if (source.getEvent() != null) {
-				pseudonymizer.pseudonymizeDto(EventReferenceDto.class, target.getEvent(), jurisdictionFlags.getEventInJurisdiction(), null);
+				pseudonymizer.pseudonymizeAssociatedDto(EventReferenceDto.class, target.getEvent(), jurisdictionFlags.getEventInJurisdiction());
 			}
 
 			if (source.getTravelEntry() != null) {
-				pseudonymizer
-					.pseudonymizeDto(TravelEntryReferenceDto.class, target.getTravelEntry(), jurisdictionFlags.getTravelEntryInJurisdiction(), null);
+				pseudonymizer.pseudonymizeAssociatedDto(
+					TravelEntryReferenceDto.class,
+					target.getTravelEntry(),
+					jurisdictionFlags.getTravelEntryInJurisdiction());
 			}
 		});
 
@@ -303,13 +334,34 @@ public class TaskFacadeEjb implements TaskFacade {
 	private List<TaskDto> toPseudonymizedDtos(List<Task> entities) {
 
 		Map<Long, TaskJurisdictionFlagsDto> jurisdictionFlags = taskService.getJurisdictionsFlags(entities);
-		Pseudonymizer pseudonymizer = createPseudonymizer();
-		List<TaskDto> dtos = entities.stream().map(p -> toDto(p, pseudonymizer, jurisdictionFlags.get(p.getId()))).collect(Collectors.toList());
-		return dtos;
+		TaskPseudonymizer<TaskDto> pseudonymizer = createPseudonymizer(entities);
+
+		return entities.stream().map(p -> toDto(p, pseudonymizer, jurisdictionFlags.get(p.getId()))).collect(Collectors.toList());
 	}
 
-	private Pseudonymizer createPseudonymizer() {
-		return Pseudonymizer.getDefault(userService::hasRight);
+	private <T extends IsTask> TaskPseudonymizer<T> createPseudonymizer(IsTask task) {
+		return createPseudonymizer(false, task != null ? Collections.singletonList(task) : Collections.emptyList());
+	}
+
+	private <T extends IsTask> TaskPseudonymizer<T> createPseudonymizer(Collection<? extends IsTask> tasks) {
+		return createPseudonymizer(false, tasks);
+	}
+
+	private <T extends IsTask> TaskPseudonymizer<T> createPseudonymizer(boolean withPlaceHolder, Collection<? extends IsTask> tasks) {
+		List<String> uuidsWithSpecialAccess = specialCaseAccessService.getTaskUuidsWithSpecialAccess(tasks);
+		SpecialAccessCheck<T> specialAccessCheck = t -> uuidsWithSpecialAccess.contains(t.getUuid());
+
+		List<IsCase> associatedCases = tasks.stream()
+			.flatMap(t -> Stream.of(t.getCaze(), t.getContact() != null ? t.getContact().getCaze() : null))
+			.filter(Objects::nonNull)
+			.collect(Collectors.toList());
+
+		return new TaskPseudonymizer<>(
+			withPlaceHolder
+				? Pseudonymizer.getDefaultWithPlaceHolder(userService, specialAccessCheck, configFacade.getCountryCode())
+				: Pseudonymizer.getDefault(userService, specialAccessCheck, configFacade.getCountryCode()),
+			caseFacade.createSimplePseudonymizer(associatedCases),
+			Pseudonymizer.getDefault(userService, configFacade.getCountryCode()));
 	}
 
 	@Override
@@ -356,40 +408,46 @@ public class TaskFacadeEjb implements TaskFacade {
 			}
 		}
 
-		return toDto(ado, createPseudonymizer());
+		return toDto(ado, createPseudonymizer(existingTask));
 	}
 
 	@Override
 	@RightsAllowed(UserRight._TASK_EDIT)
-	public Integer saveBulkTasks(
+	public List<ProcessedEntity> saveBulkTasks(
 		List<String> taskUuidList,
 		TaskDto updatedTempTask,
 		boolean priorityChange,
 		boolean assigneeChange,
 		boolean taskStatusChange) {
 
+		List<ProcessedEntity> processedTasks = new ArrayList<>();
 		UserReferenceDto currentUser = userService.getCurrentUser().toReference();
 
-		int changedTasks = 0;
-		for (String taskUuid : taskUuidList) {
-			Task task = taskService.getByUuid(taskUuid);
-			TaskDto taskDto = toDto(task, createPseudonymizer());
+		List<TaskDto> tasks = getByUuids(taskUuidList);
 
-			if (priorityChange) {
-				taskDto.setPriority(updatedTempTask.getPriority());
-			}
-			if (assigneeChange) {
-				taskDto.setAssigneeUser(updatedTempTask.getAssigneeUser());
-				taskDto.setAssignedByUser(currentUser);
-			}
-			if (taskStatusChange) {
-				taskDto.setTaskStatus(updatedTempTask.getTaskStatus());
-			}
+		for (TaskDto taskDto : tasks) {
 
-			saveTask(taskDto);
-			changedTasks++;
+			String taskUuid = taskDto.getUuid();
+			try {
+				if (priorityChange) {
+					taskDto.setPriority(updatedTempTask.getPriority());
+				}
+				if (assigneeChange) {
+					taskDto.setAssigneeUser(updatedTempTask.getAssigneeUser());
+					taskDto.setAssignedByUser(currentUser);
+				}
+				if (taskStatusChange) {
+					taskDto.setTaskStatus(updatedTempTask.getTaskStatus());
+				}
+
+				saveTask(taskDto);
+				processedTasks.add(new ProcessedEntity(taskUuid, ProcessedEntityStatus.SUCCESS));
+			} catch (Exception e) {
+				processedTasks.add(new ProcessedEntity(taskUuid, ProcessedEntityStatus.INTERNAL_FAILURE));
+				logger.error("The task with uuid {} could not be saved due to an Exception", taskUuid, e);
+			}
 		}
-		return changedTasks;
+		return processedTasks;
 	}
 
 	private void notifyAboutNewAssignee(Task task, User newAssignee, User oldAssignee) {
@@ -502,7 +560,7 @@ public class TaskFacadeEjb implements TaskFacade {
 
 		IterableHelper.executeBatched(indexListIds, ModelConstants.PARAMETER_LIMIT, batchedIds -> {
 			CriteriaBuilder cb = em.getCriteriaBuilder();
-			CriteriaQuery<TaskIndexDto> cq = cb.createQuery(TaskIndexDto.class);
+			CriteriaQuery<Tuple> cq = cb.createQuery(Tuple.class);
 			Root<Task> task = cq.from(Task.class);
 
 			TaskQueryContext taskQueryContext = new TaskQueryContext(cb, cq, task);
@@ -534,7 +592,8 @@ public class TaskFacadeEjb implements TaskFacade {
 					joins.getContact().get(Contact.UUID),
 					joins.getContactPerson().get(Person.FIRST_NAME),
 					joins.getContactPerson().get(Person.LAST_NAME),
-					joins.getCasePerson().get(Person.OTHER_NAME),
+					joins.getContactPerson().get(Person.OTHER_NAME),
+					joins.getContactCasePerson().get(Person.UUID),
 					joins.getContactCasePerson().get(Person.FIRST_NAME),
 					joins.getContactCasePerson().get(Person.LAST_NAME),
 					joins.getContactCasePerson().get(Person.OTHER_NAME),
@@ -543,6 +602,8 @@ public class TaskFacadeEjb implements TaskFacade {
 					joins.getTravelEntryPerson().get(Person.FIRST_NAME),
 					joins.getTravelEntryPerson().get(Person.LAST_NAME),
 					joins.getTravelEntryPerson().get(Person.OTHER_NAME),
+					joins.getEnvironment().get(SignalVerification.UUID),
+					joins.getEnvironment().get(SignalVerification.ENVIRONMENT_NAME),
 					task.get(Task.TASK_TYPE),
 					task.get(Task.PRIORITY),
 					task.get(Task.DUE_DATE),
@@ -576,13 +637,17 @@ public class TaskFacadeEjb implements TaskFacade {
 					joins.getCasePointOfEntry().get(PointOfEntry.NAME)));
 
 			selections.addAll(taskService.getJurisdictionSelections(taskQueryContext));
+
+			List<Order> orderList = getOrderList(sortProperties, taskQueryContext);
+			selections.addAll(orderList.stream().map(Order::getExpression).collect(Collectors.toList()));
+
 			cq.multiselect(selections);
 
 			cq.where(task.get(Task.ID).in(batchedIds));
-			cq.orderBy(getOrderList(sortProperties, taskQueryContext));
+			cq.orderBy(orderList);
 			cq.distinct(true);
 
-			tasks.addAll(QueryHelper.getResultList(em, cq, null, null));
+			tasks.addAll(QueryHelper.getResultList(em, cq, new TaskIndexDtoResultTransformer(), null, null));
 		});
 
 		if (!tasks.isEmpty()) {
@@ -597,35 +662,40 @@ public class TaskFacadeEjb implements TaskFacade {
 				assigneeUser.setCaption(assigneeUser.getCaption() + " (" + (taskCount != null ? taskCount.toString() : "") + ")");
 			}
 
-			Pseudonymizer pseudonymizer = Pseudonymizer.getDefault(userService::hasRight, I18nProperties.getCaption(Captions.inaccessibleValue));
-			Pseudonymizer emptyValuePseudonymizer = createPseudonymizer();
+			TaskPseudonymizer<TaskIndexDto> pseudonymizer = createPseudonymizer(true, tasks);
+
 			pseudonymizer
 				.pseudonymizeDtoCollection(TaskIndexDto.class, tasks, t -> t.getTaskJurisdictionFlagsDto().getInJurisdiction(), (t, ignored) -> {
 					final TaskJurisdictionFlagsDto taskJurisdictionFlagsDto = t.getTaskJurisdictionFlagsDto();
 					if (t.getCaze() != null) {
-						emptyValuePseudonymizer
-							.pseudonymizeDto(CaseReferenceDto.class, t.getCaze(), taskJurisdictionFlagsDto.getCaseInJurisdiction(), null);
+						pseudonymizer.pseudonymizeCaseReference(t.getCaze(), taskJurisdictionFlagsDto.getCaseInJurisdiction());
 					}
 
 					if (t.getContact() != null) {
 						pseudonymizeContactReference(
-							emptyValuePseudonymizer,
+							pseudonymizer,
 							t.getContact(),
 							taskJurisdictionFlagsDto.getContactInJurisdiction(),
 							taskJurisdictionFlagsDto.getContactCaseInJurisdiction());
 					}
 
 					if (t.getEvent() != null) {
-						emptyValuePseudonymizer
-							.pseudonymizeDto(EventReferenceDto.class, t.getEvent(), taskJurisdictionFlagsDto.getEventInJurisdiction(), null);
+						pseudonymizer
+							.pseudonymizeAssociatedDto(EventReferenceDto.class, t.getEvent(), taskJurisdictionFlagsDto.getEventInJurisdiction());
 					}
 
 					if (t.getTravelEntry() != null) {
-						emptyValuePseudonymizer.pseudonymizeDto(
+						pseudonymizer.pseudonymizeAssociatedDto(
 							TravelEntryReferenceDto.class,
 							t.getTravelEntry(),
-							taskJurisdictionFlagsDto.getTravelEntryInJurisdiction(),
-							null);
+							taskJurisdictionFlagsDto.getTravelEntryInJurisdiction());
+					}
+
+					if (t.getEnvironment() != null) {
+						pseudonymizer.pseudonymizeAssociatedDto(
+							EnvironmentReferenceDto.class,
+							t.getEnvironment(),
+							taskJurisdictionFlagsDto.getEnvironmentInJurisdiction());
 					}
 				}, true);
 		}
@@ -675,58 +745,55 @@ public class TaskFacadeEjb implements TaskFacade {
 		List<Order> orderList = new ArrayList<>();
 		if (sortProperties != null && sortProperties.size() > 0) {
 			for (SortProperty sortProperty : sortProperties) {
-				Expression<?> expression;
+				CriteriaBuilderHelper.OrderBuilder orderBuilder = CriteriaBuilderHelper.createOrderBuilder(cb, sortProperty.ascending);
+				final List<Order> order;
+
 				switch (sortProperty.propertyName) {
 				case TaskIndexDto.UUID:
-				case TaskIndexDto.ASSIGNEE_REPLY:
-				case TaskIndexDto.CREATOR_COMMENT:
 				case TaskIndexDto.PRIORITY:
 				case TaskIndexDto.DUE_DATE:
 				case TaskIndexDto.SUGGESTED_START:
 				case TaskIndexDto.TASK_CONTEXT:
 				case TaskIndexDto.TASK_STATUS:
 				case TaskIndexDto.TASK_TYPE:
-					expression = taskRoot.get(sortProperty.propertyName);
+					order = orderBuilder.build(taskRoot.get(sortProperty.propertyName));
+					break;
+				case TaskIndexDto.ASSIGNEE_REPLY:
+				case TaskIndexDto.CREATOR_COMMENT:
+					order = orderBuilder.build(cb.lower(taskRoot.get(sortProperty.propertyName)));
 					break;
 				case TaskIndexDto.ASSIGNEE_USER:
-					expression = joins.getAssignee().get(User.LAST_NAME);
-					orderList.add(sortProperty.ascending ? cb.asc(expression) : cb.desc(expression));
-					expression = joins.getAssignee().get(User.FIRST_NAME);
+					order = orderBuilder.build(cb.lower(joins.getAssignee().get(User.LAST_NAME)), cb.lower(joins.getAssignee().get(User.FIRST_NAME)));
 					break;
 				case TaskIndexDto.CREATOR_USER:
-					expression = joins.getCreator().get(User.LAST_NAME);
-					orderList.add(sortProperty.ascending ? cb.asc(expression) : cb.desc(expression));
-					expression = joins.getCreator().get(User.FIRST_NAME);
+					order = orderBuilder.build(cb.lower(joins.getCreator().get(User.LAST_NAME)), cb.lower(joins.getCreator().get(User.FIRST_NAME)));
 					break;
 				case TaskIndexDto.ASSIGNED_BY_USER:
-					expression = joins.getAssignedBy().get(User.LAST_NAME);
-					orderList.add(sortProperty.ascending ? cb.asc(expression) : cb.desc(expression));
-					expression = joins.getAssignedBy().get(User.FIRST_NAME);
+					order =
+						orderBuilder.build(cb.lower(joins.getAssignedBy().get(User.LAST_NAME)), cb.lower(joins.getAssignedBy().get(User.FIRST_NAME)));
 					break;
 				case TaskIndexDto.CAZE:
-					expression = joins.getCasePerson().get(Person.LAST_NAME);
-					orderList.add(sortProperty.ascending ? cb.asc(expression) : cb.desc(expression));
-					expression = joins.getCasePerson().get(Person.FIRST_NAME);
+					order = orderBuilder
+						.build(cb.lower(joins.getCasePerson().get(Person.LAST_NAME)), cb.lower(joins.getCasePerson().get(Person.FIRST_NAME)));
 					break;
 				case TaskIndexDto.CONTACT:
-					expression = joins.getContactPerson().get(Person.LAST_NAME);
-					orderList.add(sortProperty.ascending ? cb.asc(expression) : cb.desc(expression));
-					expression = joins.getContactPerson().get(Person.FIRST_NAME);
+					order = orderBuilder
+						.build(cb.lower(joins.getContactPerson().get(Person.LAST_NAME)), cb.lower(joins.getContactPerson().get(Person.FIRST_NAME)));
 					break;
 				case TaskIndexDto.EVENT:
-					expression = joins.getEvent().get(Event.START_DATE);
+					order = orderBuilder.build(joins.getEvent().get(Event.START_DATE));
 					break;
 				case TaskIndexDto.DISTRICT:
-					expression = taskQueryContext.getDistrictNameForIndex();
+					order = orderBuilder.build(cb.lower(taskQueryContext.getDistrictNameForIndex()));
 					break;
 				case TaskIndexDto.REGION:
-					expression = taskQueryContext.getRegionNameForIndex();
+					order = orderBuilder.build(cb.lower(taskQueryContext.getRegionNameForIndex()));
 					break;
 				default:
 					throw new IllegalArgumentException(sortProperty.propertyName);
 				}
 
-				orderList.add(sortProperty.ascending ? cb.asc(expression) : cb.desc(expression));
+				orderList.addAll(order);
 			}
 		}
 
@@ -794,12 +861,8 @@ public class TaskFacadeEjb implements TaskFacade {
 
 		List<TaskExportDto> tasks = QueryHelper.getResultList(em, cq, first, max);
 
-		Pseudonymizer pseudonymizer = Pseudonymizer.getDefault(userService::hasRight, I18nProperties.getCaption(Captions.inaccessibleValue));
-		pseudonymizer.pseudonymizeDtoCollection(
-			TaskExportDto.class,
-			tasks,
-			TaskExportDto::isInJurisdiction,
-			(t, inJurisdiction) -> pseudonymizer.pseudonymizeDto(BirthDateDto.class, t.getPersonBirthDate(), inJurisdiction, null));
+		TaskPseudonymizer<TaskExportDto> pseudonymizer = createPseudonymizer(true, tasks);
+		pseudonymizer.pseudonymizeDtoCollection(TaskExportDto.class, tasks, TaskExportDto::isInJurisdiction, null, false);
 
 		return tasks;
 	}
@@ -812,15 +875,15 @@ public class TaskFacadeEjb implements TaskFacade {
 		return CriteriaBuilderHelper.coalesce(cb, joins.getCasePersonAddress().get(fieldName), joins.getContactPersonAddress().get(fieldName));
 	}
 
-	private void pseudonymizeContactReference(
-		Pseudonymizer pseudonymizer,
+	private <T> void pseudonymizeContactReference(
+		TaskPseudonymizer<T> pseudonymizer,
 		ContactReferenceDto contactReference,
 		boolean isContactInJurisdiction,
 		boolean isContactCaseInJurisdiction) {
-		pseudonymizer.pseudonymizeDto(ContactReferenceDto.PersonName.class, contactReference.getContactName(), isContactInJurisdiction, null);
+		pseudonymizer.pseudonymizeAssociatedDto(ContactReferenceDto.PersonName.class, contactReference.getContactName(), isContactInJurisdiction);
 
-		if (contactReference.getCaseName() != null) {
-			pseudonymizer.pseudonymizeDto(ContactReferenceDto.PersonName.class, contactReference.getCaseName(), isContactCaseInJurisdiction, null);
+		if (contactReference.getCaze() != null) {
+			pseudonymizer.pseudonymizeCaseReference(contactReference.getCaze(), isContactCaseInJurisdiction);
 		}
 	}
 
@@ -912,15 +975,21 @@ public class TaskFacadeEjb implements TaskFacade {
 	}
 
 	@Override
-	public TaskDto getByUuid(String uuid) {
-		return toDto(taskService.getByUuid(uuid), createPseudonymizer());
+	public TaskDto getTaskByUuid(String uuid) {
+		if (isArchived(uuid) && !userService.hasRight(UserRight.TASK_VIEW_ARCHIVED)) {
+			throw new AccessDeniedException(I18nProperties.getString(Strings.errorAccessDenied));
+		}
+
+		Task task = taskService.getByUuid(uuid);
+
+		return toDto(task, createPseudonymizer(task));
 	}
 
 	@Override
 	@RightsAllowed(UserRight._TASK_DELETE)
 	public void delete(String uuid) {
 		if (!userService.hasRight(UserRight.TASK_DELETE)) {
-			throw new UnsupportedOperationException(String.format("User %s is not allowed to delete tasks.", userService.getCurrentUser().getUuid()));
+			throw new AccessDeniedException(String.format("User %s is not allowed to delete tasks.", userService.getCurrentUser().getUuid()));
 		}
 
 		Task task = taskService.getByUuid(uuid);
@@ -929,26 +998,25 @@ public class TaskFacadeEjb implements TaskFacade {
 
 	@Override
 	@RightsAllowed(UserRight._TASK_DELETE)
-	public void delete(List<String> uuids) {
-		deleteTasks(uuids);
-	}
-
-	@RightsAllowed(UserRight._TASK_DELETE)
-	public List<String> deleteTasks(List<String> tasksUuids) {
-		List<String> deletedTaskUuids = new ArrayList<>();
-		List<Task> tasksToBeDeleted = taskService.getByUuids(tasksUuids);
+	public List<ProcessedEntity> delete(List<String> uuids) {
+		List<ProcessedEntity> processedTasks = new ArrayList<>();
+		List<Task> tasksToBeDeleted = taskService.getByUuids(uuids);
 
 		if (tasksToBeDeleted != null) {
 			tasksToBeDeleted.forEach(taskToBeDeleted -> {
 				try {
-					taskService.deletePermanent(taskToBeDeleted);
-					deletedTaskUuids.add(taskToBeDeleted.getUuid());
+					delete(taskToBeDeleted.getUuid());
+					processedTasks.add(new ProcessedEntity(taskToBeDeleted.getUuid(), ProcessedEntityStatus.SUCCESS));
+				} catch (AccessDeniedException e) {
+					processedTasks.add(new ProcessedEntity(taskToBeDeleted.getUuid(), ProcessedEntityStatus.ACCESS_DENIED_FAILURE));
+					logger.error("The task with uuid {} could not be deleted due to an AccessDeniedException", taskToBeDeleted.getUuid(), e);
 				} catch (Exception e) {
-					logger.error("The task with uuid:" + taskToBeDeleted.getUuid() + "could not be deleted");
+					processedTasks.add(new ProcessedEntity(taskToBeDeleted.getUuid(), ProcessedEntityStatus.INTERNAL_FAILURE));
+					logger.error("The task with uuid {} could not be deleted due to an Exception", taskToBeDeleted.getUuid(), e);
 				}
 			});
 		}
-		return deletedTaskUuids;
+		return processedTasks;
 	}
 
 	@Override
@@ -1027,28 +1095,38 @@ public class TaskFacadeEjb implements TaskFacade {
 
 	@Override
 	@RightsAllowed(UserRight._TASK_ARCHIVE)
-	public void archive(String uuid) {
-		archive(Collections.singletonList(uuid));
+	public ProcessedEntity archive(String uuid) {
+		return archive(Collections.singletonList(uuid)).get(0);
 	}
 
 	@Override
 	@RightsAllowed(UserRight._TASK_ARCHIVE)
-	public void dearchive(String uuid) {
-		dearchive(Collections.singletonList(uuid));
+	public ProcessedEntity dearchive(String uuid) {
+		return dearchive(Collections.singletonList(uuid)).get(0);
 	}
 
 	@Override
 	@RightsAllowed(UserRight._TASK_ARCHIVE)
-	public List<String> archive(List<String> taskUuids) {
-		IterableHelper.executeBatched(taskUuids, ARCHIVE_BATCH_SIZE, e -> taskService.updateArchived(e, true));
-		return taskUuids;
+	public List<ProcessedEntity> archive(List<String> taskUuids) {
+		List<ProcessedEntity> processedTasks = new ArrayList<>();
+		IterableHelper.executeBatched(taskUuids, ARCHIVE_BATCH_SIZE, e -> processedTasks.addAll(taskService.updateArchived(e, true)));
+
+		return processedTasks;
 	}
 
 	@Override
 	@RightsAllowed(UserRight._TASK_ARCHIVE)
-	public List<String> dearchive(List<String> taskUuids) {
-		IterableHelper.executeBatched(taskUuids, ARCHIVE_BATCH_SIZE, e -> taskService.updateArchived(e, false));
-		return taskUuids;
+	public List<ProcessedEntity> dearchive(List<String> taskUuids) {
+		List<ProcessedEntity> processedTasks;
+
+		if (userService.hasRight(UserRight.TASK_VIEW_ARCHIVED)) {
+			processedTasks = new ArrayList<>();
+			IterableHelper.executeBatched(taskUuids, ARCHIVE_BATCH_SIZE, e -> processedTasks.addAll(taskService.updateArchived(e, false)));
+		} else {
+			processedTasks = taskService.buildProcessedEntities(taskUuids, ProcessedEntityStatus.ACCESS_DENIED_FAILURE);
+		}
+
+		return processedTasks;
 	}
 
 	@Override
@@ -1136,5 +1214,15 @@ public class TaskFacadeEjb implements TaskFacade {
 	@Stateless
 	public static class TaskFacadeEjbLocal extends TaskFacadeEjb {
 
+	}
+
+	public static final class TaskPseudonymizer<T> extends AssociableDtoPseudonymizer<T> {
+
+		public TaskPseudonymizer(
+			Pseudonymizer<T> rootPseudonymizer,
+			Pseudonymizer<CaseReferenceDto> casePseudonymizer,
+			Pseudonymizer<?> deafultAssociatedObjectPseudonymizer) {
+			super(rootPseudonymizer, casePseudonymizer, deafultAssociatedObjectPseudonymizer);
+		}
 	}
 }

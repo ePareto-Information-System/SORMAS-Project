@@ -6,6 +6,7 @@ import com.vaadin.ui.renderers.TextRenderer;
 
 import de.symeda.sormas.api.FacadeProvider;
 import de.symeda.sormas.api.caze.AgeAndBirthDateDto;
+import de.symeda.sormas.api.feature.FeatureType;
 import de.symeda.sormas.api.i18n.I18nProperties;
 import de.symeda.sormas.api.location.LocationDto;
 import de.symeda.sormas.api.person.PersonCriteria;
@@ -14,7 +15,7 @@ import de.symeda.sormas.api.person.PersonHelper;
 import de.symeda.sormas.api.person.PersonIndexDto;
 import de.symeda.sormas.api.user.UserRight;
 import de.symeda.sormas.ui.ControllerProvider;
-import de.symeda.sormas.ui.UserProvider;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.utils.FieldAccessColumnStyleGenerator;
 import de.symeda.sormas.ui.utils.FilteredGrid;
 import de.symeda.sormas.ui.utils.ShowDetailsListener;
@@ -80,6 +81,10 @@ public class PersonGrid extends FilteredGrid<PersonIndexDto, PersonCriteria> {
 					LocationDto.I18N_PREFIX));
 			column.setStyleGenerator(FieldAccessColumnStyleGenerator.getDefault(getBeanType(), column.getId()));
 		}
+
+		if (UiUtil.enabled(FeatureType.HIDE_JURISDICTION_FIELDS)) {
+			getColumn(PersonIndexDto.DISTRICT).setHidden(true);
+		}
 	}
 
 	public void setLazyDataProvider() {
@@ -87,7 +92,7 @@ public class PersonGrid extends FilteredGrid<PersonIndexDto, PersonCriteria> {
 		setLazyDataProvider(
 			FacadeProvider.getPersonFacade()::getIndexList,
 			FacadeProvider.getPersonFacade()::count,
-			bulkEditMode && UserProvider.getCurrent().hasUserRight(UserRight.PERFORM_BULK_OPERATIONS) ? SelectionMode.MULTI : SelectionMode.NONE);
+			UiUtil.permitted(bulkEditMode, UserRight.PERFORM_BULK_OPERATIONS) ? SelectionMode.MULTI : SelectionMode.NONE);
 	}
 
 	public void setFixDataProvider(List<PersonIndexDto> list) {
@@ -97,7 +102,7 @@ public class PersonGrid extends FilteredGrid<PersonIndexDto, PersonCriteria> {
 
 	protected void setBulkEditMode(boolean bulkEditMode) {
 		this.bulkEditMode = bulkEditMode;
-		if (bulkEditMode && UserProvider.getCurrent().hasUserRight(UserRight.PERFORM_BULK_OPERATIONS)) {
+		if (UiUtil.permitted(bulkEditMode, UserRight.PERFORM_BULK_OPERATIONS)) {
 			setSelectionMode(SelectionMode.MULTI);
 		} else {
 			setSelectionMode(SelectionMode.NONE);

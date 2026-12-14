@@ -18,6 +18,7 @@ import static de.symeda.sormas.backend.ExtendedPostgreSQL94Dialect.SIMILARITY_OP
 import static de.symeda.sormas.backend.common.CriteriaBuilderHelper.and;
 import static de.symeda.sormas.backend.common.CriteriaBuilderHelper.andEquals;
 import static de.symeda.sormas.backend.common.CriteriaBuilderHelper.andInValues;
+import static de.symeda.sormas.backend.common.CriteriaBuilderHelper.or;
 
 import java.sql.Timestamp;
 import java.util.ArrayList;
@@ -67,6 +68,9 @@ import de.symeda.sormas.api.externaldata.ExternalDataUpdateException;
 import de.symeda.sormas.api.feature.FeatureType;
 import de.symeda.sormas.api.feature.FeatureTypeProperty;
 import de.symeda.sormas.api.geo.GeoLatLon;
+import de.symeda.sormas.api.geocoding.GeocodingConfigurationException;
+import de.symeda.sormas.api.geocoding.GeocodingConnectionException;
+import de.symeda.sormas.api.geocoding.GeocodingException;
 import de.symeda.sormas.api.person.ApproximateAgeType;
 import de.symeda.sormas.api.person.PersonAssociation;
 import de.symeda.sormas.api.person.PersonCriteria;
@@ -91,7 +95,6 @@ import de.symeda.sormas.backend.common.ConfigFacadeEjb.ConfigFacadeEjbLocal;
 import de.symeda.sormas.backend.common.CoreAdo;
 import de.symeda.sormas.backend.common.CriteriaBuilderHelper;
 import de.symeda.sormas.backend.common.FilterProvider;
-import de.symeda.sormas.backend.common.messaging.ManualMessageLogService;
 import de.symeda.sormas.backend.contact.Contact;
 import de.symeda.sormas.backend.contact.ContactJoins;
 import de.symeda.sormas.backend.contact.ContactQueryContext;
@@ -109,14 +112,17 @@ import de.symeda.sormas.backend.immunization.ImmunizationService;
 import de.symeda.sormas.backend.immunization.entity.Immunization;
 import de.symeda.sormas.backend.infrastructure.district.District;
 import de.symeda.sormas.backend.location.Location;
+import de.symeda.sormas.backend.manualmessagelog.ManualMessageLogService;
 import de.symeda.sormas.backend.travelentry.TravelEntry;
 import de.symeda.sormas.backend.travelentry.TravelEntryJoins;
 import de.symeda.sormas.backend.travelentry.TravelEntryQueryContext;
 import de.symeda.sormas.backend.travelentry.services.TravelEntryService;
 import de.symeda.sormas.backend.user.User;
 import de.symeda.sormas.backend.user.UserService;
+import de.symeda.sormas.backend.util.BirthdateRangeFilterPredicate;
 import de.symeda.sormas.backend.util.ExternalDataUtil;
 import de.symeda.sormas.backend.util.IterableHelper;
+import de.symeda.sormas.backend.util.JurisdictionHelper;
 import de.symeda.sormas.backend.util.ModelConstants;
 import de.symeda.sormas.backend.visit.VisitService;
 
@@ -386,6 +392,15 @@ public class PersonService extends AdoServiceWithUserFilterAndJurisdiction<Perso
 		filter = andEquals(cb, personFrom, filter, personCriteria.getBirthdateYYYY(), Person.BIRTHDATE_YYYY);
 		filter = andEquals(cb, personFrom, filter, personCriteria.getBirthdateMM(), Person.BIRTHDATE_MM);
 		filter = andEquals(cb, personFrom, filter, personCriteria.getBirthdateDD(), Person.BIRTHDATE_DD);
+
+		filter = BirthdateRangeFilterPredicate.createBirthdateRangeFilter(
+			personCriteria.getBirthdateFrom(),
+			personCriteria.getBirthdateTo(),
+			personCriteria.isIncludePartialMatch(),
+			cb,
+			personFrom,
+			filter);
+
 		if (personCriteria.getNameAddressPhoneEmailLike() != null) {
 
 			String[] textFilters = personCriteria.getNameAddressPhoneEmailLike().split("\\s+");
@@ -408,7 +423,8 @@ public class PersonService extends AdoServiceWithUserFilterAndJurisdiction<Perso
 					CriteriaBuilderHelper.ilike(cb, location.get(Location.POSTAL_CODE), textFilter),
 					CriteriaBuilderHelper.ilike(cb, personFrom.get(Person.INTERNAL_TOKEN), textFilter),
 					CriteriaBuilderHelper.ilike(cb, personFrom.get(Person.EXTERNAL_ID), textFilter),
-					CriteriaBuilderHelper.ilike(cb, personFrom.get(Person.EXTERNAL_TOKEN), textFilter));
+					CriteriaBuilderHelper.ilike(cb, personFrom.get(Person.EXTERNAL_TOKEN), textFilter),
+					CriteriaBuilderHelper.ilike(cb, personFrom.get(Person.NATIONAL_HEALTH_ID), textFilter));
 				filter = CriteriaBuilderHelper.and(cb, filter, likeFilters);
 			}
 		}
@@ -847,8 +863,6 @@ public class PersonService extends AdoServiceWithUserFilterAndJurisdiction<Perso
 
 		Predicate filter = null;
 
-		Boolean matchMissingInfo = criteria.getMatchMissingInfo();
-
 		if (!StringUtils.isBlank(criteria.getFirstName()) && !StringUtils.isBlank(criteria.getLastName())) {
 			Expression<String> nameExpr = cb.concat(personFrom.get(Person.FIRST_NAME), " ");
 			nameExpr = cb.concat(nameExpr, personFrom.get(Person.LAST_NAME));
@@ -879,19 +893,19 @@ public class PersonService extends AdoServiceWithUserFilterAndJurisdiction<Perso
 		}
 		if (criteria.getBirthdateYYYY() != null) {
 			final Predicate yearEquals = cb.equal(personFrom.get(Person.BIRTHDATE_YYYY), criteria.getBirthdateYYYY());
-			filter = and(cb, filter, matchMissingInfo ? yearEquals : cb.or(cb.isNull(personFrom.get(Person.BIRTHDATE_YYYY)), yearEquals));
+			filter = and(cb, filter, cb.or(cb.isNull(personFrom.get(Person.BIRTHDATE_YYYY)), yearEquals));
 		}
 		if (criteria.getBirthdateMM() != null) {
 			final Predicate monthEquals = cb.equal(personFrom.get(Person.BIRTHDATE_MM), criteria.getBirthdateMM());
-			filter = and(cb, filter, matchMissingInfo ? monthEquals : cb.or(cb.isNull(personFrom.get(Person.BIRTHDATE_MM)), monthEquals));
+			filter = and(cb, filter, cb.or(cb.isNull(personFrom.get(Person.BIRTHDATE_MM)), monthEquals));
 		}
 		if (criteria.getBirthdateDD() != null) {
 			final Predicate dayEquals = cb.equal(personFrom.get(Person.BIRTHDATE_DD), criteria.getBirthdateDD());
-			filter = and(cb, filter, matchMissingInfo ? dayEquals : cb.or(cb.isNull(personFrom.get(Person.BIRTHDATE_DD)), dayEquals));
+			filter = and(cb, filter, cb.or(cb.isNull(personFrom.get(Person.BIRTHDATE_DD)), dayEquals));
 		}
-		if (!StringUtils.isBlank(criteria.getNationalHealthId())) {
+		if (StringUtils.isNotBlank(criteria.getNationalHealthId())) {
 			final Predicate nationalEqual = cb.equal(personFrom.get(Person.NATIONAL_HEALTH_ID), criteria.getNationalHealthId());
-			filter = and(cb, filter, matchMissingInfo ? nationalEqual : cb.or(cb.isNull(personFrom.get(Person.NATIONAL_HEALTH_ID)), nationalEqual));
+			filter = and(cb, filter, cb.or(cb.isNull(personFrom.get(Person.NATIONAL_HEALTH_ID)), nationalEqual));
 		}
 		if (!StringUtils.isBlank(criteria.getPassportNumber())) {
 			filter = CriteriaBuilderHelper.or(cb, filter, cb.equal(personFrom.get(Person.PASSPORT_NUMBER), criteria.getPassportNumber()));
@@ -935,6 +949,11 @@ public class PersonService extends AdoServiceWithUserFilterAndJurisdiction<Perso
 			}
 		}
 
+		if (StringUtils.isNotBlank(criteria.getNationalHealthId())
+			&& (configFacade.isDuplicateChecksNationalHealthIdOverridesCriteria() || criteria.isCheckOnlyForNationalHealthId())) {
+			filter = or(cb, filter, cb.equal(personFrom.get(Person.NATIONAL_HEALTH_ID), criteria.getNationalHealthId()));
+		}
+
 		return filter;
 	}
 
@@ -954,7 +973,7 @@ public class PersonService extends AdoServiceWithUserFilterAndJurisdiction<Perso
 	}
 
 	@TransactionAttribute(TransactionAttributeType.REQUIRES_NEW)
-	public long updateGeoLocation(List<String> personUuids, boolean overwriteExistingCoordinates) {
+	public long updateGeoLocation(List<String> personUuids, boolean overwriteExistingCoordinates) throws GeocodingConfigurationException {
 
 		long updatedCount = 0;
 		List<Person> persons = getByUuids(personUuids);
@@ -966,20 +985,31 @@ public class PersonService extends AdoServiceWithUserFilterAndJurisdiction<Perso
 		return updatedCount;
 	}
 
-	public boolean updateGeoLocation(Person person, boolean overwriteExistingCoordinates) {
+	public boolean updateGeoLocation(Person person, boolean overwriteExistingCoordinates) throws GeocodingConfigurationException {
 
-		boolean geoLocationUpdated = false;
 		if (person.getAddress() != null
 			&& (overwriteExistingCoordinates || (person.getAddress().getLatitude() == null || person.getAddress().getLongitude() == null))) {
-			GeoLatLon latLon = geocodingService.getLatLon(person.getAddress());
-			if (latLon != null) {
-				person.getAddress().setLatitude(latLon.getLat());
-				person.getAddress().setLongitude(latLon.getLon());
-				ensurePersisted(person);
-				geoLocationUpdated = true;
+			try {
+				GeoLatLon latLon = geocodingService.getLatLon(person.getAddress());
+				if (latLon != null) {
+					person.getAddress().setLatitude(latLon.getLat());
+					person.getAddress().setLongitude(latLon.getLon());
+					ensurePersisted(person);
+					return true;
+				}
+			} catch (GeocodingConnectionException e) {
+				// if there is a connection problem we signal
+				logger.warn("Geocoding connection issue.", e);
+				return false;
+			} catch (GeocodingConfigurationException e) {
+				// we rethrow this to allow the chain upstairs to break
+				throw e;
+			} catch (GeocodingException e) {
+				// for other errors (i.e. incomplete address) we do not care
+				return false;
 			}
 		}
-		return geoLocationUpdated;
+		return false;
 	}
 
 	@Transactional(rollbackOn = Exception.class)
@@ -1061,13 +1091,14 @@ public class PersonService extends AdoServiceWithUserFilterAndJurisdiction<Perso
 	}
 
 	@Override
-	public void deletePermanent(Person person) {
+	public boolean deletePermanent(Person person) {
 
 		manualMessageLogService.getByPersonUuid(person.getUuid())
 			.forEach(manualMessageLog -> manualMessageLogService.deletePermanent(manualMessageLog));
 		visitService.deletePersonVisits(Collections.singletonList(person.getUuid()));
 
 		super.deletePermanent(person);
+		return false;
 	}
 
 	@Override
@@ -1206,6 +1237,7 @@ public class PersonService extends AdoServiceWithUserFilterAndJurisdiction<Perso
 
 		cq.where(
 			cb.equal(from.get(Person.UUID), personUuid),
+			cb.equal(JurisdictionHelper.booleanSelector(cb, inJurisdictionOrOwned(new PersonQueryContext(cb, cq, from))), true),
 			cb.or(
 				cb.and(
 					cb.and(cb.isNotNull(joins.getCaze()), cb.isFalse(joins.getCaze().get(Case.DELETED))),

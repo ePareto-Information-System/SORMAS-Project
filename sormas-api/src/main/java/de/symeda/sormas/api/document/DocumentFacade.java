@@ -17,6 +17,7 @@ package de.symeda.sormas.api.document;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import javax.ejb.Remote;
 import javax.validation.Valid;
@@ -28,11 +29,13 @@ public interface DocumentFacade {
 
 	DocumentDto getDocumentByUuid(String uuid);
 
-	DocumentDto saveDocument(@Valid DocumentDto dto, byte[] bytes) throws IOException;
+	DocumentDto saveDocument(@Valid DocumentDto dto, byte[] bytes, List<DocumentRelatedEntityDto> relatedEntities) throws IOException;
 
-	void deleteDocument(String uuid);
+	void deleteDocument(String uuid, String relatedEntityUuids, DocumentRelatedEntityType relatedEntityType);
 
 	List<DocumentDto> getDocumentsRelatedToEntity(DocumentRelatedEntityType type, String uuid);
+
+	List<DocumentReferenceDto> getReferencesRelatedToEntity(DocumentRelatedEntityType type, String uuid, Set<String> fileExtensions);
 
 	Map<String, List<DocumentDto>> getDocumentsRelatedToEntities(DocumentCriteria criteria, List<SortProperty> sortProperties);
 
@@ -41,4 +44,6 @@ public interface DocumentFacade {
 	byte[] getContent(String uuid) throws IOException;
 
 	void cleanupDeletedDocuments();
+
+	void deleteDocumentFromAllRelations(String documentUuid);
 }

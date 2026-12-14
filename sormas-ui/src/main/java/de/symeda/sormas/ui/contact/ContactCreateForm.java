@@ -23,11 +23,12 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
+import java.util.Set;
 
-import com.google.common.collect.Sets;
 import com.vaadin.shared.ui.ContentMode;
 import com.vaadin.ui.Button;
 import com.vaadin.ui.Label;
+import com.vaadin.ui.Window;
 import com.vaadin.ui.themes.ValoTheme;
 import com.vaadin.v7.ui.AbstractField;
 import com.vaadin.v7.ui.CheckBox;
@@ -42,20 +43,24 @@ import de.symeda.sormas.api.CountryHelper;
 import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.FacadeProvider;
 import de.symeda.sormas.api.caze.CaseDataDto;
-import de.symeda.sormas.api.contact.ContactCategory;
 import de.symeda.sormas.api.contact.ContactDto;
 import de.symeda.sormas.api.contact.ContactProximity;
 import de.symeda.sormas.api.contact.ContactRelation;
+import de.symeda.sormas.api.feature.FeatureType;
 import de.symeda.sormas.api.i18n.Captions;
 import de.symeda.sormas.api.i18n.I18nProperties;
 import de.symeda.sormas.api.i18n.Strings;
 import de.symeda.sormas.api.infrastructure.district.DistrictReferenceDto;
 import de.symeda.sormas.api.infrastructure.region.RegionReferenceDto;
 import de.symeda.sormas.api.person.PersonDto;
+import de.symeda.sormas.api.therapy.Drug;
 import de.symeda.sormas.api.utils.DataHelper;
+import de.symeda.sormas.api.utils.Diseases;
 import de.symeda.sormas.api.utils.fieldvisibility.FieldVisibilityCheckers;
 import de.symeda.sormas.ui.ControllerProvider;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.person.PersonCreateForm;
+import de.symeda.sormas.ui.person.PersonFormHelper;
 import de.symeda.sormas.ui.utils.AbstractEditForm;
 import de.symeda.sormas.ui.utils.ButtonHelper;
 import de.symeda.sormas.ui.utils.CssStyles;
@@ -73,6 +78,7 @@ public class ContactCreateForm extends AbstractEditForm<ContactDto> {
 	private static final String CHOOSE_CASE_LOC = "chooseCaseLoc";
 	private static final String REMOVE_CASE_LOC = "removeCaseLoc";
 	private static final String ADOPT_ADDRESS_LOC = "adoptAddressLoc";
+	private static final String PROPHYLAXIS_LOC = "prophylaxisLoc";
 
 	//@formatter:off
 	private static final String HTML_LAYOUT =
@@ -86,8 +92,8 @@ public class ContactCreateForm extends AbstractEditForm<ContactDto> {
 					LayoutUtil.fluidRowLocs(PersonDto.PHONE, PersonDto.EMAIL_ADDRESS) +
 					LayoutUtil.fluidRowLocs(ContactDto.PERSON) + 
 					LayoutUtil.fluidRowLocs(ContactDto.RETURNING_TRAVELER) +
-					LayoutUtil.fluidRowLocs(ContactDto.REPORT_DATE_TIME, ContactDto.DISEASE) +
-					LayoutUtil.fluidRowLocs(ContactDto.DISEASE_DETAILS) +
+					LayoutUtil.fluidRowLocs(ContactDto.REPORT_DATE_TIME, CaseDataDto.CASE_REFERENCE_NUMBER) +
+					LayoutUtil.fluidRowLocs(ContactDto.DISEASE, ContactDto.DISEASE_DETAILS) +
 					LayoutUtil.fluidRowLocs(6, CASE_INFO_LOC, 3, CHOOSE_CASE_LOC, 3, REMOVE_CASE_LOC) +
 					LayoutUtil.fluidRowLocs(ContactDto.CASE_ID_EXTERNAL_SYSTEM) +
 					LayoutUtil.fluidRowLocs(ContactDto.MULTI_DAY_CONTACT) +
@@ -97,23 +103,27 @@ public class ContactCreateForm extends AbstractEditForm<ContactDto> {
 					LayoutUtil.fluidRowLocs(ContactDto.CASE_OR_EVENT_INFORMATION) +
 					LayoutUtil.fluidRowLocs(ContactDto.REGION, ContactDto.DISTRICT) +
 					LayoutUtil.fluidRowLocs(ContactDto.COMMUNITY) +
-					LayoutUtil.fluidRowLocs(ContactDto.CONTACT_PROXIMITY) +
+					LayoutUtil.fluidRowLocs(ContactDto.CONTACT_PROXIMITIES) +
 					fluidRowLocs(ContactDto.CONTACT_PROXIMITY_DETAILS) +
 					fluidRowLocs(ContactDto.CONTACT_CATEGORY) +
 					LayoutUtil.fluidRowLocs(ContactDto.RELATION_TO_CASE) +
 					LayoutUtil.fluidRowLocs(ADOPT_ADDRESS_LOC) +
 					LayoutUtil.fluidRowLocs(ContactDto.RELATION_DESCRIPTION) +
-					LayoutUtil.fluidRowLocs(ContactDto.DESCRIPTION);
+					LayoutUtil.fluidRowLocs(ContactDto.DESCRIPTION) +
+						LayoutUtil.loc(PROPHYLAXIS_LOC) +
+						LayoutUtil.fluidRowLocs(4, ContactDto.PROPHYLAXIS_PRESCRIBED, 4, ContactDto.PRESCRIBED_DRUG, 4, ContactDto.PRESCRIBED_DRUG_TEXT);
 	//@formatter:on
 
-	private NullableOptionGroup contactProximity;
+	private OptionGroup contactProximities;
 	private Disease disease;
 	private final Boolean hasCaseRelation;
 	private final boolean asSourceContact;
+	private final boolean isPersonReadOnly;
 	private NullableOptionGroup contactCategory;
 	private TextField contactProximityDetails;
 
 	private PersonCreateForm personCreateForm;
+	private Label prophylaxisLabel;
 
 	DateField reportDate;
 	CheckBox multiDayContact;
@@ -122,20 +132,37 @@ public class ContactCreateForm extends AbstractEditForm<ContactDto> {
 	ComboBox relationToCase;
 	AdoptAddressLayout adoptAddressLayout;
 
+	ComboBox region;
+	ComboBox district;
+	ComboBox community;
+
 	private final boolean showPersonSearchButton;
+	private Window warningSimilarPersons;
+
+	public ContactCreateForm(Disease disease, boolean hasCaseRelation, boolean asSourceContact, boolean showPersonSearchButton) {
+		this(disease, hasCaseRelation, asSourceContact, showPersonSearchButton, false);
+	}
 
 	/**
 	 * TODO use disease and case relation information given in ContactDto
 	 */
-	public ContactCreateForm(Disease disease, boolean hasCaseRelation, boolean asSourceContact, boolean showPersonSearchButton) {
+	public ContactCreateForm(
+		Disease disease,
+		boolean hasCaseRelation,
+		boolean asSourceContact,
+		boolean showPersonSearchButton,
+		boolean isPersonReadOnly) {
 		super(
 			ContactDto.class,
 			ContactDto.I18N_PREFIX,
-			FieldVisibilityCheckers.withDisease(disease).andWithCountry(FacadeProvider.getConfigFacade().getCountryLocale()));
+			FieldVisibilityCheckers.withDisease(disease)
+				.andWithCountry(FacadeProvider.getConfigFacade().getCountryLocale())
+				.andWithFeatureType(FacadeProvider.getFeatureConfigurationFacade().getActiveServerFeatureConfigurations()));
 
 		this.disease = disease;
 		this.hasCaseRelation = hasCaseRelation;
 		this.asSourceContact = asSourceContact;
+		this.isPersonReadOnly = isPersonReadOnly;
 		this.showPersonSearchButton = showPersonSearchButton;
 
 		addFields();
@@ -153,18 +180,31 @@ public class ContactCreateForm extends AbstractEditForm<ContactDto> {
 
 		addField(ContactDto.CONTACT_TRANSMISSION_CLASSIFICATION, OptionGroup.class);
 		reportDate = addField(ContactDto.REPORT_DATE_TIME, DateField.class);
-		ComboBox cbDisease = addDiseaseField(ContactDto.DISEASE, false, true);
+		addField(CaseDataDto.CASE_REFERENCE_NUMBER, TextField.class);
+		ComboBox cbDisease = addDiseaseField(ContactDto.DISEASE, false, true, true);
 		addField(ContactDto.DISEASE_DETAILS, TextField.class);
 
 		personCreateForm = new PersonCreateForm(false, false, false, showPersonSearchButton);
+		if (isPersonReadOnly) {
+			personCreateForm.setPersonDetailsReadOnly();
+		}
 		personCreateForm.setWidth(100, Unit.PERCENTAGE);
 		personCreateForm.setValue(new PersonDto());
 		getContent().addComponent(personCreateForm, ContactDto.PERSON);
 
+		personCreateForm.getNationalHealthIdField().addTextFieldValueChangeListener(e -> {
+			// Only check if the health ID can be edited
+			if (!personCreateForm.getNationalHealthIdField().isEnabled()) {
+				return;
+			}
+			warningSimilarPersons = PersonFormHelper
+				.warningSimilarPersons(personCreateForm.getNationalHealthIdField().getValue(), null, () -> warningSimilarPersons = null);
+		});
+
 		addField(ContactDto.RETURNING_TRAVELER, NullableOptionGroup.class);
-		ComboBox region = addInfrastructureField(ContactDto.REGION);
-		ComboBox district = addInfrastructureField(ContactDto.DISTRICT);
-		ComboBox community = addInfrastructureField(ContactDto.COMMUNITY);
+		region = addInfrastructureField(ContactDto.REGION);
+		district = addInfrastructureField(ContactDto.DISTRICT);
+		community = addInfrastructureField(ContactDto.COMMUNITY);
 
 		multiDayContact = addField(ContactDto.MULTI_DAY_CONTACT, CheckBox.class);
 		firstContactDate = addField(ContactDto.FIRST_CONTACT_DATE, DateField.class);
@@ -183,10 +223,19 @@ public class ContactCreateForm extends AbstractEditForm<ContactDto> {
 			.setVisibleWhen(getFieldGroup(), ContactDto.FIRST_CONTACT_DATE, ContactDto.MULTI_DAY_CONTACT, Collections.singletonList(true), true);
 		updateDateComparison();
 
-		contactProximity = addField(ContactDto.CONTACT_PROXIMITY, NullableOptionGroup.class);
-		contactProximity.removeStyleName(ValoTheme.OPTIONGROUP_HORIZONTAL);
+		contactProximities = addField(ContactDto.CONTACT_PROXIMITIES, OptionGroup.class);
+		contactProximities.setCaption(I18nProperties.getCaption(Captions.Contact_contactProximityLongForm));
+		contactProximities.setMultiSelect(true);
+		contactProximities.removeStyleName(ValoTheme.OPTIONGROUP_HORIZONTAL);
 		if (isConfiguredServer(CountryHelper.COUNTRY_CODE_GERMANY)) {
-			contactProximity.addValueChangeListener(e -> updateContactCategory((ContactProximity) contactProximity.getNullableValue()));
+			contactProximities.addValueChangeListener(e -> {
+				Object value = contactProximities.getValue();
+				if (value instanceof Set) {
+					@SuppressWarnings("unchecked")
+					Set<ContactProximity> proximities = (Set<ContactProximity>) value;
+					updateContactCategory(proximities);
+				}
+			});
 			contactProximityDetails = addField(ContactDto.CONTACT_PROXIMITY_DETAILS, TextField.class);
 			contactCategory = addField(ContactDto.CONTACT_CATEGORY, NullableOptionGroup.class);
 		}
@@ -195,7 +244,6 @@ public class ContactCreateForm extends AbstractEditForm<ContactDto> {
 //		relationToCase.removeItem(ContactRelation.SAME_HOUSEHOLD);
 		addField(ContactDto.RELATION_DESCRIPTION, TextField.class);
 
-
 		adoptAddressLayout = new AdoptAddressLayout();
 		adoptAddressLayout.setVisible(false);
 		getContent().addComponent(adoptAddressLayout, ADOPT_ADDRESS_LOC);
@@ -203,7 +251,18 @@ public class ContactCreateForm extends AbstractEditForm<ContactDto> {
 		addField(ContactDto.CASE_ID_EXTERNAL_SYSTEM, TextField.class);
 		addField(ContactDto.CASE_OR_EVENT_INFORMATION, TextArea.class).setRows(4);
 
-		CssStyles.style(CssStyles.SOFT_REQUIRED, firstContactDate, lastContactDate, contactProximity, relationToCase);
+		// Prophylaxis details for IMI (Luxembourg only) - mirrors ContactDataForm
+		prophylaxisLabel = new Label(I18nProperties.getString(Strings.headingProphylaxisLoc));
+		prophylaxisLabel.addStyleName(CssStyles.H3);
+		getContent().addComponent(prophylaxisLabel, PROPHYLAXIS_LOC);
+		prophylaxisLabel.setVisible(Disease.INVASIVE_MENINGOCOCCAL_INFECTION == disease);
+
+		CheckBox prophylaxisPrescribed = addField(ContactDto.PROPHYLAXIS_PRESCRIBED, CheckBox.class);
+		prophylaxisPrescribed.setCaption(I18nProperties.getCaption(Captions.Contact_prophylaxisPrescribed));
+		addField(ContactDto.PRESCRIBED_DRUG, ComboBox.class);
+		addField(ContactDto.PRESCRIBED_DRUG_TEXT, TextField.class);
+
+		initializeVisibilitiesAndAllowedVisibilities();
 
 		region.addValueChangeListener(e -> {
 			RegionReferenceDto regionDto = (RegionReferenceDto) e.getProperty().getValue();
@@ -228,14 +287,35 @@ public class ContactCreateForm extends AbstractEditForm<ContactDto> {
 		FieldHelper.setVisibleWhen(getFieldGroup(), ContactDto.DISEASE_DETAILS, ContactDto.DISEASE, Arrays.asList(Disease.OTHER), true);
 		FieldHelper.setRequiredWhen(getFieldGroup(), ContactDto.DISEASE, Arrays.asList(ContactDto.DISEASE_DETAILS), Arrays.asList(Disease.OTHER));
 
+		FieldHelper.setVisibleWhen(
+			getFieldGroup(),
+			ContactDto.PRESCRIBED_DRUG,
+			ContactDto.PROPHYLAXIS_PRESCRIBED,
+			Collections.singletonList(Boolean.TRUE),
+			true);
+		FieldHelper.setRequiredWhenNotNull(getFieldGroup(), ContactDto.PROPHYLAXIS_PRESCRIBED, ContactDto.PRESCRIBED_DRUG);
+		FieldHelper.setVisibleWhen(
+			getFieldGroup(),
+			ContactDto.PRESCRIBED_DRUG_TEXT,
+			ContactDto.PRESCRIBED_DRUG,
+			Collections.singletonList(Drug.OTHER),
+			true);
+		FieldHelper.setRequiredWhen(
+			getFieldGroup(),
+			ContactDto.PRESCRIBED_DRUG,
+			Arrays.asList(ContactDto.PRESCRIBED_DRUG_TEXT),
+			Arrays.asList(Drug.OTHER));
+
 		cbDisease.addValueChangeListener(e -> {
 			disease = (Disease) e.getProperty().getValue();
-			setVisible(disease != null, ContactDto.CONTACT_PROXIMITY);
+			setVisible(disease != null, ContactDto.CONTACT_PROXIMITIES);
 			if (isConfiguredServer(CountryHelper.COUNTRY_CODE_GERMANY)) {
 				setVisible(disease == Disease.CORONAVIRUS, ContactDto.CONTACT_CATEGORY, ContactDto.CONTACT_PROXIMITY_DETAILS);
 			}
 			updateContactProximity();
+			updateProphylaxisSectionVisibility();
 		});
+		updateProphylaxisSectionVisibility();
 
 		if (!hasCaseRelation) {
 			Label caseInfoLabel = new Label(I18nProperties.getString(Strings.infoNoSourceCaseSelected), ContentMode.HTML);
@@ -285,7 +365,7 @@ public class ContactCreateForm extends AbstractEditForm<ContactDto> {
 		addValueChangeListener(e -> {
 			updateFieldVisibilitiesByCase(hasCaseRelation);
 			if (!hasCaseRelation && disease == null) {
-				setVisible(false, ContactDto.CONTACT_PROXIMITY);
+				setVisible(false, ContactDto.CONTACT_PROXIMITIES);
 				if (isConfiguredServer("de")) {
 					contactCategory.setVisible(false);
 					contactProximityDetails.setVisible(false);
@@ -308,34 +388,11 @@ public class ContactCreateForm extends AbstractEditForm<ContactDto> {
 
 	/*
 	 * Only used for Systems in Germany. Follows specific rules for german systems.
+	 * With multiple contact proximities selected, determines category based on highest risk proximity.
 	 */
-	private void updateContactCategory(ContactProximity proximity) {
+	private void updateContactCategory(Set<ContactProximity> proximities) {
 
-		if (proximity != null) {
-			switch (proximity) {
-			case FACE_TO_FACE_LONG:
-			case TOUCHED_FLUID:
-			case AEROSOL:
-				contactCategory.setValue(Sets.newHashSet(ContactCategory.HIGH_RISK));
-				break;
-			case MEDICAL_UNSAFE:
-				contactCategory.setValue(Sets.newHashSet(ContactCategory.HIGH_RISK_MED));
-				break;
-			case MEDICAL_LIMITED:
-				contactCategory.setValue(Sets.newHashSet(ContactCategory.MEDIUM_RISK_MED));
-				break;
-			case SAME_ROOM:
-			case FACE_TO_FACE_SHORT:
-			case MEDICAL_SAME_ROOM:
-				contactCategory.setValue(Sets.newHashSet(ContactCategory.LOW_RISK));
-				break;
-			case MEDICAL_DISTANT:
-			case MEDICAL_SAFE:
-				contactCategory.setValue(Sets.newHashSet(ContactCategory.NO_RISK));
-				break;
-			default:
-			}
-		}
+		ContactDataForm.deduceContactCategory(proximities, contactCategory);
 	}
 
 	private void updateFieldVisibilitiesByCase(boolean caseSelected) {
@@ -362,11 +419,61 @@ public class ContactCreateForm extends AbstractEditForm<ContactDto> {
 
 	private void updateContactProximity() {
 
-		ContactProximity value = (ContactProximity) contactProximity.getNullableValue();
+		Object valueObj = contactProximities.getValue();
+		@SuppressWarnings("unchecked")
+		Set<ContactProximity> value = valueObj instanceof Set ? (Set<ContactProximity>) valueObj : null;
 		FieldHelper.updateEnumData(
-			contactProximity,
+			contactProximities,
 			Arrays.asList(ContactProximity.getValues(disease, FacadeProvider.getConfigFacade().getCountryLocale())));
-		contactProximity.setValue(value);
+		contactProximities.setValue(value);
+	}
+
+	private void updateProphylaxisSectionVisibility() {
+
+		boolean imiVisible = Disease.INVASIVE_MENINGOCOCCAL_INFECTION == disease;
+
+		// Re-check @Diseases(IMI) against the current disease AND @HideForCountriesExcept("lu") against the deployment country.
+		FieldVisibilityCheckers checkers =
+			FieldVisibilityCheckers.withDisease(disease).andWithCountry(FacadeProvider.getConfigFacade().getCountryLocale());
+
+		for (String propertyId : new String[] {
+			ContactDto.PROPHYLAXIS_PRESCRIBED,
+			ContactDto.PRESCRIBED_DRUG,
+			ContactDto.PRESCRIBED_DRUG_TEXT }) {
+			if (checkers.isVisible(ContactDto.class, propertyId)) {
+				// Re-enable fields that were hidden and disallowed at init (e.g. directory flow, disease = null).
+				addToVisibleAllowedFields(getField(propertyId));
+			}
+		}
+
+		if (imiVisible) {
+			// Re-filter the drug options for the selected disease; the field factory populated them at construction time
+			// (disease may have been null then, e.g. directory flow), so the list would otherwise show non-IMI drugs.
+			FieldHelper.updateEnumData(
+				(ComboBox) getField(ContactDto.PRESCRIBED_DRUG),
+				Diseases.DiseasesConfiguration.getVisibleValues(Drug.class, disease));
+		}
+
+		// Only the checkbox is toggled directly; the two dependent fields are driven by the setVisibleWhen rules.
+		setVisible(imiVisible, ContactDto.PROPHYLAXIS_PRESCRIBED);
+		if (!imiVisible) {
+			getField(ContactDto.PROPHYLAXIS_PRESCRIBED).clear();
+			getField(ContactDto.PRESCRIBED_DRUG).clear();
+			getField(ContactDto.PRESCRIBED_DRUG_TEXT).clear();
+			setVisible(false, ContactDto.PRESCRIBED_DRUG, ContactDto.PRESCRIBED_DRUG_TEXT);
+		}
+
+		prophylaxisLabel.setVisible(imiVisible && checkers.isVisible(ContactDto.class, ContactDto.PROPHYLAXIS_PRESCRIBED));
+	}
+
+	private void hideAndFillJurisdictionFields() {
+
+		region.setVisible(false);
+		region.setValue(FacadeProvider.getRegionFacade().getDefaultInfrastructureReference());
+		district.setVisible(false);
+		district.setValue(FacadeProvider.getDistrictFacade().getDefaultInfrastructureReference());
+		community.setVisible(false);
+		community.setValue(FacadeProvider.getCommunityFacade().getDefaultInfrastructureReference());
 	}
 
 	@Override
@@ -386,8 +493,8 @@ public class ContactCreateForm extends AbstractEditForm<ContactDto> {
 		personCreateForm.setPerson(person);
 	}
 
-	public void setPersonDetailsReadOnly() {
-		personCreateForm.setPersonDetailsReadOnly();
+	public void setPerson(PersonDto person, boolean isNewPerson) {
+		personCreateForm.setPerson(person, isNewPerson);
 	}
 
 	public void setDiseaseReadOnly() {
@@ -399,6 +506,10 @@ public class ContactCreateForm extends AbstractEditForm<ContactDto> {
 		super.setValue(newFieldValue);
 		updateDateComparison();
 		adoptAddressLayout.setContact(newFieldValue);
+
+		if (UiUtil.enabled(FeatureType.HIDE_JURISDICTION_FIELDS)) {
+			hideAndFillJurisdictionFields();
+		}
 	}
 
 	private void updateDateComparison() {
@@ -414,4 +525,7 @@ public class ContactCreateForm extends AbstractEditForm<ContactDto> {
 		}
 	}
 
+	public Window getWarningSimilarPersons() {
+		return warningSimilarPersons;
+	}
 }

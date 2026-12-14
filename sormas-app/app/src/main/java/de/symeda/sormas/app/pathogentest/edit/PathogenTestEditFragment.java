@@ -18,8 +18,6 @@ package de.symeda.sormas.app.pathogentest.edit;
 import static android.view.View.GONE;
 import static android.view.View.VISIBLE;
 
-import android.view.View;
-
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -27,13 +25,18 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.Optional;
 import java.util.stream.Collectors;
+
+import android.view.View;
 
 import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.FormType;
 import de.symeda.sormas.api.caze.CaseClassification;
+import de.symeda.sormas.api.customizableenum.CustomizableEnum;
 import de.symeda.sormas.api.customizableenum.CustomizableEnumType;
 import de.symeda.sormas.api.disease.DiseaseVariant;
+import de.symeda.sormas.api.environment.environmentsample.Pathogen;
 import de.symeda.sormas.api.infrastructure.facility.FacilityDto;
 import de.symeda.sormas.api.sample.FinalClassification;
 import de.symeda.sormas.api.sample.PCRTestSpecification;
@@ -78,6 +81,7 @@ public class PathogenTestEditFragment extends BaseEditFragment<FragmentPathogenT
 	private List<Item> pcrTestSpecificationList;
 	private List<Item> diseaseList;
 	private List<Item> diseaseVariantList;
+	private List<Item> pathogenList;
 	private List<Item> testResultList;
 	private List<Item> finalClassificationList;
 	private List<Item> caseClassificationList;
@@ -91,7 +95,7 @@ public class PathogenTestEditFragment extends BaseEditFragment<FragmentPathogenT
 			null,
 			activityRootData,
 			FieldVisibilityCheckers.withDisease(activityRootData.getTestedDisease()).andWithCountry(ConfigProvider.getServerCountryCode()),
-			UiFieldAccessCheckers.forSensitiveData(activityRootData.isPseudonymized()));
+			UiFieldAccessCheckers.forSensitiveData(activityRootData.isPseudonymized(), ConfigProvider.getServerCountryCode()));
 	}
 
 	// Overrides
@@ -131,11 +135,24 @@ public class PathogenTestEditFragment extends BaseEditFragment<FragmentPathogenT
 			diseaseList.add(DataUtils.toItem(record.getTestedDisease()));
 		}
 
-		List<DiseaseVariant> diseaseVariants =
-				DatabaseHelper.getCustomizableEnumValueDao().getEnumValues(CustomizableEnumType.DISEASE_VARIANT, record.getTestedDisease());
+		List<DiseaseVariant> diseaseVariants = DatabaseHelper.getCustomizableEnumValueDao()
+			.getEnumValues(
+				CustomizableEnumType.DISEASE_VARIANT,
+				Optional.ofNullable(record.getTestedDiseaseVariant()).map(CustomizableEnum::getValue).orElse(null),
+				record.getTestedDisease());
 		diseaseVariantList = DataUtils.toItems(diseaseVariants);
 		if (record.getTestedDiseaseVariant() != null && !diseaseVariants.contains(record.getTestedDiseaseVariant())) {
 			diseaseVariantList.add(DataUtils.toItem(record.getTestedDiseaseVariant()));
+		}
+
+		List<DiseaseVariant> pathogens = DatabaseHelper.getCustomizableEnumValueDao()
+			.getEnumValues(
+				CustomizableEnumType.PATHOGEN,
+				Optional.ofNullable(record.getTestedPathogen()).map(CustomizableEnum::getValue).orElse(null),
+				null);
+		pathogenList = DataUtils.toItems(pathogens);
+		if (record.getTestedPathogen() != null && !diseaseVariants.contains(record.getTestedPathogen())) {
+			pathogenList.add(DataUtils.toItem(record.getTestedPathogen()));
 		}
 
 		testResultList = DataUtils.toItems(
@@ -182,6 +199,7 @@ public class PathogenTestEditFragment extends BaseEditFragment<FragmentPathogenT
 			labList = DatabaseHelper.getFacilityDao().getActiveLaboratoriesByDisease((Disease) contentBinding.pathogenTestTestedDisease.getValue(), true);
 			contentBinding.pathogenTestLab.setSpinnerData(DataUtils.toItems(labList));
 		}
+		PathogenTestValidator.initializePathogenTestValidation(contentBinding);
 
 	}
 
@@ -245,6 +263,29 @@ public class PathogenTestEditFragment extends BaseEditFragment<FragmentPathogenT
 		});
 		contentBinding.pathogenTestTestedDiseaseVariant.initializeSpinner(diseaseVariantList);
 
+		contentBinding.pathogenTestTestedPathogenDetails.setVisibility(GONE);
+		contentBinding.pathogenTestTestedPathogen.initializeSpinner(pathogenList, e -> {
+			Pathogen pathogen = (Pathogen) e.getValue();
+			if (pathogen != null && pathogen.isHasDetails()) {
+				contentBinding.pathogenTestTestedPathogenDetails.setVisibility(VISIBLE);
+			} else {
+				contentBinding.pathogenTestTestedPathogenDetails.setVisibility(GONE);
+				contentBinding.pathogenTestTestedPathogenDetails.setValue(null);
+			}
+		});
+
+		if (sample != null) {
+			contentBinding.pathogenTestTestedDiseaseLayout.setVisibility(VISIBLE);
+			contentBinding.pathogenTestTestedDisease.setRequired(true);
+			contentBinding.pathogenTestTestedPathogen.setVisibility(GONE);
+			contentBinding.pathogenTestTestedPathogen.setRequired(false);
+		} else {
+			contentBinding.pathogenTestTestedDiseaseLayout.setVisibility(GONE);
+			contentBinding.pathogenTestTestedDisease.setRequired(false);
+			contentBinding.pathogenTestTestedPathogen.setVisibility(VISIBLE);
+			contentBinding.pathogenTestTestedPathogen.setRequired(true);
+		}
+
 		contentBinding.pathogenTestTestResult.initializeSpinner(testResultList, new ValueChangeListener() {
 
 			@Override
@@ -301,7 +342,7 @@ public class PathogenTestEditFragment extends BaseEditFragment<FragmentPathogenT
 		contentBinding.pathogenTestSampleTestResultImmunoDate.setVisibility(GONE);
 
 
-		if (sample.getSamplePurpose() == SamplePurpose.INTERNAL) {
+		if (sample != null && sample.getSamplePurpose() == SamplePurpose.INTERNAL) {
 			contentBinding.pathogenTestLab.setRequired(false);
 		}
 
@@ -345,8 +386,11 @@ public class PathogenTestEditFragment extends BaseEditFragment<FragmentPathogenT
 
 	private void updateDiseaseVariantsField(FragmentPathogenTestEditLayoutBinding contentBinding) {
 		DiseaseVariant selectedVariant = (DiseaseVariant) contentBinding.pathogenTestTestedDiseaseVariant.getValue();
-		List<DiseaseVariant> diseaseVariants =
-				DatabaseHelper.getCustomizableEnumValueDao().getEnumValues(CustomizableEnumType.DISEASE_VARIANT, record.getTestedDisease());
+		List<DiseaseVariant> diseaseVariants = DatabaseHelper.getCustomizableEnumValueDao()
+			.getEnumValues(
+				CustomizableEnumType.DISEASE_VARIANT,
+				Optional.ofNullable(record.getTestedDiseaseVariant()).map(CustomizableEnum::getValue).orElse(null),
+				record.getTestedDisease());
 		diseaseVariantList.clear();
 		diseaseVariantList.addAll(DataUtils.toItems(diseaseVariants));
 		contentBinding.pathogenTestTestedDiseaseVariant.setSpinnerData(diseaseVariantList);

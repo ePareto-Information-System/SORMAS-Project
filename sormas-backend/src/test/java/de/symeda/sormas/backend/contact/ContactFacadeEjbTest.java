@@ -38,7 +38,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -51,6 +53,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.time.DateUtils;
 import org.junit.jupiter.api.Test;
 
+import de.symeda.sormas.api.CountryHelper;
 import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.Language;
 import de.symeda.sormas.api.VisitOrigin;
@@ -62,6 +65,10 @@ import de.symeda.sormas.api.caze.VaccinationStatus;
 import de.symeda.sormas.api.caze.Vaccine;
 import de.symeda.sormas.api.caze.VaccineManufacturer;
 import de.symeda.sormas.api.clinicalcourse.HealthConditionsDto;
+import de.symeda.sormas.api.common.DeletionDetails;
+import de.symeda.sormas.api.common.DeletionReason;
+import de.symeda.sormas.api.common.progress.ProcessedEntity;
+import de.symeda.sormas.api.common.progress.ProcessedEntityStatus;
 import de.symeda.sormas.api.contact.ContactClassification;
 import de.symeda.sormas.api.contact.ContactCriteria;
 import de.symeda.sormas.api.contact.ContactDto;
@@ -116,6 +123,7 @@ import de.symeda.sormas.api.user.JurisdictionLevel;
 import de.symeda.sormas.api.user.UserDto;
 import de.symeda.sormas.api.user.UserReferenceDto;
 import de.symeda.sormas.api.user.UserRight;
+import de.symeda.sormas.api.utils.AccessDeniedException;
 import de.symeda.sormas.api.utils.DataHelper;
 import de.symeda.sormas.api.utils.DateHelper;
 import de.symeda.sormas.api.utils.SortProperty;
@@ -130,8 +138,10 @@ import de.symeda.sormas.api.visit.VisitStatus;
 import de.symeda.sormas.api.visit.VisitSummaryExportDetailsDto;
 import de.symeda.sormas.api.visit.VisitSummaryExportDto;
 import de.symeda.sormas.backend.AbstractBeanTest;
+import de.symeda.sormas.backend.MockProducer;
 import de.symeda.sormas.backend.TestDataCreator;
 import de.symeda.sormas.backend.TestDataCreator.RDCF;
+import de.symeda.sormas.backend.common.ConfigFacadeEjb;
 import de.symeda.sormas.backend.contact.ContactFacadeEjb.ContactFacadeEjbLocal;
 import de.symeda.sormas.backend.infrastructure.community.Community;
 import de.symeda.sormas.backend.infrastructure.district.District;
@@ -160,6 +170,65 @@ public class ContactFacadeEjbTest extends AbstractBeanTest {
 		assertThrows(
 			ValidationRuntimeException.class,
 			() -> creator.createContact(null, null, contactPerson.toReference(), caze, new Date(), new Date(), null));
+	}
+
+	@Test
+	public void testGetContactByUuidForArchivedContact() {
+		RDCF rdcf = creator.createRDCF();
+
+		UserDto user1 = creator.createUser(
+			null,
+			null,
+			null,
+			"User1",
+			"User1",
+			"User1",
+			JurisdictionLevel.NATION,
+			UserRight.CASE_VIEW,
+			UserRight.PERSON_VIEW,
+			UserRight.PERSON_EDIT,
+			UserRight.CONTACT_VIEW,
+			UserRight.CONTACT_EDIT,
+			UserRight.CONTACT_VIEW_ARCHIVED);
+
+		UserDto user2 = creator.createUser(
+			null,
+			null,
+			null,
+			"User",
+			"User",
+			"User",
+			JurisdictionLevel.NATION,
+			UserRight.CASE_VIEW,
+			UserRight.PERSON_VIEW,
+			UserRight.PERSON_EDIT,
+			UserRight.CONTACT_VIEW,
+			UserRight.CONTACT_EDIT);
+
+		PersonDto cazePerson = creator.createPerson("Case", "Person");
+		CaseDataDto caze = creator.createCase(
+			user1.toReference(),
+			cazePerson.toReference(),
+			Disease.EVD,
+			CaseClassification.PROBABLE,
+			InvestigationStatus.PENDING,
+			new Date(),
+			rdcf);
+
+		PersonDto contactPerson = creator.createPerson("Contact", "Person");
+		ContactDto contact1 =
+			creator.createContact(user1.toReference(), user1.toReference(), contactPerson.toReference(), caze, new Date(), new Date(), null);
+
+		ContactFacadeEjb.ContactFacadeEjbLocal cut = getBean(ContactFacadeEjb.ContactFacadeEjbLocal.class);
+		cut.archive(contact1.getUuid(), null);
+
+		//user1 has CONTACT_VIEW_ARCHIVED right
+		loginWith(user1);
+		assertEquals(getContactFacade().getContactByUuid(contact1.getUuid()).getUuid(), contact1.getUuid());
+
+		//user2 does not have CONTACT_VIEW_ARCHIVED right
+		loginWith(user2);
+		assertThrows(AccessDeniedException.class, () -> getContactFacade().getContactByUuid(contact1.getUuid()));
 	}
 
 	@Test
@@ -334,7 +403,6 @@ public class ContactFacadeEjbTest extends AbstractBeanTest {
 
 	@Test
 	public void testDeleteContactsOutsideJurisdiction() {
-		RDCF rdcf = creator.createRDCF();
 		UserDto creatorUser = creator.createNationalUser();
 
 		Region region = creator.createRegion("Region");
@@ -349,23 +417,25 @@ public class ContactFacadeEjbTest extends AbstractBeanTest {
 		TestDataCreator.RDCF rdcf1 = new RDCF(new TestDataCreator.RDCFEntities(region, district1, community1, facility1));
 		TestDataCreator.RDCF rdcf2 = new RDCF(new TestDataCreator.RDCFEntities(region, district2, community2, facility2));
 
-		PersonDto person1 = creator.createPerson();
 		PersonDto person2 = creator.createPerson();
-		ContactDto contact1 = creator.createContact(rdcf1, creatorUser.toReference(), person1.toReference());
 		ContactDto contact2 = creator.createContact(rdcf2, creatorUser.toReference(), person2.toReference());
 
-		assertEquals(2, getContactFacade().getAllActiveUuids().size());
+		assertEquals(1, getContactFacade().getAllActiveUuids().size());
 
 		List<String> contactUuidList = new ArrayList<>();
-		contactUuidList.add(contact1.getUuid());
 		contactUuidList.add(contact2.getUuid());
 
 		UserDto user = creator.createSurveillanceOfficer(rdcf1);
 		loginWith(user);
-		List<String> deleteUuids =
+		List<ProcessedEntity> processedEntities =
 			getContactFacade().delete(contactUuidList, new DeletionDetails(DeletionReason.OTHER_REASON, "test reason"));
-		assertEquals(1, deleteUuids.size());
-		assertEquals(contact1.getUuid(), deleteUuids.get(0));
+		List<String> deletedUuids = processedEntities.stream()
+			.filter(processedEntity -> processedEntity.getProcessedEntityStatus().equals(ProcessedEntityStatus.SUCCESS))
+			.map(ProcessedEntity::getEntityUuid)
+			.collect(Collectors.toList());
+
+		assertEquals(processedEntities.get(0).getProcessedEntityStatus(), ProcessedEntityStatus.ACCESS_DENIED_FAILURE);
+		assertEquals(0, deletedUuids.size());
 
 		loginWith(creatorUser);
 		getContactFacade().delete(contactUuidList, new DeletionDetails(DeletionReason.OTHER_REASON, "test reason"));
@@ -546,6 +616,7 @@ public class ContactFacadeEjbTest extends AbstractBeanTest {
 			null,
 			contact.toReference(),
 			null,
+			null,
 			new Date(),
 			user.toReference());
 		SampleDto sample =
@@ -556,8 +627,8 @@ public class ContactFacadeEjbTest extends AbstractBeanTest {
 		getSampleFacade().saveSample(sample2);
 
 		// Database should contain the created contact, visit and task
-		assertNotNull(getContactFacade().getByUuid(contact.getUuid()));
-		assertNotNull(getTaskFacade().getByUuid(task.getUuid()));
+		assertNotNull(getContactFacade().getContactByUuid(contact.getUuid()));
+		assertNotNull(getTaskFacade().getTaskByUuid(task.getUuid()));
 		assertNotNull(getVisitFacade().getByUuid(visit.getUuid()));
 		assertNotNull(getSampleFacade().getSampleByUuid(sample.getUuid()));
 
@@ -567,20 +638,20 @@ public class ContactFacadeEjbTest extends AbstractBeanTest {
 		assertTrue(getContactFacade().getDeletedUuidsSince(since).contains(contact.getUuid()));
 		// Can't delete visit because it might be associated with other contacts as well
 		//		assertNull(getVisitFacade().getByUuid(visit.getUuid()));
-		assertNull(getTaskFacade().getByUuid(task.getUuid()));
+		assertNull(getTaskFacade().getTaskByUuid(task.getUuid()));
 		assertTrue(getSampleFacade().getDeletedUuidsSince(since).contains(sample.getUuid()));
 		assertFalse(getSampleFacade().getDeletedUuidsSince(since).contains(sample2.getUuid()));
-		assertEquals(DeletionReason.OTHER_REASON, getContactFacade().getByUuid(contact.getUuid()).getDeletionReason());
-		assertEquals("test reason", getContactFacade().getByUuid(contact.getUuid()).getOtherDeletionReason());
+		assertEquals(DeletionReason.OTHER_REASON, getContactFacade().getContactByUuid(contact.getUuid()).getDeletionReason());
+		assertEquals("test reason", getContactFacade().getContactByUuid(contact.getUuid()).getOtherDeletionReason());
 
 		getContactFacade().restore(contact.getUuid());
 
 		assertFalse(getContactFacade().getDeletedUuidsSince(since).contains(contact.getUuid()));
-		assertNull(getTaskFacade().getByUuid(task.getUuid()));
+		assertNull(getTaskFacade().getTaskByUuid(task.getUuid()));
 		assertFalse(getSampleFacade().getDeletedUuidsSince(since).contains(sample.getUuid()));
 		assertFalse(getSampleFacade().getDeletedUuidsSince(since).contains(sample2.getUuid()));
-		assertNull(getContactFacade().getByUuid(contact.getUuid()).getDeletionReason());
-		assertNull(getContactFacade().getByUuid(contact.getUuid()).getOtherDeletionReason());
+		assertNull(getContactFacade().getContactByUuid(contact.getUuid()).getDeletionReason());
+		assertNull(getContactFacade().getContactByUuid(contact.getUuid()).getOtherDeletionReason());
 	}
 
 	@Test
@@ -589,7 +660,7 @@ public class ContactFacadeEjbTest extends AbstractBeanTest {
 		RDCF rdcf = creator.createRDCF();
 		UserDto user = creator.createSurveillanceSupervisor(rdcf);
 
-		PersonDto cazePerson = creator.createPerson("Case", "Person");
+		PersonDto cazePerson = creator.createPerson("Case", "Person", Sex.UNKNOWN, 1990, 1, 1);
 		CaseDataDto caze = creator.createCase(
 			user.toReference(),
 			cazePerson.toReference(),
@@ -598,7 +669,7 @@ public class ContactFacadeEjbTest extends AbstractBeanTest {
 			InvestigationStatus.PENDING,
 			new Date(),
 			rdcf);
-		PersonDto contactPerson = creator.createPerson("Contact", "Person");
+		PersonDto contactPerson = creator.createPerson("Contact", "Person", Sex.UNKNOWN, 1990, 1, 1);
 		creator.createContact(user.toReference(), user.toReference(), contactPerson.toReference(), caze, new Date(), new Date(), null);
 
 		// Database should contain one contact, associated visit and task
@@ -825,7 +896,7 @@ public class ContactFacadeEjbTest extends AbstractBeanTest {
 		DistrictReferenceDto districtReferenceDto,
 		CaseReferenceDto caze) {
 
-		ContactDto contactDto = getContactFacade().getByUuid(contactUuid);
+		ContactDto contactDto = getContactFacade().getContactByUuid(contactUuid);
 		contactDto.setRegion(regionReferenceDto);
 		contactDto.setDistrict(districtReferenceDto);
 		contactDto.setCaze(caze);
@@ -905,7 +976,7 @@ public class ContactFacadeEjbTest extends AbstractBeanTest {
 		// Create needed structural data
 		RDCF rdcf = creator.createRDCF();
 		UserDto user = creator.createSurveillanceSupervisor(rdcf);
-		PersonDto cazePerson = creator.createPerson("Case", "Person");
+		PersonDto cazePerson = creator.createPerson("Case", "Person", Sex.UNKNOWN, 1990, 1, 1);
 		CaseDataDto caze = creator.createCase(
 			user.toReference(),
 			cazePerson.toReference(),
@@ -919,7 +990,7 @@ public class ContactFacadeEjbTest extends AbstractBeanTest {
 		EventDto event1 = creator.createEvent(reportingUser, DateHelper.subtractDays(new Date(), 1));
 		EventDto event2 = creator.createEvent(reportingUser, new Date());
 
-		PersonDto contactPerson = creator.createPerson("Contact", "Person");
+		PersonDto contactPerson = creator.createPerson("Contact", "Person", Sex.UNKNOWN, 1990, 1, 1);
 		ContactDto contact1 =
 			creator.createContact(user.toReference(), user.toReference(), contactPerson.toReference(), caze, new Date(), new Date(), null);
 
@@ -987,6 +1058,101 @@ public class ContactFacadeEjbTest extends AbstractBeanTest {
 			assertThat(dto.getLatestEventTitle(), equalTo(event2.getEventTitle()));
 			assertThat(dto.getVisitCount(), equalTo(3));
 		}
+	}
+
+	@Test
+	public void testGetIndexListByARestrictedAccessToAssignedEntities() {
+		RDCF rdcf = creator.createRDCF();
+		UserDto user = creator.createNationalUser();
+
+		PersonDto cazePerson = creator.createPerson("Case", "Person");
+		CaseDataDto caze = creator.createCase(
+			user.toReference(),
+			cazePerson.toReference(),
+			Disease.EVD,
+			CaseClassification.PROBABLE,
+			InvestigationStatus.PENDING,
+			new Date(),
+			rdcf);
+		PersonDto contactPerson = creator.createPerson("Contact", "Person");
+		final ContactDto contact =
+			creator.createContact(user.toReference(), user.toReference(), contactPerson.toReference(), caze, new Date(), new Date(), null);
+
+		PersonDto contactPerson2 = creator.createPerson("Contact2", "Person2");
+		final ContactDto contact2 =
+			creator.createContact(user.toReference(), user.toReference(), contactPerson2.toReference(), null, new Date(), new Date(), Disease.EVD);
+
+		assertEquals(2, getContactFacade().getIndexList(null, 0, 100, null).size());
+
+		UserDto surveillanceOfficerWithRestrictedAccessToAssignedEntities =
+			creator.createSurveillanceOfficerWithRestrictedAccessToAssignedEntities(rdcf);
+		loginWith(surveillanceOfficerWithRestrictedAccessToAssignedEntities);
+		assertTrue(getCurrentUserService().isRestrictedToAssignedEntities());
+		final List<ContactIndexDto> indexList = getContactFacade().getIndexList(null, 0, 100, null);
+		assertEquals(0, indexList.size());
+
+		loginWith(user);
+		contact2.setContactOfficer(surveillanceOfficerWithRestrictedAccessToAssignedEntities.toReference());
+		getContactFacade().save(contact2);
+		loginWith(surveillanceOfficerWithRestrictedAccessToAssignedEntities);
+		assertEquals(1, getContactFacade().getIndexList(null, 0, 100, null).size());
+
+		loginWith(user);
+		caze.setSurveillanceOfficer(surveillanceOfficerWithRestrictedAccessToAssignedEntities.toReference());
+		getCaseFacade().save(caze);
+		loginWith(surveillanceOfficerWithRestrictedAccessToAssignedEntities);
+		assertEquals(2, getContactFacade().getIndexList(null, 0, 100, null).size());
+	}
+
+	@Test
+	public void testGetIndexListWithLimitedDisease() {
+		RDCF rdcf1 = creator.createRDCF("Region1", "District1", "Community1", "Facility1", "PointOfEntry1");
+		RDCF rdcf2 = creator.createRDCF("Region2", "District2", "Community2", "Facility2", "PointOfEntry2");
+
+		final UserDto surveillanceOfficer = creator.createSurveillanceOfficer(rdcf1);
+
+		PersonDto contactPerson = creator.createPerson("Contact", "Person");
+		final ContactDto contact = creator.createContact(
+			surveillanceOfficer.toReference(),
+			null,
+			contactPerson.toReference(),
+			null,
+			new Date(),
+			new Date(),
+			Disease.CORONAVIRUS,
+			rdcf1);
+
+		PersonDto contactPerson2 = creator.createPerson("Contact2", "Person2");
+		final ContactDto contact2 = creator
+			.createContact(surveillanceOfficer.toReference(), null, contactPerson2.toReference(), null, new Date(), new Date(), Disease.EVD, rdcf1);
+
+		PersonDto contactPerson3 = creator.createPerson("Contact3", "Person3");
+		final ContactDto contact3 = creator.createContact(
+			surveillanceOfficer.toReference(),
+			null,
+			contactPerson3.toReference(),
+			null,
+			new Date(),
+			new Date(),
+			Disease.CORONAVIRUS,
+			rdcf2);
+
+		PersonDto contactPerson4 = creator.createPerson("Contact3", "Person3");
+		final ContactDto contact4 = creator
+			.createContact(surveillanceOfficer.toReference(), null, contactPerson4.toReference(), null, new Date(), new Date(), Disease.EVD, rdcf2);
+
+		loginWith(nationalAdmin);
+		Set<Disease> diseaseList = new HashSet<>();
+		diseaseList.add(Disease.CORONAVIRUS);
+		surveillanceOfficer.setLimitedDiseases(diseaseList);
+		getUserFacade().saveUser(surveillanceOfficer, false);
+
+		loginWith(surveillanceOfficer);
+		assertEquals(2, getContactFacade().getIndexList(new ContactCriteria(), 0, 100, null).size());
+
+		ContactCriteria contactCriteria = new ContactCriteria();
+		contactCriteria.setIncludeContactsFromOtherJurisdictions(true);
+		assertEquals(4, getContactFacade().getIndexList(contactCriteria, 0, 100, null).size());
 	}
 
 	@Test
@@ -1211,7 +1377,7 @@ public class ContactFacadeEjbTest extends AbstractBeanTest {
 			DateHelper.subtractDays(new Date(), 10),
 			DateHelper.subtractDays(new Date(), 5),
 			DateHelper.subtractDays(new Date(), 1),
-			null);
+			DateHelper.addDays(new Date(), 1));
 		creator.createImmunization(
 			contact.getDisease(),
 			contact.getPerson(),
@@ -1804,7 +1970,7 @@ public class ContactFacadeEjbTest extends AbstractBeanTest {
 
 		getContactFacade().merge(leadContact.getUuid(), otherContact.getUuid());
 
-		ContactDto mergedContact = getContactFacade().getByUuid(leadContact.getUuid());
+		ContactDto mergedContact = getContactFacade().getContactByUuid(leadContact.getUuid());
 		assertEquals(I18nProperties.getString(Strings.messageSystemFollowUpCanceled), mergedContact.getFollowUpComment());
 	}
 
@@ -1889,6 +2055,7 @@ public class ContactFacadeEjbTest extends AbstractBeanTest {
 			null,
 			otherContactReference,
 			new EventReferenceDto(),
+			null,
 			new Date(),
 			otherUserReference);
 		getContactFacade().save(otherContact);
@@ -1924,7 +2091,7 @@ public class ContactFacadeEjbTest extends AbstractBeanTest {
 
 		// 3. Test
 
-		ContactDto mergedContact = getContactFacade().getByUuid(leadContact.getUuid());
+		ContactDto mergedContact = getContactFacade().getContactByUuid(leadContact.getUuid());
 
 		PersonDto mergedPerson = getPersonFacade().getByUuid(mergedContact.getPerson().getUuid());
 
@@ -2116,6 +2283,46 @@ public class ContactFacadeEjbTest extends AbstractBeanTest {
 	}
 
 	@Test
+	public void testGetContactsByPersonNationalHealthId() {
+		MockProducer.getProperties().setProperty(ConfigFacadeEjb.COUNTRY_LOCALE, CountryHelper.COUNTRY_CODE_LUXEMBOURG);
+		RDCF rdcf = creator.createRDCF();
+		UserDto user = creator.createSurveillanceSupervisor(rdcf);
+
+		PersonReferenceDto person1 = creator.createPerson().toReference();
+		PersonDto personDto1 = getPersonFacade().getByUuid(person1.getUuid());
+		personDto1.setNationalHealthId("firstNationalId");
+		getPersonFacade().save(personDto1);
+		ContactDto contact1 = getContactFacade().save(creator.createContact(user.toReference(), person1));
+
+		PersonReferenceDto person2 = creator.createPerson().toReference();
+		PersonDto personDto2 = getPersonFacade().getByUuid(person2.getUuid());
+		personDto2.setNationalHealthId("secondNationalId");
+		getPersonFacade().save(personDto2);
+		getContactFacade().save(creator.createContact(user.toReference(), person2));
+
+		PersonReferenceDto person3 = creator.createPerson().toReference();
+		PersonDto personDto3 = getPersonFacade().getByUuid(person3.getUuid());
+		personDto3.setNationalHealthId("third");
+		getPersonFacade().save(personDto3);
+		getContactFacade().save(creator.createContact(user.toReference(), person3));
+
+		ContactCriteria contactCriteria = new ContactCriteria();
+		contactCriteria.setPersonLike("firstNationalId");
+
+		List<ContactIndexDto> contactIndexDtos1 = getContactFacade().getIndexList(contactCriteria, 0, 100, null);
+		assertEquals(1, contactIndexDtos1.size());
+		assertEquals(contact1.getUuid(), contactIndexDtos1.get(0).getUuid());
+
+		contactCriteria.setPersonLike("National");
+		List<ContactIndexDto> contactIndexDtosNational = getContactFacade().getIndexList(contactCriteria, 0, 100, null);
+		assertEquals(2, contactIndexDtosNational.size());
+
+		contactCriteria.setPersonLike(null);
+		List<ContactIndexDto> contactIndexDtosAll = getContactFacade().getIndexList(contactCriteria, 0, 100, null);
+		assertEquals(3, contactIndexDtosAll.size());
+	}
+
+	@Test
 	public void testContactsForDashboard() {
 
 		Date fromDate = UtilDate.from(LocalDate.now().minusYears(1));
@@ -2141,5 +2348,207 @@ public class ContactFacadeEjbTest extends AbstractBeanTest {
 		dashboardContactDtos = getContactFacade().getContactsForDashboard(null, null, null, fromDate, toDate);
 		assertEquals(1, dashboardContactDtos.size());
 		assertEquals(VisitStatus.COOPERATIVE, dashboardContactDtos.get(0).getLastVisitStatus());
+	}
+
+	@Test
+	public void testContactProximitiesMultiSelect() {
+		RDCF rdcf = creator.createRDCF();
+		UserDto user = creator.createSurveillanceSupervisor(rdcf);
+		PersonDto cazePerson = creator.createPerson("Case", "Person");
+		CaseDataDto caze = creator.createCase(
+			user.toReference(),
+			cazePerson.toReference(),
+			Disease.EVD,
+			CaseClassification.PROBABLE,
+			InvestigationStatus.PENDING,
+			new Date(),
+			rdcf);
+		PersonDto contactPerson = creator.createPerson("Contact", "Person");
+
+		ContactDto contact =
+			creator.createContact(user.toReference(), user.toReference(), contactPerson.toReference(), caze, new Date(), new Date(), null);
+
+		Set<de.symeda.sormas.api.contact.ContactProximity> proximities = new HashSet<>();
+		proximities.add(de.symeda.sormas.api.contact.ContactProximity.TOUCHED_FLUID);
+		proximities.add(de.symeda.sormas.api.contact.ContactProximity.PHYSICAL_CONTACT);
+		proximities.add(de.symeda.sormas.api.contact.ContactProximity.SAME_ROOM);
+
+		contact.setContactProximities(proximities);
+		contact = getContactFacade().save(contact);
+
+		ContactDto savedContact = getContactFacade().getByUuid(contact.getUuid());
+		assertNotNull(savedContact.getContactProximities());
+		assertEquals(3, savedContact.getContactProximities().size());
+		assertTrue(savedContact.getContactProximities().contains(de.symeda.sormas.api.contact.ContactProximity.TOUCHED_FLUID));
+		assertTrue(savedContact.getContactProximities().contains(de.symeda.sormas.api.contact.ContactProximity.PHYSICAL_CONTACT));
+		assertTrue(savedContact.getContactProximities().contains(de.symeda.sormas.api.contact.ContactProximity.SAME_ROOM));
+	}
+
+	@Test
+	public void testContactProximitiesEmptySet() {
+		RDCF rdcf = creator.createRDCF();
+		UserDto user = creator.createSurveillanceSupervisor(rdcf);
+		PersonDto cazePerson = creator.createPerson("Case", "Person");
+		CaseDataDto caze = creator.createCase(
+			user.toReference(),
+			cazePerson.toReference(),
+			Disease.EVD,
+			CaseClassification.PROBABLE,
+			InvestigationStatus.PENDING,
+			new Date(),
+			rdcf);
+		PersonDto contactPerson = creator.createPerson("Contact", "Person");
+
+		ContactDto contact =
+			creator.createContact(user.toReference(), user.toReference(), contactPerson.toReference(), caze, new Date(), new Date(), null);
+
+		contact.setContactProximities(new HashSet<>());
+		contact = getContactFacade().save(contact);
+
+		ContactDto savedContact = getContactFacade().getByUuid(contact.getUuid());
+		assertNotNull(savedContact.getContactProximities());
+		assertEquals(0, savedContact.getContactProximities().size());
+	}
+
+	@Test
+	public void testContactProximitiesSingleValue() {
+		RDCF rdcf = creator.createRDCF();
+		UserDto user = creator.createSurveillanceSupervisor(rdcf);
+		PersonDto cazePerson = creator.createPerson("Case", "Person");
+		CaseDataDto caze = creator.createCase(
+			user.toReference(),
+			cazePerson.toReference(),
+			Disease.EVD,
+			CaseClassification.PROBABLE,
+			InvestigationStatus.PENDING,
+			new Date(),
+			rdcf);
+		PersonDto contactPerson = creator.createPerson("Contact", "Person");
+
+		ContactDto contact =
+			creator.createContact(user.toReference(), user.toReference(), contactPerson.toReference(), caze, new Date(), new Date(), null);
+
+		Set<de.symeda.sormas.api.contact.ContactProximity> proximities = new HashSet<>();
+		proximities.add(de.symeda.sormas.api.contact.ContactProximity.CLOSE_CONTACT);
+
+		contact.setContactProximities(proximities);
+		contact = getContactFacade().save(contact);
+
+		ContactDto savedContact = getContactFacade().getByUuid(contact.getUuid());
+		assertNotNull(savedContact.getContactProximities());
+		assertEquals(1, savedContact.getContactProximities().size());
+		assertTrue(savedContact.getContactProximities().contains(de.symeda.sormas.api.contact.ContactProximity.CLOSE_CONTACT));
+	}
+
+	@Test
+	public void testContactProximitiesInIndexDto() {
+		RDCF rdcf = creator.createRDCF();
+		UserDto user = creator.createSurveillanceSupervisor(rdcf);
+		PersonDto cazePerson = creator.createPerson("Case", "Person", Sex.UNKNOWN, 1980, 1, 1);
+		CaseDataDto caze = creator.createCase(
+			user.toReference(),
+			cazePerson.toReference(),
+			Disease.EVD,
+			CaseClassification.PROBABLE,
+			InvestigationStatus.PENDING,
+			new Date(),
+			rdcf);
+		PersonDto contactPerson = creator.createPerson("Contact", "Person", Sex.UNKNOWN, 1981, 1, 1);
+
+		ContactDto contact =
+			creator.createContact(user.toReference(), user.toReference(), contactPerson.toReference(), caze, new Date(), new Date(), null);
+
+		Set<de.symeda.sormas.api.contact.ContactProximity> proximities = new HashSet<>();
+		proximities.add(de.symeda.sormas.api.contact.ContactProximity.TOUCHED_FLUID);
+		proximities.add(de.symeda.sormas.api.contact.ContactProximity.MEDICAL_UNSAFE);
+
+		contact.setContactProximities(proximities);
+		contact = getContactFacade().save(contact);
+
+		final String contactUuid = contact.getUuid();
+		ContactCriteria criteria = new ContactCriteria();
+		List<ContactIndexDto> indexList = getContactFacade().getIndexList(criteria, 0, 100, null);
+
+		ContactIndexDto indexDto = indexList.stream().filter(c -> c.getUuid().equals(contactUuid)).findFirst().orElse(null);
+		assertNotNull(indexDto);
+		assertNotNull(indexDto.getContactProximities());
+		assertEquals(2, indexDto.getContactProximities().size());
+		assertTrue(indexDto.getContactProximities().contains(de.symeda.sormas.api.contact.ContactProximity.TOUCHED_FLUID));
+		assertTrue(indexDto.getContactProximities().contains(de.symeda.sormas.api.contact.ContactProximity.MEDICAL_UNSAFE));
+	}
+
+	@Test
+	public void testContactProximitiesInDetailedIndexDto() {
+		RDCF rdcf = creator.createRDCF();
+		UserDto user = creator.createSurveillanceSupervisor(rdcf);
+		PersonDto cazePerson = creator.createPerson("Case", "Person", Sex.UNKNOWN, 1980, 1, 1);
+		CaseDataDto caze = creator.createCase(
+			user.toReference(),
+			cazePerson.toReference(),
+			Disease.EVD,
+			CaseClassification.PROBABLE,
+			InvestigationStatus.PENDING,
+			new Date(),
+			rdcf);
+		PersonDto contactPerson = creator.createPerson("Contact", "Person", Sex.UNKNOWN, 1981, 1, 1);
+
+		ContactDto contact =
+			creator.createContact(user.toReference(), user.toReference(), contactPerson.toReference(), caze, new Date(), new Date(), null);
+
+		Set<de.symeda.sormas.api.contact.ContactProximity> proximities = new HashSet<>();
+		proximities.add(de.symeda.sormas.api.contact.ContactProximity.AEROSOL);
+		proximities.add(de.symeda.sormas.api.contact.ContactProximity.FACE_TO_FACE_LONG);
+
+		contact.setContactProximities(proximities);
+		contact = getContactFacade().save(contact);
+
+		final String contactUuid = contact.getUuid();
+		ContactCriteria criteria = new ContactCriteria();
+		List<ContactIndexDetailedDto> detailedList = getContactFacade().getIndexDetailedList(criteria, 0, 100, null);
+
+		ContactIndexDetailedDto detailedDto = detailedList.stream().filter(c -> c.getUuid().equals(contactUuid)).findFirst().orElse(null);
+		assertNotNull(detailedDto);
+		assertNotNull(detailedDto.getContactProximities());
+		assertEquals(2, detailedDto.getContactProximities().size());
+		assertTrue(detailedDto.getContactProximities().contains(de.symeda.sormas.api.contact.ContactProximity.AEROSOL));
+		assertTrue(detailedDto.getContactProximities().contains(de.symeda.sormas.api.contact.ContactProximity.FACE_TO_FACE_LONG));
+	}
+
+	@Test
+	public void testContactProximitiesUpdate() {
+		RDCF rdcf = creator.createRDCF();
+		UserDto user = creator.createSurveillanceSupervisor(rdcf);
+		PersonDto cazePerson = creator.createPerson("Case", "Person");
+		CaseDataDto caze = creator.createCase(
+			user.toReference(),
+			cazePerson.toReference(),
+			Disease.EVD,
+			CaseClassification.PROBABLE,
+			InvestigationStatus.PENDING,
+			new Date(),
+			rdcf);
+		PersonDto contactPerson = creator.createPerson("Contact", "Person");
+
+		ContactDto contact =
+			creator.createContact(user.toReference(), user.toReference(), contactPerson.toReference(), caze, new Date(), new Date(), null);
+
+		Set<de.symeda.sormas.api.contact.ContactProximity> proximities = new HashSet<>();
+		proximities.add(de.symeda.sormas.api.contact.ContactProximity.TOUCHED_FLUID);
+		contact.setContactProximities(proximities);
+		contact = getContactFacade().save(contact);
+
+		ContactDto savedContact = getContactFacade().getByUuid(contact.getUuid());
+		assertEquals(1, savedContact.getContactProximities().size());
+
+		proximities.add(de.symeda.sormas.api.contact.ContactProximity.PHYSICAL_CONTACT);
+		proximities.add(de.symeda.sormas.api.contact.ContactProximity.CLOSE_CONTACT);
+		savedContact.setContactProximities(proximities);
+		savedContact = getContactFacade().save(savedContact);
+
+		ContactDto updatedContact = getContactFacade().getByUuid(contact.getUuid());
+		assertEquals(3, updatedContact.getContactProximities().size());
+		assertTrue(updatedContact.getContactProximities().contains(de.symeda.sormas.api.contact.ContactProximity.TOUCHED_FLUID));
+		assertTrue(updatedContact.getContactProximities().contains(de.symeda.sormas.api.contact.ContactProximity.PHYSICAL_CONTACT));
+		assertTrue(updatedContact.getContactProximities().contains(de.symeda.sormas.api.contact.ContactProximity.CLOSE_CONTACT));
 	}
 }

@@ -46,6 +46,7 @@ import static org.sormas.e2etests.pages.application.cases.CaseDirectoryPage.CONF
 import static org.sormas.e2etests.pages.application.cases.CaseDirectoryPage.CONTACTS_DATA_TAB;
 import static org.sormas.e2etests.pages.application.cases.CaseDirectoryPage.EPIDEMIOLOGICAL_DATA_TAB;
 import static org.sormas.e2etests.pages.application.cases.CreateNewCasePage.DATE_OF_REPORT_NO_POPUP_INPUT;
+import static org.sormas.e2etests.pages.application.cases.EditCasePage.*;
 import static org.sormas.e2etests.pages.application.cases.EditCasePage.ACTION_CANCEL;
 import static org.sormas.e2etests.pages.application.cases.EditCasePage.ACTION_CONFIRM;
 import static org.sormas.e2etests.pages.application.cases.EditCasePage.ADD_A_PARTICIPANT_HEADER_DE;
@@ -243,6 +244,8 @@ import static org.sormas.e2etests.pages.application.cases.EditCasePage.getEditTa
 import static org.sormas.e2etests.pages.application.cases.EditCasePage.getPreExistingConditionComboboxToSelectValue_DE;
 import static org.sormas.e2etests.pages.application.cases.EditCasePage.getPreExistingConditionComboboxWithValue_DE;
 import static org.sormas.e2etests.pages.application.cases.EditCasePage.getPreExistingConditionCombobox_DE;
+import static org.sormas.e2etests.pages.application.cases.EditCasePersonPage.DATE_OF_DEATH_INPUT;
+import static org.sormas.e2etests.pages.application.cases.EditCasePersonPage.SEE_CASES_FOR_THIS_PERSON_BUTTON;
 import static org.sormas.e2etests.pages.application.cases.EpidemiologicalDataCasePage.CONTACT_TO_BODY_FLUIDS_OPTONS;
 import static org.sormas.e2etests.pages.application.cases.EpidemiologicalDataCasePage.CONTACT_TO_CASE_COMBOBOX;
 import static org.sormas.e2etests.pages.application.cases.EpidemiologicalDataCasePage.CONTINENT_COMBOBOX;
@@ -284,6 +287,7 @@ import static org.sormas.e2etests.pages.application.immunizations.EditImmunizati
 import static org.sormas.e2etests.pages.application.immunizations.EditImmunizationPage.getReasonForDeletionDetailsFieldLabel;
 import static org.sormas.e2etests.pages.application.immunizations.EditImmunizationPage.getVaccinationByIndex;
 import static org.sormas.e2etests.pages.application.persons.EditPersonPage.EVENT_PARTICIPANTS_DATA_TAB;
+import static org.sormas.e2etests.pages.application.persons.EditPersonPage.PRESENT_CONDITION_COMBOBOX;
 import static org.sormas.e2etests.pages.application.samples.CreateNewSamplePage.SAMPLE_TYPE_COMBOBOX;
 import static org.sormas.e2etests.pages.application.samples.EditSamplePage.DELETE_SAMPLE_REASON_POPUP;
 import static org.sormas.e2etests.pages.application.samples.EditSamplePage.DELETE_SAMPLE_REASON_POPUP_FOR_DE;
@@ -353,6 +357,7 @@ public class EditCaseSteps implements En {
   public static final String userDirPath = System.getProperty("user.dir");
   public static String caseUuid;
   public static List<String> externalUUID = new ArrayList<>();
+  public static LocalDate dateOfDeath;
 
   @SneakyThrows
   @Inject
@@ -475,6 +480,26 @@ public class EditCaseSteps implements En {
         () -> webDriverHelpers.clickOnWebElementBySelector(CASE_PERSON_TAB));
 
     And(
+        "I set the present condition of person value to \"([^\"]*)\" on Case Person page",
+        (String presentCondition) -> {
+          webDriverHelpers.selectFromCombobox(PRESENT_CONDITION_COMBOBOX, presentCondition);
+        });
+
+    And(
+        "I click on Save button on Case Person page",
+        () -> {
+          webDriverHelpers.clickOnWebElementBySelector(SAVE_BUTTON);
+        });
+
+    And(
+        "^I set the Date of death to (\\d+) days ago$",
+        (Integer dateOfDeathAgo) -> {
+          dateOfDeath = LocalDate.now().minusDays(dateOfDeathAgo);
+          System.out.print(dateOfDeath);
+          fillDateOfDeath(dateOfDeath, Locale.GERMAN);
+        });
+
+    And(
         "^I set previous infection date (\\d+) days from report date to case in person tab$",
         (Integer daysBeforeReportDate) -> {
           webDriverHelpers.scrollToElement(PREVIOUS_INFECTION_DATE_INPUT);
@@ -589,6 +614,21 @@ public class EditCaseSteps implements En {
           webDriverHelpers.clickOnWebElementBySelector(CREATE_DOCUMENT_TEMPLATES_POPUP_DE);
           TimeUnit.SECONDS.sleep(3);
         });
+
+    When(
+        "I check that the region of the case is set to ([^\"]*) and district is set to ([^\"]*)",
+        (String region, String district) -> {
+          softly.assertEquals(
+              webDriverHelpers.getValueFromCombobox(REGION_COMBOBOX),
+              region,
+              "The region is different than expected");
+          softly.assertEquals(
+              webDriverHelpers.getValueFromCombobox(DISTRICT_COMBOBOX),
+              district,
+              "The district is different than expected");
+          softly.assertAll();
+        });
+
     When(
         "I check if generated document for Case based on {string} was downloaded properly",
         (String name) -> {
@@ -1163,7 +1203,7 @@ public class EditCaseSteps implements En {
     When(
         "I check if ([^\"]*) quarantine popup is displayed",
         (String option) -> {
-          TimeUnit.SECONDS.sleep(2);
+          webDriverHelpers.waitForElementPresent(QUARANTINE_COMBOBOX, 2);
           String quarantineText;
           String expectedTextReduce = "Are you sure you want to reduce the quarantine?";
           String expectedTextExtend = "Are you sure you want to extend the quarantine?";
@@ -1356,7 +1396,9 @@ public class EditCaseSteps implements En {
 
     When(
         "I get the case person UUID displayed on Edit case page",
-        () -> caseUuid = webDriverHelpers.getValueFromWebElement(UUID_INPUT));
+        () -> {
+          caseUuid = webDriverHelpers.getValueFromWebElement(UUID_INPUT);
+        });
 
     When(
         "I check case created from created contact is correctly displayed on Edit Case page",
@@ -1495,8 +1537,7 @@ public class EditCaseSteps implements En {
     When(
         "I check that text appearing in hover over Expected Follow-up is based on Report date",
         () -> {
-          TimeUnit.SECONDS.sleep(2);
-          webDriverHelpers.waitUntilElementIsVisibleAndClickable(EXPECTED_FOLLOWUP_LABEL);
+          webDriverHelpers.waitForElementPresent(EXPECTED_FOLLOWUP_LABEL, 2);
           webDriverHelpers.hoverToElement(EXPECTED_FOLLOWUP_LABEL);
           String displayedText =
               webDriverHelpers.getTextFromWebElement(EXPECTED_FOLLOWUP_POPUP_TEXT);
@@ -1534,7 +1575,7 @@ public class EditCaseSteps implements En {
     When(
         "I check that text appearing in hover based over Symptoms onset date over Expected Follow-up consists of date days is equal to symptoms onset date",
         () -> {
-          TimeUnit.SECONDS.sleep(2);
+          webDriverHelpers.waitForElementPresent(EXPECTED_FOLLOWUP_LABEL, 2);
           webDriverHelpers.scrollToElement(EXPECTED_FOLLOWUP_LABEL);
           webDriverHelpers.waitUntilElementIsVisibleAndClickable(EXPECTED_FOLLOWUP_LABEL);
           webDriverHelpers.hoverToElement(EXPECTED_FOLLOWUP_LABEL);
@@ -1776,10 +1817,8 @@ public class EditCaseSteps implements En {
     When(
         "I check that case classification is set to one of the confirmed classifications in German on Edit case page",
         () -> {
-          TimeUnit.SECONDS.sleep(
-              3); // Required to ensure that the value we're asserting is refreshed after saving
-          // sample
           webDriverHelpers.waitForPageLoadingSpinnerToDisappear(40);
+          webDriverHelpers.waitForElementPresent(CASE_CLASSIFICATION_COMBOBOX, 3);
           String caseClassification =
               webDriverHelpers.getValueFromCombobox(CASE_CLASSIFICATION_COMBOBOX);
           softly.assertTrue(
@@ -1992,7 +2031,7 @@ public class EditCaseSteps implements En {
         });
 
     And(
-        "^I refer case from Point Of Entry$",
+        "I refer case from Point Of Entry with Place of Stay ZUHAUSE",
         () -> {
           webDriverHelpers.clickOnWebElementBySelector(REFER_CASE_FROM_POINT_OF_ENTRY);
           webDriverHelpers.waitForPageLoadingSpinnerToDisappear(20);
@@ -2006,7 +2045,27 @@ public class EditCaseSteps implements En {
         });
 
     And(
-        "^I check that Point Of Entry and Place Of Stay information is correctly display on Edit case page$",
+        "I refer case from Point Of Entry with Place of Stay EINRICHTUNG",
+        () -> {
+          webDriverHelpers.clickOnWebElementBySelector(REFER_CASE_FROM_POINT_OF_ENTRY);
+          webDriverHelpers.waitForPageLoadingSpinnerToDisappear(20);
+          webDriverHelpers.waitUntilIdentifiedElementIsPresent(
+              REFER_CASE_FROM_POINT_OF_ENTRY_POPUP_DE);
+          webDriverHelpers.selectFromCombobox(REFER_CASE_FROM_POINT_OF_ENTRY_REGION, "Brandenburg");
+          webDriverHelpers.selectFromCombobox(REFER_CASE_FROM_POINT_OF_ENTRY_DISTRICT, "LK Barnim");
+          webDriverHelpers.clickWebElementByText(PLACE_OF_STAY_OPTIONS, "EINRICHTUNG");
+          webDriverHelpers.selectFromCombobox(
+              REFER_CASE_FROM_POINT_OF_ENTRY_FACILITY_CATEGORY, "Medizinische Einrichtung");
+          webDriverHelpers.selectFromCombobox(
+              REFER_CASE_FROM_POINT_OF_ENTRY_FACILITY_TYPE, "Krankenhaus");
+          webDriverHelpers.selectFromCombobox(
+              REFER_CASE_FROM_POINT_OF_ENTRY_HEALTH_FACILITY, "share");
+
+          webDriverHelpers.clickOnWebElementBySelector(REFER_CASE_FROM_POINT_OF_ENTRY_SAVE_BUTTON);
+        });
+
+    And(
+        "^I check that Point Of Entry and Place Of Stay ZUHAUSE information is correctly display on Edit case page$",
         () -> {
           String referenceReadOnlyAttribute =
               webDriverHelpers.getAttributeFromWebElement(POINT_OF_ENTRY_TEXT, "readonly");
@@ -2038,6 +2097,44 @@ public class EditCaseSteps implements En {
           softly.assertEquals(
               webDriverHelpers.getValueFromWebElement(POINT_OF_ENTRY_DETAILS),
               "Narita",
+              "Point of entry details are not correct");
+
+          softly.assertAll();
+        });
+
+    And(
+        "^I check that Point Of Entry and Place Of Stay EINRICHTUNG information is correctly display on Edit case page$",
+        () -> {
+          String referenceReadOnlyAttribute =
+              webDriverHelpers.getAttributeFromWebElement(POINT_OF_ENTRY_TEXT, "readonly");
+          softly.assertNotNull(
+              referenceReadOnlyAttribute,
+              "The case reference definition shouldn't be editable, but it is!");
+
+          softly.assertEquals(
+              webDriverHelpers.getCheckedOptionFromHorizontalOptionGroup(
+                  PLACE_OF_STAY_SELECTED_VALUE),
+              "EINRICHTUNG",
+              "Place of stay is not correct");
+
+          softly.assertEquals(
+              webDriverHelpers.getValueFromCombobox(PLACE_OF_STAY_REGION_COMBOBOX),
+              "Brandenburg",
+              "Place of stay region is not correct");
+
+          softly.assertEquals(
+              webDriverHelpers.getValueFromCombobox(PLACE_OF_STAY_DISTRICT_COMBOBOX),
+              "LK Barnim",
+              "Place of stay district is not correct");
+
+          softly.assertEquals(
+              webDriverHelpers.getValueFromWebElement(POINT_OF_ENTRY_TEXT),
+              "Anderer Flughafen",
+              "Point of entry is not correct");
+
+          softly.assertEquals(
+              webDriverHelpers.getValueFromWebElement(POINT_OF_ENTRY_DETAILS),
+              "other",
               "Point of entry details are not correct");
 
           softly.assertAll();
@@ -2084,11 +2181,28 @@ public class EditCaseSteps implements En {
           webDriverHelpers.clickOnWebElementBySelector(CONFIRM_ACTION);
         });
     When(
+        "I check that {string} button is readonly on Edit case page",
+        (String button) -> {
+          switch (button) {
+            case "Discard":
+              softly.assertEquals(
+                  webDriverHelpers.isElementEnabled(DISCARD_BUTTON),
+                  false,
+                  "Discard button is editable state!");
+              break;
+            case "Save":
+              softly.assertEquals(
+                  webDriverHelpers.isElementEnabled(SAVE_BUTTON),
+                  false,
+                  "Save button is editable state!");
+              break;
+          }
+        });
+    When(
         "I check if editable fields are enabled for the case in view",
         () -> {
           webDriverHelpers.waitForPageLoadingSpinnerToDisappear(30);
-          TimeUnit.SECONDS.sleep(3);
-          webDriverHelpers.waitUntilElementIsVisibleAndClickable(BACK_TO_CASES_LIST_BUTTON);
+          webDriverHelpers.waitForElementPresent(BACK_TO_CASES_LIST_BUTTON, 8);
           softly.assertEquals(
               webDriverHelpers.isElementEnabled(INVESTIGATION_STATUS_OPTIONS),
               true,
@@ -2156,6 +2270,71 @@ public class EditCaseSteps implements En {
               webDriverHelpers.checkIfElementExistsInCombobox(SAMPLE_TYPE_COMBOBOX, option),
               "Type of sample is incorrect");
           softly.assertAll();
+        });
+
+    When(
+        "I check if Sample card has empty and no buttons are available on Edit Case Page",
+        () -> {
+          webDriverHelpers.waitUntilIdentifiedElementIsVisibleAndClickable(SAVE_BUTTON);
+          softly.assertTrue(
+              webDriverHelpers.isElementPresent(SAMPLES_CARD_EMPTY_MESSAGE),
+              "Element is not present");
+          softly.assertAll();
+          softly.assertFalse(
+              webDriverHelpers.isElementVisibleWithTimeout(NEW_SAMPLE_BUTTON, 2),
+              "The new sample button is present");
+          softly.assertFalse(
+              webDriverHelpers.isElementVisibleWithTimeout(SEE_SAMPLE_BUTTON, 2),
+              "The see sample for this person button is present");
+          softly.assertAll();
+        });
+
+    When(
+        "I check if Sample card has available {string} button on Edit Case Page",
+        (String button) -> {
+          TimeUnit.SECONDS.sleep(2); // waiting for page loaded
+          switch (button) {
+            case "see sample for this person":
+              softly.assertTrue(
+                  webDriverHelpers.isElementPresent(SEE_SAMPLE_BUTTON), "Element is not present");
+              break;
+            case "see samples for this person":
+              softly.assertTrue(
+                  webDriverHelpers.isElementPresent(SEE_SAMPLE_BUTTON), "Element is not present");
+              break;
+          }
+          softly.assertAll();
+        });
+
+    When(
+        "I click on the {string} button on Edit Case Page",
+        (String button) -> {
+          TimeUnit.SECONDS.sleep(3); // waiting for page loaded;
+          switch (button) {
+            case "See samples for this person":
+              webDriverHelpers.scrollToElement(SEE_SAMPLE_BUTTON);
+              webDriverHelpers.waitUntilIdentifiedElementIsVisibleAndClickable(SEE_SAMPLE_BUTTON);
+              webDriverHelpers.clickOnWebElementBySelector(SEE_SAMPLE_BUTTON);
+              break;
+            case "See cases for this person":
+              webDriverHelpers.scrollToElement(SEE_CASES_FOR_THIS_PERSON_BUTTON);
+              webDriverHelpers.waitUntilIdentifiedElementIsVisibleAndClickable(
+                  SEE_CASES_FOR_THIS_PERSON_BUTTON);
+              webDriverHelpers.clickOnWebElementBySelector(SEE_CASES_FOR_THIS_PERSON_BUTTON);
+              break;
+            case "See contacts for this person":
+              webDriverHelpers.scrollToElement(SEE_CONTACTS_FOR_THIS_PERSON_BUTTON);
+              webDriverHelpers.waitUntilIdentifiedElementIsVisibleAndClickable(
+                  SEE_CONTACTS_FOR_THIS_PERSON_BUTTON);
+              webDriverHelpers.clickOnWebElementBySelector(SEE_CONTACTS_FOR_THIS_PERSON_BUTTON);
+              break;
+            case "See samples for this case":
+              webDriverHelpers.scrollToElement(SEE_SAMPLES_FOR_THIS_CASE_BUTTON);
+              webDriverHelpers.waitUntilIdentifiedElementIsVisibleAndClickable(
+                  SEE_SAMPLES_FOR_THIS_CASE_BUTTON);
+              webDriverHelpers.clickOnWebElementBySelector(SEE_SAMPLES_FOR_THIS_CASE_BUTTON);
+              break;
+          }
         });
 
     When(
@@ -2824,7 +3003,7 @@ public class EditCaseSteps implements En {
     And(
         "^I check if editable fields are read only for shared case/contact$",
         () -> {
-          webDriverHelpers.waitUntilIdentifiedElementIsPresent(EditCasePage.UUID_INPUT);
+          webDriverHelpers.waitForElementPresent(EditCasePage.UUID_INPUT, 15);
           webDriverHelpers.isElementGreyedOut(EditCasePage.UUID_INPUT);
           webDriverHelpers.isElementGreyedOut(EditCasePage.SAVE_BUTTON);
         });
@@ -2906,6 +3085,44 @@ public class EditCaseSteps implements En {
         () -> {
           webDriverHelpers.waitUntilIdentifiedElementIsPresent(NOSOCOMIAL_OUTBRAKE_LABEL);
           webDriverHelpers.clickOnWebElementBySelector(NOSOCOMIAL_OUTBRAKE_LABEL);
+        });
+
+    When(
+        "I check if Follow up until date is ([^\"]*) days after last created API case report date",
+        (Integer days) -> {
+          webDriverHelpers.waitForElementPresent(FOLLOW_UP_UNTIL_DATE, 3);
+          String date = webDriverHelpers.getValueFromWebElement(FOLLOW_UP_UNTIL_DATE);
+          softly.assertEquals(
+              DateTimeFormatter.ofPattern("dd.MM.yyyy")
+                  .format(
+                      apiState
+                          .getCreatedCase()
+                          .getReportDate()
+                          .toInstant()
+                          .atZone(ZoneId.systemDefault())
+                          .toLocalDate()
+                          .plusDays(days)),
+              date);
+          softly.assertAll();
+        });
+
+    When(
+        "I check if Follow up until date is ([^\"]*) days before last created API case report date",
+        (Integer days) -> {
+          TimeUnit.SECONDS.sleep(3);
+          String date = webDriverHelpers.getValueFromWebElement(FOLLOW_UP_UNTIL_DATE);
+          softly.assertEquals(
+              DateTimeFormatter.ofPattern("dd.MM.yyyy")
+                  .format(
+                      apiState
+                          .getCreatedCase()
+                          .getReportDate()
+                          .toInstant()
+                          .atZone(ZoneId.systemDefault())
+                          .toLocalDate()
+                          .minusDays(days)),
+              date);
+          softly.assertAll();
         });
 
     And(
@@ -3206,6 +3423,13 @@ public class EditCaseSteps implements En {
   private LocalDate getDateOfReportDE() {
     String dateOfReport = webDriverHelpers.getValueFromWebElement(REPORT_DATE_INPUT);
     return LocalDate.parse(dateOfReport, DATE_FORMATTER_DE);
+  }
+
+  private void fillDateOfDeath(LocalDate date, Locale locale) {
+    DateTimeFormatter formatter;
+    if (locale.equals(Locale.GERMAN)) formatter = DateTimeFormatter.ofPattern("dd.MM.yyyy");
+    else formatter = DateTimeFormatter.ofPattern("M/d/yyyy");
+    webDriverHelpers.fillInWebElement(DATE_OF_DEATH_INPUT, formatter.format(date));
   }
 
   private LocalDate getDateReceivedAtDistrictLevel() {

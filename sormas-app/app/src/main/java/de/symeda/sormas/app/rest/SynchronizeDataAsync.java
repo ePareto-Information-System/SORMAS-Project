@@ -42,6 +42,7 @@ import de.symeda.sormas.api.ebs.EbsAlertDto;
 import de.symeda.sormas.api.ebs.EbsDto;
 import de.symeda.sormas.api.ebs.RiskAssessmentDto;
 import de.symeda.sormas.api.environment.EnvironmentDto;
+import de.symeda.sormas.api.environment.environmentsample.EnvironmentSampleDto;
 import de.symeda.sormas.api.event.EventDto;
 import de.symeda.sormas.api.event.EventParticipantDto;
 import de.symeda.sormas.api.feature.FeatureType;
@@ -82,6 +83,8 @@ import de.symeda.sormas.app.backend.ebs.ebsAlert.EbsAlertDtoHelper;
 import de.symeda.sormas.app.backend.ebs.riskAssessment.RiskAssessmentDtoHelper;
 import de.symeda.sormas.app.backend.environment.Environment;
 import de.symeda.sormas.app.backend.environment.EnvironmentDtoHelper;
+import de.symeda.sormas.app.backend.environment.environmentsample.EnvironmentSample;
+import de.symeda.sormas.app.backend.environment.environmentsample.EnvironmentSampleDtoHelper;
 import de.symeda.sormas.app.backend.event.Event;
 import de.symeda.sormas.app.backend.event.EventDtoHelper;
 import de.symeda.sormas.app.backend.event.EventParticipantDtoHelper;
@@ -92,9 +95,9 @@ import de.symeda.sormas.app.backend.formfield.FormFieldDtoHelper;
 import de.symeda.sormas.app.backend.immunization.Immunization;
 import de.symeda.sormas.app.backend.immunization.ImmunizationDtoHelper;
 import de.symeda.sormas.app.backend.infrastructure.InfrastructureHelper;
-import de.symeda.sormas.app.backend.infrastructure.PointOfEntryDtoHelper;
 import de.symeda.sormas.app.backend.outbreak.OutbreakDtoHelper;
 import de.symeda.sormas.app.backend.person.PersonDtoHelper;
+import de.symeda.sormas.app.backend.pointofentry.PointOfEntryDtoHelper;
 import de.symeda.sormas.app.backend.region.AreaDtoHelper;
 import de.symeda.sormas.app.backend.region.CommunityDtoHelper;
 import de.symeda.sormas.app.backend.region.ContinentDtoHelper;
@@ -313,10 +316,11 @@ public class SynchronizeDataAsync extends AsyncTask<Void, Void, Void> {
 			|| DatabaseHelper.getPersonDao().isAnyModified()
 			|| DatabaseHelper.getEventDao().isAnyModified()
 			|| DatabaseHelper.getEventParticipantDao().isAnyModified()
+			|| DatabaseHelper.getEnvironmentDao().isAnyModified()
+			|| DatabaseHelper.getEnvironmentSampleDao().isAnyModified()
 			|| DatabaseHelper.getSampleDao().isAnyModified()
 			|| DatabaseHelper.getSampleTestDao().isAnyModified()
 			|| DatabaseHelper.getAdditionalTestDao().isAnyModified()
-			|| DatabaseHelper.getEnvironmentDao().isAnyModified()
 			|| DatabaseHelper.getTaskDao().isAnyModified()
 			|| DatabaseHelper.getVisitDao().isAnyModified()
 			|| DatabaseHelper.getWeeklyReportDao().isAnyModified()
@@ -338,10 +342,11 @@ public class SynchronizeDataAsync extends AsyncTask<Void, Void, Void> {
 		new RiskAssessmentDtoHelper().pushEntities(true, syncCallbacks);
 		new EbsAlertDtoHelper().pushEntities(true, syncCallbacks);
 		new EventParticipantDtoHelper().pushEntities(true, syncCallbacks);
+		new EnvironmentDtoHelper().pushEntities(true, syncCallbacks);
+		new EnvironmentSampleDtoHelper().pushEntities(true, syncCallbacks);
 		new SampleDtoHelper().pushEntities(true, syncCallbacks);
 		new PathogenTestDtoHelper().pushEntities(true, syncCallbacks);
 		new AdditionalTestDtoHelper().pushEntities(true, syncCallbacks);
-		new EnvironmentDtoHelper().pushEntities(true, syncCallbacks);
 		new ContactDtoHelper().pushEntities(true, syncCallbacks);
 		new VisitDtoHelper().pushEntities(true, syncCallbacks);
 		new TaskDtoHelper().pushEntities(true, syncCallbacks);
@@ -367,8 +372,9 @@ public class SynchronizeDataAsync extends AsyncTask<Void, Void, Void> {
 		RiskAssessmentDtoHelper riskAssessmentDtoHelper = new RiskAssessmentDtoHelper();
 		EbsAlertDtoHelper ebsAlertDtoHelper = new EbsAlertDtoHelper();
 		EventParticipantDtoHelper eventParticipantDtoHelper = new EventParticipantDtoHelper();
-		SampleDtoHelper sampleDtoHelper = new SampleDtoHelper();
 		EnvironmentDtoHelper environmentDtoHelper = new EnvironmentDtoHelper();
+		EnvironmentSampleDtoHelper environmentSampleDtoHelper = new EnvironmentSampleDtoHelper();
+		SampleDtoHelper sampleDtoHelper = new SampleDtoHelper();
 		PathogenTestDtoHelper pathogenTestDtoHelper = new PathogenTestDtoHelper();
 		AdditionalTestDtoHelper additionalTestDtoHelper = new AdditionalTestDtoHelper();
 		ContactDtoHelper contactDtoHelper = new ContactDtoHelper();
@@ -394,10 +400,11 @@ public class SynchronizeDataAsync extends AsyncTask<Void, Void, Void> {
 		boolean riskNeedPull = riskAssessmentDtoHelper.pullAndPushEntities(context, syncCallbacks);
 		boolean ebsAlertNeedPull = ebsAlertDtoHelper.pullAndPushEntities(context, syncCallbacks);
 		boolean eventParticipantsNeedPull = eventParticipantDtoHelper.pullAndPushEntities(context, syncCallbacks);
+		boolean environmentsNeedPull = environmentDtoHelper.pullAndPushEntities(context, syncCallbacks);
+		boolean environmentSamplesNeedPull = environmentSampleDtoHelper.pullAndPushEntities(context, syncCallbacks);
 		boolean samplesNeedPull = sampleDtoHelper.pullAndPushEntities(context, syncCallbacks);
 		boolean sampleTestsNeedPull = pathogenTestDtoHelper.pullAndPushEntities(context, syncCallbacks);
 		boolean additionalTestsNeedPull = additionalTestDtoHelper.pullAndPushEntities(context, syncCallbacks);
-		boolean environmentsNeedPull = environmentDtoHelper.pullAndPushEntities(context, syncCallbacks);
 		boolean contactsNeedPull = contactDtoHelper.pullAndPushEntities(context, syncCallbacks);
 		boolean visitsNeedPull = visitDtoHelper.pullAndPushEntities(context, syncCallbacks);
 		boolean tasksNeedPull = taskDtoHelper.pullAndPushEntities(context, syncCallbacks);
@@ -416,13 +423,15 @@ public class SynchronizeDataAsync extends AsyncTask<Void, Void, Void> {
 		boolean ebsAlertVisible = DtoUserRightsHelper.isViewAllowed(EbsAlertDto.class) && DtoFeatureConfigHelper.isFeatureConfigForEventsEnabled();
 		boolean eventParticipantsVisible =
 			DtoUserRightsHelper.isViewAllowed(EventParticipantDto.class) && DtoFeatureConfigHelper.isFeatureConfigForEventParticipantsEnabled();
-		boolean samplesVisible = DtoUserRightsHelper.isViewAllowed(SampleDto.class) && DtoFeatureConfigHelper.isFeatureConfigForSampleEnabled();
-		boolean sampleTestsVisible =
-			DtoUserRightsHelper.isViewAllowed(PathogenTestDto.class) && DtoFeatureConfigHelper.isFeatureConfigForSampleTestsEnabled();
-		boolean additionalTestsVisible =
-			DtoUserRightsHelper.isViewAllowed(AdditionalTestDto.class) && DtoFeatureConfigHelper.isFeatureConfigForAdditionalTestsEnabled();
 		boolean environmentsVisible =
 			DtoUserRightsHelper.isViewAllowed(EnvironmentDto.class) && DtoFeatureConfigHelper.isFeatureConfigForEnvironmentEnabled();
+		boolean environmentSamplesVisible =
+			DtoUserRightsHelper.isViewAllowed(EnvironmentSampleDto.class) && DtoFeatureConfigHelper.isFeatureConfigForEnvironmentEnabled();
+		boolean samplesVisible = DtoUserRightsHelper.isViewAllowed(SampleDto.class) && DtoFeatureConfigHelper.isFeatureConfigForSampleEnabled();
+		boolean sampleTestsVisible =
+			DtoUserRightsHelper.isViewAllowed(PathogenTestDto.class) && DtoFeatureConfigHelper.isFeatureConfigForPathogenTestsEnabled();
+		boolean additionalTestsVisible =
+			DtoUserRightsHelper.isViewAllowed(AdditionalTestDto.class) && DtoFeatureConfigHelper.isFeatureConfigForAdditionalTestsEnabled();
 		boolean contactsVisible = DtoUserRightsHelper.isViewAllowed(ContactDto.class) && DtoFeatureConfigHelper.isFeatureConfigForContactsEnabled();
 		boolean visitsVisible = DtoUserRightsHelper.isViewAllowed(VisitDto.class) && DtoFeatureConfigHelper.isFeatureConfigForVisitsEnabled();
 		boolean tasksVisible = DtoUserRightsHelper.isViewAllowed(TaskDto.class) && DtoFeatureConfigHelper.isFeatureConfigForTasksEnabled();
@@ -486,6 +495,18 @@ public class SynchronizeDataAsync extends AsyncTask<Void, Void, Void> {
 				eventParticipantDtoHelper.pullEntities(true, context, syncCallbacks, false);
 			}
 		}
+		if (environmentsVisible) {
+			syncCallbacks.ifPresent(c -> c.getLoadNextCallback().run());
+			if (environmentsNeedPull) {
+				environmentDtoHelper.pullEntities(true, context, syncCallbacks, false);
+			}
+		}
+		if (environmentSamplesVisible) {
+			syncCallbacks.ifPresent(c -> c.getLoadNextCallback().run());
+			if (environmentSamplesNeedPull) {
+				environmentSampleDtoHelper.pullEntities(true, context, syncCallbacks, false);
+			}
+		}
 		if (samplesVisible) {
 			syncCallbacks.ifPresent(c -> c.getLoadNextCallback().run());
 			if (samplesNeedPull) {
@@ -496,12 +517,6 @@ public class SynchronizeDataAsync extends AsyncTask<Void, Void, Void> {
 			syncCallbacks.ifPresent(c -> c.getLoadNextCallback().run());
 			if (sampleTestsNeedPull) {
 				pathogenTestDtoHelper.pullEntities(true, context, syncCallbacks, false);
-			}
-		}
-		if (environmentsVisible) {
-			syncCallbacks.ifPresent(c -> c.getLoadNextCallback().run());
-			if (environmentsNeedPull) {
-				environmentDtoHelper.pullEntities(true, context, syncCallbacks, false);
 			}
 		}
 		if (additionalTestsVisible) {
@@ -591,8 +606,9 @@ public class SynchronizeDataAsync extends AsyncTask<Void, Void, Void> {
 		RiskAssessmentDtoHelper riskAssessmentDtoHelper = new RiskAssessmentDtoHelper();
 		EbsAlertDtoHelper ebsAlertDtoHelper = new EbsAlertDtoHelper();
 		EventParticipantDtoHelper eventParticipantDtoHelper = new EventParticipantDtoHelper();
-		SampleDtoHelper sampleDtoHelper = new SampleDtoHelper();
 		EnvironmentDtoHelper environmentDtoHelper = new EnvironmentDtoHelper();
+		EnvironmentSampleDtoHelper environmentSampleDtoHelper = new EnvironmentSampleDtoHelper();
+		SampleDtoHelper sampleDtoHelper = new SampleDtoHelper();
 		PathogenTestDtoHelper pathogenTestDtoHelper = new PathogenTestDtoHelper();
 		AdditionalTestDtoHelper additionalTestDtoHelper = new AdditionalTestDtoHelper();
 		ContactDtoHelper contactDtoHelper = new ContactDtoHelper();
@@ -623,8 +639,9 @@ public class SynchronizeDataAsync extends AsyncTask<Void, Void, Void> {
 		riskAssessmentDtoHelper.repullEntities(context, syncCallbacks);
 		ebsAlertDtoHelper.repullEntities(context, syncCallbacks);
 		eventParticipantDtoHelper.repullEntities(context, syncCallbacks);
-		sampleDtoHelper.repullEntities(context, syncCallbacks);
 		environmentDtoHelper.repullEntities(context, syncCallbacks);
+		environmentSampleDtoHelper.repullEntities(context, syncCallbacks);
+		sampleDtoHelper.repullEntities(context, syncCallbacks);
 		pathogenTestDtoHelper.repullEntities(context, syncCallbacks);
 		additionalTestDtoHelper.repullEntities(context, syncCallbacks);
 		contactDtoHelper.repullEntities(context, syncCallbacks);
@@ -796,6 +813,7 @@ public class SynchronizeDataAsync extends AsyncTask<Void, Void, Void> {
 			}
 			syncCallbacks.ifPresent(c -> c.getLoadNextCallback().run());
 
+			// Environments
 			if (DtoUserRightsHelper.isViewAllowed(EnvironmentDto.class)) {
 				List<String> environmentUuids =
 					executeUuidCall(RetroProvider.getEnvironmentFacade().pullObsoleteUuidsSince(since != null ? since.getTime() : 0));
@@ -806,6 +824,21 @@ public class SynchronizeDataAsync extends AsyncTask<Void, Void, Void> {
 				List<Environment> obsoleteEnvironments = DatabaseHelper.getEnvironmentDao().queryForObsolete();
 				for (Environment obsoleteEnvironment : obsoleteEnvironments) {
 					DatabaseHelper.getEnvironmentDao().deleteEnvironmentAndAllDependingEntities(obsoleteEnvironment.getUuid());
+				}
+			}
+			syncCallbacks.ifPresent(c -> c.getLoadNextCallback().run());
+
+			// Environment samples
+			if (DtoUserRightsHelper.isViewAllowed(EnvironmentSampleDto.class)) {
+				List<String> sampleUuids =
+					executeUuidCall(RetroProvider.getEnvironmentSampleFacade().pullObsoleteUuidsSince(since != null ? since.getTime() : 0));
+				for (String sampleUuid : sampleUuids) {
+					DatabaseHelper.getEnvironmentSampleDao().deleteEnvironmentSampleAndAllDependingEntities(sampleUuid);
+				}
+				// Remove obsolete samples based on change date
+				List<EnvironmentSample> obsoleteSamples = DatabaseHelper.getEnvironmentSampleDao().queryForObsolete();
+				for (EnvironmentSample obsoleteSample : obsoleteSamples) {
+					DatabaseHelper.getEnvironmentSampleDao().deleteEnvironmentSampleAndAllDependingEntities(obsoleteSample.getUuid());
 				}
 			}
 			syncCallbacks.ifPresent(c -> c.getLoadNextCallback().run());
@@ -912,6 +945,11 @@ public class SynchronizeDataAsync extends AsyncTask<Void, Void, Void> {
 		viewAllowed = DtoUserRightsHelper.isViewAllowed(EnvironmentDto.class);
 		List<String> environmentUuids = viewAllowed ? executeUuidCall(RetroProvider.getEnvironmentFacade().pullUuids()) : new ArrayList<>();
 		DatabaseHelper.getEnvironmentDao().deleteInvalid(environmentUuids, syncCallbacks);
+		//environment samples
+		viewAllowed = DtoUserRightsHelper.isViewAllowed(EnvironmentSampleDto.class);
+		List<String> environmentSampleUuids =
+			viewAllowed ? executeUuidCall(RetroProvider.getEnvironmentSampleFacade().pullUuids()) : new ArrayList<>();
+		DatabaseHelper.getEnvironmentSampleDao().deleteInvalid(environmentSampleUuids, syncCallbacks);
 		// event participants
 		viewAllowed = DtoUserRightsHelper.isViewAllowed(EventParticipantDto.class);
 		List<String> eventParticipantUuids = viewAllowed ? executeUuidCall(RetroProvider.getEventParticipantFacade().pullUuids()) : new ArrayList<>();
@@ -973,8 +1011,9 @@ public class SynchronizeDataAsync extends AsyncTask<Void, Void, Void> {
 		new EbsAlertDtoHelper().pullMissing(ebsAlertUuids, syncCallbacks);
 		new EventDtoHelper().pullMissing(eventUuids, syncCallbacks);
 		new EventParticipantDtoHelper().pullMissing(eventParticipantUuids, syncCallbacks);
-		new SampleDtoHelper().pullMissing(sampleUuids, syncCallbacks);
 		new EnvironmentDtoHelper().pullMissing(environmentUuids, syncCallbacks);
+		new EnvironmentSampleDtoHelper().pullMissing(environmentSampleUuids, syncCallbacks);
+		new SampleDtoHelper().pullMissing(sampleUuids, syncCallbacks);
 		new PathogenTestDtoHelper().pullMissing(sampleTestUuids, syncCallbacks);
 		new AdditionalTestDtoHelper().pullMissing(additionalTestUuids, syncCallbacks);
 		new ContactDtoHelper().pullMissing(contactUuids, syncCallbacks);

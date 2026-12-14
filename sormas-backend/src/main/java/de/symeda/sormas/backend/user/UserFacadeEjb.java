@@ -14,8 +14,10 @@
  */
 package de.symeda.sormas.backend.user;
 
+import static de.symeda.sormas.api.AuthProvider.KEYCLOAK;
 import static java.util.Objects.isNull;
 
+import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -41,7 +43,6 @@ import javax.persistence.EntityNotFoundException;
 import javax.persistence.PersistenceContext;
 import javax.persistence.criteria.CriteriaBuilder;
 import javax.persistence.criteria.CriteriaQuery;
-import javax.persistence.criteria.Expression;
 import javax.persistence.criteria.Join;
 import javax.persistence.criteria.JoinType;
 import javax.persistence.criteria.Order;
@@ -50,10 +51,14 @@ import javax.persistence.criteria.Root;
 import javax.persistence.criteria.Subquery;
 import javax.validation.Valid;
 import javax.validation.ValidationException;
+import javax.ws.rs.ForbiddenException;
 
 import org.apache.commons.beanutils.BeanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import de.symeda.sormas.api.AuthProvider;
 import de.symeda.sormas.api.Disease;
@@ -62,14 +67,18 @@ import de.symeda.sormas.api.InfrastructureDataReferenceDto;
 import de.symeda.sormas.api.audit.AuditIgnore;
 import de.symeda.sormas.api.caze.CaseReferenceDto;
 import de.symeda.sormas.api.common.Page;
+import de.symeda.sormas.api.common.progress.ProcessedEntity;
+import de.symeda.sormas.api.common.progress.ProcessedEntityStatus;
 import de.symeda.sormas.api.contact.ContactReferenceDto;
+import de.symeda.sormas.api.environment.EnvironmentReferenceDto;
 import de.symeda.sormas.api.event.EventReferenceDto;
+import de.symeda.sormas.api.feature.FeatureType;
 import de.symeda.sormas.api.i18n.I18nProperties;
 import de.symeda.sormas.api.i18n.Strings;
 import de.symeda.sormas.api.i18n.Validations;
 import de.symeda.sormas.api.infrastructure.InfrastructureHelper;
 import de.symeda.sormas.api.infrastructure.district.DistrictReferenceDto;
-import de.symeda.sormas.api.infrastructure.facility.FacilityDto;
+import de.symeda.sormas.api.infrastructure.facility.FacilityType;
 import de.symeda.sormas.api.infrastructure.region.RegionReferenceDto;
 import de.symeda.sormas.api.task.TaskContext;
 import de.symeda.sormas.api.task.TaskContextIndexCriteria;
@@ -99,14 +108,20 @@ import de.symeda.sormas.backend.caze.CaseJurisdictionPredicateValidator;
 import de.symeda.sormas.backend.caze.CaseQueryContext;
 import de.symeda.sormas.backend.caze.CaseService;
 import de.symeda.sormas.backend.common.AbstractDomainObject;
+import de.symeda.sormas.backend.common.ConfigFacadeEjb.ConfigFacadeEjbLocal;
 import de.symeda.sormas.backend.common.CriteriaBuilderHelper;
 import de.symeda.sormas.backend.contact.Contact;
 import de.symeda.sormas.backend.contact.ContactJoins;
 import de.symeda.sormas.backend.contact.ContactJurisdictionPredicateValidator;
 import de.symeda.sormas.backend.contact.ContactQueryContext;
 import de.symeda.sormas.backend.contact.ContactService;
+import de.symeda.sormas.backend.environment.SignalVerification;
+import de.symeda.sormas.backend.environment.EnvironmentJoins;
+import de.symeda.sormas.backend.environment.EnvironmentJurisdictionPredicateValidator;
+import de.symeda.sormas.backend.environment.EnvironmentQueryContext;
 import de.symeda.sormas.backend.event.EventJurisdictionPredicateValidator;
 import de.symeda.sormas.backend.event.EventQueryContext;
+import de.symeda.sormas.backend.feature.FeatureConfigurationFacadeEjb.FeatureConfigurationFacadeEjbLocal;
 import de.symeda.sormas.backend.infrastructure.community.Community;
 import de.symeda.sormas.backend.infrastructure.community.CommunityFacadeEjb;
 import de.symeda.sormas.backend.infrastructure.community.CommunityService;
@@ -118,11 +133,13 @@ import de.symeda.sormas.backend.infrastructure.facility.FacilityFacadeEjb;
 import de.symeda.sormas.backend.infrastructure.facility.FacilityService;
 import de.symeda.sormas.backend.infrastructure.pointofentry.PointOfEntryFacadeEjb;
 import de.symeda.sormas.backend.infrastructure.pointofentry.PointOfEntryService;
+import de.symeda.sormas.backend.infrastructure.region.Region;
 import de.symeda.sormas.backend.infrastructure.region.RegionFacadeEjb;
 import de.symeda.sormas.backend.infrastructure.region.RegionService;
 import de.symeda.sormas.backend.location.Location;
 import de.symeda.sormas.backend.location.LocationFacadeEjb;
 import de.symeda.sormas.backend.location.LocationFacadeEjb.LocationFacadeEjbLocal;
+import de.symeda.sormas.backend.person.PersonService;
 import de.symeda.sormas.backend.task.TaskFacadeEjb;
 import de.symeda.sormas.backend.travelentry.TravelEntry;
 import de.symeda.sormas.backend.travelentry.TravelEntryJoins;
@@ -130,6 +147,7 @@ import de.symeda.sormas.backend.travelentry.TravelEntryJurisdictionPredicateVali
 import de.symeda.sormas.backend.travelentry.TravelEntryQueryContext;
 import de.symeda.sormas.backend.user.UserRoleFacadeEjb.UserRoleFacadeEjbLocal;
 import de.symeda.sormas.backend.user.event.PasswordResetEvent;
+import de.symeda.sormas.backend.user.event.SyncUsersFromProviderEvent;
 import de.symeda.sormas.backend.user.event.UserCreateEvent;
 import de.symeda.sormas.backend.user.event.UserUpdateEvent;
 import de.symeda.sormas.backend.util.DtoHelper;
@@ -161,6 +179,8 @@ public class UserFacadeEjb implements UserFacade {
 	@PersistenceContext(unitName = ModelConstants.PERSISTENCE_UNIT_NAME)
 	private EntityManager em;
 
+	private final Logger logger = LoggerFactory.getLogger(getClass());
+
 	@EJB
 	private CurrentUserService currentUserService;
 	@EJB
@@ -188,17 +208,22 @@ public class UserFacadeEjb implements UserFacade {
 	@EJB
 	private UserRoleFacadeEjbLocal userRoleFacade;
 	@EJB
+	private FeatureConfigurationFacadeEjbLocal featureConfigurationFacade;
+	@EJB
 	private UserRoleService userRoleService;
 	@EJB
-	private ConfigFacadeEjb.ConfigFacadeEjbLocal configFacade;
-	@EJB
 	private AuthenticationThrottle authenticationThrottle;
+	private PersonService personService;
+	@EJB
+	private ConfigFacadeEjbLocal configFacade;
 	@Inject
 	private Event<UserCreateEvent> userCreateEvent;
 	@Inject
 	private Event<UserUpdateEvent> userUpdateEvent;
 	@Inject
 	private Event<PasswordResetEvent> passwordResetEvent;
+	@Inject
+	private Event<SyncUsersFromProviderEvent> syncUsersFromProviderEventEvent;
 
 	public static UserDto toDto(User source) {
 
@@ -224,9 +249,10 @@ public class UserFacadeEjb implements UserFacade {
 		target.setAssociatedOfficer(toReferenceDto(source.getAssociatedOfficer()));
 		target.setLaboratory(FacilityFacadeEjb.toReferenceDto(source.getLaboratory()));
 		target.setPointOfEntry(PointOfEntryFacadeEjb.toReferenceDto(source.getPointOfEntry()));
-		target.setLimitedDisease(source.getLimitedDisease());
+		target.setLimitedDiseases(source.getLimitedDiseases());
 		target.setLanguage(source.getLanguage());
 		target.setHasConsentedToGdpr(source.isHasConsentedToGdpr());
+		target.setExternalId(source.getExternalId());
 
 		target.setUserRoles(source.getUserRoles().stream().map(UserRoleFacadeEjb::toReferenceDto).collect(Collectors.toSet()));
 		target.setJurisdictionLevel(source.getJurisdictionLevel());
@@ -255,7 +281,6 @@ public class UserFacadeEjb implements UserFacade {
 				regionRef != null ? Collections.singletonList(regionRef.getUuid()) : null,
 				null,
 				null,
-				true,
 				true,
 				limitedDisease,
 				userRights)
@@ -331,7 +356,6 @@ public class UserFacadeEjb implements UserFacade {
 				districtRef != null ? Collections.singletonList(districtRef.getUuid()) : null,
 				null,
 				true,
-				true,
 				limitedDisease,
 				userRights)
 			.stream()
@@ -351,7 +375,6 @@ public class UserFacadeEjb implements UserFacade {
 				districtRef != null ? Collections.singletonList(districtRef.getUuid()) : null,
 				null,
 				true,
-				true,
 				null,
 				excludeLimitedDiseaseUsers,
 				Arrays.asList(userRights))
@@ -370,7 +393,6 @@ public class UserFacadeEjb implements UserFacade {
 				districtRefs.stream().map(DistrictReferenceDto::getUuid).collect(Collectors.toList()),
 				null,
 				true,
-				true,
 				limitedDisease,
 				userRights)
 			.stream()
@@ -384,7 +406,8 @@ public class UserFacadeEjb implements UserFacade {
 		InfrastructureDataReferenceDto infrastructure,
 		JurisdictionLevel jurisdictionLevel,
 		JurisdictionLevel allowedJurisdictionLevel,
-		Disease limitedDisease) {
+		Disease limitedDisease,
+		UserRight... userRights) {
 
 		if (jurisdictionLevel.getOrder() < allowedJurisdictionLevel.getOrder()) {
 			return Collections.emptyList();
@@ -395,7 +418,8 @@ public class UserFacadeEjb implements UserFacade {
 				infrastructure != null ? infrastructure.getUuid() : null,
 				jurisdictionLevel,
 				allowedJurisdictionLevel,
-				limitedDisease)
+				limitedDisease,
+				userRights)
 			.stream()
 			.map(UserFacadeEjb::toReferenceDto)
 			.collect(Collectors.toList());
@@ -405,10 +429,7 @@ public class UserFacadeEjb implements UserFacade {
 	@PermitAll
 	public List<UserReferenceDto> getAllUserRefs(boolean includeInactive) {
 
-		return userService.getUserReferences(null, null, true, !includeInactive)
-			.stream()
-			.map(UserFacadeEjb::toReferenceDto)
-			.collect(Collectors.toList());
+		return userService.getUserReferences(null, null, !includeInactive).stream().map(UserFacadeEjb::toReferenceDto).collect(Collectors.toList());
 	}
 
 	private List<UserReferenceDto> getAssignableUsersBasedOnContext(TaskContextIndexCriteria taskContextIndexCriteria) {
@@ -482,9 +503,7 @@ public class UserFacadeEjb implements UserFacade {
 					cb.and(
 						cb.equal(caseRoot.get(Case.UUID), caseReferenceDto.getUuid()),
 						cb.isTrue(caseJurisdictionPredicateValidator.inJurisdictionOrOwned()),
-						cb.or(
-							cb.isNull(userRoot.get(User.LIMITED_DISEASE)),
-							cb.equal(userRoot.get(User.LIMITED_DISEASE), caseRoot.get(Case.DISEASE)))));
+						cb.or(cb.isNull(userRoot.get(User.LIMITED_DISEASES)), caseRoot.get(Case.DISEASE).in(userRoot.get(User.LIMITED_DISEASES)))));
 			return caseJurisdictionSubquery;
 		});
 	}
@@ -505,8 +524,8 @@ public class UserFacadeEjb implements UserFacade {
 						cb.equal(contactRoot.get(AbstractDomainObject.UUID), contactReferenceDto.getUuid()),
 						cb.isTrue(contactJurisdictionPredicateValidator.inJurisdictionOrOwned()),
 						cb.or(
-							cb.isNull(userRoot.get(User.LIMITED_DISEASE)),
-							cb.equal(userRoot.get(User.LIMITED_DISEASE), contactRoot.get(Contact.DISEASE)))));
+							cb.isNull(userRoot.get(User.LIMITED_DISEASES)),
+							contactRoot.get(Contact.DISEASE).in(userRoot.get(User.LIMITED_DISEASES)))));
 			return contactJurisdictionSubquery;
 		});
 	}
@@ -528,8 +547,8 @@ public class UserFacadeEjb implements UserFacade {
 						cb.equal(eventRoot.get(AbstractDomainObject.UUID), eventReferenceDto.getUuid()),
 						cb.isTrue(eventJurisdictionPredicateValidator.inJurisdictionOrOwned()),
 						cb.or(
-							cb.isNull(userRoot.get(User.LIMITED_DISEASE)),
-							cb.equal(userRoot.get(User.LIMITED_DISEASE), eventRoot.get(de.symeda.sormas.backend.event.Event.DISEASE)))));
+							cb.isNull(userRoot.get(User.LIMITED_DISEASES)),
+							eventRoot.get(de.symeda.sormas.backend.event.Event.DISEASE).in(userRoot.get(User.LIMITED_DISEASES)))));
 			return eventJurisdictionSubquery;
 		});
 	}
@@ -551,9 +570,29 @@ public class UserFacadeEjb implements UserFacade {
 						cb.equal(travelEntryRoot.get(AbstractDomainObject.UUID), travelEntryReferenceDto.getUuid()),
 						cb.isTrue(travelEntryJurisdictionPredicateValidator.inJurisdictionOrOwned()),
 						cb.or(
-							cb.isNull(userRoot.get(User.LIMITED_DISEASE)),
-							cb.equal(userRoot.get(User.LIMITED_DISEASE), travelEntryRoot.get(TravelEntry.DISEASE)))));
+							cb.isNull(userRoot.get(User.LIMITED_DISEASES)),
+							travelEntryRoot.get(TravelEntry.DISEASE).in(userRoot.get(User.LIMITED_DISEASES)))));
 			return travelEntrySubquery;
+		});
+	}
+
+	@Override
+	@PermitAll
+	public List<UserReferenceDto> getUsersHavingEnvironmentInJurisdiction(EnvironmentReferenceDto environmentReferenceDto) {
+
+		return getUsersHavingEntityInJurisdiction((cb, cq, userRoot) -> {
+
+			final Subquery<SignalVerification> environmentSubquery = cq.subquery(SignalVerification.class);
+			final Root<SignalVerification> environmentRoot = environmentSubquery.from(SignalVerification.class);
+			final EnvironmentJurisdictionPredicateValidator environmentJurisdictionPredicateValidator =
+				EnvironmentJurisdictionPredicateValidator.of(new EnvironmentQueryContext(cb, cq, new EnvironmentJoins(environmentRoot)), userRoot);
+
+			environmentSubquery.select(environmentRoot)
+				.where(
+					cb.and(
+						cb.equal(environmentRoot.get(AbstractDomainObject.UUID), environmentReferenceDto.getUuid()),
+						cb.isTrue(environmentJurisdictionPredicateValidator.inJurisdictionOrOwned())));
+			return environmentSubquery;
 		});
 	}
 
@@ -619,17 +658,39 @@ public class UserFacadeEjb implements UserFacade {
 	@Override
 	@PermitAll
 	public UserDto saveUser(@Valid UserDto dto, boolean isUserSettingsUpdate) {
-		if (!userService.hasRight(UserRight.USER_CREATE) && !userService.hasRight(UserRight.USER_EDIT) && !DataHelper.isSame(getCurrentUser(), dto)) {
+		if ((!userService.hasRight(UserRight.USER_CREATE) && !userService.hasRight(UserRight.USER_EDIT) && !DataHelper.isSame(getCurrentUser(), dto))
+			|| (featureConfigurationFacade.isFeatureEnabled(FeatureType.AUTH_PROVIDER_TO_SORMAS_USER_SYNC)
+				&& !DataHelper.isSame(getCurrentUser(), dto))) {
 			throw new AccessDeniedException(I18nProperties.getString(Strings.errorForbidden));
 		}
 
-		User user = userService.getByUuid(dto.getUuid());
+		User existingUser = userService.getByUuid(dto.getUuid());
 		// current user should be able to edit itself
 		if (!DataHelper.isSame(userService.getCurrentUser(), dto)) {
-			FacadeHelper.checkCreateAndEditRights(user, userService, UserRight.USER_CREATE, UserRight.USER_EDIT);
+			FacadeHelper.checkCreateAndEditRights(existingUser, userService, UserRight.USER_CREATE, UserRight.USER_EDIT);
 		}
 
-		Collection<UserRoleDto> newRoles = userRoleFacade.getByReferences(dto.getUserRoles());
+		if (!isLoginUnique(existingUser == null ? null : existingUser.getUuid(), dto.getUserName())) {
+			throw new ValidationException(I18nProperties.getValidationError(Validations.userNameNotUnique));
+		}
+
+		validateUserRoles(dto.getUserRoles(), isUserSettingsUpdate, existingUser, dto.getCreationDate() != null);
+
+		User user = fillOrBuildEntity(dto, existingUser, true);
+		userService.ensurePersisted(user);
+
+		if (existingUser == null) {
+			userCreateEvent.fire(new UserCreateEvent(user));
+		} else {
+			userUpdateEvent.fire(new UserUpdateEvent(existingUser, user));
+		}
+
+		return toDto(user);
+	}
+
+	@Nullable
+	private User validateUserRoles(Set<UserRoleReferenceDto> roles, boolean isUserSettingsUpdate, User user, boolean isUserUpdate) {
+		Collection<UserRoleDto> newRoles = userRoleFacade.getByReferences(roles);
 
 		try {
 			userRoleFacade.validateUserRoleCombination(newRoles);
@@ -637,13 +698,9 @@ public class UserFacadeEjb implements UserFacade {
 			throw new ValidationException(e);
 		}
 
-		if (!isLoginUnique(user == null ? null : user.getUuid(), dto.getUserName())) {
-			throw new ValidationException(I18nProperties.getValidationError(Validations.userNameNotUnique));
-		}
-
 		User oldUser = null;
 		Set<UserRight> oldUserRights = Collections.emptySet();
-		if (dto.getCreationDate() != null) {
+		if (isUserUpdate) {
 			try {
 				oldUser = (User) BeanUtils.cloneBean(user);
 				oldUserRights = UserRole.getUserRights(oldUser.getUserRoles());
@@ -661,15 +718,37 @@ public class UserFacadeEjb implements UserFacade {
 				throw new ValidationException(I18nProperties.getValidationError(Validations.removeUserEditRightFromOwnUser));
 			}
 		}
+		return oldUser;
+	}
 
-		user = fillOrBuildEntity(dto, user, true);
+	@Override
+	@RightsAllowed(UserRight._USER_EDIT)
+	public UserDto saveUserRolesAndRestrictions(UserDto userDto, Set<UserRoleReferenceDto> userRoles) {
+		User user = userService.getByReferenceDto(userDto.toReference());
+
+		User oldUser;
+		try {
+			oldUser = (User) BeanUtils.cloneBean(user);
+		} catch (IllegalAccessException | InstantiationException | InvocationTargetException | NoSuchMethodException e) {
+			throw new RuntimeException(e);
+		}
+
+		validateUserRoles(userDto.getUserRoles(), false, user, true);
+
+		fillEntityUserRoles(user, userDto);
+
+		user.setRegion(regionService.getByReferenceDto(userDto.getRegion()));
+		user.setDistrict(districtService.getByReferenceDto(userDto.getDistrict()));
+		user.setCommunity(communityService.getByReferenceDto(userDto.getCommunity()));
+		user.setHealthFacility(facilityService.getByReferenceDto(userDto.getHealthFacility()));
+		user.setAssociatedOfficer(userService.getByReferenceDto(userDto.getAssociatedOfficer()));
+		user.setLaboratory(facilityService.getByReferenceDto(userDto.getLaboratory()));
+		user.setPointOfEntry(pointOfEntryService.getByReferenceDto(userDto.getPointOfEntry()));
+		user.setLimitedDiseases(userDto.getLimitedDiseases());
+
 		userService.ensurePersisted(user);
 
-		if (oldUser == null) {
-			userCreateEvent.fire(new UserCreateEvent(user));
-		} else {
-			userUpdateEvent.fire(new UserUpdateEvent(oldUser, user));
-		}
+		userUpdateEvent.fire(new UserUpdateEvent(oldUser, user));
 
 		return toDto(user);
 	}
@@ -683,6 +762,7 @@ public class UserFacadeEjb implements UserFacade {
 		Root<User> user = cq.from(User.class);
 		Join<User, District> district = user.join(User.DISTRICT, JoinType.LEFT);
 		Join<User, Location> address = user.join(User.ADDRESS, JoinType.LEFT);
+		Join<Location, Region> region = address.join(Location.REGION, JoinType.LEFT);
 		Join<User, Facility> facility = user.join(User.HEALTH_FACILITY, JoinType.LEFT);
 
 		// TODO: We'll need a user filter for users at some point, to make sure that users can edit their own details,
@@ -694,6 +774,11 @@ public class UserFacadeEjb implements UserFacade {
 			filter = userService.buildCriteriaFilter(userCriteria, cb, user);
 		}
 
+		if (userCriteria != null && Boolean.TRUE.equals(userCriteria.getShowOnlyRestrictedAccessToAssignedEntities())) {
+			Join<Object, Object> rolesJoin = user.join(User.USER_ROLES, JoinType.LEFT);
+			filter = CriteriaBuilderHelper.and(cb, filter, cb.equal(rolesJoin.get(UserRole.RESTRICT_ACCESS_TO_ASSIGNED_ENTITIES), true));
+		}
+
 		if (filter != null) {
 			/*
 			 * No preemptive distinct because this does collide with
@@ -703,43 +788,48 @@ public class UserFacadeEjb implements UserFacade {
 		}
 
 		if (sortProperties != null && !sortProperties.isEmpty()) {
-			List<Order> order = new ArrayList<>(sortProperties.size());
+			List<Order> orderList = new ArrayList<>();
 			for (SortProperty sortProperty : sortProperties) {
-				Expression<?> expression;
+				CriteriaBuilderHelper.OrderBuilder orderBuilder = CriteriaBuilderHelper.createOrderBuilder(cb, sortProperty.ascending);
+				final List<Order> order;
 				switch (sortProperty.propertyName) {
 				case EntityDto.UUID:
 				case UserDto.ACTIVE:
+					order = orderBuilder.build(user.get(sortProperty.propertyName));
+					break;
 				case UserDto.USER_NAME:
 				case UserDto.USER_EMAIL:
-					expression = user.get(sortProperty.propertyName);
+					order = orderBuilder.build(cb.lower(user.get(sortProperty.propertyName)));
 					break;
 				case UserDto.NAME:
-					expression = user.get(User.FIRST_NAME);
-					order.add(sortProperty.ascending ? cb.asc(expression) : cb.desc(expression));
-					expression = user.get(User.LAST_NAME);
+					order = orderBuilder.build(cb.lower(user.get(User.FIRST_NAME)), cb.lower(user.get(User.LAST_NAME)));
 					break;
 				case UserDto.DISTRICT:
-					expression = district.get(District.NAME);
+					order = orderBuilder.build(cb.lower(district.get(District.NAME)));
 					break;
 				case UserDto.ADDRESS:
-					expression = address.get(Location.REGION);
+					order = orderBuilder.build(cb.lower(region.get(Region.NAME)));
 					break;
 				case UserDto.HEALTH_FACILITY:
-					expression = facility.get(Facility.NAME);
+					order = orderBuilder.build(cb.lower(facility.get(Facility.NAME)));
 					break;
 				default:
 					throw new IllegalArgumentException(sortProperty.propertyName);
 				}
-				order.add(sortProperty.ascending ? cb.asc(expression) : cb.desc(expression));
+				orderList.addAll(order);
 			}
-			cq.orderBy(order);
+			cq.orderBy(orderList);
 		} else {
 			cq.orderBy(cb.desc(user.get(AbstractDomainObject.CHANGE_DATE)));
 		}
 
 		cq.select(user);
 
-		return QueryHelper.getResultList(em, cq, first, max, UserFacadeEjb::toDto);
+		final List<UserDto> resultList = QueryHelper.getResultList(em, cq, first, max, UserFacadeEjb::toDto);
+		// because the selection is based on User entity and we need userRole join (we cannot avoid it) which pulls duplicate rows,
+		// and distinct on the query does not work because of sorting (e.g. Address)
+		// we need to deduplicate the list using java code
+		return resultList.stream().distinct().collect(Collectors.toList());
 	}
 
 	@Override
@@ -756,11 +846,16 @@ public class UserFacadeEjb implements UserFacade {
 			filter = userService.buildCriteriaFilter(userCriteria, cb, root);
 		}
 
+		if (userCriteria != null && Boolean.TRUE.equals(userCriteria.getShowOnlyRestrictedAccessToAssignedEntities())) {
+			Join<Object, Object> rolesJoin = root.join(User.USER_ROLES, JoinType.LEFT);
+			filter = CriteriaBuilderHelper.and(cb, filter, cb.equal(rolesJoin.get(UserRole.RESTRICT_ACCESS_TO_ASSIGNED_ENTITIES), true));
+		}
+
 		if (filter != null) {
 			cq.where(filter);
 		}
 
-		cq.select(cb.count(root));
+		cq.select(cb.countDistinct(root));
 		return em.createQuery(cq).getSingleResult();
 	}
 
@@ -789,10 +884,19 @@ public class UserFacadeEjb implements UserFacade {
 		target.setAssociatedOfficer(userService.getByReferenceDto(source.getAssociatedOfficer()));
 		target.setLaboratory(facilityService.getByReferenceDto(source.getLaboratory()));
 		target.setPointOfEntry(pointOfEntryService.getByReferenceDto(source.getPointOfEntry()));
-		target.setLimitedDisease(source.getLimitedDisease());
+		target.setLimitedDiseases(source.getLimitedDiseases());
 		target.setLanguage(source.getLanguage());
 		target.setHasConsentedToGdpr(source.isHasConsentedToGdpr());
+		target.setExternalId(source.getExternalId());
 
+		fillEntityUserRoles(target, source);
+
+		target.updateJurisdictionLevel();
+
+		return target;
+	}
+
+	private void fillEntityUserRoles(User target, UserDto source) {
 		//Make sure userroles of target are attached
 		Set<UserRole> userRoles = Optional.of(target).map(User::getUserRoles).orElseGet(HashSet::new);
 		target.setUserRoles(userRoles);
@@ -808,10 +912,6 @@ public class UserFacadeEjb implements UserFacade {
 		target.getUserRoles().addAll(newUserRoles);
 		//Remove userroles that were removed
 		target.getUserRoles().removeIf(userRole -> !sourceUserRoleUuids.contains(userRole.getUuid()));
-
-		target.updateJurisdictionLevel();
-
-		return target;
 	}
 
 	@Override
@@ -1114,24 +1214,20 @@ public class UserFacadeEjb implements UserFacade {
 				Arrays.asList(UserRight.CASE_RESPONSIBLE))
 			.stream()
 			.map(userReference -> userService.getByUuid(userReference.getUuid()))
+			.filter(user -> !UserHelper.isRestrictedToAssignEntities(user))
 			.collect(Collectors.toList());
 		return possibleUserForReplacement;
 	}
 
 	private Set<User> getPossibleUsersBasedOnCasesFacility(List<Case> cases) {
-		Set<Facility> possibleFacilities = cases.stream().map(Case::getHealthFacility).collect(Collectors.toSet());
-
-		Set<User> possibleUsersForAvailableFacilities = new HashSet<>();
-
-		possibleFacilities.forEach(facility -> {
-			if (facility != null
-				&& !FacilityDto.NONE_FACILITY_UUID.equals(facility.getUuid())
-				&& !FacilityDto.OTHER_FACILITY_UUID.equals(facility.getUuid())) {
-				possibleUsersForAvailableFacilities.addAll(userService.getFacilityUsersOfHospital(facility));
-			}
-		});
-
-		return possibleUsersForAvailableFacilities;
+		return cases.stream()
+			.map(Case::getHealthFacility)
+			.filter(Objects::nonNull)
+			.filter(f -> f.getType() == FacilityType.HOSPITAL)
+			.distinct()
+			.map(userService::getFacilityUsersOfHospital)
+			.flatMap(Collection::stream)
+			.collect(Collectors.toSet());
 	}
 
 	@Override
@@ -1154,6 +1250,53 @@ public class UserFacadeEjb implements UserFacade {
 
 		return userSyncResult;
 
+	}
+
+	@Override
+	@RightsAllowed({
+		UserRight._USER_CREATE,
+		UserRight._USER_EDIT,
+		UserRight._SYSTEM })
+	public void syncUsersFromAuthenticationProvider() {
+
+		if (!isSyncEnabled()) {
+			throw new ForbiddenException("No default role for new users from authentication provider is configured");
+		}
+
+		String defaultRoleName = configFacade.getAuthenticationProviderSyncedNewUserRole();
+		UserRole defaultRole = userRoleService.getByCaption(defaultRoleName);
+
+		if (defaultRole == null) {
+			throw new ForbiddenException("No default role for new users from authentication provider is configured");
+		}
+
+		List<User> existingUsers = userService.getAll();
+
+		syncUsersFromProviderEventEvent.fire(new SyncUsersFromProviderEvent(existingUsers, (syncedUsers, deletedUsers) -> {
+			syncedUsers.forEach(user -> {
+				if (user.getId() == null) {
+					user.setUuid(DataHelper.createUuid());
+					user.setUserRoles(Collections.singleton(defaultRole));
+					UserService.setNewPassword(user);
+				}
+				userService.ensurePersisted(user);
+			});
+
+			deletedUsers.forEach(user -> {
+				user.setActive(false);
+				userService.ensurePersisted(user);
+			});
+		}));
+	}
+
+	@Override
+	@RightsAllowed({
+		UserRight._USER_CREATE,
+		UserRight._USER_EDIT,
+		UserRight._SYSTEM })
+	public boolean isSyncEnabled() {
+		AuthProvider authProvider = AuthProvider.getProvider(configFacade);
+		return KEYCLOAK.equalsIgnoreCase(authProvider.getName());
 	}
 
 	@Override
@@ -1184,32 +1327,35 @@ public class UserFacadeEjb implements UserFacade {
 
 	@Override
 	@RightsAllowed(UserRight._USER_EDIT)
-	public void enableUsers(List<String> userUuids) {
-		updateActiveState(userUuids, true);
+	public List<ProcessedEntity> enableUsers(List<String> userUuids) {
+		return updateActiveState(userUuids, true);
 	}
 
 	@Override
 	@RightsAllowed(UserRight._USER_EDIT)
-	public void disableUsers(List<String> userUuids) {
-		updateActiveState(userUuids, false);
+	public List<ProcessedEntity> disableUsers(List<String> userUuids) {
+		return updateActiveState(userUuids, false);
 	}
 
-	private void updateActiveState(List<String> userUuids, boolean active) {
+	private List<ProcessedEntity> updateActiveState(List<String> userUuids, boolean active) {
+		List<ProcessedEntity> processedEntities = new ArrayList<>();
 
 		List<User> users = userService.getByUuids(userUuids);
 		for (User user : users) {
-			User oldUser;
 			try {
-				oldUser = (User) BeanUtils.cloneBean(user);
+				User oldUser = (User) BeanUtils.cloneBean(user);
+				user.setActive(active);
+				userService.ensurePersisted(user);
+
+				userUpdateEvent.fire(new UserUpdateEvent(oldUser, user));
+				processedEntities.add(new ProcessedEntity(user.getUuid(), ProcessedEntityStatus.SUCCESS));
 			} catch (Exception e) {
-				throw new IllegalArgumentException("Invalid bean access", e);
+				processedEntities.add(new ProcessedEntity(user.getUuid(), ProcessedEntityStatus.INTERNAL_FAILURE));
+				logger.error("The event with uuid {} could not be restored due to an Exception", user.getUuid(), e);
 			}
-
-			user.setActive(active);
-			userService.ensurePersisted(user);
-
-			userUpdateEvent.fire(new UserUpdateEvent(oldUser, user));
 		}
+
+		return processedEntities;
 	}
 
 	@Override

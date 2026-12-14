@@ -39,9 +39,6 @@ import de.symeda.sormas.app.backend.config.ConfigProvider;
 import de.symeda.sormas.app.backend.sample.PathogenTest;
 import de.symeda.sormas.app.databinding.FragmentPathogenTestReadLayoutBinding;
 
-import static android.view.View.GONE;
-import static android.view.View.VISIBLE;
-
 public class PathogenTestReadFragment extends BaseReadFragment<FragmentPathogenTestReadLayoutBinding, PathogenTest, PathogenTest> {
 
 	private PathogenTest record;
@@ -52,7 +49,7 @@ public class PathogenTestReadFragment extends BaseReadFragment<FragmentPathogenT
 			null,
 			activityRootData,
 			FieldVisibilityCheckers.withCountry(ConfigProvider.getServerCountryCode()),
-			UiFieldAccessCheckers.forSensitiveData(activityRootData.isPseudonymized()));
+			UiFieldAccessCheckers.forSensitiveData(activityRootData.isPseudonymized(), ConfigProvider.getServerCountryCode()));
 	}
 
 	// Overrides
@@ -90,8 +87,16 @@ public class PathogenTestReadFragment extends BaseReadFragment<FragmentPathogenT
 			contentBinding.pathogenTestTestedDiseaseVariant.setVisibility(record.getTestedDiseaseVariant() != null ? VISIBLE : GONE);
 		}
 
-		if(record.getSample().getAssociatedCase().getDisease() != null){
-			super.hideFieldsForDisease(record.getSample().getAssociatedCase().getDisease(), contentBinding.mainContent, FormType.PATHOGEN_TEST_EDIT);
+		if (record.getSample() != null) {
+			contentBinding.pathogenTestTestedDiseaseLayout.setVisibility(VISIBLE);
+			contentBinding.pathogenTestTestedPathogen.setVisibility(GONE);
+			if (record.getSample().getAssociatedCase() != null
+				&& record.getSample().getAssociatedCase().getDisease() != null) {
+				super.hideFieldsForDisease(record.getSample().getAssociatedCase().getDisease(), contentBinding.mainContent, FormType.PATHOGEN_TEST_EDIT);
+			}
+		} else {
+			contentBinding.pathogenTestTestedDiseaseLayout.setVisibility(GONE);
+			contentBinding.pathogenTestTestedPathogen.setVisibility(VISIBLE);
 		}
 	}
 

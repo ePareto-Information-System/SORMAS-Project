@@ -9,6 +9,7 @@ public class CaseUserFilterCriteria {
 	private Boolean includeCasesFromOtherJurisdictions = Boolean.FALSE;
 	private boolean excludeLimitedSyncRestrictions;
 	private boolean excludeSharedCases;
+	private boolean restrictAccessToAssignedEntities;
 
 	public boolean isExcludeCasesFromContacts() {
 		return excludeCasesFromContacts;
@@ -47,5 +48,13 @@ public class CaseUserFilterCriteria {
 	public CaseUserFilterCriteria excludeSharedCases(boolean excludeSharedCases) {
 		this.excludeSharedCases = excludeSharedCases;
 		return this;
+	}
+
+	public boolean isRestrictAccessToAssignedEntities() {
+		return restrictAccessToAssignedEntities;
+	}
+
+	public void setRestrictAccessToAssignedEntities(boolean restrictAccessToAssignedEntities) {
+		this.restrictAccessToAssignedEntities = restrictAccessToAssignedEntities;
 	}
 }

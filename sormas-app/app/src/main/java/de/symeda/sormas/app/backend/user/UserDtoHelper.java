@@ -93,7 +93,7 @@ public class UserDtoHelper extends AdoDtoHelper<User, UserDto> {
 		target.setLastName(source.getLastName());
 		target.setUserEmail(source.getUserEmail());
 
-		if (source.getUserRoles().size() > 0) {
+		if (source.getUserRoles() != null && source.getUserRoles().size() > 0) {
 			Set<UserRole> userRoles = Optional.of(target).map(User::getUserRoles).orElseGet(HashSet::new);
 			target.setUserRoles(userRoles);
 			userRoles.clear();
@@ -110,13 +110,13 @@ public class UserDtoHelper extends AdoDtoHelper<User, UserDto> {
 		target.setPointOfEntry(DatabaseHelper.getPointOfEntryDao().getByReferenceDto(source.getPointOfEntry()));
 
 		target.setAssociatedOfficer(DatabaseHelper.getUserDao().getByReferenceDto(source.getAssociatedOfficer()));
-		target.setLimitedDisease(source.getLimitedDisease());
+		target.setLimitedDiseases(source.getLimitedDiseases());
 
 		target.setAddress(locationHelper.fillOrCreateFromDto(target.getAddress(), source.getAddress()));
 		target.setPhone(source.getPhone());
 		target.setLanguage(source.getLanguage());
 
-		target.setJurisdictionLevel(DatabaseHelper.getUserDao().getJurisdictionLevel(target.getUserRoles()));
+		target.setJurisdictionLevel(source.getJurisdictionLevel());
 	}
 
 	@Override
@@ -140,4 +140,10 @@ public class UserDtoHelper extends AdoDtoHelper<User, UserDto> {
 	}
 
 
+	public static boolean isRestrictedToAssignEntities(User user) {
+		if (user != null && !user.getUserRoles().isEmpty()) {
+			return user.getUserRoles().stream().allMatch(UserRole::isRestrictAccessToAssignedEntities);
+		}
+		return false;
+	}
 }

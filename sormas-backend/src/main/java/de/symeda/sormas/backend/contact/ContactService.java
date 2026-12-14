@@ -22,11 +22,13 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
@@ -36,6 +38,7 @@ import java.util.stream.Collectors;
 import javax.ejb.EJB;
 import javax.ejb.LocalBean;
 import javax.ejb.Stateless;
+import javax.persistence.Tuple;
 import javax.persistence.TypedQuery;
 import javax.persistence.criteria.CriteriaBuilder;
 import javax.persistence.criteria.CriteriaQuery;
@@ -52,7 +55,7 @@ import javax.transaction.Transactional;
 import javax.validation.constraints.Min;
 import javax.validation.constraints.NotNull;
 
-import org.apache.commons.collections.CollectionUtils;
+import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 
 import de.symeda.sormas.api.Disease;
@@ -60,7 +63,7 @@ import de.symeda.sormas.api.EditPermissionType;
 import de.symeda.sormas.api.EntityRelevanceStatus;
 import de.symeda.sormas.api.RequestContextHolder;
 import de.symeda.sormas.api.caze.CaseReferenceDto;
-import de.symeda.sormas.api.caze.VaccinationStatus;
+import de.symeda.sormas.api.common.DeletableEntityType;
 import de.symeda.sormas.api.common.DeletionDetails;
 import de.symeda.sormas.api.contact.ContactClassification;
 import de.symeda.sormas.api.contact.ContactCriteria;
@@ -75,6 +78,7 @@ import de.symeda.sormas.api.contact.FollowUpStatus;
 import de.symeda.sormas.api.contact.MapContactDto;
 import de.symeda.sormas.api.contact.MergeContactIndexDto;
 import de.symeda.sormas.api.dashboard.DashboardContactDto;
+import de.symeda.sormas.api.deletionconfiguration.DeletionReference;
 import de.symeda.sormas.api.document.DocumentRelatedEntityType;
 import de.symeda.sormas.api.externaldata.ExternalDataDto;
 import de.symeda.sormas.api.externaldata.ExternalDataUpdateException;
@@ -83,6 +87,8 @@ import de.symeda.sormas.api.feature.FeatureTypeProperty;
 import de.symeda.sormas.api.followup.FollowUpLogic;
 import de.symeda.sormas.api.i18n.I18nProperties;
 import de.symeda.sormas.api.i18n.Strings;
+import de.symeda.sormas.api.immunization.ImmunizationReferenceDto;
+import de.symeda.sormas.api.immunization.VaccinationStatusData;
 import de.symeda.sormas.api.sormastosormas.SormasToSormasException;
 import de.symeda.sormas.api.sormastosormas.share.incoming.ShareRequestStatus;
 import de.symeda.sormas.api.task.TaskCriteria;
@@ -114,6 +120,9 @@ import de.symeda.sormas.backend.event.Event;
 import de.symeda.sormas.backend.event.EventParticipant;
 import de.symeda.sormas.backend.exposure.ExposureService;
 import de.symeda.sormas.backend.externaljournal.ExternalJournalService;
+import de.symeda.sormas.backend.immunization.ImmunizationFacadeEjb;
+import de.symeda.sormas.backend.immunization.ImmunizationService;
+import de.symeda.sormas.backend.immunization.entity.Immunization;
 import de.symeda.sormas.backend.infrastructure.community.Community;
 import de.symeda.sormas.backend.infrastructure.district.District;
 import de.symeda.sormas.backend.infrastructure.region.Region;
@@ -135,10 +144,12 @@ import de.symeda.sormas.backend.task.TaskService;
 import de.symeda.sormas.backend.user.User;
 import de.symeda.sormas.backend.user.UserRole;
 import de.symeda.sormas.backend.user.UserService;
+import de.symeda.sormas.backend.util.BirthdateRangeFilterPredicate;
 import de.symeda.sormas.backend.util.ExternalDataUtil;
 import de.symeda.sormas.backend.util.IterableHelper;
 import de.symeda.sormas.backend.util.JurisdictionHelper;
 import de.symeda.sormas.backend.util.ModelConstants;
+import de.symeda.sormas.backend.util.QueryHelper;
 import de.symeda.sormas.backend.visit.Visit;
 import de.symeda.sormas.backend.visit.VisitFacadeEjb;
 import de.symeda.sormas.backend.visit.VisitService;
@@ -152,6 +163,10 @@ public class ContactService extends AbstractCoreAdoService<Contact, ContactJoins
 
 	@EJB
 	private CaseService caseService;
+	@EJB
+	private ImmunizationFacadeEjb.ImmunizationFacadeEjbLocal immunizationFacade;
+	@EJB
+	private ImmunizationService immunizationService;
 	@EJB
 	private DiseaseConfigurationFacadeEjbLocal diseaseConfigurationFacade;
 	@EJB
@@ -184,7 +199,7 @@ public class ContactService extends AbstractCoreAdoService<Contact, ContactJoins
 	private ContactListCriteriaBuilder listCriteriaBuilder;
 
 	public ContactService() {
-		super(Contact.class);
+		super(Contact.class, DeletableEntityType.CONTACT);
 	}
 
 	@Override
@@ -1005,8 +1020,11 @@ public class ContactService extends AbstractCoreAdoService<Contact, ContactJoins
 		boolean changeStatus = contact.getFollowUpStatus() != FollowUpStatus.CANCELED && contact.getFollowUpStatus() != FollowUpStatus.LOST;
 		boolean statusChangedBySystem = false;
 
-		ContactProximity contactProximity = contact.getContactProximity();
-		if (!diseaseConfigurationFacade.hasFollowUp(disease) || (contactProximity != null && !contactProximity.hasFollowUp())) {
+		Set<ContactProximity> contactProximities = contact.getContactProximities();
+		if (!diseaseConfigurationFacade.hasFollowUp(disease)
+			|| (contactProximities != null
+				&& !contactProximities.isEmpty()
+				&& contactProximities.stream().noneMatch(ContactProximity::hasFollowUp))) {
 			contact.setFollowUpUntil(null);
 			contact.setOverwriteFollowUpUntil(false);
 			if (changeStatus) {
@@ -1147,61 +1165,69 @@ public class ContactService extends AbstractCoreAdoService<Contact, ContactJoins
 		CriteriaQuery<?> cq = qc.getQuery();
 		From<?, Contact> contactRoot = qc.getRoot();
 
+		Predicate filter = null;
+
+		final boolean restrictedToAssignedEntities = isRestrictedToAssignedEntities();
+		if (restrictedToAssignedEntities) {
+			filter = CriteriaBuilderHelper.and(cb, filter, cb.equal(contactRoot.get(Contact.CONTACT_OFFICER).get(User.ID), getCurrentUser().getId()));
+		}
+
 		// National users can access all contacts in the system
 		final JurisdictionLevel jurisdictionLevel = currentUser.getJurisdictionLevel();
 		if ((jurisdictionLevel == JurisdictionLevel.NATION && !UserRole.isPortHealthUser(currentUser.getUserRoles()))) {
-			if (currentUser.getLimitedDisease() != null) {
-				return cb.equal(contactRoot.get(Contact.DISEASE), currentUser.getLimitedDisease());
-			} else {
-				return null;
-			}
+			return CriteriaBuilderHelper.limitedDiseasePredicate(cb, currentUser, contactRoot.get(Contact.DISEASE));
 		}
 
-		Predicate filter = null;
 		// whoever created it or is assigned to it is allowed to access it
 		if (contactCriteria == null || contactCriteria.getIncludeContactsFromOtherJurisdictions()) {
 			filter = cb.equal(contactRoot.get(Contact.REPORTING_USER), currentUser);
 			filter = cb.or(filter, cb.equal(contactRoot.get(Contact.CONTACT_OFFICER), currentUser));
 		}
 
-		switch (jurisdictionLevel) {
-		case REGION:
-			final Region region = currentUser.getRegion();
-			if (region != null) {
-				filter = CriteriaBuilderHelper.or(cb, filter, cb.equal(contactRoot.get(Contact.REGION), currentUser.getRegion()));
-			}
-			break;
-		case DISTRICT:
-			final District district = currentUser.getDistrict();
-			if (district != null) {
-				filter = CriteriaBuilderHelper.or(cb, filter, cb.equal(contactRoot.get(Contact.DISTRICT), currentUser.getDistrict()));
-			}
-			break;
-		case COMMUNITY:
-			final Community community = currentUser.getCommunity();
-			if (community != null) {
-				filter = CriteriaBuilderHelper.or(cb, filter, cb.equal(contactRoot.get(Contact.COMMUNITY), currentUser.getCommunity()));
-			}
-			break;
-		case LABORATORY:
-			final Subquery<Long> sampleSubQuery = cq.subquery(Long.class);
-			final Root<Sample> sampleRoot = sampleSubQuery.from(Sample.class);
-			final SampleJoins joins = new SampleJoins(sampleRoot);
-			final Join<Sample, Contact> contactJoin = joins.getContact();
+		if (!restrictedToAssignedEntities) {
+			switch (jurisdictionLevel) {
+			case REGION:
+				final Region region = currentUser.getRegion();
+				if (region != null) {
+					filter = CriteriaBuilderHelper.or(cb, filter, cb.equal(contactRoot.get(Contact.REGION), currentUser.getRegion()));
+				}
+				break;
+			case DISTRICT:
+				final District district = currentUser.getDistrict();
+				if (district != null) {
+					filter = CriteriaBuilderHelper.or(cb, filter, cb.equal(contactRoot.get(Contact.DISTRICT), currentUser.getDistrict()));
+				}
+				break;
+			case COMMUNITY:
+				final Community community = currentUser.getCommunity();
+				if (community != null) {
+					filter = CriteriaBuilderHelper.or(cb, filter, cb.equal(contactRoot.get(Contact.COMMUNITY), currentUser.getCommunity()));
+				}
+				break;
+			case LABORATORY:
+				final Subquery<Long> sampleSubQuery = cq.subquery(Long.class);
+				final Root<Sample> sampleRoot = sampleSubQuery.from(Sample.class);
+				final SampleJoins joins = new SampleJoins(sampleRoot);
+				final Join<Sample, Contact> contactJoin = joins.getContact();
 
-			sampleSubQuery.where(cb.and(cb.equal(contactJoin, contactRoot), sampleService.createUserFilterWithoutAssociations(cb, joins)));
-			sampleSubQuery.select(sampleRoot.get(Sample.ID));
-			filter = CriteriaBuilderHelper.or(cb, filter, cb.exists(sampleSubQuery));
-			break;
-		default:
+				sampleSubQuery.where(cb.and(cb.equal(contactJoin, contactRoot), sampleService.createUserFilterWithoutAssociations(cb, joins)));
+				sampleSubQuery.select(sampleRoot.get(Sample.ID));
+				filter = CriteriaBuilderHelper.or(cb, filter, cb.exists(sampleSubQuery));
+				break;
+			default:
+			}
 		}
 
-		if (currentUser.getLimitedDisease() != null) {
-			filter = CriteriaBuilderHelper.and(
+		filter = CriteriaBuilderHelper.and(
+			cb,
+			filter,
+			CriteriaBuilderHelper.limitedDiseasePredicate(
 				cb,
-				filter,
-				cb.or(cb.equal(contactRoot.get(Contact.DISEASE), currentUser.getLimitedDisease()), cb.isNull(contactRoot.get(Contact.DISEASE))));
-		}
+				currentUser,
+				contactRoot.get(Contact.DISEASE),
+				cb.or(
+					cb.isNull(contactRoot.get(Contact.DISEASE)),
+					cb.equal(contactRoot.get(Contact.REPORTING_USER).get(User.ID), currentUser.getId()))));
 
 		if ((contactCriteria == null || !contactCriteria.isExcludeLimitedSyncRestrictions())
 			&& featureConfigurationFacade
@@ -1415,7 +1441,8 @@ public class ContactService extends AbstractCoreAdoService<Contact, ContactJoins
 					CriteriaBuilderHelper
 						.unaccentedIlike(cb, personQueryContext.getSubqueryExpression(PersonQueryContext.PERSON_PRIMARY_OTHER_SUBQUERY), textFilter),
 					CriteriaBuilderHelper.unaccentedIlike(cb, location.get(Location.CITY), textFilter),
-					CriteriaBuilderHelper.ilike(cb, location.get(Location.POSTAL_CODE), textFilter)));
+					CriteriaBuilderHelper.ilike(cb, location.get(Location.POSTAL_CODE), textFilter),
+					CriteriaBuilderHelper.ilike(cb, joins.getPerson().get(Person.NATIONAL_HEALTH_ID), textFilter)));
 
 			filter = CriteriaBuilderHelper.and(cb, filter, likeFilters);
 		}
@@ -1433,15 +1460,19 @@ public class ContactService extends AbstractCoreAdoService<Contact, ContactJoins
 					CriteriaBuilderHelper.ilike(cb, from.get(Contact.EXTERNAL_ID), textFilter),
 					CriteriaBuilderHelper.ilike(cb, from.get(Contact.EXTERNAL_TOKEN), textFilter),
 					CriteriaBuilderHelper.ilike(cb, from.get(Contact.INTERNAL_TOKEN), textFilter),
+					CriteriaBuilderHelper.ilike(cb, from.get(Contact.CASE_REFERENCE_NUMBER), textFilter),
 					CriteriaBuilderHelper.ilike(cb, joins.getCaze().get(Case.UUID), textFilter),
 					CriteriaBuilderHelper.ilike(cb, joins.getCaze().get(Case.EXTERNAL_ID), textFilter),
 					CriteriaBuilderHelper.ilike(cb, joins.getCaze().get(Case.EXTERNAL_TOKEN), textFilter),
 					CriteriaBuilderHelper.ilike(cb, joins.getCaze().get(Case.INTERNAL_TOKEN), textFilter),
+					CriteriaBuilderHelper.ilike(cb, joins.getCaze().get(Case.CASE_REFERENCE_NUMBER), textFilter),
 					CriteriaBuilderHelper.ilike(cb, joins.getCaze().get(Case.EPID_NUMBER), textFilter),
 					CriteriaBuilderHelper.ilikePrecise(cb, casePerson.get(Person.UUID), textFilter + "%"),
 					CriteriaBuilderHelper.unaccentedIlike(cb, casePerson.get(Person.FIRST_NAME), textFilter),
 					CriteriaBuilderHelper.unaccentedIlike(cb, casePerson.get(Person.LAST_NAME), textFilter),
-					phoneNumberPredicate(cb, cqc.getSubqueryExpression(CaseQueryContext.PERSON_PHONE_SUBQUERY), textFilter));
+					phoneNumberPredicate(cb, cqc.getSubqueryExpression(CaseQueryContext.PERSON_PHONE_SUBQUERY), textFilter),
+					//the below field is intentionally added to be available to be checked from two different filter fields
+					CriteriaBuilderHelper.ilike(cb, joins.getPerson().get(Person.NATIONAL_HEALTH_ID), textFilter));
 				filter = CriteriaBuilderHelper.and(cb, filter, likeFilters);
 			}
 		}
@@ -1473,6 +1504,15 @@ public class ContactService extends AbstractCoreAdoService<Contact, ContactJoins
 		if (contactCriteria.getPerson() != null) {
 			filter = CriteriaBuilderHelper.and(cb, filter, cb.equal(joins.getPerson().get(Person.UUID), contactCriteria.getPerson().getUuid()));
 		}
+
+		filter = BirthdateRangeFilterPredicate.createBirthdateRangeFilter(
+			contactCriteria.getBirthdateFrom(),
+			contactCriteria.getBirthdateTo(),
+			contactCriteria.isIncludePartialMatch(),
+			cb,
+			joins.getPerson(),
+			filter);
+
 		if (contactCriteria.getBirthdateYYYY() != null) {
 			filter =
 				CriteriaBuilderHelper.and(cb, filter, cb.equal(joins.getPerson().get(Person.BIRTHDATE_YYYY), contactCriteria.getBirthdateYYYY()));
@@ -1536,11 +1576,21 @@ public class ContactService extends AbstractCoreAdoService<Contact, ContactJoins
 				CriteriaBuilderHelper.and(cb, filter, cb.or(cb.exists(sharesSubQuery), cb.isNotNull(from.get(Contact.SORMAS_TO_SORMAS_ORIGIN_INFO))));
 		}
 		if (contactCriteria.getDiseaseVariant() != null) {
-			filter = CriteriaBuilderHelper.and(cb, filter, cb.equal(joins.getCaze().get(Case.DISEASE_VARIANT), contactCriteria.getDiseaseVariant()));
+			filter = CriteriaBuilderHelper
+				.and(cb, filter, cb.equal(joins.getCaze().get(Case.DISEASE_VARIANT_VALUE), contactCriteria.getDiseaseVariant().getValue()));
 		}
 		if (contactCriteria.getWithOwnership() != null) {
 			filter = CriteriaBuilderHelper
 				.and(cb, filter, createOwnershipPredicate(Boolean.TRUE.equals(contactCriteria.getWithOwnership()), from, cb, cqc.getQuery()));
+		}
+		if (StringUtils.isNotBlank(contactCriteria.getCaseReferenceNumber())) {
+			filter =
+				CriteriaBuilderHelper.and(cb, filter, cb.equal(from.get(Contact.CASE_REFERENCE_NUMBER), contactCriteria.getCaseReferenceNumber()));
+		}
+		if (Boolean.FALSE.equals(contactCriteria.getWithCase())) {
+			filter = CriteriaBuilderHelper.and(cb, filter, cb.isNull(from.get(Contact.CAZE)));
+		} else if (Boolean.TRUE.equals(contactCriteria.getWithCase())) {
+			filter = CriteriaBuilderHelper.and(cb, filter, cb.isNotNull(from.get(Contact.CAZE)));
 		}
 
 		filter = CriteriaBuilderHelper.andInValues(contactCriteria.getUuids(), filter, cb, from.get(Contact.UUID));
@@ -1767,7 +1817,7 @@ public class ContactService extends AbstractCoreAdoService<Contact, ContactJoins
 	}
 
 	@Override
-	public void deletePermanent(Contact contact) {
+	public boolean deletePermanent(Contact contact) {
 
 		// Delete all tasks associated with this case
 		Optional.ofNullable(contact.getTasks()).ifPresent(tl -> tl.forEach(t -> taskService.deletePermanent(t)));
@@ -1808,6 +1858,7 @@ public class ContactService extends AbstractCoreAdoService<Contact, ContactJoins
 		deleteContactLinks(contact);
 
 		super.deletePermanent(contact);
+		return false;
 	}
 
 	private void deleteContactLinks(Contact contact) {
@@ -1960,42 +2011,97 @@ public class ContactService extends AbstractCoreAdoService<Contact, ContactJoins
 	}
 
 	/**
-	 * Sets the vaccination status of all contacts of the specified person and disease with vaccination date <= contact start date.
-	 * Vaccinations without a vaccination date are relevant for all contacts.
+	 * Updates vaccination statuses for all contacts of the specified person and disease using
+	 * vaccination status data derived from immunization records.
 	 *
 	 * @param personId
 	 *            The ID of the contact person
 	 * @param disease
-	 *            The disease of the cases
+	 *            The disease for which to update contact vaccination statuses
 	 * @param vaccinationDate
-	 *            The vaccination date of the created or updated vaccination
+	 *            Unused legacy parameter kept for compatibility with existing callers
 	 */
 	public void updateVaccinationStatuses(Long personId, Disease disease, Date vaccinationDate) {
+		updateDeterminedVaccinationStatuses(personId, disease);
+	}
 
-		// Only consider contacts with relevance date at least one day after the vaccination date
-		if (vaccinationDate == null) {
+	/**
+	 * Updates vaccination statuses for all contacts of the specified person and disease using the
+	 * determined vaccination status logic (BR0052–BR0053).
+	 * <p>
+	 * For each contact, derives the vaccination status using the contact's date range
+	 * ({@code firstContactDate} to {@code lastContactDate}) and sets the vaccination status,
+	 * number of doses, and information reliability fields.
+	 * </p>
+	 *
+	 * @param personId
+	 *            The ID of the contact person
+	 * @param disease
+	 *            The disease for which to update contact vaccination statuses
+	 */
+	private void updateDeterminedVaccinationStatuses(Long personId, Disease disease) {
+
+		CriteriaBuilder cb = em.getCriteriaBuilder();
+		CriteriaQuery<Contact> cq = cb.createQuery(Contact.class);
+		Root<Contact> root = cq.from(Contact.class);
+
+		cq.where(
+			CriteriaBuilderHelper.and(cb, cb.equal(root.get(Contact.PERSON).get(Person.ID), personId), cb.equal(root.get(Contact.DISEASE), disease)));
+
+		List<Contact> contacts = em.createQuery(cq).getResultList();
+
+		for (Contact contact : contacts) {
+			// BR0052–0053: validFrom ≤ firstContactDate, validUntil ≥ lastContactDate
+			// Fallback: if lastContactDate is null, use firstContactDate for validUntil check
+			// Fallback: if all dates are null use reportDate
+			Date fromDate = contact.getFirstContactDate();
+
+			if (fromDate == null) {
+				fromDate = contact.getReportDateTime();
+			}
+
+			Date untilDate = contact.getLastContactDate() != null ? contact.getLastContactDate() : fromDate;
+
+			VaccinationStatusData data =
+				immunizationService.deriveVaccinationStatus(contact.getPerson().getUuid(), contact.getDisease(), fromDate, untilDate);
+
+			if (data != null) {
+				boolean statusChanged = data.getVaccinationStatus() != contact.getVaccinationStatus();
+				boolean detailsChanged = !Objects.equals(data.getVaccinationStatusDetails(), contact.getVaccinationStatusDetails());
+				boolean dosesChanged = !Objects.equals(data.getNumberOfDoses(), contact.getNumberOfDoses());
+				boolean reliabilityChanged = data.getInformationReliability() != contact.getInformationReliability();
+
+				if (statusChanged || detailsChanged || dosesChanged || reliabilityChanged) {
+					contact.setVaccinationStatus(data.getVaccinationStatus());
+					contact.setVaccinationStatusDetails(data.getVaccinationStatusDetails());
+					contact.setNumberOfDoses(data.getNumberOfDoses());
+					contact.setInformationReliability(data.getInformationReliability());
+					contact.setVaccinationStatusLastUpdated(new Date());
+					contact.setChangeDate(new Timestamp(new Date().getTime()));
+				}
+			}
+		}
+	}
+
+	public void clearVaccinationStatuses(ImmunizationReferenceDto immunizationRef) {
+		Immunization immunization = immunizationService.getByReferenceDto(immunizationRef);
+		if (immunization == null) {
 			return;
-		} else {
-			vaccinationDate = DateHelper.getEndOfDay(vaccinationDate);
 		}
 
 		CriteriaBuilder cb = em.getCriteriaBuilder();
 		CriteriaUpdate<Contact> cu = cb.createCriteriaUpdate(Contact.class);
 		Root<Contact> root = cu.from(Contact.class);
-
-		cu.set(root.get(Contact.VACCINATION_STATUS), VaccinationStatus.VACCINATED);
-		cu.set(root.get(AbstractDomainObject.CHANGE_DATE), new Date());
-
-		Predicate datePredicate = vaccinationDate != null
-			? cb.or(
-				cb.greaterThan(root.get(Contact.LAST_CONTACT_DATE), vaccinationDate),
-				cb.and(cb.isNull(root.get(Contact.LAST_CONTACT_DATE)), cb.greaterThan(root.get(Contact.REPORT_DATE_TIME), vaccinationDate)))
-			: null;
-
+		cu.set(Contact.VACCINATION_STATUS, null);
+		cu.set(Contact.VACCINATION_STATUS_DETAILS, null);
+		cu.set(Contact.VACCINATION_STATUS_LAST_UPDATED, null);
+		cu.set(Contact.NUMBER_OF_DOSES, null);
+		cu.set(Contact.INFORMATION_RELIABILITY, null);
 		cu.where(
-			CriteriaBuilderHelper
-				.and(cb, cb.equal(root.get(Contact.PERSON).get(Person.ID), personId), cb.equal(root.get(Contact.DISEASE), disease), datePredicate));
-
+			CriteriaBuilderHelper.and(
+				cb,
+				cb.equal(root.get(Contact.PERSON).get(Person.ID), immunization.getPerson().getId()),
+				cb.equal(root.get(Contact.DISEASE), immunization.getDisease())));
 		em.createQuery(cu).executeUpdate();
 	}
 
@@ -2005,13 +2111,14 @@ public class ContactService extends AbstractCoreAdoService<Contact, ContactJoins
 		}
 
 		final CriteriaBuilder cb = em.getCriteriaBuilder();
-		final CriteriaQuery<Object[]> cq = cb.createQuery(Object[].class);
+		final CriteriaQuery<Tuple> cq = cb.createQuery(Tuple.class);
 		final Root<Contact> contact = cq.from(Contact.class);
 
 		ContactQueryContext contactQueryContext = new ContactQueryContext(cb, cq, contact);
 
 		cq.multiselect(
 			contact.get(Contact.UUID),
+			contactQueryContext.getJoins().getCaze().get(Case.UUID),
 			contact.get(Contact.CONTACT_STATUS),
 			contact.get(Contact.DISEASE),
 			contact.get(Contact.CONTACT_CLASSIFICATION),
@@ -2022,16 +2129,14 @@ public class ContactService extends AbstractCoreAdoService<Contact, ContactJoins
 			contact.get(Contact.CHANGE_DATE));
 
 		Predicate filter = cb.equal(contact.get(Contact.PERSON_ID), personId);
-		filter = CriteriaBuilderHelper.and(cb, filter, cb.isFalse(contact.get(Contact.DELETED)));
+		filter = CriteriaBuilderHelper.and(cb, filter, cb.isFalse(contact.get(Contact.DELETED)), cb.isFalse(contact.get(Contact.ARCHIVED)));
 		cq.where(filter);
 
 		cq.orderBy(cb.desc(contact.get(Contact.CHANGE_DATE)));
 
 		cq.distinct(true);
 
-		return createQuery(cq, first, max).unwrap(org.hibernate.query.Query.class)
-			.setResultTransformer(new ContactListEntryDtoResultTransformer())
-			.getResultList();
+		return QueryHelper.getResultList(em, cq, new ContactListEntryDtoResultTransformer(), first, max);
 	}
 
 	public long getContactCount(CaseReferenceDto caze) {
@@ -2056,11 +2161,7 @@ public class ContactService extends AbstractCoreAdoService<Contact, ContactJoins
 		if ((jurisdictionLevel == JurisdictionLevel.NATION && !UserRole.isPortHealthUser(currentUser.getUserRoles()))
 			//|| currentUser.hasAnyUserRole(DefaultUserRole.REST_USER)
 			) {
-			if (currentUser.getLimitedDisease() != null) {
-				return cb.equal(contactPath.get(Contact.DISEASE), currentUser.getLimitedDisease());
-			} else {
-				return null;
-			}
+			return CriteriaBuilderHelper.limitedDiseasePredicate(cb, currentUser, contactPath.get(Contact.DISEASE));
 		}
 
 		// whoever created it or is assigned to it is allowed to access it
@@ -2089,5 +2190,43 @@ public class ContactService extends AbstractCoreAdoService<Contact, ContactJoins
 	@Override
 	protected boolean hasLimitedChangeDateFilterImplementation() {
 		return true;
+	}
+
+	@Override
+	protected String getDeleteReferenceField(DeletionReference deletionReference) {
+		if (deletionReference == DeletionReference.REPORT) {
+			return Contact.REPORT_DATE_TIME;
+		}
+
+		return super.getDeleteReferenceField(deletionReference);
+	}
+
+	/**
+	 * Fetches contactProximities for a list of contact IDs.
+	 * This is needed because @ElementCollection fields cannot be directly selected in Criteria API multiselect queries.
+	 *
+	 * @param contactIds
+	 *            List of contact IDs
+	 * @return Map of contact ID to Set of ContactProximity
+	 */
+	public Map<Long, Set<ContactProximity>> getContactProximitiesByContactIds(List<Long> contactIds) {
+		if (contactIds == null || contactIds.isEmpty()) {
+			return new HashMap<>();
+		}
+
+		CriteriaBuilder cb = em.getCriteriaBuilder();
+		CriteriaQuery<Contact> cq = cb.createQuery(Contact.class);
+		Root<Contact> from = cq.from(Contact.class);
+
+		cq.where(from.get(Contact.ID).in(contactIds));
+		cq.select(from);
+
+		List<Contact> contacts = em.createQuery(cq).getResultList();
+
+		return contacts.stream()
+			.collect(
+				Collectors.toMap(
+					Contact::getId,
+					contact -> contact.getContactProximities() != null ? new HashSet<>(contact.getContactProximities()) : new HashSet<>()));
 	}
 }

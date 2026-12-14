@@ -14,12 +14,12 @@
  */
 package de.symeda.sormas.api.feature;
 
-import static de.symeda.sormas.api.common.CoreEntityType.CASE;
-import static de.symeda.sormas.api.common.CoreEntityType.CONTACT;
-import static de.symeda.sormas.api.common.CoreEntityType.EVENT;
-import static de.symeda.sormas.api.common.CoreEntityType.EVENT_PARTICIPANT;
-import static de.symeda.sormas.api.common.CoreEntityType.IMMUNIZATION;
-import static de.symeda.sormas.api.common.CoreEntityType.TRAVEL_ENTRY;
+import static de.symeda.sormas.api.common.DeletableEntityType.CASE;
+import static de.symeda.sormas.api.common.DeletableEntityType.CONTACT;
+import static de.symeda.sormas.api.common.DeletableEntityType.EVENT;
+import static de.symeda.sormas.api.common.DeletableEntityType.EVENT_PARTICIPANT;
+import static de.symeda.sormas.api.common.DeletableEntityType.IMMUNIZATION;
+import static de.symeda.sormas.api.common.DeletableEntityType.TRAVEL_ENTRY;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -29,7 +29,7 @@ import java.util.Set;
 
 import com.google.common.collect.ImmutableMap;
 
-import de.symeda.sormas.api.common.CoreEntityType;
+import de.symeda.sormas.api.common.DeletableEntityType;
 import de.symeda.sormas.api.i18n.I18nProperties;
 
 /**
@@ -42,7 +42,12 @@ public enum FeatureType {
 	CAMPAIGNS(true, false, null, null, null),
 	DISEASE_DETAILS(true, true, null, null, null),
 	EBS(true, true, null, null, null),
-	CASE_SURVEILANCE(true, true, null, null, ImmutableMap.of(FeatureTypeProperty.AUTOMATIC_RESPONSIBILITY_ASSIGNMENT, Boolean.TRUE)),
+	CASE_SURVEILANCE(true,
+		true,
+		null,
+		null,
+		ImmutableMap
+			.of(FeatureTypeProperty.AUTOMATIC_RESPONSIBILITY_ASSIGNMENT, Boolean.TRUE)),
 	CLINICAL_MANAGEMENT(true, true, null, null, null),
 	CONTACT_TRACING(true,
 		true,
@@ -69,9 +74,22 @@ public enum FeatureType {
 			SAMPLES_LAB },
 		null,
 		null),
+	SAMPLE_ADD_PATHOGEN_TEST(true,
+		true,
+		new FeatureType[] {
+			SAMPLES_LAB },
+		null,
+		null),
+	PATHOGEN_TEST_RESULT_REQUIRED(true,
+		true,
+		new FeatureType[] {
+			SAMPLES_LAB },
+		null,
+		null),
 	TASK_MANAGEMENT(true, true, null, null, ImmutableMap.of(FeatureTypeProperty.ALLOW_FREE_EDITING, Boolean.FALSE)),
 	WEEKLY_REPORTING(true, true, null, null, null),
 	IMMUNIZATION_MANAGEMENT(true, true, null, null, ImmutableMap.of(FeatureTypeProperty.REDUCED, Boolean.FALSE)),
+	ADVERSE_EVENTS_FOLLOWING_IMMUNIZATION_MANAGEMENT(true, false, null, null, ImmutableMap.of(FeatureTypeProperty.REDUCED, Boolean.FALSE)),
 	TRAVEL_ENTRIES(true, false, null, null, null),
 
 	DASHBOARD_SURVEILLANCE(true, true, null, null, null),
@@ -86,6 +104,8 @@ public enum FeatureType {
 		null,
 		ImmutableMap.of(FeatureTypeProperty.EXCLUDE_NO_CASE_CLASSIFIED_CASES, Boolean.FALSE, FeatureTypeProperty.MAX_CHANGE_DATE_PERIOD, -1)),
 	ENVIRONMENT_MANAGEMENT(true, false, null, null, null),
+	SELF_REPORTING(true, false, null, null, null),
+	SURVEYS(true, false, null, null, null),
 
 	// FEATURE EXTENSIONS
 	ASSIGN_TASKS_TO_HIGHER_LEVEL(true,
@@ -130,7 +150,13 @@ public enum FeatureType {
 		new FeatureType[] {
 			SAMPLES_LAB },
 		null,
-		null),
+		ImmutableMap.of(
+			FeatureTypeProperty.FETCH_MODE,
+			Boolean.FALSE,
+			FeatureTypeProperty.FORCE_AUTOMATIC_PROCESSING,
+			false,
+			FeatureTypeProperty.SURVEY_FETCH_ENABLED,
+			false)),
 	MANUAL_EXTERNAL_MESSAGES(true,
 		true,
 		new FeatureType[] {
@@ -207,6 +233,8 @@ public enum FeatureType {
 		Arrays.asList(CASE, CONTACT, EVENT, EVENT_PARTICIPANT, IMMUNIZATION, TRAVEL_ENTRY),
 		ImmutableMap.of(FeatureTypeProperty.THRESHOLD_IN_DAYS, 90)),
 	EDIT_ARCHIVED_ENTITIES(true, true, null, null, null),
+	EXTERNAL_EMAILS(true, false, null, null, null),
+	HIDE_JURISDICTION_FIELDS(true, false, null, null, null),
 
 	// SHOW/HIDE VIEW TAB FEATURES
 	VIEW_TAB_CASES_HOSPITALIZATION(true,
@@ -272,6 +300,7 @@ public enum FeatureType {
 		},
 		null,
 		null),
+	AUTH_PROVIDER_TO_SORMAS_USER_SYNC(true, false, null, null, null),
 
 	// REGION- AND DISEASE-BASED FEATURES
 	LINE_LISTING(false, false, null, null, null),
@@ -350,7 +379,10 @@ public enum FeatureType {
 					FeatureTypeProperty.SHARE_IMMUNIZATIONS,
 					Boolean.TRUE,
 					FeatureTypeProperty.SHARE_REPORTS,
-					Boolean.TRUE));
+					Boolean.TRUE)),
+
+	// EPIPULSE EXPORT
+	EPIPULSE_EXPORT(true, false, null, null, null);
 
 	public static final FeatureType[] SURVEILLANCE_FEATURE_TYPES = {
 		FeatureType.CASE_SURVEILANCE,
@@ -370,14 +402,14 @@ public enum FeatureType {
 	private final boolean enabledDefault;
 
 	private final FeatureType[] dependentFeatures;
-	private final List<CoreEntityType> entityTypes;
+	private final List<DeletableEntityType> entityTypes;
 	private final Map<FeatureTypeProperty, Object> supportedPropertyDefaults;
 
 	FeatureType(
 		boolean serverFeature,
 		boolean enabledDefault,
 		FeatureType[] dependentFeatures,
-		List<CoreEntityType> entityTypes,
+		List<DeletableEntityType> entityTypes,
 		Map<FeatureTypeProperty, Object> supportedPropertyDefaults) {
 		this.serverFeature = serverFeature;
 		this.enabledDefault = enabledDefault;
@@ -426,7 +458,7 @@ public enum FeatureType {
 		return supportedPropertyDefaults.keySet();
 	}
 
-	public List<CoreEntityType> getEntityTypes() {
+	public List<DeletableEntityType> getEntityTypes() {
 		return entityTypes;
 	}
 }

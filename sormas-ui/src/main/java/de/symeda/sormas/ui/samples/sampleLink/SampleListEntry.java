@@ -14,6 +14,8 @@
  */
 package de.symeda.sormas.ui.samples.sampleLink;
 
+import org.apache.commons.lang3.StringUtils;
+
 import com.vaadin.icons.VaadinIcons;
 import com.vaadin.ui.Alignment;
 import com.vaadin.ui.Button;
@@ -38,7 +40,7 @@ import de.symeda.sormas.api.sample.SamplingReason;
 import de.symeda.sormas.api.sample.SpecimenCondition;
 import de.symeda.sormas.api.user.UserRight;
 import de.symeda.sormas.api.utils.DataHelper;
-import de.symeda.sormas.ui.UserProvider;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.utils.ButtonHelper;
 import de.symeda.sormas.ui.utils.CssStyles;
 import de.symeda.sormas.ui.utils.DateFormatHelper;
@@ -154,6 +156,18 @@ public class SampleListEntry extends SideComponentField {
 					cqValue.addStyleName(CssStyles.ALIGN_RIGHT);
 					bottomLayout.addComponent(cqValue);
 				}
+				// Need to include the variants
+				String variant = determineSideComponentVariant(latestTest);
+
+				if (StringUtils.isNotBlank(variant)) {
+					Label variantLabel = new Label(DataHelper.toStringNullable(variant == null ? latestTest.getTestResult() : variant));
+					if (latestTest.getTestResult() == PathogenTestResultType.POSITIVE) {
+						CssStyles.style(variantLabel, CssStyles.LABEL_BOLD, CssStyles.LABEL_CRITICAL);
+					} else {
+						CssStyles.style(variantLabel, CssStyles.LABEL_WARNING);
+					}
+					bottomLayout.addComponent(variantLabel);
+				}
 				latestTestLayout.addComponents(heading, testDate, bottomLayout);
 				topLeftLayout.addComponent(latestTestLayout);
 			}
@@ -162,9 +176,8 @@ public class SampleListEntry extends SideComponentField {
 		topLayout.addComponent(topLeftLayout);
 		topLayout.setComponentAlignment(topLeftLayout, Alignment.TOP_LEFT);
 
-		if (UserProvider.getCurrent().hasUserRight(UserRight.ADDITIONAL_TEST_VIEW)
-			&& sampleListEntryDto.getAdditionalTestingStatus() != AdditionalTestingStatus.NOT_REQUESTED
-			&& FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.ADDITIONAL_TESTS)) {
+		if (sampleListEntryDto.getAdditionalTestingStatus() != AdditionalTestingStatus.NOT_REQUESTED
+			&& UiUtil.permitted(FeatureType.ADDITIONAL_TESTS, UserRight.ADDITIONAL_TEST_VIEW)) {
 			Label labelAdditionalTests = new Label(
 				I18nProperties.getString(Strings.entityAdditionalTests) + " "
 					+ sampleListEntryDto.getAdditionalTestingStatus().toString().toLowerCase());

@@ -17,6 +17,16 @@ package de.symeda.sormas.app.util;
 
 import static android.view.View.VISIBLE;
 
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import org.apache.commons.lang3.StringUtils;
+
 import android.content.Context;
 import android.content.res.Resources;
 import android.graphics.Typeface;
@@ -30,16 +40,9 @@ import android.widget.TextView;
 import androidx.databinding.BindingAdapter;
 import androidx.databinding.ObservableList;
 
-import org.apache.commons.lang3.StringUtils;
-
-import java.util.ArrayList;
-import java.util.Date;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-
 import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.caze.InvestigationStatus;
+import de.symeda.sormas.api.environment.environmentsample.Pathogen;
 import de.symeda.sormas.api.i18n.I18nProperties;
 import de.symeda.sormas.api.infrastructure.facility.FacilityHelper;
 import de.symeda.sormas.api.person.ApproximateAgeType;
@@ -59,11 +62,12 @@ import de.symeda.sormas.app.R;
 import de.symeda.sormas.app.backend.caze.Case;
 import de.symeda.sormas.app.backend.common.AbstractDomainObject;
 import de.symeda.sormas.app.backend.common.DatabaseHelper;
+import de.symeda.sormas.app.backend.environment.Environment;
 import de.symeda.sormas.app.backend.event.Event;
 import de.symeda.sormas.app.backend.facility.Facility;
-import de.symeda.sormas.app.backend.infrastructure.PointOfEntry;
 import de.symeda.sormas.app.backend.location.Location;
 import de.symeda.sormas.app.backend.person.Person;
+import de.symeda.sormas.app.backend.pointofentry.PointOfEntry;
 import de.symeda.sormas.app.backend.sample.PathogenTest;
 import de.symeda.sormas.app.backend.sample.Sample;
 import de.symeda.sormas.app.backend.task.Task;
@@ -726,6 +730,22 @@ public class TextViewBindingAdapters {
 	}
 
 	@BindingAdapter(value = {
+		"environmentValue",
+		"defaultValue" }, requireAll = false)
+	public static void setEnvironmentValue(TextView textField, Environment environment, String defaultValue) {
+		if (environment == null) {
+			textField.setText(defaultValue);
+		} else {
+			if (environment.isPseudonymized()) {
+				ViewHelper.formatInaccessibleTextView(textField);
+			} else {
+				ViewHelper.removeInaccessibleTextViewFormat(textField);
+				textField.setText(environment.getEnvironmentName());
+			}
+		}
+	}
+
+	@BindingAdapter(value = {
 		"dueDateValue",
 		"valueFormat",
 		"defaultValue" }, requireAll = false)
@@ -943,10 +963,10 @@ public class TextViewBindingAdapters {
 		"shortLocationValue",
 		"defaultValue" }, requireAll = false)
 	public static void setShortLocationValue(TextView textField, Location location, String defaultValue) {
-		if (location == null || location.buildCaption().isEmpty()) {
+		if (location == null || (location.buildCaption().isEmpty() && location.getCountry() == null)) {
 			textField.setText(defaultValue);
 		} else {
-			textField.setText(location.getRegion().buildCaption() + ", " + location.getDistrict().buildCaption());
+			textField.setText(location.buildShortCaption());
 		}
 	}
 
@@ -1209,6 +1229,27 @@ public class TextViewBindingAdapters {
 			visibilityDependencies = null;
 
 		setVisibilityDependencies(field, visibilityDependencies, true);
+	}
+
+	@BindingAdapter(value = {
+		"value",
+		"defaultValue" }, requireAll = false)
+	public static void setValue(TextView textField, Set<? extends Enum<?>> enumSet, String defaultValue) {
+		if (enumSet == null || enumSet.isEmpty()) {
+			textField.setText(defaultValue != null ? defaultValue : textField.getContext().getResources().getString(R.string.notAnswered));
+		} else {
+			textField.setText(enumSet.stream().map(Enum::toString).sorted().collect(Collectors.joining(", ")));
+		}
+	}
+
+	@BindingAdapter(value = {
+		"value" })
+	public static void setPathogenValue(TextView textField, Pathogen pathogen) {
+		if (pathogen == null) {
+			textField.setText("");
+		} else {
+			textField.setText(pathogen.getCaption());
+		}
 	}
 
 	public static void setVisibilityDependencies(

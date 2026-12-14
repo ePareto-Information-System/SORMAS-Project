@@ -33,12 +33,16 @@ public class Bundler {
 	private static final String TRIAGING_UUID = "triagingUuid";
 	private static final String RISK_UUID = "riskUuid";
 	private static final String ALERT_UUID = "alertUuid";
+
+	private static final String ENVIRONMENT_UUID = "environmentUuid";
+	private static final String ENVIRONMENT_SAMPLE_UUID = "environmentSampleUuid";
 	private static final String CAMPAIGN_UUID = "campaignUuid";
 	private static final String CAMPAIGN_FROM_META_UUID = "campaignFormMetaUuid";
 	private static final String EVENT_PARTICIPANT_UUID = "eventParticipantUuid";
 	private static final String EPI_WEEK = "epiWeek";
 	private static final String EMPTY_REPORT_DATE = "emptyReportDate";
 	private static final String PRESCRIPTION_UUID = "prescriptionUuid";
+	private static final String RAPID_ENTRY = "rapidEntry";
 
 	private final Bundle bundle;
 
@@ -233,6 +237,30 @@ public class Bundler {
 		return null;
 	}
 
+	public Bundler setEnvironmentUuid(String environmentUuid) {
+		bundle.putString(ENVIRONMENT_UUID, environmentUuid);
+		return this;
+	}
+
+	public String getEnvironmentUuid() {
+		if (bundle.containsKey(ENVIRONMENT_UUID)) {
+			return bundle.getString(ENVIRONMENT_UUID);
+		}
+		return null;
+	}
+
+	public Bundler setEnvironmentSampleUuid(String environmentSampleUuid) {
+		bundle.putString(ENVIRONMENT_SAMPLE_UUID, environmentSampleUuid);
+		return this;
+	}
+
+	public String getEnvironmentSampleUuid() {
+		if (bundle.containsKey(ENVIRONMENT_SAMPLE_UUID)) {
+			return bundle.getString(ENVIRONMENT_SAMPLE_UUID);
+		}
+		return null;
+	}
+
 	public Bundler setEventParticipantUuid(String eventParticipantUuid) {
 		bundle.putString(EVENT_PARTICIPANT_UUID, eventParticipantUuid);
 		return this;
@@ -265,6 +293,18 @@ public class Bundler {
 	public boolean isFinishInsteadOfUpNav() {
 		if (bundle.containsKey(FINISH_INSTEAD_OF_UP_NAV)) {
 			return bundle.getBoolean(FINISH_INSTEAD_OF_UP_NAV);
+		}
+		return false;
+	}
+
+	public Bundler setRapidEntry(boolean rapidEntry) {
+		bundle.putBoolean(RAPID_ENTRY, rapidEntry);
+		return this;
+	}
+
+	public boolean isRapidEntry() {
+		if (bundle.containsKey(RAPID_ENTRY)) {
+			return bundle.getBoolean(RAPID_ENTRY);
 		}
 		return false;
 	}

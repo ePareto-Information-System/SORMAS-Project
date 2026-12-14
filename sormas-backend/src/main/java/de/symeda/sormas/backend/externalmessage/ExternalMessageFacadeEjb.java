@@ -1,3 +1,18 @@
+/*
+ * SORMAS® - Surveillance Outbreak Response Management & Analysis System
+ * Copyright © 2016-2026 SORMAS Foundation gGmbH
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+
 package de.symeda.sormas.backend.externalmessage;
 
 import static java.util.stream.Collectors.toList;
@@ -6,15 +21,22 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ExecutionException;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
+import javax.annotation.Nullable;
 import javax.annotation.security.PermitAll;
 import javax.ejb.EJB;
 import javax.ejb.LocalBean;
 import javax.ejb.Stateless;
+import javax.inject.Inject;
 import javax.naming.CannotProceedException;
 import javax.naming.InitialContext;
 import javax.naming.NamingException;
@@ -38,10 +60,15 @@ import org.apache.commons.lang3.BooleanUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+
+import de.symeda.sormas.api.EntityDto;
 import de.symeda.sormas.api.ReferenceDto;
 import de.symeda.sormas.api.caze.CaseReferenceDto;
 import de.symeda.sormas.api.caze.surveillancereport.SurveillanceReportReferenceDto;
 import de.symeda.sormas.api.common.Page;
+import de.symeda.sormas.api.common.progress.ProcessedEntity;
+import de.symeda.sormas.api.common.progress.ProcessedEntityStatus;
 import de.symeda.sormas.api.contact.ContactReferenceDto;
 import de.symeda.sormas.api.customizableenum.CustomEnumNotFoundException;
 import de.symeda.sormas.api.customizableenum.CustomizableEnumType;
@@ -58,29 +85,53 @@ import de.symeda.sormas.api.externalmessage.ExternalMessageStatus;
 import de.symeda.sormas.api.externalmessage.ExternalMessageType;
 import de.symeda.sormas.api.externalmessage.NewMessagesState;
 import de.symeda.sormas.api.externalmessage.labmessage.SampleReportDto;
+import de.symeda.sormas.api.externalmessage.processing.ExternalMessageProcessingResult;
+import de.symeda.sormas.api.externalmessage.survey.ExternalMessageSurveyResponseRequest;
+import de.symeda.sormas.api.externalmessage.survey.ExternalMessageSurveyResponseWrapper;
+import de.symeda.sormas.api.externalmessage.survey.ExternalSurveyResponseData;
+import de.symeda.sormas.api.externalmessage.survey.PatchDictionary;
+import de.symeda.sormas.api.externalmessage.survey.PatchField;
+import de.symeda.sormas.api.externalmessage.survey.SurveyAsExternalMessageAdapterFacade;
+import de.symeda.sormas.api.feature.FeatureType;
+import de.symeda.sormas.api.feature.FeatureTypeProperty;
 import de.symeda.sormas.api.i18n.Captions;
 import de.symeda.sormas.api.i18n.I18nProperties;
 import de.symeda.sormas.api.i18n.Strings;
 import de.symeda.sormas.api.i18n.Validations;
+import de.symeda.sormas.api.patch.DataReplacementStrategy;
+import de.symeda.sormas.api.patch.partial_retrieval.DisplayablePartialRetrievalResponse;
 import de.symeda.sormas.api.sample.PathogenTestResultType;
 import de.symeda.sormas.api.sample.SampleReferenceDto;
+import de.symeda.sormas.api.systemconfiguration.SystemConfigurationValueFacade;
 import de.symeda.sormas.api.systemevents.SystemEventDto;
 import de.symeda.sormas.api.systemevents.SystemEventType;
 import de.symeda.sormas.api.user.UserReferenceDto;
 import de.symeda.sormas.api.user.UserRight;
+import de.symeda.sormas.api.utils.DateHelper;
 import de.symeda.sormas.api.utils.SortProperty;
 import de.symeda.sormas.api.utils.ValidationRuntimeException;
-import de.symeda.sormas.backend.caze.CaseService;
+import de.symeda.sormas.api.utils.dataprocessing.ProcessingResult;
+import de.symeda.sormas.api.utils.dataprocessing.ProcessingResultStatus;
 import de.symeda.sormas.backend.caze.surveillancereport.SurveillanceReport;
 import de.symeda.sormas.backend.caze.surveillancereport.SurveillanceReportFacadeEjb;
 import de.symeda.sormas.backend.caze.surveillancereport.SurveillanceReportService;
 import de.symeda.sormas.backend.common.ConfigFacadeEjb;
 import de.symeda.sormas.backend.common.CriteriaBuilderHelper;
 import de.symeda.sormas.backend.customizableenum.CustomizableEnumFacadeEjb;
+import de.symeda.sormas.backend.externalmessage.labmessage.AutomaticLabMessageProcessor;
 import de.symeda.sormas.backend.externalmessage.labmessage.SampleReport;
 import de.symeda.sormas.backend.externalmessage.labmessage.SampleReportFacadeEjb;
 import de.symeda.sormas.backend.externalmessage.labmessage.TestReport;
+import de.symeda.sormas.backend.externalmessage.survey.AutomaticSurveyResponseProcessor;
+import de.symeda.sormas.backend.externalmessage.survey.SurveyResponseProcessingResult;
+import de.symeda.sormas.backend.feature.FeatureConfigurationFacadeEjb.FeatureConfigurationFacadeEjbLocal;
+import de.symeda.sormas.backend.infrastructure.country.CountryFacadeEjb;
+import de.symeda.sormas.backend.infrastructure.country.CountryService;
+import de.symeda.sormas.backend.infrastructure.facility.FacilityFacadeEjb;
+import de.symeda.sormas.backend.infrastructure.facility.FacilityService;
+import de.symeda.sormas.backend.json.ObjectMapperProvider;
 import de.symeda.sormas.backend.sample.SampleService;
+import de.symeda.sormas.backend.symptoms.SymptomsFacadeEjb;
 import de.symeda.sormas.backend.systemevent.sync.SyncFacadeEjb;
 import de.symeda.sormas.backend.user.User;
 import de.symeda.sormas.backend.user.UserService;
@@ -91,8 +142,18 @@ import de.symeda.sormas.backend.util.QueryHelper;
 import de.symeda.sormas.backend.util.RightsAllowed;
 
 @Stateless(name = "ExternalMessageFacade")
-@RightsAllowed(UserRight._EXTERNAL_MESSAGE_VIEW)
+@RightsAllowed({
+	UserRight._EXTERNAL_MESSAGE_ACCESS,
+	UserRight._EXTERNAL_MESSAGE_LABORATORY_VIEW,
+	UserRight._EXTERNAL_MESSAGE_DOCTOR_DECLARATION_VIEW,
+	UserRight._EXTERNAL_MESSAGE_SURVEY_RESPONSE_VIEW })
 public class ExternalMessageFacadeEjb implements ExternalMessageFacade {
+
+	private static final String SURVEY_PERIOD_INTERVAL_DAYS_CONFIG_KEY = "SURVEY_PERIOD_INTERVAL_DAYS";
+	private static final String SURVEY_AS_EXTERNAL_MESSAGE_ADAPTER_JNDI_CONFIG_KEY = "SURVEY_AS_EXTERNAL_MESSAGE_ADAPTER_JNDI_KEY";
+	public static final String DEFAULT_SURVEY_PERIOD_INTERVAL_DAYS = "5";
+
+	private final Logger logger = LoggerFactory.getLogger(getClass());
 
 	public static final List<String> VALID_SORT_PROPERTY_NAMES = Arrays.asList(
 		ExternalMessageIndexDto.UUID,
@@ -111,8 +172,6 @@ public class ExternalMessageFacadeEjb implements ExternalMessageFacade {
 	@PersistenceContext(unitName = ModelConstants.PERSISTENCE_UNIT_NAME)
 	private EntityManager em;
 
-	private final Logger logger = LoggerFactory.getLogger(getClass());
-
 	@EJB
 	private ExternalMessageService externalMessageService;
 
@@ -127,12 +186,25 @@ public class ExternalMessageFacadeEjb implements ExternalMessageFacade {
 	@EJB
 	private SampleService sampleService;
 	@EJB
-	private CaseService caseService;
+	private SymptomsFacadeEjb.SymptomsFacadeEjbLocal symptomsFacadeEjb;
 	@EJB
 	private UserService userService;
-
+	@EJB
+	private CountryService countryService;
+	@EJB
+	private FacilityService facilityService;
 	@EJB
 	private CustomizableEnumFacadeEjb.CustomizableEnumFacadeEjbLocal customizableEnumFacade;
+	@EJB
+	private AutomaticLabMessageProcessor automaticLabMessageProcessor;
+	@EJB
+	private FeatureConfigurationFacadeEjbLocal featureConfigurationFacade;
+	@Inject
+	private AutomaticSurveyResponseProcessor automaticSurveyResponseProcessor;
+	@Inject
+	private de.symeda.sormas.backend.patch.partial_retrieval.PartialRetrieverImpl partialRetriever;
+	@EJB
+	private SystemConfigurationValueFacade systemConfigurationValueFacade;
 
 	ExternalMessage fillOrBuildEntity(@NotNull ExternalMessageDto source, ExternalMessage target, boolean checkChangeDate) {
 
@@ -140,30 +212,65 @@ public class ExternalMessageFacadeEjb implements ExternalMessageFacade {
 
 		target.setType(source.getType());
 		target.setExternalMessageDetails(source.getExternalMessageDetails());
+		target.setCaseComments(source.getCaseComments());
 		target.setDisease(source.getDisease());
 		target.setDiseaseVariant(source.getDiseaseVariant());
 		target.setDiseaseVariantDetails(source.getDiseaseVariantDetails());
 		target.setMessageDateTime(source.getMessageDateTime());
+		target.setCaseClassification(source.getCaseClassification());
+		target.setCaseReportDate(source.getCaseReportDate());
+		target.setCaseSymptoms(symptomsFacadeEjb.fillOrBuildEntity(source.getCaseSymptoms(), target.getCaseSymptoms(), checkChangeDate));
 		target.setPersonBirthDateDD(source.getPersonBirthDateDD());
 		target.setPersonBirthDateMM(source.getPersonBirthDateMM());
 		target.setPersonBirthDateYYYY(source.getPersonBirthDateYYYY());
 		target.setPersonCity(source.getPersonCity());
+		target.setPersonExternalId(source.getPersonExternalId());
+		target.setPersonNationalHealthId(source.getPersonNationalHealthId());
 		target.setPersonFirstName(source.getPersonFirstName());
 		target.setPersonHouseNumber(source.getPersonHouseNumber());
 		target.setPersonLastName(source.getPersonLastName());
 		target.setPersonOtherName(source.getPersonOtherName());
 		target.setPersonPostalCode(source.getPersonPostalCode());
+		target.setPersonCountry(countryService.getByReferenceDto(source.getPersonCountry()));
+		target.setPersonFacility(facilityService.getByReferenceDto(source.getPersonFacility()));
 		target.setPersonSex(source.getPersonSex());
 		target.setPersonPresentCondition(source.getPersonPresentCondition());
 		target.setPersonStreet(source.getPersonStreet());
 		target.setStatus(source.getStatus());
 		target.setPersonPhone(source.getPersonPhone());
+		target.setPersonPhoneNumberType(source.getPersonPhoneNumberType());
 		target.setPersonEmail(source.getPersonEmail());
 		target.setReporterCity(source.getReporterCity());
 		target.setReporterExternalIds(source.getReporterExternalIds());
 		target.setReporterName(source.getReporterName());
 		target.setReporterPostalCode(source.getReporterPostalCode());
 		target.setReportMessageId(source.getReportMessageId());
+		target.setPersonAdditionalDetails(source.getPersonAdditionalDetails());
+		target.setPersonGuardianFirstName(source.getPersonGuardianFirstName());
+		target.setPersonGuardianLastName(source.getPersonGuardianLastName());
+		target.setPersonGuardianRelationship(source.getPersonGuardianRelationship());
+		target.setPersonGuardianPhone(source.getPersonGuardianPhone());
+		target.setPersonGuardianEmail(source.getPersonGuardianEmail());
+		target.setPersonOccupation(source.getPersonOccupation());
+
+		target.setNotifierFirstName(source.getNotifierFirstName());
+		target.setNotifierLastName(source.getNotifierLastName());
+		target.setNotifierRegistrationNumber(source.getNotifierRegistrationNumber());
+		target.setNotifierAddress(source.getNotifierAddress());
+		target.setNotifierEmail(source.getNotifierEmail());
+		target.setNotifierPhone(source.getNotifierPhone());
+		target.setTreatmentStarted(source.getTreatmentStarted());
+		target.setTreatmentNotApplicable(source.getTreatmentNotApplicable());
+		target.setTreatmentStartedDate(source.getTreatmentStartedDate());
+		target.setDiagnosticDate(source.getDiagnosticDate());
+		target.setActivitiesAsCase(source.getActivitiesAsCase());
+		target.setExposures(source.getExposures());
+		target.setAdditionalPersonContactDetails(source.getAdditionalPersonContactDetails());
+		target.setAdditionalPersonAddresses(source.getAdditionalPersonAddresses());
+		target.setDeceasedDate(source.getDeceasedDate());
+		target.setCauseOfDeath(source.getCauseOfDeath());
+		target.setCauseOfDeathDetails(source.getCauseOfDeathDetails());
+		target.setCauseOfDeathDisease(source.getCauseOfDeathDisease());
 
 		target.setReportId(source.getReportId());
 		if (source.getAssignee() != null) {
@@ -180,6 +287,43 @@ public class ExternalMessageFacadeEjb implements ExternalMessageFacade {
 			target.setSampleReports(sampleReports);
 		}
 		target.setSurveillanceReport(surveillanceReportService.getByReferenceDto(source.getSurveillanceReport()));
+		target.setVaccinationStatus(source.getVaccinationStatus());
+		target.setAdmittedToHealthFacility(source.getAdmittedToHealthFacility());
+		target.setHospitalizationFacilityName(source.getHospitalizationFacilityName());
+		target.setHospitalizationFacilityExternalId(source.getHospitalizationFacilityExternalId());
+		target.setHospitalizationFacilityDepartment(source.getHospitalizationFacilityDepartment());
+		target.setHospitalizationAdmissionDate(source.getHospitalizationAdmissionDate());
+		target.setHospitalizationDischargeDate(source.getHospitalizationDischargeDate());
+
+		target.setRadiographyCompatibility(source.getRadiographyCompatibility());
+		target.setOtherDiagnosticCriteria(source.getOtherDiagnosticCriteria());
+
+		target.setTuberculosis(source.getTuberculosis());
+		target.setHiv(source.getHiv());
+		target.setHivArt(source.getHivArt());
+		target.setTuberculosisInfectionYear(source.getTuberculosisInfectionYear());
+		target.setPreviousTuberculosisTreatment(source.getPreviousTuberculosisTreatment());
+		target.setComplianceWithTreatment(source.getComplianceWithTreatment());
+		target.setTuberculosisDirectlyObservedTreatment(source.getTuberculosisDirectlyObservedTreatment());
+		target.setTuberculosisMdrXdrTuberculosis(source.getTuberculosisMdrXdrTuberculosis());
+		target.setTuberculosisBeijingLineage(source.getTuberculosisBeijingLineage());
+		target.setMalaria(source.getMalaria());
+		target.setMalariaInfectedYear(source.getMalariaInfectedYear());
+		target.setAirportWorker(source.getAirportWorker());
+		target.setHealthcareProfessional(source.getHealthcareProfessional());
+		target.setModeOfTransmission(source.getModeOfTransmission());
+		target.setModeOfTransmissionType(source.getModeOfTransmissionType());
+
+		ExternalSurveyResponseData surveyResponseData = source.getSurveyResponseData();
+
+		if (surveyResponseData != null) {
+			target.setAdditionalDataType(ExternalMessageAdditionalDataType.SURVEY_RESPONSE_DATA);
+
+			String additionalData = ObjectMapperProvider.writeValueAsStringFailSafe(surveyResponseData);
+
+			target.setAdditionalDataJson(additionalData);
+		}
+
 		return target;
 	}
 
@@ -204,8 +348,128 @@ public class ExternalMessageFacadeEjb implements ExternalMessageFacade {
 	}
 
 	@Override
+	@RightsAllowed(UserRight._EXTERNAL_MESSAGE_SURVEY_RESPONSE_PROCESS)
+	public List<ExternalMessageDto> saveAndProcessSurveyResponses(Date since) {
+
+		if (since == null) {
+			int dateRange = Integer.parseInt(
+				Optional.ofNullable(systemConfigurationValueFacade.getValue(SURVEY_PERIOD_INTERVAL_DAYS_CONFIG_KEY))
+					.orElse(DEFAULT_SURVEY_PERIOD_INTERVAL_DAYS));
+
+			since = DateHelper.addDays(new Date(), -dateRange);
+		}
+
+		logger.debug("Since date: [{}] to fetch external survey responses", since);
+
+		ExternalMessageAdapterFacade externalLabResultsFacade = getExternalSurveyProviderFacade();
+		ExternalMessageResult<List<ExternalMessageDto>> externalMessagesResult = externalLabResultsFacade.getExternalMessages(since);
+
+		List<ExternalMessageDto> filteredSurveyResponses = externalMessagesResult.getValue().stream().filter(Objects::nonNull).collect(toList());
+		List<String> reportIds = filteredSurveyResponses.stream().map(ExternalMessageDto::getReportId).filter(Objects::nonNull).collect(toList());
+
+		if (CollectionUtils.isEmpty(reportIds)) {
+			logger.info("No reportIds found, this means there is no new external survey responses. Stopping processing");
+			return List.of();
+		}
+
+		logger.debug("ReportIds that will be processed: [{}]", reportIds);
+		Map<String, de.symeda.sormas.api.utils.Tuple<ExternalMessageStatus, String>> statusUuidTuplesByReportId =
+			externalMessageService.getUuidsByReportIds(reportIds);
+
+		Set<String> unProcessedMessagesReportIds = statusUuidTuplesByReportId.entrySet()
+			.stream()
+			.filter(tuple -> tuple.getValue().getFirst() == ExternalMessageStatus.UNPROCESSED)
+			.map(Map.Entry::getKey)
+			.collect(Collectors.toSet());
+
+		Set<String> alreadyPresentReportIds = statusUuidTuplesByReportId.keySet();
+
+		// to replace existing messages and NOT creating new ones for same survey responses
+		filteredSurveyResponses.forEach(dto -> {
+			de.symeda.sormas.api.utils.Tuple<ExternalMessageStatus, String> tuple = statusUuidTuplesByReportId.get(dto.getReportId());
+			if (tuple != null && tuple.getFirst() == ExternalMessageStatus.UNPROCESSED) {
+				dto.setUuid(tuple.getSecond());
+			}
+		});
+
+		filteredSurveyResponses = filteredSurveyResponses.stream()
+			.filter(
+				externalMessage -> !alreadyPresentReportIds.contains(externalMessage.getReportId())
+					|| unProcessedMessagesReportIds.contains(externalMessage.getReportId()))
+			.collect(toList());
+
+		if (logger.isTraceEnabled()) {
+			logger.trace("Computed survey responses: \n{}", ObjectMapperProvider.writeValueAsStringFailSafe(filteredSurveyResponses));
+		}
+
+		List<ExternalMessageDto> savedDtos;
+		try {
+			List<SurveyResponseProcessingResult> processingResults = automaticSurveyResponseProcessor.processSurveyResponses(filteredSurveyResponses);
+
+			processingResults.forEach(wrapper -> {
+				ProcessingResultStatus result = wrapper.getResultStatus();
+				if (result == null || result.isCanceled()) {
+					logger.error(
+						"Processing of surveyResponse with UUID {} has been canceled, result: [{}]",
+						wrapper.getExternalMessage().getUuid(),
+						wrapper);
+				}
+			});
+		} catch (InterruptedException e) {
+			logger.error("Could not process survey responses with UUID [{}]", extractUuids(filteredSurveyResponses), e);
+			Thread.currentThread().interrupt();
+		} catch (ExecutionException e) {
+			logger.error("Could not process survey responses with UUID [{}]", extractUuids(filteredSurveyResponses), e);
+		} finally {
+			savedDtos = filteredSurveyResponses.stream()
+				.peek(externalMessageDto -> externalMessageDto.setChangeDate(new Date()))
+				.map(this::save)
+				.collect(toList());
+		}
+
+		if (logger.isTraceEnabled()) {
+			logger.trace("Saved survey responses external messages: \n{}", ObjectMapperProvider.writeValueAsStringFailSafe(savedDtos));
+		}
+
+		return savedDtos;
+	}
+
+	@Override
 	public ExternalMessageDto save(@Valid ExternalMessageDto dto) {
 		return save(dto, true, false);
+	}
+
+	@Override
+	public ExternalMessageDto saveAndProcessLabmessage(@Valid ExternalMessageDto labMessage) {
+		if (!labMessage.isAutomaticProcessingPossible() || !checkAutomaticProcessingAllowed()) {
+			return save(labMessage);
+		}
+
+		try {
+			ProcessingResult<ExternalMessageProcessingResult> result = automaticLabMessageProcessor.processLabMessage(labMessage);
+
+			if (result.getStatus().isCanceled()) {
+				logger.error("Processing of lab message with UUID {} has been canceled", labMessage.getUuid());
+			}
+		} catch (ExecutionException e) {
+			logger.error("Could not process lab message with UUID " + labMessage.getUuid(), e);
+		} catch (InterruptedException e) {
+			logger.error("Could not process lab message with UUID " + labMessage.getUuid(), e);
+			Thread.currentThread().interrupt();
+		} finally {
+			save(labMessage);
+		}
+
+		return getByUuid(labMessage.getUuid());
+	}
+
+	private List<String> extractUuids(List<ExternalMessageDto> dtos) {
+		return dtos.stream().map(EntityDto::getUuid).filter(Objects::nonNull).collect(toList());
+	}
+
+	private boolean checkAutomaticProcessingAllowed() {
+		return featureConfigurationFacade.isPropertyValueTrue(FeatureType.EXTERNAL_MESSAGES, FeatureTypeProperty.FORCE_AUTOMATIC_PROCESSING)
+			|| !featureConfigurationFacade.isAnyFeatureEnabled(FeatureType.CONTACT_TRACING, FeatureType.EVENT_SURVEILLANCE);
 	}
 
 	public ExternalMessageDto save(@Valid ExternalMessageDto dto, boolean checkChangeDate, boolean newTransaction) {
@@ -285,23 +549,32 @@ public class ExternalMessageFacadeEjb implements ExternalMessageFacade {
 
 		target.setType(source.getType());
 		target.setExternalMessageDetails(source.getExternalMessageDetails());
+		target.setCaseComments(source.getCaseComments());
 		target.setDisease(source.getDisease());
 		target.setDiseaseVariant(source.getDiseaseVariant());
 		target.setDiseaseVariantDetails(source.getDiseaseVariantDetails());
 		target.setMessageDateTime(source.getMessageDateTime());
+		target.setCaseClassification(source.getCaseClassification());
+		target.setCaseReportDate(source.getCaseReportDate());
+		target.setCaseSymptoms(SymptomsFacadeEjb.toSymptomsDto(source.getCaseSymptoms()));
 		target.setPersonBirthDateDD(source.getPersonBirthDateDD());
 		target.setPersonBirthDateMM(source.getPersonBirthDateMM());
 		target.setPersonBirthDateYYYY(source.getPersonBirthDateYYYY());
 		target.setPersonCity(source.getPersonCity());
+		target.setPersonExternalId(source.getPersonExternalId());
+		target.setPersonNationalHealthId(source.getPersonNationalHealthId());
 		target.setPersonFirstName(source.getPersonFirstName());
 		target.setPersonHouseNumber(source.getPersonHouseNumber());
 		target.setPersonLastName(source.getPersonLastName());
 		target.setPersonOtherName(source.getPersonOtherName());
 		target.setPersonPostalCode(source.getPersonPostalCode());
+		target.setPersonCountry(CountryFacadeEjb.toReferenceDto(source.getPersonCountry()));
+		target.setPersonFacility(FacilityFacadeEjb.toReferenceDto(source.getPersonFacility()));
 		target.setPersonSex(source.getPersonSex());
 		target.setPersonPresentCondition(source.getPersonPresentCondition());
 		target.setPersonStreet(source.getPersonStreet());
 		target.setPersonPhone(source.getPersonPhone());
+		target.setPersonPhoneNumberType(source.getPersonPhoneNumberType());
 		target.setPersonEmail(source.getPersonEmail());
 		target.setReporterCity(source.getReporterCity());
 		target.setReporterExternalIds(source.getReporterExternalIds());
@@ -309,6 +582,32 @@ public class ExternalMessageFacadeEjb implements ExternalMessageFacade {
 		target.setReporterPostalCode(source.getReporterPostalCode());
 		target.setStatus(source.getStatus());
 		target.setReportMessageId(source.getReportMessageId());
+		target.setPersonAdditionalDetails(source.getPersonAdditionalDetails());
+		target.setPersonGuardianFirstName(source.getPersonGuardianFirstName());
+		target.setPersonGuardianLastName(source.getPersonGuardianLastName());
+		target.setPersonGuardianRelationship(source.getPersonGuardianRelationship());
+		target.setPersonGuardianPhone(source.getPersonGuardianPhone());
+		target.setPersonGuardianEmail(source.getPersonGuardianEmail());
+		target.setPersonOccupation(source.getPersonOccupation());
+
+		target.setNotifierFirstName(source.getNotifierFirstName());
+		target.setNotifierLastName(source.getNotifierLastName());
+		target.setNotifierRegistrationNumber(source.getNotifierRegistrationNumber());
+		target.setNotifierAddress(source.getNotifierAddress());
+		target.setNotifierEmail(source.getNotifierEmail());
+		target.setNotifierPhone(source.getNotifierPhone());
+		target.setTreatmentStarted(source.getTreatmentStarted());
+		target.setTreatmentNotApplicable(source.getTreatmentNotApplicable());
+		target.setTreatmentStartedDate(source.getTreatmentStartedDate());
+		target.setDiagnosticDate(source.getDiagnosticDate());
+		target.setActivitiesAsCase(source.getActivitiesAsCase());
+		target.setExposures(source.getExposures());
+		target.setAdditionalPersonContactDetails(source.getAdditionalPersonContactDetails());
+		target.setAdditionalPersonAddresses(source.getAdditionalPersonAddresses());
+		target.setDeceasedDate(source.getDeceasedDate());
+		target.setCauseOfDeath(source.getCauseOfDeath());
+		target.setCauseOfDeathDetails(source.getCauseOfDeathDetails());
+		target.setCauseOfDeathDisease(source.getCauseOfDeathDisease());
 
 		target.setReportId(source.getReportId());
 		if (source.getSampleReports() != null) {
@@ -321,6 +620,51 @@ public class ExternalMessageFacadeEjb implements ExternalMessageFacade {
 			target.setAssignee(source.getAssignee().toReference());
 		}
 
+		target.setVaccinationStatus(source.getVaccinationStatus());
+		target.setAdmittedToHealthFacility(source.getAdmittedToHealthFacility());
+		target.setHospitalizationFacilityName(source.getHospitalizationFacilityName());
+		target.setHospitalizationFacilityExternalId(source.getHospitalizationFacilityExternalId());
+		target.setHospitalizationFacilityDepartment(source.getHospitalizationFacilityDepartment());
+		target.setHospitalizationAdmissionDate(source.getHospitalizationAdmissionDate());
+		target.setHospitalizationDischargeDate(source.getHospitalizationDischargeDate());
+
+		target.setRadiographyCompatibility(source.getRadiographyCompatibility());
+		target.setOtherDiagnosticCriteria(source.getOtherDiagnosticCriteria());
+
+		target.setTuberculosis(source.getTuberculosis());
+		target.setHiv(source.getHiv());
+		target.setHivArt(source.getHivArt());
+		target.setTuberculosisInfectionYear(source.getTuberculosisInfectionYear());
+		target.setPreviousTuberculosisTreatment(source.getPreviousTuberculosisTreatment());
+		target.setComplianceWithTreatment(source.getComplianceWithTreatment());
+		target.setTuberculosisDirectlyObservedTreatment(source.getTuberculosisDirectlyObservedTreatment());
+		target.setTuberculosisMdrXdrTuberculosis(source.getTuberculosisMdrXdrTuberculosis());
+		target.setTuberculosisBeijingLineage(source.getTuberculosisBeijingLineage());
+		target.setMalaria(source.getMalaria());
+		target.setMalariaInfectedYear(source.getMalariaInfectedYear());
+		target.setAirportWorker(source.getAirportWorker());
+		target.setHealthcareProfessional(source.getHealthcareProfessional());
+		target.setModeOfTransmission(source.getModeOfTransmission());
+		target.setModeOfTransmissionType(source.getModeOfTransmissionType());
+
+		ExternalMessageAdditionalDataType additionalDataType = source.getAdditionalDataType();
+		String additionalDataJson = source.getAdditionalDataJson();
+		if (additionalDataType != null && additionalDataJson != null) {
+			try {
+				Object additionalDataInstance = ObjectMapperProvider.getInstance().readValue(additionalDataJson, additionalDataType.getDataClass());
+				if (additionalDataInstance instanceof ExternalSurveyResponseData) {
+					target.setSurveyResponseData((ExternalSurveyResponseData) additionalDataInstance);
+				} else {
+					throw new IllegalStateException(
+						String.format(
+							"Unexpected additionalDataType: [%s], cannot be mapped into the DTO",
+							additionalDataInstance.getClass().getName()));
+				}
+			} catch (JsonProcessingException e) {
+				throw new RuntimeException("Couldn't read additionalData into: ExternalSurveyResponseData", e);
+			}
+		}
+
 		return target;
 	}
 
@@ -330,29 +674,42 @@ public class ExternalMessageFacadeEjb implements ExternalMessageFacade {
 	}
 
 	@Override
-	@RightsAllowed(UserRight._EXTERNAL_MESSAGE_DELETE)
+	@RightsAllowed({
+		UserRight._EXTERNAL_MESSAGE_LABORATORY_DELETE,
+		UserRight._EXTERNAL_MESSAGE_DOCTOR_DECLARATION_DELETE,
+		UserRight._EXTERNAL_MESSAGE_SURVEY_RESPONSE_DELETE })
 	public void delete(String uuid) {
 		externalMessageService.deletePermanent(externalMessageService.getByUuid(uuid));
 	}
 
 	@Override
-	@RightsAllowed(UserRight._EXTERNAL_MESSAGE_DELETE)
-	public void delete(List<String> uuids) {
-		List<String> deletedExternalMessageUuids = new ArrayList<>();
+	@RightsAllowed({
+		UserRight._EXTERNAL_MESSAGE_LABORATORY_DELETE,
+		UserRight._EXTERNAL_MESSAGE_DOCTOR_DECLARATION_DELETE,
+		UserRight._EXTERNAL_MESSAGE_SURVEY_RESPONSE_DELETE, })
+	public List<ProcessedEntity> delete(List<String> uuids) {
+		List<ProcessedEntity> processedExternalMessages = new ArrayList<>();
 		List<ExternalMessage> externalMessagesToBeDeleted = externalMessageService.getByUuids(uuids);
 
 		if (externalMessagesToBeDeleted != null) {
 			externalMessagesToBeDeleted.forEach(externalMessageToBeDeleted -> {
-				if (externalMessageToBeDeleted.getStatus() != ExternalMessageStatus.PROCESSED) {
-					try {
+
+				try {
+					if (externalMessageToBeDeleted.getStatus() != ExternalMessageStatus.PROCESSED) {
 						externalMessageService.deletePermanent(externalMessageToBeDeleted);
-						deletedExternalMessageUuids.add(externalMessageToBeDeleted.getUuid());
-					} catch (Exception e) {
-						logger.error("The external message with uuid:" + externalMessageToBeDeleted.getUuid() + "could not be deleted");
+						processedExternalMessages.add(new ProcessedEntity(externalMessageToBeDeleted.getUuid(), ProcessedEntityStatus.SUCCESS));
+					} else {
+						processedExternalMessages.add(new ProcessedEntity(externalMessageToBeDeleted.getUuid(), ProcessedEntityStatus.NOT_ELIGIBLE));
 					}
+				} catch (Exception e) {
+					processedExternalMessages.add(new ProcessedEntity(externalMessageToBeDeleted.getUuid(), ProcessedEntityStatus.INTERNAL_FAILURE));
+					logger
+						.error("The external message with uuid {} could not be deleted due to an Exception", externalMessageToBeDeleted.getUuid(), e);
 				}
 			});
 		}
+
+		return processedExternalMessages;
 	}
 
 	@Override
@@ -416,35 +773,42 @@ public class ExternalMessageFacadeEjb implements ExternalMessageFacade {
 
 		IterableHelper.executeBatched(indexListIds, ModelConstants.PARAMETER_LIMIT, batchedIds -> {
 			CriteriaBuilder cb = em.getCriteriaBuilder();
-			CriteriaQuery<ExternalMessageIndexDto> cq = cb.createQuery(ExternalMessageIndexDto.class);
+			CriteriaQuery<Tuple> cq = cb.createQuery(Tuple.class);
 			Root<ExternalMessage> externalMessage = cq.from(ExternalMessage.class);
 			Join<ExternalMessage, User> userJoin = externalMessage.join(ExternalMessage.ASSIGNEE, JoinType.LEFT);
 
+			List<Order> orderList = getOrderList(sortProperties, cb, externalMessage);
+
 			cq.multiselect(
-				externalMessage.get(ExternalMessage.UUID),
-				externalMessage.get(ExternalMessage.TYPE),
-				externalMessage.get(ExternalMessage.MESSAGE_DATE_TIME),
-				externalMessage.get(ExternalMessage.REPORTER_NAME),
-				externalMessage.get(ExternalMessage.REPORTER_POSTAL_CODE),
-				externalMessage.get(ExternalMessage.DISEASE),
-				externalMessage.get(ExternalMessage.DISEASE_VARIANT),
-				externalMessage.get(ExternalMessage.PERSON_FIRST_NAME),
-				externalMessage.get(ExternalMessage.PERSON_LAST_NAME),
-				externalMessage.get(ExternalMessage.PERSON_OTHER_NAME),
-				externalMessage.get(ExternalMessage.PERSON_BIRTH_DATE_YYYY),
-				externalMessage.get(ExternalMessage.PERSON_BIRTH_DATE_MM),
-				externalMessage.get(ExternalMessage.PERSON_BIRTH_DATE_DD),
-				externalMessage.get(ExternalMessage.PERSON_POSTAL_CODE),
-				externalMessage.get(ExternalMessage.STATUS),
-				userJoin.get(User.UUID),
-				userJoin.get(User.FIRST_NAME),
-				userJoin.get(User.LAST_NAME));
+				Stream
+					.concat(
+						Stream.of(
+							externalMessage.get(ExternalMessage.UUID),
+							externalMessage.get(ExternalMessage.TYPE),
+							externalMessage.get(ExternalMessage.MESSAGE_DATE_TIME),
+							externalMessage.get(ExternalMessage.REPORTER_NAME),
+							externalMessage.get(ExternalMessage.REPORTER_POSTAL_CODE),
+							externalMessage.get(ExternalMessage.DISEASE),
+							externalMessage.get(ExternalMessage.DISEASE_VARIANT_VALUE),
+							externalMessage.get(ExternalMessage.PERSON_FIRST_NAME),
+							externalMessage.get(ExternalMessage.PERSON_LAST_NAME),
+							externalMessage.get(ExternalMessage.PERSON_OTHER_NAME),
+							externalMessage.get(ExternalMessage.PERSON_BIRTH_DATE_YYYY),
+							externalMessage.get(ExternalMessage.PERSON_BIRTH_DATE_MM),
+							externalMessage.get(ExternalMessage.PERSON_BIRTH_DATE_DD),
+							externalMessage.get(ExternalMessage.PERSON_POSTAL_CODE),
+							externalMessage.get(ExternalMessage.STATUS),
+							userJoin.get(User.UUID),
+							userJoin.get(User.FIRST_NAME),
+							userJoin.get(User.LAST_NAME)),
+						orderList.stream().map(Order::getExpression))
+					.collect(toList()));
 
 			cq.where(externalMessage.get(ExternalMessage.ID).in(batchedIds));
-			cq.orderBy(getOrderList(sortProperties, cb, externalMessage));
+			cq.orderBy(orderList);
 			cq.distinct(true);
 
-			messages.addAll(QueryHelper.getResultList(em, cq, null, null));
+			messages.addAll(QueryHelper.getResultList(em, cq, new ExternalMessageIndexDtoResultTransformer(), null, null));
 		});
 
 		return messages;
@@ -534,16 +898,38 @@ public class ExternalMessageFacadeEjb implements ExternalMessageFacade {
 
 		if (!CollectionUtils.isEmpty(sortProperties)) {
 			for (SortProperty sortProperty : sortProperties) {
-				if (ExternalMessageIndexDto.PERSON_BIRTH_DATE.equals(sortProperty.propertyName)) {
-					Expression<?> birthdateYYYY = externalMessageRoot.get(ExternalMessage.PERSON_BIRTH_DATE_YYYY);
-					order.add(sortProperty.ascending ? cb.asc(birthdateYYYY) : cb.desc(birthdateYYYY));
-					Expression<?> birthdateMM = externalMessageRoot.get(ExternalMessage.PERSON_BIRTH_DATE_MM);
-					order.add(sortProperty.ascending ? cb.asc(birthdateMM) : cb.desc(birthdateMM));
-					Expression<?> birthdateDD = externalMessageRoot.get(ExternalMessage.PERSON_BIRTH_DATE_DD);
-					order.add(sortProperty.ascending ? cb.asc(birthdateDD) : cb.desc(birthdateDD));
-				} else if (VALID_SORT_PROPERTY_NAMES.contains(sortProperty.propertyName)) {
-					Expression<?> expression = externalMessageRoot.get(sortProperty.propertyName);
-					order.add(sortProperty.ascending ? cb.asc(expression) : cb.desc(expression));
+				CriteriaBuilderHelper.OrderBuilder orderBuilder = CriteriaBuilderHelper.createOrderBuilder(cb, sortProperty.ascending);
+				switch (sortProperty.propertyName) {
+				case ExternalMessageIndexDto.PERSON_BIRTH_DATE:
+					order.addAll(
+						orderBuilder.build(
+							externalMessageRoot.get(ExternalMessage.PERSON_BIRTH_DATE_YYYY),
+							externalMessageRoot.get(ExternalMessage.PERSON_BIRTH_DATE_MM),
+							externalMessageRoot.get(ExternalMessage.PERSON_BIRTH_DATE_DD)));
+					break;
+				case ExternalMessageIndexDto.ASSIGNEE:
+					Join<ExternalMessage, User> userJoin = externalMessageRoot.join(ExternalMessage.ASSIGNEE, JoinType.LEFT);
+					order.addAll(orderBuilder.build(cb.lower(userJoin.get(User.FIRST_NAME)), cb.lower(userJoin.get(User.LAST_NAME))));
+					break;
+				case ExternalMessageIndexDto.UUID:
+				case ExternalMessageIndexDto.TYPE:
+				case ExternalMessageIndexDto.MESSAGE_DATE_TIME:
+				case ExternalMessageIndexDto.STATUS:
+				case ExternalMessageIndexDto.DISEASE:
+					order.addAll(orderBuilder.build(externalMessageRoot.get(sortProperty.propertyName)));
+					break;
+				case ExternalMessageIndexDto.DISEASE_VARIANT:
+					order.addAll(orderBuilder.build(externalMessageRoot.get(ExternalMessage.DISEASE_VARIANT_VALUE)));
+					break;
+				case ExternalMessageIndexDto.PERSON_FIRST_NAME:
+				case ExternalMessageIndexDto.PERSON_LAST_NAME:
+				case ExternalMessageIndexDto.PERSON_POSTAL_CODE:
+				case ExternalMessageIndexDto.REPORTER_NAME:
+				case ExternalMessageIndexDto.REPORTER_POSTAL_CODE:
+					order.addAll(orderBuilder.build(cb.lower(externalMessageRoot.get(sortProperty.propertyName))));
+					break;
+				default:
+					throw new IllegalArgumentException("Unknown sort property: " + sortProperty.propertyName);
 				}
 			}
 		}
@@ -573,7 +959,9 @@ public class ExternalMessageFacadeEjb implements ExternalMessageFacade {
 	@Override
 	@RightsAllowed({
 		UserRight._SYSTEM,
-		UserRight._EXTERNAL_MESSAGE_VIEW })
+		UserRight._EXTERNAL_MESSAGE_ACCESS,
+		UserRight._EXTERNAL_MESSAGE_LABORATORY_VIEW,
+		UserRight._EXTERNAL_MESSAGE_DOCTOR_DECLARATION_VIEW })
 	public ExternalMessageFetchResult fetchAndSaveExternalMessages(Date since) {
 
 		SystemEventDto currentSync = syncFacadeEjb.startSyncFor(SystemEventType.FETCH_EXTERNAL_MESSAGES);
@@ -622,6 +1010,35 @@ public class ExternalMessageFacadeEjb implements ExternalMessageFacade {
 		}
 
 		return (ExternalMessageAdapterFacade) ic.lookup(jndiName);
+	}
+
+	private ExternalMessageAdapterFacade getSurveyExternalMessageFacade() {
+		try {
+			InitialContext ic = new InitialContext();
+			String jndiName = configFacade.getExternalMessageAdapterJndiName();
+
+			if (jndiName == null) {
+				throw new CannotProceedException(I18nProperties.getValidationError(Validations.externalMessageConfigError));
+			}
+
+			return (ExternalMessageAdapterFacade) ic.lookup(jndiName);
+		} catch (NamingException e) {
+			throw new RuntimeException("Could not create of instance of SurveyExternalMessageFacade", e);
+		}
+	}
+
+	private SurveyAsExternalMessageAdapterFacade getExternalSurveyProviderFacade() {
+		String jndiName =
+			Optional.ofNullable(systemConfigurationValueFacade.getValue(SURVEY_AS_EXTERNAL_MESSAGE_ADAPTER_JNDI_CONFIG_KEY)).orElseGet(() -> {
+				String defaultName = "java:global/sormas-esante-adapter/SurveyExternalMessageAdapterFacadeEjb";
+				logger.debug("External Survey Provider JNDI Key not found, using default: [{}]", defaultName);
+				return defaultName;
+			});
+		try {
+			return (SurveyAsExternalMessageAdapterFacade) new InitialContext().lookup(jndiName);
+		} catch (NamingException e) {
+			throw new RuntimeException("Could not look up SurveyAsExternalMessageAdapterFacade via JNDI: " + jndiName, e);
+		}
 	}
 
 	@Override
@@ -698,6 +1115,96 @@ public class ExternalMessageFacadeEjb implements ExternalMessageFacade {
 	@Override
 	public ExternalMessageDto getForSurveillanceReport(SurveillanceReportReferenceDto surveillanceReport) {
 		return toDto(externalMessageService.getForSurveillanceReport(surveillanceReport));
+	}
+
+	@Override
+	@RightsAllowed(UserRight._EXTERNAL_MESSAGE_SURVEY_RESPONSE_PROCESS)
+	public ExternalMessageDto executeSurveyProcessing(String uuid) {
+		logger.debug("reAttemptSurveyProcessing: [{}]", uuid);
+		return overwriteSurveyResponse(uuid, null);
+	}
+
+	@Override
+	@RightsAllowed(UserRight._EXTERNAL_MESSAGE_SURVEY_RESPONSE_PROCESS)
+	public ExternalMessageDto overwriteSurveyResponse(String uuid, @Nullable PatchDictionary correctedDictionary) {
+		logger.debug("overwriteSurveyResponse: [{}],[{}]", uuid, correctedDictionary);
+		ExternalMessageDto externalMessage = getByUuid(uuid);
+		ExternalSurveyResponseData surveyResponseData = externalMessage.getSurveyResponseData();
+
+		if (surveyResponseData == null) {
+			throw new IllegalStateException(String.format("Missing surveyResponseData for external message: [%s]", uuid));
+		}
+
+		ExternalMessageSurveyResponseRequest latestRequest = surveyResponseData.getLatest().getRequest();
+
+		logger.info("On reprocessing replacement strategy is set to ALWAYS to allow override values, enable debug to see request");
+		logger.debug("Request before transformation: [{}]", latestRequest);
+
+		ExternalMessageSurveyResponseRequest correctedRequest = new ExternalMessageSurveyResponseRequest().setToken(latestRequest.getToken())
+			.setExternalSurveyId(latestRequest.getExternalSurveyId())
+			.setExternalRespondentId(latestRequest.getExternalRespondentId())
+			.setResponseReceivedDate(latestRequest.getResponseReceivedDate())
+			.setReplacementStrategy(DataReplacementStrategy.ALWAYS)
+			.setEmptyValueBehavior(latestRequest.getEmptyValueBehavior())
+			.setOrigin(latestRequest.getOrigin())
+			.setInputLanguages(latestRequest.getInputLanguages())
+			.setAllowFallbackValues(latestRequest.isAllowFallbackValues())
+			.setSkipIfAlreadyProcessed(latestRequest.isSkipIfAlreadyProcessed())
+			.setPatchedInCaseOfFailures(latestRequest.isPatchedInCaseOfFailures())
+			.setPatchDictionary(correctedDictionary != null ? correctedDictionary : latestRequest.getPatchDictionary())
+			.setExcludedPatchDictionary(latestRequest.getExcludedPatchDictionary());
+
+		logger.debug("Request after transformation: [{}]", correctedRequest);
+
+		ExternalMessageSurveyResponseWrapper updatedWrapper = new ExternalMessageSurveyResponseWrapper().setRequest(correctedRequest);
+		surveyResponseData.setUpdated(updatedWrapper);
+		externalMessage.setChangeDate(new Date());
+
+		ExternalMessageDto result;
+		try {
+			automaticSurveyResponseProcessor.processSurveyResponses(List.of(externalMessage));
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			throw new RuntimeException("Interrupted while reprocessing survey response", e);
+		} catch (java.util.concurrent.ExecutionException e) {
+			throw new RuntimeException("Error while reprocessing survey response", e);
+		} finally {
+			result = save(externalMessage);
+		}
+
+		return result;
+	}
+
+	@Override
+	public de.symeda.sormas.api.patch.partial_retrieval.DisplayablePartialRetrievalResponse fetchSurveyResponseFieldsForDisplay(
+		String externalMessageUuid) {
+
+		ExternalMessageDto externalMessage = getByUuid(externalMessageUuid);
+		de.symeda.sormas.api.externalmessage.survey.ExternalMessageSurveyResponseWrapper latest = externalMessage.getSurveyResponseData().getLatest();
+		de.symeda.sormas.api.externalmessage.survey.ExternalMessageSurveyResponseResult result = latest.getResult();
+
+		if (result == null || result.getCaseUuid() == null) {
+			logger.warn("Result was null or not link to a caseUuid, this should not occur. [{}],[{}]", externalMessage, latest);
+			return new de.symeda.sormas.api.patch.partial_retrieval.DisplayablePartialRetrievalResponse();
+		}
+
+		PatchDictionary patchDictionaryWrapper = latest.getRequest().getPatchDictionary();
+		LinkedHashMap<PatchField, Object> patchDictionary = patchDictionaryWrapper.getDictionary();
+		if (patchDictionary == null || patchDictionary.isEmpty()) {
+			logger.warn("patchDictionary was null or emtpy, this should not occur. [{}],[{}]", externalMessage, latest);
+			return new de.symeda.sormas.api.patch.partial_retrieval.DisplayablePartialRetrievalResponse();
+		}
+
+		java.util.Set<String> fieldPaths = patchDictionary.keySet().stream().map(PatchField::getField).collect(Collectors.toSet());
+
+		de.symeda.sormas.api.patch.partial_retrieval.PartialRetrievalRequest request =
+			new de.symeda.sormas.api.patch.partial_retrieval.PartialRetrievalRequest().setCaseUuid(result.getCaseUuid())
+				.setFieldsToRetrieve(fieldPaths);
+
+		DisplayablePartialRetrievalResponse response = partialRetriever.retrievePartialForDisplay(request);
+		logger.debug("retrieveSurveyResponseFieldsForDisplay: [{}]", response);
+
+		return response;
 	}
 
 	public static ExternalMessageReferenceDto toReferenceDto(ExternalMessage entity) {

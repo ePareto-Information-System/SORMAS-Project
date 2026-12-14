@@ -24,7 +24,6 @@ import java.util.Map;
 
 import javax.persistence.CascadeType;
 import javax.persistence.Column;
-import javax.persistence.Convert;
 import javax.persistence.Entity;
 import javax.persistence.EnumType;
 import javax.persistence.Enumerated;
@@ -37,11 +36,13 @@ import javax.persistence.OneToMany;
 import javax.persistence.OneToOne;
 import javax.persistence.Temporal;
 import javax.persistence.TemporalType;
+import javax.persistence.Transient;
 
 import org.hibernate.annotations.Type;
 
 import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.disease.DiseaseVariant;
+import de.symeda.sormas.api.disease.DiseaseVariantConverter;
 import de.symeda.sormas.api.event.DiseaseTransmissionMode;
 import de.symeda.sormas.api.event.EpidemiologicalEvidenceDetail;
 import de.symeda.sormas.api.event.EventIdentificationSource;
@@ -58,13 +59,14 @@ import de.symeda.sormas.api.event.MedicallyAssociatedTransmissionMode;
 import de.symeda.sormas.api.event.ParenteralTransmissionMode;
 import de.symeda.sormas.api.event.RiskLevel;
 import de.symeda.sormas.api.event.SpecificRisk;
+import de.symeda.sormas.api.event.SpecificRiskConverter;
 import de.symeda.sormas.api.event.TypeOfPlace;
 import de.symeda.sormas.api.exposure.WorkEnvironment;
 import de.symeda.sormas.api.externaldata.HasExternalData;
 import de.symeda.sormas.api.utils.YesNoUnknown;
 import de.symeda.sormas.backend.action.Action;
 import de.symeda.sormas.backend.common.CoreAdo;
-import de.symeda.sormas.backend.disease.DiseaseVariantConverter;
+import de.symeda.sormas.backend.environment.SignalVerification;
 import de.symeda.sormas.backend.location.Location;
 import de.symeda.sormas.backend.share.ExternalShareInfo;
 import de.symeda.sormas.backend.sormastosormas.entities.SormasToSormasShareable;
@@ -88,12 +90,12 @@ public class Event extends CoreAdo implements SormasToSormasShareable, HasExtern
 	public static final String INTERNAL_TOKEN = "internalToken";
 	public static final String EVENT_STATUS = "eventStatus";
 	public static final String RISK_LEVEL = "riskLevel";
-	public static final String SPECIFIC_RISK = "specificRisk";
+	public static final String SPECIFIC_RISK_VALUE = "specificRiskValue";
 	public static final String EVENT_INVESTIGATION_STATUS = "eventInvestigationStatus";
 	public static final String EVENT_INVESTIGATION_START_DATE = "eventInvestigationStartDate";
 	public static final String EVENT_INVESTIGATION_END_DATE = "eventInvestigationEndDate";
 	public static final String EVENT_MANAGEMENT_STATUS = "eventManagementStatus";
-	public static final String EVENT_PERSONS = "eventPersons";
+	public static final String EVENT_PARTICIPANTS = "eventParticipants";
 	public static final String EVENT_TITLE = "eventTitle";
 	public static final String EVENT_DESC = "eventDesc";
 	public static final String NOSOCOMIAL = "nosocomial";
@@ -123,7 +125,7 @@ public class Event extends CoreAdo implements SormasToSormasShareable, HasExtern
 	public static final String SRC_MEDIA_NAME = "srcMediaName";
 	public static final String SRC_MEDIA_DETAILS = "srcMediaDetails";
 	public static final String DISEASE = "disease";
-	public static final String DISEASE_VARIANT = "diseaseVariant";
+	public static final String DISEASE_VARIANT_VALUE = "diseaseVariantValue";
 	public static final String DISEASE_DETAILS = "diseaseDetails";
 	public static final String DISEASE_VARIANT_DETAILS = "diseaseVariantDetails";
 	public static final String RESPONSIBLE_USER = "responsibleUser";
@@ -145,17 +147,19 @@ public class Event extends CoreAdo implements SormasToSormasShareable, HasExtern
 
 	public static final String SORMAS_TO_SORMAS_ORIGIN_INFO = "sormasToSormasOriginInfo";
 	public static final String SORMAS_TO_SORMAS_SHARES = "sormasToSormasShares";
+	public static final String ENVIRONMENTS = "environments";
 
 	private Event superordinateEvent;
 	private List<Event> subordinateEvents;
 
 	private EventStatus eventStatus;
 	private RiskLevel riskLevel;
+	private String specificRiskValue;
 	private SpecificRisk specificRisk;
 	private EventInvestigationStatus eventInvestigationStatus;
 	private Date eventInvestigationStartDate;
 	private Date eventInvestigationEndDate;
-	private List<EventParticipant> eventPersons;
+	private List<EventParticipant> eventParticipants;
 	private String externalId;
 	private String externalToken;
 	private String eventTitle;
@@ -185,6 +189,7 @@ public class Event extends CoreAdo implements SormasToSormasShareable, HasExtern
 	private String srcMediaName;
 	private String srcMediaDetails;
 	private Disease disease;
+	private String diseaseVariantValue;
 	private DiseaseVariant diseaseVariant;
 	private String diseaseDetails;
 	private String diseaseVariantDetails;
@@ -212,6 +217,7 @@ public class Event extends CoreAdo implements SormasToSormasShareable, HasExtern
 	private List<Task> tasks;
 	private List<Action> actions;
 	private List<EventGroup> eventGroups;
+	private List<SignalVerification> environments;
 
 	private String internalToken;
 
@@ -238,14 +244,24 @@ public class Event extends CoreAdo implements SormasToSormasShareable, HasExtern
 		this.riskLevel = riskLevel;
 	}
 
-	@Column
-	@Convert(converter = SpecificRiskConverter.class)
+	@Column(name = "specificrisk")
+	public String getSpecificRiskValue() {
+		return specificRiskValue;
+	}
+
+	public void setSpecificRiskValue(String specificRiskValue) {
+		this.specificRiskValue = specificRiskValue;
+		this.specificRisk = new SpecificRiskConverter().convertToEntityAttribute(disease, specificRiskValue);
+	}
+
+	@Transient
 	public SpecificRisk getSpecificRisk() {
 		return specificRisk;
 	}
 
 	public void setSpecificRisk(SpecificRisk specificRisk) {
 		this.specificRisk = specificRisk;
+		this.specificRiskValue = new SpecificRiskConverter().convertToDatabaseColumn(specificRisk);
 	}
 
 	@Enumerated(EnumType.STRING)
@@ -276,12 +292,12 @@ public class Event extends CoreAdo implements SormasToSormasShareable, HasExtern
 	}
 
 	@OneToMany(cascade = {}, mappedBy = EventParticipant.EVENT)
-	public List<EventParticipant> getEventPersons() {
-		return eventPersons;
+	public List<EventParticipant> getEventParticipants() {
+		return eventParticipants;
 	}
 
-	public void setEventPersons(List<EventParticipant> eventPersons) {
-		this.eventPersons = eventPersons;
+	public void setEventParticipants(List<EventParticipant> eventParticipants) {
+		this.eventParticipants = eventParticipants;
 	}
 
 	@Column(length = CHARACTER_LIMIT_DEFAULT)
@@ -548,14 +564,24 @@ public class Event extends CoreAdo implements SormasToSormasShareable, HasExtern
 		this.disease = disease;
 	}
 
-	@Column
-	@Convert(converter = DiseaseVariantConverter.class)
+	@Column(name = "diseasevariant")
+	public String getDiseaseVariantValue() {
+		return diseaseVariantValue;
+	}
+
+	public void setDiseaseVariantValue(String diseaseVariantValue) {
+		this.diseaseVariantValue = diseaseVariantValue;
+		this.diseaseVariant = new DiseaseVariantConverter().convertToEntityAttribute(disease, diseaseVariantValue);
+	}
+
+	@Transient
 	public DiseaseVariant getDiseaseVariant() {
 		return diseaseVariant;
 	}
 
 	public void setDiseaseVariant(DiseaseVariant diseaseVariant) {
 		this.diseaseVariant = diseaseVariant;
+		this.diseaseVariantValue = new DiseaseVariantConverter().convertToDatabaseColumn(diseaseVariant);
 	}
 
 	@Column(length = CHARACTER_LIMIT_DEFAULT)
@@ -816,4 +842,17 @@ public class Event extends CoreAdo implements SormasToSormasShareable, HasExtern
 		this.externalShares = externalShares;
 	}
 
+	@ManyToMany(mappedBy = SignalVerification.EVENTS, fetch = FetchType.LAZY)
+	public List<SignalVerification> getEnvironments() {
+		return environments;
+	}
+
+	public void setEnvironments(List<SignalVerification> environments) {
+		this.environments = environments;
+	}
+
+	public void unlinkEnvironment(SignalVerification environment) {
+		environments.remove(environment);
+		environment.getEvents().remove(this);
+	}
 }

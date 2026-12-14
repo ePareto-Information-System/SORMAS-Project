@@ -18,12 +18,6 @@ package de.symeda.sormas.app.backend.sample;
 import static de.symeda.sormas.api.utils.FieldConstraints.CHARACTER_LIMIT_BIG;
 import static de.symeda.sormas.api.utils.FieldConstraints.CHARACTER_LIMIT_DEFAULT;
 
-import com.j256.ormlite.field.DataType;
-import com.j256.ormlite.field.DatabaseField;
-import com.j256.ormlite.table.DatabaseTable;
-
-import org.apache.commons.lang3.StringUtils;
-
 import java.util.Arrays;
 import java.util.Date;
 import java.util.HashSet;
@@ -36,11 +30,18 @@ import javax.persistence.EnumType;
 import javax.persistence.Enumerated;
 import javax.persistence.Transient;
 
+import org.apache.commons.lang3.StringUtils;
+
+import com.j256.ormlite.field.DataType;
+import com.j256.ormlite.field.DatabaseField;
+import com.j256.ormlite.table.DatabaseTable;
+
 import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.caze.CaseClassification;
 import de.symeda.sormas.api.customizableenum.CustomizableEnumType;
 import de.symeda.sormas.api.disease.DiseaseVariant;
 import de.symeda.sormas.api.sample.FinalClassification;
+import de.symeda.sormas.api.environment.environmentsample.Pathogen;
 import de.symeda.sormas.api.sample.PCRTestSpecification;
 import de.symeda.sormas.api.sample.PathogenTestResultType;
 import de.symeda.sormas.api.sample.PathogenTestResultVariant;
@@ -52,8 +53,10 @@ import de.symeda.sormas.api.utils.LabType;
 import de.symeda.sormas.api.utils.LatexCulture;
 import de.symeda.sormas.api.utils.PosNeg;
 import de.symeda.sormas.api.utils.YesNo;
+import de.symeda.sormas.api.sample.Serotype;
 import de.symeda.sormas.app.backend.common.DatabaseHelper;
 import de.symeda.sormas.app.backend.common.PseudonymizableAdo;
+import de.symeda.sormas.app.backend.environment.environmentsample.EnvironmentSample;
 import de.symeda.sormas.app.backend.facility.Facility;
 import de.symeda.sormas.app.backend.user.User;
 import de.symeda.sormas.app.util.DateFormatHelper;
@@ -69,9 +72,15 @@ public class PathogenTest extends PseudonymizableAdo {
 
 	public static final String TEST_DATE_TIME = "testDateTime";
 	public static final String SAMPLE = "sample";
+	public static final String ENVIRONMENT_SAMPLE = "environmentSample";
+
+	public static final String TEST_RESULT = "testResult";
 
 	@DatabaseField(foreign = true, foreignAutoRefresh = true)
 	private Sample sample;
+
+	@DatabaseField(foreign = true, foreignAutoRefresh = true)
+	private EnvironmentSample environmentSample;
 
 	@Enumerated(EnumType.STRING)
 	private PathogenTestType testType;
@@ -105,6 +114,14 @@ public class PathogenTest extends PseudonymizableAdo {
 	@Column(length = CHARACTER_LIMIT_DEFAULT)
 	private String testedDiseaseVariantDetails;
 
+	@Column(name = "testedPathogen", length = CHARACTER_LIMIT_DEFAULT)
+	private String testedPathogenString;
+
+	private Pathogen testedPathogen;
+
+	@Column(length = CHARACTER_LIMIT_DEFAULT)
+	private String testedPathogenDetails;
+
 	@Column
 	private String typingId;
 	@Column
@@ -126,8 +143,9 @@ public class PathogenTest extends PseudonymizableAdo {
 	@Column
 	private boolean fourFoldIncreaseAntibodyTiter;
 
-	@Column(length = CHARACTER_LIMIT_DEFAULT)
-	private String serotype;
+	@Column
+	@Enumerated(EnumType.STRING)
+	private Serotype serotype;
 
 	@DatabaseField
 	private Float cqValue;
@@ -260,6 +278,14 @@ public class PathogenTest extends PseudonymizableAdo {
 		this.sample = sample;
 	}
 
+	public EnvironmentSample getEnvironmentSample() {
+		return environmentSample;
+	}
+
+	public void setEnvironmentSample(EnvironmentSample environmentSample) {
+		this.environmentSample = environmentSample;
+	}
+
 	public PathogenTestType getTestType() {
 		return testType;
 	}
@@ -366,6 +392,40 @@ public class PathogenTest extends PseudonymizableAdo {
 		this.testedDiseaseVariantDetails = testedDiseaseVariantDetails;
 	}
 
+	public String getTestedPathogenString() {
+		return testedPathogenString;
+	}
+
+	public void setTestedPathogenString(String testedPathogenString) {
+		this.testedPathogenString = testedPathogenString;
+	}
+
+	@Transient
+	public Pathogen getTestedPathogen() {
+		if (StringUtils.isBlank(testedPathogenString)) {
+			return null;
+		} else {
+			return DatabaseHelper.getCustomizableEnumValueDao().getEnumValue(CustomizableEnumType.PATHOGEN, testedPathogenString);
+		}
+	}
+
+	public void setTestedPathogen(Pathogen testedPathogen) {
+		this.testedPathogen = testedPathogen;
+		if (testedPathogen == null) {
+			testedPathogenString = null;
+		} else {
+			testedPathogenString = testedPathogen.getValue();
+		}
+	}
+
+	public String getTestedPathogenDetails() {
+		return testedPathogenDetails;
+	}
+
+	public void setTestedPathogenDetails(String testedPathogenDetails) {
+		this.testedPathogenDetails = testedPathogenDetails;
+	}
+
 	public String getTypingId() {
 		return typingId;
 	}
@@ -462,11 +522,11 @@ public class PathogenTest extends PseudonymizableAdo {
 		this.testTypeText = testTypeText;
 	}
 
-	public String getSerotype() {
+	public Serotype getSerotype() {
 		return serotype;
 	}
 
-	public void setSerotype(String serotype) {
+	public void setSerotype(Serotype serotype) {
 		this.serotype = serotype;
 	}
 

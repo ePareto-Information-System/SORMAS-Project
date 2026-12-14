@@ -15,17 +15,21 @@
 
 package de.symeda.sormas.app.util;
 
+import org.apache.commons.collections4.CollectionUtils;
+
 import java.util.List;
 
 import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.utils.jurisdiction.JurisdictionValidator;
+import de.symeda.sormas.app.backend.config.ConfigProvider;
+import de.symeda.sormas.app.backend.user.UserDtoHelper;
 
 public abstract class BooleanJurisdictionValidator extends JurisdictionValidator<Boolean> {
 
 	private final UserJurisdiction userJurisdiction;
 
 	public BooleanJurisdictionValidator(List<BooleanJurisdictionValidator> associatedJurisdictionValidators, UserJurisdiction userJurisdiction) {
-		super(associatedJurisdictionValidators);
+		super(associatedJurisdictionValidators, UserDtoHelper.isRestrictedToAssignEntities(ConfigProvider.getUser()));
 		this.userJurisdiction = userJurisdiction;
 	}
 
@@ -49,8 +53,8 @@ public abstract class BooleanJurisdictionValidator extends JurisdictionValidator
 		if (getDisease() == null) {
 			return true;
 		}
-		if (userJurisdiction != null && userJurisdiction.getLimitedDisease() != null) {
-			return getDisease() == userJurisdiction.getLimitedDisease();
+		if (userJurisdiction != null && CollectionUtils.isNotEmpty(userJurisdiction.getLimitedDiseases())) {
+			return  userJurisdiction.getLimitedDiseases().contains(getDisease());
 		} else {
 			return true;
 		}

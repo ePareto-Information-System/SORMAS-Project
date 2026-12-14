@@ -3,9 +3,12 @@ package de.symeda.sormas.backend.immunization;
 import static de.symeda.sormas.backend.common.CriteriaBuilderHelper.andEquals;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import javax.ejb.EJB;
 import javax.ejb.LocalBean;
@@ -25,19 +28,21 @@ import javax.persistence.criteria.Selection;
 import org.apache.commons.collections4.CollectionUtils;
 
 import de.symeda.sormas.api.EntityRelevanceStatus;
+import de.symeda.sormas.api.common.DeletableEntityType;
 import de.symeda.sormas.api.feature.FeatureType;
 import de.symeda.sormas.api.feature.FeatureTypeProperty;
 import de.symeda.sormas.api.immunization.ImmunizationCriteria;
 import de.symeda.sormas.api.immunization.ImmunizationDateType;
 import de.symeda.sormas.api.immunization.ImmunizationIndexDto;
 import de.symeda.sormas.api.immunization.ImmunizationManagementStatus;
+import de.symeda.sormas.api.person.PersonAssociation;
 import de.symeda.sormas.api.person.PersonIndexDto;
 import de.symeda.sormas.api.utils.DataHelper;
 import de.symeda.sormas.api.utils.DateHelper;
 import de.symeda.sormas.api.utils.SortProperty;
 import de.symeda.sormas.backend.common.AbstractDeletableAdoService;
+import de.symeda.sormas.backend.common.ConfigFacadeEjb;
 import de.symeda.sormas.backend.common.CriteriaBuilderHelper;
-import de.symeda.sormas.backend.contact.Contact;
 import de.symeda.sormas.backend.feature.FeatureConfigurationFacadeEjb.FeatureConfigurationFacadeEjbLocal;
 import de.symeda.sormas.backend.immunization.entity.DirectoryImmunization;
 import de.symeda.sormas.backend.immunization.entity.Immunization;
@@ -49,6 +54,7 @@ import de.symeda.sormas.backend.person.PersonJoins;
 import de.symeda.sormas.backend.person.PersonJurisdictionPredicateValidator;
 import de.symeda.sormas.backend.person.PersonQueryContext;
 import de.symeda.sormas.backend.person.PersonService;
+import de.symeda.sormas.backend.specialcaseaccess.SpecialCaseAccessService;
 import de.symeda.sormas.backend.user.User;
 import de.symeda.sormas.backend.user.UserService;
 import de.symeda.sormas.backend.util.IterableHelper;
@@ -69,9 +75,11 @@ public class DirectoryImmunizationService extends AbstractDeletableAdoService<Di
 	private UserService userService;
 	@EJB
 	private FeatureConfigurationFacadeEjbLocal featureConfigurationFacade;
+	@EJB
+	private SpecialCaseAccessService specialCaseAccessService;
 
 	public DirectoryImmunizationService() {
-		super(DirectoryImmunization.class);
+		super(DirectoryImmunization.class, DeletableEntityType.IMMUNIZATION);
 	}
 
 	@Override
@@ -87,7 +95,7 @@ public class DirectoryImmunizationService extends AbstractDeletableAdoService<Di
 		IterableHelper.executeBatched(indexListIds, ModelConstants.PARAMETER_LIMIT, batchedIds -> {
 
 			final CriteriaBuilder cb = em.getCriteriaBuilder();
-			final CriteriaQuery<Object[]> cq = cb.createQuery(Object[].class);
+			final CriteriaQuery<Tuple> cq = cb.createQuery(Tuple.class);
 			final Root<DirectoryImmunization> immunization = cq.from(DirectoryImmunization.class);
 
 			DirectoryImmunizationQueryContext directoryImmunizationQueryContext = new DirectoryImmunizationQueryContext(cb, cq, immunization);
@@ -99,41 +107,41 @@ public class DirectoryImmunizationService extends AbstractDeletableAdoService<Di
 
 			final Join<DirectoryImmunization, LastVaccineType> lastVaccineType = joins.getLastVaccineType();
 
-		cq.multiselect(
-			immunization.get(Immunization.UUID),
-			person.get(Person.UUID),
-			person.get(Person.FIRST_NAME),
-			person.get(Person.LAST_NAME),
-			immunization.get(Immunization.DISEASE),
-			person.get(Person.APPROXIMATE_AGE),
-			person.get(Person.APPROXIMATE_AGE_TYPE),
-			person.get(Person.BIRTHDATE_DD),
-			person.get(Person.BIRTHDATE_MM),
-			person.get(Person.BIRTHDATE_YYYY),
-			person.get(Person.SEX),
-			district.get(District.NAME),
-			immunization.get(Immunization.MEANS_OF_IMMUNIZATION),
-			immunization.get(Immunization.IMMUNIZATION_MANAGEMENT_STATUS),
-			immunization.get(Immunization.IMMUNIZATION_STATUS),
-			immunization.get(Immunization.START_DATE),
-			immunization.get(Immunization.END_DATE),
-			lastVaccineType.get(LastVaccineType.VACCINE_TYPE),
-			immunization.get(Immunization.RECOVERY_DATE),
-			immunization.get(Immunization.DELETION_REASON),
-			immunization.get(Immunization.OTHER_DELETION_REASON),
-			JurisdictionHelper.booleanSelector(cb, isInJurisdictionOrOwned(directoryImmunizationQueryContext)),
-			immunization.get(Immunization.CHANGE_DATE));
+			cq.multiselect(
+				Stream
+					.concat(
+						Stream.of(
+							immunization.get(Immunization.UUID),
+							person.get(Person.UUID),
+							person.get(Person.FIRST_NAME),
+							person.get(Person.LAST_NAME),
+							immunization.get(Immunization.DISEASE),
+							person.get(Person.APPROXIMATE_AGE),
+							person.get(Person.APPROXIMATE_AGE_TYPE),
+							person.get(Person.BIRTHDATE_DD),
+							person.get(Person.BIRTHDATE_MM),
+							person.get(Person.BIRTHDATE_YYYY),
+							person.get(Person.SEX),
+							district.get(District.NAME),
+							immunization.get(Immunization.MEANS_OF_IMMUNIZATION),
+							immunization.get(Immunization.IMMUNIZATION_MANAGEMENT_STATUS),
+							immunization.get(Immunization.IMMUNIZATION_STATUS),
+							immunization.get(Immunization.START_DATE),
+							immunization.get(Immunization.END_DATE),
+							lastVaccineType.get(LastVaccineType.VACCINE_TYPE),
+							immunization.get(Immunization.RECOVERY_DATE),
+							immunization.get(Immunization.DELETION_REASON),
+							immunization.get(Immunization.OTHER_DELETION_REASON),
+							JurisdictionHelper.booleanSelector(cb, isInJurisdictionOrOwned(directoryImmunizationQueryContext)),
+							immunization.get(Immunization.CHANGE_DATE)),
+						// add sort properties to select
+						sortBy(sortProperties, directoryImmunizationQueryContext).stream())
+					.collect(Collectors.toList()));
 
-			Predicate filter = immunization.get(Immunization.ID).in(batchedIds);
-			buildWhereCondition(criteria, cb, cq, directoryImmunizationQueryContext, filter);
-
-			sortBy(sortProperties, directoryImmunizationQueryContext);
+			buildWhereCondition(criteria, cb, cq, directoryImmunizationQueryContext, immunization.get(Immunization.ID).in(batchedIds));
 			cq.distinct(true);
 
-			immunizations.addAll(
-				createQuery(cq, null, null).unwrap(org.hibernate.query.Query.class)
-					.setResultTransformer(new ImmunizationIndexDtoResultTransformer())
-					.getResultList());
+			immunizations.addAll(QueryHelper.getResultList(em, cq, new ImmunizationIndexDtoResultTransformer(), null, null));
 		});
 
 		return immunizations;
@@ -142,7 +150,7 @@ public class DirectoryImmunizationService extends AbstractDeletableAdoService<Di
 	private List<Long> getIndexListIds(ImmunizationCriteria criteria, Integer first, Integer max, List<SortProperty> sortProperties) {
 
 		final CriteriaBuilder cb = em.getCriteriaBuilder();
-		final CriteriaQuery<Tuple> cq = cb.createTupleQuery();;
+		final CriteriaQuery<Tuple> cq = cb.createTupleQuery();
 		final Root<DirectoryImmunization> immunization = cq.from(DirectoryImmunization.class);
 
 		DirectoryImmunizationQueryContext directoryImmunizationQueryContext = new DirectoryImmunizationQueryContext(cb, cq, immunization);
@@ -187,10 +195,10 @@ public class DirectoryImmunizationService extends AbstractDeletableAdoService<Di
 					expression = immunizationQueryContext.getJoins().getPerson().get(Person.UUID);
 					break;
 				case ImmunizationIndexDto.PERSON_FIRST_NAME:
-					expression = immunizationQueryContext.getJoins().getPerson().get(Person.FIRST_NAME);
+					expression = cb.lower(immunizationQueryContext.getJoins().getPerson().get(Person.FIRST_NAME));
 					break;
 				case ImmunizationIndexDto.PERSON_LAST_NAME:
-					expression = immunizationQueryContext.getJoins().getPerson().get(Person.LAST_NAME);
+					expression = cb.lower(immunizationQueryContext.getJoins().getPerson().get(Person.LAST_NAME));
 					break;
 				case ImmunizationIndexDto.AGE_AND_BIRTH_DATE:
 					expression = immunizationQueryContext.getJoins().getPerson().get(Person.APPROXIMATE_AGE);
@@ -199,7 +207,7 @@ public class DirectoryImmunizationService extends AbstractDeletableAdoService<Di
 					expression = immunizationQueryContext.getJoins().getPerson().get(Person.SEX);
 					break;
 				case ImmunizationIndexDto.DISTRICT:
-					expression = immunizationQueryContext.getJoins().getPersonJoins().getAddressJoins().getDistrict().get(District.NAME);
+					expression = cb.lower(immunizationQueryContext.getJoins().getPersonJoins().getAddressJoins().getDistrict().get(District.NAME));
 					break;
 				case ImmunizationIndexDto.LAST_VACCINE_TYPE:
 					expression = immunizationQueryContext.getJoins().getLastVaccineType().get(LastVaccineType.VACCINE_TYPE);
@@ -296,6 +304,7 @@ public class DirectoryImmunizationService extends AbstractDeletableAdoService<Di
 					CriteriaBuilderHelper.ilike(cb, person.get(Person.INTERNAL_TOKEN), textFilter),
 					CriteriaBuilderHelper.ilike(cb, person.get(Person.EXTERNAL_ID), textFilter),
 					CriteriaBuilderHelper.ilike(cb, person.get(Person.EXTERNAL_TOKEN), textFilter),
+					CriteriaBuilderHelper.ilike(cb, person.get(Person.NATIONAL_HEALTH_ID), textFilter),
 					CriteriaBuilderHelper.unaccentedIlike(cb, lastVaccineType.get(LastVaccineType.VACCINE_TYPE), textFilter));
 				filter = CriteriaBuilderHelper.and(cb, filter, likeFilters);
 			}
@@ -395,12 +404,22 @@ public class DirectoryImmunizationService extends AbstractDeletableAdoService<Di
 			return null;
 		}
 		final CriteriaBuilder cb = qc.getCriteriaBuilder();
+		Predicate filter = null;
 
-		Predicate filter = isInJurisdictionOrOwned(qc);
+		filter = isInJurisdictionOrOwned(qc);
 
-		if (currentUser.getLimitedDisease() != null) {
-			filter = CriteriaBuilderHelper.and(cb, filter, cb.equal(qc.getRoot().get(Contact.DISEASE), currentUser.getLimitedDisease()));
+		From<?, DirectoryImmunization> root = qc.getRoot();
+		DirectoryImmunizationJoins joins = qc.getJoins();
+
+		if (filter != null) {
+			filter = CriteriaBuilderHelper.or(
+				cb,
+				filter,
+				specialCaseAccessService.createSpecialCaseAccessFilter(cb, joins.getPersonJoins().getCaseJoins().getSpecialCaseAccesses()));
 		}
+
+		filter =
+			CriteriaBuilderHelper.and(cb, filter, CriteriaBuilderHelper.limitedDiseasePredicate(cb, currentUser, root.get(Immunization.DISEASE)));
 
 		return filter;
 	}
@@ -417,7 +436,12 @@ public class DirectoryImmunizationService extends AbstractDeletableAdoService<Di
 				cb,
 				cb.equal(qc.getRoot().get(Immunization.REPORTING_USER), currentUser),
 				PersonJurisdictionPredicateValidator
-					.of(qc.getQuery(), cb, new PersonJoins(qc.getJoins().getPerson()), currentUser, personService.getPermittedAssociations())
+					.of(
+						qc.getQuery(),
+						cb,
+						new PersonJoins(qc.getJoins().getPerson()),
+						currentUser,
+						new HashSet<>(Arrays.asList(PersonAssociation.CASE, PersonAssociation.CONTACT, PersonAssociation.EVENT_PARTICIPANT)))
 					.inJurisdictionOrOwned());
 		}
 		return filter;

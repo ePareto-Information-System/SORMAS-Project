@@ -19,8 +19,8 @@ package de.symeda.sormas.ui.samples.sampleLink;
 
 import java.util.List;
 
-import com.vaadin.ui.Button.ClickListener;
 import com.vaadin.ui.Label;
+import com.vaadin.ui.Button.ClickListener;
 
 import de.symeda.sormas.api.FacadeProvider;
 import de.symeda.sormas.api.externalmessage.ExternalMessageDto;
@@ -31,7 +31,7 @@ import de.symeda.sormas.api.sample.SampleCriteria;
 import de.symeda.sormas.api.sample.SampleListEntryDto;
 import de.symeda.sormas.api.user.UserRight;
 import de.symeda.sormas.ui.ControllerProvider;
-import de.symeda.sormas.ui.UserProvider;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.utils.PaginationList;
 
 @SuppressWarnings("serial")
@@ -66,11 +66,19 @@ public class SampleList extends PaginationList<SampleListEntryDto> {
 
 	@Override
 	protected void drawDisplayedEntries() {
+		// External message rights are only required for the associated lab messages lookup and button,
+		// not for displaying the samples themselves.
+		final boolean userHasExternalMessageAccess = UiUtil.getUserRights().contains(UserRight.EXTERNAL_MESSAGE_ACCESS)
+			&& UiUtil.permitted(UserRight.EXTERNAL_MESSAGE_LABORATORY_VIEW);
+
+		final boolean userHasSampleEdit = UiUtil.permitted(isEditAllowed, UserRight.SAMPLE_EDIT);
+		final boolean userHasLaboratoryProcessing = UiUtil.permitted(UserRight.EXTERNAL_MESSAGE_LABORATORY_PROCESS);
+
 		for (SampleListEntryDto sample : getDisplayedEntries()) {
 			SampleListEntry listEntry = new SampleListEntry(sample);
 
 			String sampleUuid = sample.getUuid();
-			if (UserProvider.getCurrent().hasUserRight(UserRight.SAMPLE_EDIT) && isEditAllowed) {
+			if (userHasSampleEdit && userHasLaboratoryProcessing) {
 				listEntry.addEditButton(
 					"edit-sample-" + sampleUuid,
 					(ClickListener) event -> ControllerProvider.getSampleController().navigateToData(sampleUuid));
@@ -82,21 +90,16 @@ public class SampleList extends PaginationList<SampleListEntryDto> {
 
 			listEntry.setEnabled(isEditAllowed);
 
-			if (UserProvider.getCurrent().getUserRights().contains(UserRight.EXTERNAL_MESSAGE_VIEW)) {
-				addViewLabMessageButton(listEntry);
+			if (userHasExternalMessageAccess) {
+				final List<ExternalMessageDto> labMessages =
+					FacadeProvider.getExternalMessageFacade().getForSample(listEntry.getSampleListEntryDto().toReference());
+				if (!labMessages.isEmpty()) {
+					listEntry.addAssociatedLabMessagesListener(
+						clickEvent -> ControllerProvider.getExternalMessageController().showLabMessagesSlider(labMessages));
+				}
 			}
-			listLayout.addComponent(listEntry);
-		}
-	}
 
-	private void addViewLabMessageButton(SampleListEntry listEntry) {
-		if (UserProvider.getCurrent().hasUserRight(UserRight.EXTERNAL_MESSAGE_VIEW)) {
-			List<ExternalMessageDto> labMessages =
-				FacadeProvider.getExternalMessageFacade().getForSample(listEntry.getSampleListEntryDto().toReference());
-			if (!labMessages.isEmpty()) {
-				listEntry.addAssociatedLabMessagesListener(
-					clickEvent -> ControllerProvider.getExternalMessageController().showLabMessagesSlider(labMessages));
-			}
+			listLayout.addComponent(listEntry);
 		}
 	}
 

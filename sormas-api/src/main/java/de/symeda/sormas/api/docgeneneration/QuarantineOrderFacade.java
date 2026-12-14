@@ -15,25 +15,25 @@
 
 package de.symeda.sormas.api.docgeneneration;
 
-import de.symeda.sormas.api.Disease;
-import de.symeda.sormas.api.event.EventParticipantReferenceDto;
-import de.symeda.sormas.api.vaccination.VaccinationReferenceDto;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 
 import javax.ejb.Remote;
 
+import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.ReferenceDto;
+import de.symeda.sormas.api.event.EventParticipantReferenceDto;
 import de.symeda.sormas.api.sample.PathogenTestReferenceDto;
 import de.symeda.sormas.api.sample.SampleReferenceDto;
+import de.symeda.sormas.api.vaccination.VaccinationReferenceDto;
 
 @Remote
 public interface QuarantineOrderFacade {
 
 	byte[] getGeneratedDocument(
-		String templateName,
-		DocumentWorkflow workflow,
+		DocumentTemplateReferenceDto templateReference,
+		RootEntityType rootEntityType,
 		ReferenceDto rootEntityReference,
 		SampleReferenceDto sampleReference,
 		PathogenTestReferenceDto pathogenTestReference,
@@ -43,22 +43,21 @@ public interface QuarantineOrderFacade {
 		throws DocumentTemplateException;
 
 	Map<ReferenceDto, byte[]> getGeneratedDocuments(
-		String templateName,
-		DocumentWorkflow workflow,
+		DocumentTemplateReferenceDto templateReference,
 		List<ReferenceDto> rootEntityReferences,
 		Properties extraProperties,
 		Boolean shouldUploadGeneratedDoc)
 		throws DocumentTemplateException;
 
 	Map<ReferenceDto, byte[]> getGeneratedDocumentsForEventParticipants(
-			String templateName,
-			List<EventParticipantReferenceDto> rootEntityReferences,
-			Disease eventDisease,
-			Properties extraProperties,
-			Boolean shouldUploadGeneratedDoc)
-			throws DocumentTemplateException;
+		DocumentTemplateReferenceDto templateReference,
+		List<EventParticipantReferenceDto> rootEntityReferences,
+		Disease eventDisease,
+		Properties extraProperties,
+		Boolean shouldUploadGeneratedDoc)
+		throws DocumentTemplateException;
 
-	List<String> getAvailableTemplates(DocumentWorkflow workflow);
+	List<DocumentTemplateDto> getAvailableTemplates(DocumentWorkflow workflow, Disease disease);
 
-	DocumentVariables getDocumentVariables(DocumentWorkflow documentWorkflow, String templateName) throws DocumentTemplateException;
+	DocumentVariables getDocumentVariables(DocumentTemplateReferenceDto templateReference) throws DocumentTemplateException;
 }

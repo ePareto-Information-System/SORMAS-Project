@@ -18,6 +18,7 @@
 
 package org.sormas.e2etests.steps.web.application.samples;
 
+import static org.sormas.e2etests.pages.application.samples.CreateNewSamplePage.FINAL_LABORATORY_RESULT_COMBOBOX;
 import static org.sormas.e2etests.pages.application.samples.CreateNewSamplePage.SAVE_EDIT_SAMPLE_BUTTON;
 import static org.sormas.e2etests.pages.application.samples.EditSamplePage.ADDIITONAL_NEW_TEST_RESULT_BUTTON;
 import static org.sormas.e2etests.pages.application.samples.EditSamplePage.BACK_TO_CASE_DE_BUTTON;
@@ -27,17 +28,22 @@ import static org.sormas.e2etests.pages.application.samples.EditSamplePage.COMME
 import static org.sormas.e2etests.pages.application.samples.EditSamplePage.CQ_CT_VALUE_INPUT;
 import static org.sormas.e2etests.pages.application.samples.EditSamplePage.DATE_SAMPLE_COLLECTED;
 import static org.sormas.e2etests.pages.application.samples.EditSamplePage.DATE_SAMPLE_RECEIVED;
+import static org.sormas.e2etests.pages.application.samples.EditSamplePage.DATE_SAMPLE_WAS_SENT_INPUT;
 import static org.sormas.e2etests.pages.application.samples.EditSamplePage.DELETE_PATHOGEN_TEST_RESULT;
 import static org.sormas.e2etests.pages.application.samples.EditSamplePage.DELETE_SAMPLE_BUTTON;
 import static org.sormas.e2etests.pages.application.samples.EditSamplePage.DELETE_SAMPLE_REASON_POPUP;
+import static org.sormas.e2etests.pages.application.samples.EditSamplePage.DISCARD_SAMPLE_BUTTON;
+import static org.sormas.e2etests.pages.application.samples.EditSamplePage.EXTERNAL_LAB_TESTING_RADIOBUTTON;
 import static org.sormas.e2etests.pages.application.samples.EditSamplePage.FIELD_SAMPLE_ID_INPUT;
 import static org.sormas.e2etests.pages.application.samples.EditSamplePage.FOUR_FOLD_INCREASE_ANTIBODY_TITER;
+import static org.sormas.e2etests.pages.application.samples.EditSamplePage.INTERNAL_LAB_TESTING_RADIOBUTTON;
 import static org.sormas.e2etests.pages.application.samples.EditSamplePage.LABORATORY_COMBOBOX;
 import static org.sormas.e2etests.pages.application.samples.EditSamplePage.LABORATORY_INPUT;
 import static org.sormas.e2etests.pages.application.samples.EditSamplePage.LABORATORY_NAME_INPUT;
 import static org.sormas.e2etests.pages.application.samples.EditSamplePage.LAB_SAMPLE_ID_INPUT;
 import static org.sormas.e2etests.pages.application.samples.EditSamplePage.NEW_TEST_RESULT_DE;
 import static org.sormas.e2etests.pages.application.samples.EditSamplePage.PATHOGEN_NEW_TEST_RESULT_BUTTON;
+import static org.sormas.e2etests.pages.application.samples.EditSamplePage.PATHOGEN_TEST_RESULT_INPUT;
 import static org.sormas.e2etests.pages.application.samples.EditSamplePage.PCR_TEST_SPECIFICATION_COMBOBOX;
 import static org.sormas.e2etests.pages.application.samples.EditSamplePage.REASON_FOR_SAMPLING_TESTING_COMBOBOX;
 import static org.sormas.e2etests.pages.application.samples.EditSamplePage.REASON_FOR_SAMPLING_TESTING_INPUT;
@@ -46,7 +52,6 @@ import static org.sormas.e2etests.pages.application.samples.EditSamplePage.SAMPL
 import static org.sormas.e2etests.pages.application.samples.EditSamplePage.SAMPLE_TYPE_COMBOBOX;
 import static org.sormas.e2etests.pages.application.samples.EditSamplePage.SAMPLE_TYPE_INPUT;
 import static org.sormas.e2etests.pages.application.samples.EditSamplePage.SAVE_SAMPLE_BUTTON;
-import static org.sormas.e2etests.pages.application.samples.EditSamplePage.SEE_SAMPLES_FOR_THIS_PERSON_BUTTON_DE;
 import static org.sormas.e2etests.pages.application.samples.EditSamplePage.SPECIFY_TEST_DETAILS_INPUT;
 import static org.sormas.e2etests.pages.application.samples.EditSamplePage.SPECIMEN_CONDITION_COMBOBOX;
 import static org.sormas.e2etests.pages.application.samples.EditSamplePage.SPECIMEN_CONDITION_INPUT;
@@ -56,6 +61,7 @@ import static org.sormas.e2etests.pages.application.samples.EditSamplePage.UUID_
 import static org.sormas.e2etests.pages.application.samples.SamplesDirectoryPage.SAMPLE_EDIT_PURPOSE_OPTIONS;
 import static org.sormas.e2etests.pages.application.samples.SamplesDirectoryPage.SAMPLE_SEARCH_INPUT;
 import static org.sormas.e2etests.steps.BaseSteps.locale;
+import static org.sormas.e2etests.steps.web.application.messages.MessagesDirectorySteps.convertStringToChosenFormatDate;
 
 import cucumber.api.java8.En;
 import java.time.LocalDate;
@@ -76,6 +82,7 @@ public class EditSampleSteps implements En {
   public static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("M/d/yyyy");
   public static final DateTimeFormatter DATE_FORMATTER_DE =
       DateTimeFormatter.ofPattern("dd.MM.yyyy");
+  public static LocalDate dateOfSampleCollected;
 
   public static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm");
   public static Sample editedSample;
@@ -107,10 +114,13 @@ public class EditSampleSteps implements En {
         () -> {
           webDriverHelpers.scrollToElement(DELETE_SAMPLE_BUTTON);
           webDriverHelpers.clickOnWebElementBySelector(DELETE_SAMPLE_BUTTON);
+          webDriverHelpers.waitUntilIdentifiedElementIsVisibleAndClickable(
+              DELETE_SAMPLE_REASON_POPUP);
           webDriverHelpers.selectFromCombobox(
               DELETE_SAMPLE_REASON_POPUP, "Entity created without legal reason");
           webDriverHelpers.clickOnWebElementBySelector(SAMPLE_DELETION_POPUP_YES_BUTTON);
-          webDriverHelpers.waitUntilIdentifiedElementIsPresent(SAMPLE_SEARCH_INPUT);
+          if (webDriverHelpers.isElementPresent(SAMPLE_SEARCH_INPUT))
+            webDriverHelpers.waitUntilIdentifiedElementIsPresent(SAMPLE_SEARCH_INPUT);
         });
 
     When(
@@ -264,16 +274,97 @@ public class EditSampleSteps implements En {
         });
 
     And(
+        "I check that all editable fields are enabled for a sample",
+        () -> {
+          softly.assertEquals(
+              webDriverHelpers.isElementEnabled(EXTERNAL_LAB_TESTING_RADIOBUTTON),
+              true,
+              "External lab testing radiobutton is not editable");
+          softly.assertEquals(
+              webDriverHelpers.isElementEnabled(INTERNAL_LAB_TESTING_RADIOBUTTON),
+              true,
+              "Internal lab testing radiobutton is not editable");
+          softly.assertEquals(
+              webDriverHelpers.isElementEnabled(DATE_SAMPLE_COLLECTED),
+              true,
+              "Date sample of collected field is not editable");
+          softly.assertEquals(
+              webDriverHelpers.isElementEnabled(COLLECTED_DATE_TIME_COMBOBOX),
+              true,
+              "Sample Date time field is not editable");
+          softly.assertEquals(
+              webDriverHelpers.isElementEnabled(SAMPLE_TYPE_COMBOBOX),
+              true,
+              "Type of sample combobox is not editable");
+          softly.assertEquals(
+              webDriverHelpers.isElementEnabled(REASON_FOR_SAMPLING_TESTING_COMBOBOX),
+              true,
+              "Reason for sampling testing combobox field is not editable");
+          softly.assertEquals(
+              webDriverHelpers.isElementEnabled(FIELD_SAMPLE_ID_INPUT),
+              true,
+              "Field Sample id input is not editable");
+          softly.assertEquals(
+              webDriverHelpers.isElementEnabled(COMMENT_AREA_INPUT),
+              true,
+              "Comment area input is not editable");
+          softly.assertEquals(
+              webDriverHelpers.isElementEnabled(FINAL_LABORATORY_RESULT_COMBOBOX),
+              true,
+              "Final laboratory result combobox is not editable");
+          softly.assertEquals(
+              webDriverHelpers.isElementEnabled(DELETE_SAMPLE_BUTTON),
+              true,
+              "Delete sample button is not enable");
+          softly.assertEquals(
+              webDriverHelpers.isElementEnabled(DISCARD_SAMPLE_BUTTON),
+              true,
+              "Discard sample button is not enable");
+          softly.assertEquals(
+              webDriverHelpers.isElementEnabled(SAVE_SAMPLE_BUTTON),
+              true,
+              "Save sample button is not enable");
+          softly.assertAll();
+        });
+
+    And(
+        "I check if editable fields are read only for a sample",
+        () -> {
+          webDriverHelpers.waitForElementPresent(DATE_SAMPLE_COLLECTED, 2);
+          softly.assertEquals(
+              webDriverHelpers.isElementEnabled(DATE_SAMPLE_COLLECTED),
+              false,
+              "Date sample of collected field is not editable state but it should be!");
+          softly.assertEquals(
+              webDriverHelpers.isElementEnabled(COLLECTED_DATE_TIME_INPUT),
+              false,
+              "Sample Date time field is not editable state but it should be!");
+          softly.assertEquals(
+              webDriverHelpers.isElementEnabled(SAMPLE_TYPE_INPUT),
+              false,
+              "Type of sample combobox is not editable state but it should be!");
+          softly.assertEquals(
+              webDriverHelpers.isElementEnabled(REASON_FOR_SAMPLING_TESTING_INPUT),
+              false,
+              "Reason for sampling testing combobox field is not editable state but it should be!");
+          softly.assertEquals(
+              webDriverHelpers.isElementEnabled(DATE_SAMPLE_WAS_SENT_INPUT),
+              false,
+              "Date sample was sent field is not editable state but it should be!");
+          softly.assertEquals(
+              webDriverHelpers.isElementEnabled(PATHOGEN_TEST_RESULT_INPUT),
+              false,
+              "Pathogen test result field is not editable state but it should be!");
+          softly.assertAll();
+        });
+
+    And(
         "I check if type of sample is not set to {string}",
         (String option) -> {
           softly.assertNotEquals(
               webDriverHelpers.getValueFromCombobox(SAMPLE_TYPE_COMBOBOX), option);
           softly.assertAll();
         });
-
-    When(
-        "I click on See samples for this person button",
-        () -> webDriverHelpers.clickOnWebElementBySelector(SEE_SAMPLES_FOR_THIS_PERSON_BUTTON_DE));
 
     When(
         "I set date sample was collected minus (\\d+) days ago on Sample Edit page",
@@ -290,6 +381,16 @@ public class EditSampleSteps implements En {
               DATE_FORMATTER_DE.format(LocalDate.now().minusDays(days)),
               "Date is inncorect");
           softly.assertAll();
+        });
+
+    When(
+        "I collect date of sample from on Edit Sample page for DE version",
+        () -> {
+          String localDateOfSampleCollected =
+              webDriverHelpers.getValueFromWebElement(DATE_SAMPLE_COLLECTED);
+          dateOfSampleCollected =
+              convertStringToChosenFormatDate(
+                  "dd.MM.yyyy", "yyyy-MM-dd", localDateOfSampleCollected);
         });
 
     Then(

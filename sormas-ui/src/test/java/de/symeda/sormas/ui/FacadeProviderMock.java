@@ -29,10 +29,12 @@ import de.symeda.sormas.api.contact.ContactFacade;
 import de.symeda.sormas.api.dashboard.sample.SampleDashboardFacade;
 import de.symeda.sormas.api.document.DocumentFacade;
 import de.symeda.sormas.api.environment.EnvironmentFacade;
+import de.symeda.sormas.api.environment.EnvironmentImportFacade;
 import de.symeda.sormas.api.epidata.EpiDataFacade;
 import de.symeda.sormas.api.event.EventFacade;
 import de.symeda.sormas.api.event.EventParticipantFacade;
 import de.symeda.sormas.api.event.eventimport.EventImportFacade;
+import de.symeda.sormas.api.externalemail.ExternalEmailFacade;
 import de.symeda.sormas.api.externalmessage.ExternalMessageFacade;
 import de.symeda.sormas.api.feature.FeatureConfigurationFacade;
 import de.symeda.sormas.api.foodhistory.FoodHistoryFacade;
@@ -54,6 +56,7 @@ import de.symeda.sormas.api.report.WeeklyReportFacade;
 import de.symeda.sormas.api.sample.PathogenTestFacade;
 import de.symeda.sormas.api.sample.SampleFacade;
 import de.symeda.sormas.api.sixtyday.SixtyDayFacade;
+import de.symeda.sormas.api.selfreport.SelfReportImportFacade;
 import de.symeda.sormas.api.symptoms.SymptomsFacade;
 import de.symeda.sormas.api.task.TaskFacade;
 import de.symeda.sormas.api.travelentry.TravelEntryFacade;
@@ -75,10 +78,13 @@ import de.symeda.sormas.backend.contact.ContactFacadeEjb.ContactFacadeEjbLocal;
 import de.symeda.sormas.backend.dashboard.sample.SampleDashboardFacadeEjb;
 import de.symeda.sormas.backend.document.DocumentFacadeEjb.DocumentFacadeEjbLocal;
 import de.symeda.sormas.backend.environment.EnvironmentFacadeEjb;
+import de.symeda.sormas.backend.environment.EnvironmentImportFacadeEjb;
+import de.symeda.sormas.backend.environment.environmentsample.EnvironmentSampleFacadeEjb;
 import de.symeda.sormas.backend.epidata.EpiDataFacadeEjb.EpiDataFacadeEjbLocal;
 import de.symeda.sormas.backend.event.EventFacadeEjb.EventFacadeEjbLocal;
 import de.symeda.sormas.backend.event.EventParticipantFacadeEjb.EventParticipantFacadeEjbLocal;
 import de.symeda.sormas.backend.event.eventimport.EventImportFacadeEjb.EventImportFacadeEjbLocal;
+import de.symeda.sormas.backend.externalemail.ExternalEmailFacadeEjb;
 import de.symeda.sormas.backend.externalmessage.ExternalMessageFacadeEjb;
 import de.symeda.sormas.backend.feature.FeatureConfigurationFacadeEjb;
 import de.symeda.sormas.backend.foodhistory.FoodHistoryFacadeEjb;
@@ -100,6 +106,7 @@ import de.symeda.sormas.backend.report.WeeklyReportFacadeEjb.WeeklyReportFacadeE
 import de.symeda.sormas.backend.sample.PathogenTestFacadeEjb.PathogenTestFacadeEjbLocal;
 import de.symeda.sormas.backend.sample.SampleFacadeEjb.SampleFacadeEjbLocal;
 import de.symeda.sormas.backend.sixtyday.SixtyDayFacadeEjb;
+import de.symeda.sormas.backend.selfreport.SelfReportImportFacadeEjb;
 import de.symeda.sormas.backend.symptoms.SymptomsFacadeEjb.SymptomsFacadeEjbLocal;
 import de.symeda.sormas.backend.task.TaskFacadeEjb.TaskFacadeEjbLocal;
 import de.symeda.sormas.backend.travelentry.TravelEntryFacadeEjb;
@@ -220,6 +227,14 @@ public final class FacadeProviderMock extends FacadeProvider {
 			return (P) beanTest.getBean(SampleDashboardFacadeEjb.SampleDashboardFacadeEjbLocal.class);
 		} else if (EnvironmentFacade.class == clazz) {
 			return (P) beanTest.getBean(EnvironmentFacadeEjb.EnvironmentFacadeEjbLocal.class);
+		} else if (EnvironmentSampleFacadeEjb.class == clazz) {
+			return (P) beanTest.getBean(EnvironmentSampleFacadeEjb.EnvironmentSampleFacadeEjbLocal.class);
+		} else if (EnvironmentImportFacade.class == clazz) {
+			return (P) beanTest.getBean(EnvironmentImportFacadeEjb.EnvironmentImportFacadeEjbLocal.class);
+		} else if (ExternalEmailFacade.class == clazz) {
+			return (P) beanTest.getBean(ExternalEmailFacadeEjb.ExternalEmailFacadeEjbLocal.class);
+		} else if (SelfReportImportFacade.class == clazz) {
+			return (P) beanTest.getBean(SelfReportImportFacadeEjb.SelfReportImportFacadeEjbLocal.class);
 		}
 
 		return null;

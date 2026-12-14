@@ -27,9 +27,9 @@ import static org.sormas.e2etests.pages.application.cases.EditCasePage.SAMPLES_C
 import static org.sormas.e2etests.pages.application.events.EventDirectoryPage.EVENT_ACTIONS_COLUMN_HEADERS;
 import static org.sormas.e2etests.pages.application.events.EventDirectoryPage.EVENT_ACTIONS_TABLE_DATA;
 import static org.sormas.e2etests.pages.application.events.EventDirectoryPage.EVENT_ACTIONS_TABLE_ROW;
-import static org.sormas.e2etests.pages.application.samples.CreateNewSamplePage.ADD_PATHOGEN_TEST;
 import static org.sormas.e2etests.pages.application.samples.CreateNewSamplePage.ADD_PATHOGEN_TEST_BUTTON;
 import static org.sormas.e2etests.pages.application.samples.CreateNewSamplePage.ANTIGEN_DETECTION_TEST_OPTION_BUTTON;
+import static org.sormas.e2etests.pages.application.samples.CreateNewSamplePage.CANCEL_ACTION;
 import static org.sormas.e2etests.pages.application.samples.CreateNewSamplePage.CELLS_IN_URINE_COMBOBOX;
 import static org.sormas.e2etests.pages.application.samples.CreateNewSamplePage.CELLS_IN_URINE_INPUT;
 import static org.sormas.e2etests.pages.application.samples.CreateNewSamplePage.COLLECTED_DATE_TIME_COMBOBOX;
@@ -105,6 +105,7 @@ import static org.sormas.e2etests.pages.application.samples.CreateNewSamplePage.
 import static org.sormas.e2etests.pages.application.samples.CreateNewSamplePage.TYPE_OF_TEST_INPUT;
 import static org.sormas.e2etests.pages.application.samples.CreateNewSamplePage.UPDATE_CASE_DISEASE_VARIANT;
 import static org.sormas.e2etests.pages.application.samples.CreateNewSamplePage.UREA_INPUT;
+import static org.sormas.e2etests.pages.application.samples.CreateNewSamplePage.VIA_DEMIS_CHECKBOX;
 import static org.sormas.e2etests.pages.application.samples.CreateNewSamplePage.WBC_INPUT;
 import static org.sormas.e2etests.pages.application.samples.EditSamplePage.EDIT_PATHOGEN_TEST;
 import static org.sormas.e2etests.pages.application.samples.EditSamplePage.PCR_TEST_SPECIFICATION_COMBOBOX_DIV;
@@ -118,6 +119,7 @@ import static org.sormas.e2etests.pages.application.samples.SamplesDirectoryPage
 import static org.sormas.e2etests.pages.application.samples.SamplesDirectoryPage.SAMPLE_EDIT_PURPOSE_OPTIONS;
 import static org.sormas.e2etests.pages.application.samples.SamplesDirectoryPage.SAMPLE_RECEIVED_CHECKBOX;
 import static org.sormas.e2etests.pages.application.samples.SamplesDirectoryPage.SAMPLE_SHIPPED_CHECKBOX;
+import static org.sormas.e2etests.steps.web.application.messages.MessagesDirectorySteps.convertStringToChosenFormatDate;
 
 import com.github.javafaker.Faker;
 import cucumber.api.java8.En;
@@ -158,6 +160,8 @@ public class CreateNewSampleSteps implements En {
   private final Faker faker;
   private final BaseSteps baseSteps;
   public static LocalDate sampleCollectionDateForFollowUpDate;
+  public static LocalDate reportDate;
+  public static String CheckboxViaDemisValue;
 
   @Inject
   public CreateNewSampleSteps(
@@ -261,7 +265,7 @@ public class CreateNewSampleSteps implements En {
           selectReasonForSample(sample.getReasonForSample());
           fillSampleID(sample.getSampleID());
           fillCommentsOnSample(sample.getCommentsOnSample());
-          webDriverHelpers.clickOnWebElementBySelector(ADD_PATHOGEN_TEST);
+          webDriverHelpers.clickOnWebElementBySelector(ADD_PATHOGEN_TEST_BUTTON);
           selectTestedDisease(sample.getTestedDisease());
           selectTypeOfTest(sample.getTypeOfTest());
           selectTestResult(sample.getSampleTestResults());
@@ -309,10 +313,28 @@ public class CreateNewSampleSteps implements En {
           selectPurposeOfSample(sample.getPurposeOfTheSample(), SAMPLE_PURPOSE_OPTIONS);
           fillDateOfCollection(sample.getDateOfCollection());
           selectSampleType(sample.getSampleType());
-          webDriverHelpers.clickOnWebElementBySelector(ADD_PATHOGEN_TEST);
+          webDriverHelpers.clickOnWebElementBySelector(ADD_PATHOGEN_TEST_BUTTON);
           selectTestedDisease(sample.getTestedDisease());
           selectTypeOfTest(sample.getTypeOfTest());
           selectTestResult(sample.getSampleTestResults());
+          fillDateOfResult(sample.getDateOfResult(), Locale.ENGLISH);
+          selectLaboratory(sample.getLaboratory());
+          selectResultVerifiedByLabSupervisor(
+              sample.getResultVerifiedByLabSupervisor(), RESULT_VERIFIED_BY_LAB_SUPERVISOR_OPTIONS);
+        });
+
+    When(
+        "I create new sample with pathogen test with {string} as disease and {string} as type of test and default test result",
+        (String diseaseType, String typeOfTest) -> {
+          sample =
+              sampleService.buildGeneratedSampleWithTestResultForSelectedDiseaseAndTestType(
+                  diseaseType, typeOfTest);
+          selectPurposeOfSample(sample.getPurposeOfTheSample(), SAMPLE_PURPOSE_OPTIONS);
+          fillDateOfCollection(sample.getDateOfCollection());
+          selectSampleType(sample.getSampleType());
+          webDriverHelpers.clickOnWebElementBySelector(ADD_PATHOGEN_TEST_BUTTON);
+          selectTestedDisease(sample.getTestedDisease());
+          selectTypeOfTest(sample.getTypeOfTest());
           fillDateOfResult(sample.getDateOfResult(), Locale.ENGLISH);
           selectLaboratory(sample.getLaboratory());
           selectResultVerifiedByLabSupervisor(
@@ -366,6 +388,13 @@ public class CreateNewSampleSteps implements En {
               numberInt,
               "Number of pathogen tests is not correct");
           softly.assertAll();
+        });
+
+    When(
+        "I click on edit pathogen test",
+        () -> {
+          webDriverHelpers.clickOnWebElementBySelector(EDIT_PATHOGEN_TEST);
+          TimeUnit.SECONDS.sleep(5);
         });
 
     When(
@@ -450,6 +479,7 @@ public class CreateNewSampleSteps implements En {
     When(
         "^I save the created sample",
         () -> {
+          webDriverHelpers.waitUntilIdentifiedElementIsVisibleAndClickable(SAVE_SAMPLE_BUTTON);
           webDriverHelpers.clickOnWebElementBySelector(SAVE_SAMPLE_BUTTON);
         });
 
@@ -457,6 +487,13 @@ public class CreateNewSampleSteps implements En {
         "^I save the created sample with pathogen test",
         () -> {
           webDriverHelpers.clickOnWebElementBySelector(SAVE_SAMPLE_WITH_PATHOGEN_TEST_BUTTON);
+        });
+
+    When(
+        "I reject the crete Case from event participant with positive test results popup",
+        () -> {
+          webDriverHelpers.waitUntilElementIsVisibleAndClickable(CANCEL_ACTION);
+          webDriverHelpers.clickOnWebElementBySelector(CANCEL_ACTION);
         });
 
     When(
@@ -824,8 +861,34 @@ public class CreateNewSampleSteps implements En {
         });
 
     When(
+        "I collect date of Report from Pathogen test result sample",
+        () -> {
+          String LocalDateOfReport = webDriverHelpers.getValueFromWebElement(DATE_TEST_REPORT);
+          reportDate =
+              convertStringToChosenFormatDate("dd.MM.yyyy", "yyyy-MM-dd", LocalDateOfReport);
+        });
+
+    When(
+        "I collect via Demis checkbox value Pathogen test result sample",
+        () -> {
+          String localCheckboxViaDemis =
+              webDriverHelpers.getTextFromLabelIfCheckboxIsChecked(VIA_DEMIS_CHECKBOX);
+          if (localCheckboxViaDemis.equals("Via DEMIS")) CheckboxViaDemisValue = "true";
+        });
+
+    When(
+        "I click on save button in Edit pathogen test result",
+        () -> {
+          webDriverHelpers.clickOnWebElementBySelector(SAVE_SAMPLE_BUTTON);
+        });
+
+    When(
         "I confirm update case result",
-        () -> webDriverHelpers.clickOnWebElementBySelector(ACTION_CONFIRM_POPUP_BUTTON));
+        () -> {
+          webDriverHelpers.waitUntilIdentifiedElementIsVisibleAndClickable(
+              ACTION_CONFIRM_POPUP_BUTTON);
+          webDriverHelpers.clickOnWebElementBySelector(ACTION_CONFIRM_POPUP_BUTTON);
+        });
 
     When(
         "I check if Update case disease variant popup is available",

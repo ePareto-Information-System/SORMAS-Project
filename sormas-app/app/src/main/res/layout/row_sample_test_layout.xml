@@ -25,6 +25,7 @@
     <data>
         <import type="android.view.View" />
         <import type="de.symeda.sormas.api.DiseaseHelper" />
+        <import type="de.symeda.sormas.api.utils.DataHelper" />
 
         <variable name="data" type="de.symeda.sormas.app.backend.sample.PathogenTest" />
     </data>
@@ -66,7 +67,19 @@
                 android:scrollHorizontally="true"
                 android:maxLines="1"
                 android:ellipsize="end"
+                android:visibility="@{data.testedDisease != null ? View.VISIBLE : View.GONE}"
                 app:value="@{DiseaseHelper.toString(data.testedDisease, data.testedDiseaseDetails)}" />
+            <TextView
+                android:id="@+id/tested_pathogen"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textSize="@dimen/row_entry_secondary_text_size"
+                android:textColor="@color/row_entry_secondary_text"
+                android:scrollHorizontally="true"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:visibility="@{data.testedPathogen != null ? View.VISIBLE : View.GONE}"
+                app:value="@{DataHelper.getPathogenString(data.testedPathogen, data.testedPathogenDetails)}" />
 
         </LinearLayout>
 

@@ -28,7 +28,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import org.apache.commons.collections.CollectionUtils;
+import org.apache.commons.collections4.CollectionUtils;
 
 import com.google.common.collect.Sets;
 import com.vaadin.icons.VaadinIcons;
@@ -75,7 +75,7 @@ import de.symeda.sormas.api.utils.EpiWeek;
 import de.symeda.sormas.api.utils.criteria.CriteriaDateType;
 import de.symeda.sormas.api.utils.criteria.CriteriaDateTypeHelper;
 import de.symeda.sormas.api.utils.fieldvisibility.FieldVisibilityCheckers;
-import de.symeda.sormas.ui.UserProvider;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.utils.AbstractFilterForm;
 import de.symeda.sormas.ui.utils.ComboBoxHelper;
 import de.symeda.sormas.ui.utils.CssStyles;
@@ -125,7 +125,8 @@ public class EventsFilterForm extends AbstractFilterForm<EventCriteria> {
 		super(
 			EventCriteria.class,
 			EventIndexDto.I18N_PREFIX,
-			FieldVisibilityCheckers.withCountry(FacadeProvider.getConfigFacade().getCountryLocale()));
+			FieldVisibilityCheckers.withCountry(FacadeProvider.getConfigFacade().getCountryLocale()),
+			JurisdictionFieldConfig.of(LocationDto.REGION, LocationDto.DISTRICT, LocationDto.COMMUNITY));
 		this.hideEventStatusFilter = hideEventStatusFilter;
 		this.hideActionFilters = hideActionFilters;
 
@@ -278,7 +279,7 @@ public class EventsFilterForm extends AbstractFilterForm<EventCriteria> {
 		facilityTypeField.addValueChangeListener(e -> {
 			final FacilityType facilityType = (FacilityType) facilityTypeField.getValue();
 			if (facilityType != null) {
-				final UserDto user = UserProvider.getCurrent().getUser();
+				final UserDto user = UiUtil.getUser();
 				final CommunityReferenceDto community =
 					user.getCommunity() != null ? user.getCommunity() : (CommunityReferenceDto) communityField.getValue();
 
@@ -468,23 +469,21 @@ public class EventsFilterForm extends AbstractFilterForm<EventCriteria> {
 
 	@Override
 	protected void applyRegionFilterDependency(RegionReferenceDto region, String districtFieldId) {
-		final ComboBox districtField = getField(districtFieldId);
 		if (region != null) {
-			FieldHelper.updateItems(districtField, FacadeProvider.getDistrictFacade().getAllActiveByRegion(region.getUuid()));
-			districtField.setEnabled(true);
+			FieldHelper.updateItems(districtFilter, FacadeProvider.getDistrictFacade().getAllActiveByRegion(region.getUuid()));
+			districtFilter.setEnabled(true);
 		} else {
-			districtField.setEnabled(false);
+			districtFilter.setEnabled(false);
 		}
 	}
 
 	@Override
 	protected void applyDistrictDependency(DistrictReferenceDto district, String communityFieldId) {
-		final ComboBox communityField = getField(communityFieldId);
 		if (district != null) {
-			FieldHelper.updateItems(communityField, FacadeProvider.getCommunityFacade().getAllActiveByDistrict(district.getUuid()));
-			communityField.setEnabled(true);
+			FieldHelper.updateItems(communityFilter, FacadeProvider.getCommunityFacade().getAllActiveByDistrict(district.getUuid()));
+			communityFilter.setEnabled(true);
 		} else {
-			communityField.setEnabled(false);
+			communityFilter.setEnabled(false);
 		}
 	}
 
@@ -560,8 +559,8 @@ public class EventsFilterForm extends AbstractFilterForm<EventCriteria> {
 	private void applyFacilityFieldsDependencies() {
 		applyFacilityFieldsDependencies(
 			(TypeOfPlace) getField(EventDto.TYPE_OF_PLACE).getValue(),
-			(DistrictReferenceDto) getField(LocationDto.DISTRICT).getValue(),
-			(CommunityReferenceDto) getField(LocationDto.COMMUNITY).getValue());
+			(DistrictReferenceDto) districtFilter.getValue(),
+			(CommunityReferenceDto) communityFilter.getValue());
 	}
 
 	private void applyFacilityFieldsDependencies(
@@ -569,7 +568,7 @@ public class EventsFilterForm extends AbstractFilterForm<EventCriteria> {
 		DistrictReferenceDto districtReferenceDto,
 		CommunityReferenceDto communityReferenceDto) {
 
-		final UserDto user = UserProvider.getCurrent().getUser();
+		final UserDto user = UiUtil.getUser();
 		final boolean visible = typeOfPlace == TypeOfPlace.FACILITY
 			&& ((user.getCommunity() != null || communityReferenceDto != null) || (user.getDistrict() != null || districtReferenceDto != null));
 		final ComboBox facilityField = getField(LocationDto.FACILITY);
@@ -586,9 +585,7 @@ public class EventsFilterForm extends AbstractFilterForm<EventCriteria> {
 	}
 
 	private void updateResponsibleUserFieldItems() {
-		updateResponsibleUserFieldItems(
-			(DistrictReferenceDto) getField(EventCriteria.DISTRICT).getValue(),
-			(RegionReferenceDto) getField(EventCriteria.REGION).getValue());
+		updateResponsibleUserFieldItems((DistrictReferenceDto) districtFilter.getValue(), (RegionReferenceDto) regionFilter.getValue());
 	}
 
 	private void updateResponsibleUserFieldItems(DistrictReferenceDto district, RegionReferenceDto region) {

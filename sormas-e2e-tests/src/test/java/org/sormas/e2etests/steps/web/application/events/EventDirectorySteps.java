@@ -33,6 +33,9 @@ import static org.sormas.e2etests.pages.application.cases.EditCasePage.VACCINATI
 import static org.sormas.e2etests.pages.application.cases.EditCasePage.VACCINATION_CARD_INFO_POPUP_TEXT;
 import static org.sormas.e2etests.pages.application.configuration.DocumentTemplatesPage.FILE_PICKER;
 import static org.sormas.e2etests.pages.application.contacts.ContactDirectoryPage.FIRST_CONTACT_ID;
+import static org.sormas.e2etests.pages.application.contacts.EditContactPage.UUID_INPUT;
+import static org.sormas.e2etests.pages.application.events.CreateNewEventPage.LINKED_CASES_TO_THE_SELECTED_EVENT_POPUP;
+import static org.sormas.e2etests.pages.application.events.CreateNewEventPage.LINKED_CONTACTS_TO_THE_SELECTED_EVENT_POPUP;
 import static org.sormas.e2etests.pages.application.events.EditEventPage.*;
 import static org.sormas.e2etests.pages.application.events.EventDirectoryPage.APPLY_FILTER;
 import static org.sormas.e2etests.pages.application.events.EventDirectoryPage.BASIC_EVENT_EXPORT_BUTTON;
@@ -175,6 +178,7 @@ public class EventDirectorySteps implements En {
   private final List<String> oldEventUUIDs = new ArrayList<>();
   static Map<String, Integer> headersMap;
   public String createdEventUUID;
+  public static List<String> eventsUUID = new ArrayList<>();
 
   @Inject
   public EventDirectorySteps(
@@ -194,8 +198,8 @@ public class EventDirectorySteps implements En {
     When(
         "I fill EVENT ID filter by API",
         () -> {
-          TimeUnit.SECONDS.sleep(5); // wait for reaction
           webDriverHelpers.waitForPageLoadingSpinnerToDisappear(50);
+          webDriverHelpers.waitForElementPresent(APPLY_FILTER, 5);
           webDriverHelpers.waitUntilElementIsVisibleAndClickable(APPLY_FILTER);
           String eventUuid = apiState.getCreatedEvent().getUuid();
           webDriverHelpers.waitUntilIdentifiedElementIsPresent(SEARCH_EVENT_BY_FREE_TEXT);
@@ -401,7 +405,7 @@ public class EventDirectorySteps implements En {
         "^I click on ([^\"]*) Radiobutton on Event Directory Page$",
         (String buttonName) -> {
           TimeUnit.SECONDS.sleep(2);
-          webDriverHelpers.waitForPageLoadingSpinnerToDisappear(20);
+          webDriverHelpers.waitForPageLoadingSpinnerToDisappear(60);
           webDriverHelpers.waitUntilIdentifiedElementIsPresent(EVENTS_RADIO_BUTTON);
           webDriverHelpers.clickWebElementByText(EVENTS_RADIO_BUTTON, buttonName);
           webDriverHelpers.waitForPageLoadingSpinnerToDisappear(60);
@@ -438,12 +442,28 @@ public class EventDirectorySteps implements En {
           webDriverHelpers.clickOnWebElementBySelector(SAVE_BUTTON_IN_LINK_FORM);
         });
 
-      When(
-              "^I click on successfully linked to this event group message popup in Link Event to group form$",
-              () -> {
-                  webDriverHelpers.waitUntilElementIsVisibleAndClickable(NEW_GROUP_EVENT_CREATED_MESSAGE);
-                  webDriverHelpers.clickOnWebElementBySelector(NEW_GROUP_EVENT_CREATED_MESSAGE);
-              });
+    When(
+        "^I click on success popup message for cases that linked to selected event$",
+        () -> {
+          webDriverHelpers.waitUntilIdentifiedElementIsVisibleAndClickable(
+              LINKED_CASES_TO_THE_SELECTED_EVENT_POPUP);
+          webDriverHelpers.clickOnWebElementBySelector(LINKED_CASES_TO_THE_SELECTED_EVENT_POPUP);
+        });
+
+    When(
+        "^I click on success popup message for contacts that linked to selected event$",
+        () -> {
+          webDriverHelpers.waitUntilIdentifiedElementIsVisibleAndClickable(
+              LINKED_CONTACTS_TO_THE_SELECTED_EVENT_POPUP);
+          webDriverHelpers.clickOnWebElementBySelector(LINKED_CONTACTS_TO_THE_SELECTED_EVENT_POPUP);
+        });
+
+    When(
+        "^I click on successfully linked to this event group message popup in Link Event to group form$",
+        () -> {
+          webDriverHelpers.waitUntilElementIsVisibleAndClickable(NEW_GROUP_EVENT_CREATED_MESSAGE);
+          webDriverHelpers.clickOnWebElementBySelector(NEW_GROUP_EVENT_CREATED_MESSAGE);
+        });
 
     When(
         "^I click on Linked Group Id on Edit Event Page$",
@@ -940,6 +960,12 @@ public class EventDirectorySteps implements En {
           webDriverHelpers.clickOnWebElementBySelector(CHANGE_EVENT_MANAGEMENT_STATUS_CHECKBOX);
           webDriverHelpers.clickWebElementByText(EVENT_MANAGEMENT_STATUS_COMBOBOX, "PENDING");
         });
+
+    When(
+        "I collect uuid of the event",
+        () -> {
+          eventsUUID.add(webDriverHelpers.getValueFromWebElement(UUID_INPUT));
+        });
     When(
         "I check if Event Management Status is set to {string}",
         (String eventManagementStatus) -> {
@@ -991,7 +1017,7 @@ public class EventDirectorySteps implements En {
     When(
         "I search for the last event uuid created by UI",
         () -> {
-          webDriverHelpers.waitForPageLoadingSpinnerToDisappear(20);
+          webDriverHelpers.waitForPageLoadingSpinnerToDisappear(60);
           webDriverHelpers.fillInWebElement(
               SEARCH_EVENT_BY_FREE_TEXT, CreateNewEventSteps.eventUUID);
           webDriverHelpers.clickOnWebElementBySelector(APPLY_FILTER);
@@ -1304,7 +1330,7 @@ public class EventDirectorySteps implements En {
         (String option) -> {
           webDriverHelpers.selectFromCombobox(EVENT_PARTICIPANT_DISPLAY_FILTER_COMBOBOX, option);
           TimeUnit.SECONDS.sleep(3); // wait for reaction
-          webDriverHelpers.waitForPageLoadingSpinnerToDisappear(100);
+          webDriverHelpers.waitForPageLoadingSpinnerToDisappear(160);
         });
 
     When(

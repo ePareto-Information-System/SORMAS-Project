@@ -20,12 +20,14 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 import de.symeda.sormas.api.utils.*;
-import org.apache.commons.collections.CollectionUtils;
+import org.apache.commons.collections4.CollectionUtils;
+
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -46,6 +48,8 @@ import de.symeda.sormas.api.caze.CaseDataDto;
 import de.symeda.sormas.api.caze.CaseReferenceDto;
 import de.symeda.sormas.api.caze.CaseSelectionDto;
 import de.symeda.sormas.api.common.DeletionReason;
+import de.symeda.sormas.api.common.progress.ProcessedEntity;
+import de.symeda.sormas.api.common.progress.ProcessedEntityStatus;
 import de.symeda.sormas.api.contact.ContactBulkEditData;
 import de.symeda.sormas.api.contact.ContactClassification;
 import de.symeda.sormas.api.contact.ContactCriteria;
@@ -58,7 +62,13 @@ import de.symeda.sormas.api.contact.ContactRelation;
 import de.symeda.sormas.api.contact.ContactStatus;
 import de.symeda.sormas.api.contact.FollowUpStatus;
 import de.symeda.sormas.api.contact.SimilarContactDto;
+import de.symeda.sormas.api.customizablefield.CustomizableFieldContext;
+import de.symeda.sormas.api.customizablefield.CustomizableFieldMetadataDto;
+import de.symeda.sormas.api.customizablefield.CustomizableFieldValueDto;
 import de.symeda.sormas.api.deletionconfiguration.DeletionInfoDto;
+import de.symeda.sormas.api.docgeneneration.DocumentWorkflow;
+import de.symeda.sormas.api.docgeneneration.RootEntityType;
+import de.symeda.sormas.api.document.DocumentRelatedEntityType;
 import de.symeda.sormas.api.epidata.EpiDataDto;
 import de.symeda.sormas.api.event.EventDto;
 import de.symeda.sormas.api.event.EventParticipantDto;
@@ -73,8 +83,15 @@ import de.symeda.sormas.api.person.PersonFacade;
 import de.symeda.sormas.api.person.PersonReferenceDto;
 import de.symeda.sormas.api.user.UserDto;
 import de.symeda.sormas.api.user.UserRight;
+import de.symeda.sormas.api.utils.AccessDeniedException;
+import de.symeda.sormas.api.utils.DataHelper;
+import de.symeda.sormas.api.utils.DateFormatHelper;
+import de.symeda.sormas.api.utils.ValidationRuntimeException;
+import de.symeda.sormas.api.utils.YesNoUnknown;
+import de.symeda.sormas.api.uuid.HasUuid;
 import de.symeda.sormas.ui.ControllerProvider;
 import de.symeda.sormas.ui.SormasUI;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.UserProvider;
 import de.symeda.sormas.ui.ViewModelProvider;
 import de.symeda.sormas.ui.ViewModelProviders;
@@ -83,6 +100,7 @@ import de.symeda.sormas.ui.caze.components.caseselection.CaseSelectionField;
 import de.symeda.sormas.ui.contact.components.linelisting.layout.LineListingLayout;
 import de.symeda.sormas.ui.epidata.ContactEpiDataView;
 import de.symeda.sormas.ui.epidata.EpiDataForm;
+import de.symeda.sormas.ui.person.PersonSelectionGrid;
 import de.symeda.sormas.ui.utils.AbstractView;
 import de.symeda.sormas.ui.utils.ArchiveHandlers;
 import de.symeda.sormas.ui.utils.BulkOperationHandler;
@@ -100,16 +118,16 @@ import de.symeda.sormas.ui.utils.components.page.title.TitleLayout;
 public class ContactController {
 
 	protected final Logger logger = LoggerFactory.getLogger(getClass());
+	private boolean contactSaveTriggered;
+	private CommitDiscardWrapperComponent<ContactCreateForm> createComponent;
 
 	public ContactController() {
 
 	}
 
 	public void registerViews(Navigator navigator) {
-		UserProvider userProvider = UserProvider.getCurrent();
-
 		navigator.addView(ContactsView.VIEW_NAME, ContactsView.class);
-		if (userProvider.hasUserRight(UserRight.CASE_MERGE)) {
+		if (UiUtil.permitted(UserRight.CASE_MERGE)) {
 			navigator.addView(MergeContactsView.VIEW_NAME, MergeContactsView.class);
 		}
 		navigator.addView(ContactDataView.VIEW_NAME, ContactDataView.class);
@@ -149,7 +167,7 @@ public class ContactController {
 		}
 
 		AdoptAddressLayout adoptAddressLayout = lineListingForm.getSharedInfoField().getCaseSelector().getAdoptAddressLayout();
-		boolean adoptHomeAddress = adoptAddressLayout != null ? adoptAddressLayout.isAdoptAddress() : false;
+		boolean adoptHomeAddress = adoptAddressLayout != null && adoptAddressLayout.isAdoptAddress();
 
 		while (!contacts.isEmpty()) {
 			LineDto<ContactDto> contactLineDto = contacts.pop();
@@ -184,7 +202,7 @@ public class ContactController {
 	}
 
 	public void openLineListingWindow(EventDto eventDto, Set<EventParticipantIndexDto> eventParticipantIndexDtos) {
-		if (eventParticipantIndexDtos.size() == 0) {
+		if (eventParticipantIndexDtos.isEmpty()) {
 			new Notification(
 				I18nProperties.getString(Strings.headingNoEventParticipantsSelected),
 				I18nProperties.getString(Strings.messageNoEventParticipantsSelected),
@@ -224,7 +242,7 @@ public class ContactController {
 			LineDto<ContactDto> contactLineDto = contacts.pop();
 			ContactDto newContact = contactLineDto.getEntity();
 			if (UserProvider.getCurrent() != null) {
-				newContact.setReportingUser(UserProvider.getCurrent().getUserReference());
+				newContact.setReportingUser(UiUtil.getUserReference());
 			}
 
 			newContact.setPerson(contactLineDto.getPerson().toReference());
@@ -263,8 +281,7 @@ public class ContactController {
 		if (caseRef != null) {
 			caze = FacadeProvider.getCaseFacade().getCaseDataByUuid(caseRef.getUuid());
 		}
-		CommitDiscardWrapperComponent<ContactCreateForm> createComponent =
-			getContactCreateComponent(caze, asResultingCase, alternativeCallback, false);
+		createComponent = getContactCreateComponent(caze, asResultingCase, alternativeCallback, false);
 		VaadinUiUtil.showModalPopupWindow(createComponent, I18nProperties.getString(Strings.headingCreateNewContact));
 	}
 
@@ -312,7 +329,6 @@ public class ContactController {
 
 	public void navigateTo(ContactCriteria contactCriteria) {
 		ViewModelProviders.of(ContactsView.class).remove(ContactCriteria.class);
-		ViewModelProviders.of(ContactsView.class).get(ContactCriteria.class, contactCriteria);
 
 		String navigationState = AbstractView.buildNavigationState(ContactsView.VIEW_NAME, contactCriteria);
 		SormasUI.get().getNavigator().navigateTo(navigationState);
@@ -404,7 +420,7 @@ public class ContactController {
 	}
 
 	private void setDefaults(ContactDto contact) {
-		UserDto user = UserProvider.getCurrent().getUser();
+		UserDto user = UiUtil.getUser();
 		contact.setReportingUser(user.toReference());
 		contact.setReportingDistrict(user.getDistrict());
 	}
@@ -443,11 +459,10 @@ public class ContactController {
 		if (casePerson != null && asSourceContact) {
 			createForm.setPerson(casePerson);
 		}
-		final CommitDiscardWrapperComponent<ContactCreateForm> createComponent = new CommitDiscardWrapperComponent<ContactCreateForm>(
-			createForm,
-			UserProvider.getCurrent().hasUserRight(UserRight.CONTACT_CREATE),
-			createForm.getFieldGroup());
+		final CommitDiscardWrapperComponent<ContactCreateForm> createComponent =
+			new CommitDiscardWrapperComponent<>(createForm, UiUtil.permitted(UserRight.CONTACT_CREATE), createForm.getFieldGroup());
 
+		contactSaveTriggered = false;
 		createComponent.addCommitListener(() -> {
 			if (!createForm.getFieldGroup().isModified()) {
 				final ContactDto dto = createForm.getValue();
@@ -462,7 +477,7 @@ public class ContactController {
 						if (selectedContactUuid != null) {
 							ContactDto selectedContact = FacadeProvider.getContactFacade().getByUuid(selectedContactUuid);
 							selectedContact.setResultingCase(caze.toReference());
-							selectedContact.setResultingCaseUser(UserProvider.getCurrent().getUserReference());
+							selectedContact.setResultingCaseUser(UiUtil.getUserReference());
 							selectedContact.setContactStatus(ContactStatus.CONVERTED);
 							selectedContact.setContactClassification(ContactClassification.CONFIRMED);
 							FacadeProvider.getContactFacade().save(selectedContact);
@@ -500,26 +515,73 @@ public class ContactController {
 					} else {
 
 						final PersonDto person = PersonDto.build();
-						transferDataToPerson(createForm, person);
 
-						ControllerProvider.getPersonController()
-							.selectOrCreatePerson(person, I18nProperties.getString(Strings.infoSelectOrCreatePersonForContact), selectedPerson -> {
-								if (selectedPerson != null) {
-									dto.setPerson(selectedPerson);
+						if (createForm.getWarningSimilarPersons() != null) {
+							CommitDiscardWrapperComponent<PersonSelectionGrid> warningPopUpDuplicatePerson =
+								(CommitDiscardWrapperComponent<PersonSelectionGrid>) createComponent.getWrappedComponent()
+									.getWarningSimilarPersons()
+									.getContent();
+							warningPopUpDuplicatePerson.getDiscardButton().setVisible(true);
+							warningPopUpDuplicatePerson.getCommitButton().setCaption(I18nProperties.getCaption(Captions.actionContinue));
+							warningPopUpDuplicatePerson.addDoneListener(() -> {
+								if (!contactSaveTriggered) {
+									VaadinUiUtil.showModalPopupWindow(createComponent, I18nProperties.getString(Strings.headingCreateNewContact));
+								}
+							});
 
-									selectOrCreateContact(dto, selectedPerson, selectedContactUuid -> {
-										if (selectedContactUuid != null) {
-											editData(selectedContactUuid);
+							warningPopUpDuplicatePerson.addCommitListener(() -> {
+								contactSaveTriggered = true;
+								transferDataToPerson(createForm, person);
+
+								ControllerProvider.getPersonController()
+									.selectOrCreatePerson(
+										person,
+										I18nProperties.getString(Strings.infoSelectOrCreatePersonForContact),
+										selectedPerson -> {
+											if (selectedPerson != null) {
+												dto.setPerson(selectedPerson);
+
+												selectOrCreateContact(dto, selectedPerson, selectedContactUuid -> {
+													if (selectedContactUuid != null) {
+														editData(selectedContactUuid);
+													}
+												});
+											}
+											if (createForm.adoptAddressLayout.isAdoptAddress()) {
+												FacadeProvider.getPersonFacade()
+													.copyHomeAddress(
+														FacadeProvider.getCaseFacade().getByUuid(dto.getCaze().getUuid()).getPerson(),
+														dto.getPerson());
+											}
+										},
+										true);
+							});
+						} else {
+							transferDataToPerson(createForm, person);
+
+							ControllerProvider.getPersonController()
+								.selectOrCreatePerson(
+									person,
+									I18nProperties.getString(Strings.infoSelectOrCreatePersonForContact),
+									selectedPerson -> {
+										if (selectedPerson != null) {
+											dto.setPerson(selectedPerson);
+
+											selectOrCreateContact(dto, selectedPerson, selectedContactUuid -> {
+												if (selectedContactUuid != null) {
+													editData(selectedContactUuid);
+												}
+											});
 										}
-									});
-								}
-								if (createForm.adoptAddressLayout.isAdoptAddress()) {
-									FacadeProvider.getPersonFacade()
-										.copyHomeAddress(
-											FacadeProvider.getCaseFacade().getByUuid(dto.getCaze().getUuid()).getPerson(),
-											dto.getPerson());
-								}
-							}, true);
+										if (createForm.adoptAddressLayout.isAdoptAddress()) {
+											FacadeProvider.getPersonFacade()
+												.copyHomeAddress(
+													FacadeProvider.getCaseFacade().getByUuid(dto.getCaze().getUuid()).getPerson(),
+													dto.getPerson());
+										}
+									},
+									true);
+						}
 					}
 				}
 			}
@@ -541,17 +603,14 @@ public class ContactController {
 		} else {
 			disease = FacadeProvider.getEventFacade().getEventByUuid(eventParticipant.getEvent().getUuid(), false).getDisease();
 		}
-		createForm = new ContactCreateForm(disease, false, false, true);
+		createForm = new ContactCreateForm(disease, false, false, true, true);
 
 		createForm.setValue(createNewContact(eventParticipant, disease));
 		createForm.setPerson(eventParticipant.getPerson());
-		createForm.setPersonDetailsReadOnly();
 		createForm.setDiseaseReadOnly();
 
-		final CommitDiscardWrapperComponent<ContactCreateForm> createComponent = new CommitDiscardWrapperComponent<>(
-			createForm,
-			UserProvider.getCurrent().hasUserRight(UserRight.CONTACT_CREATE),
-			createForm.getFieldGroup());
+		final CommitDiscardWrapperComponent<ContactCreateForm> createComponent =
+			new CommitDiscardWrapperComponent<>(createForm, UiUtil.permitted(UserRight.CONTACT_CREATE), createForm.getFieldGroup());
 
 		createComponent.addCommitListener(() -> {
 			if (!createForm.getFieldGroup().isModified()) {
@@ -576,15 +635,12 @@ public class ContactController {
 	public CommitDiscardWrapperComponent<ContactCreateForm> getContactCreateComponent(PersonDto person) {
 		final ContactCreateForm createForm;
 
-		createForm = new ContactCreateForm(null, false, false, true);
+		createForm = new ContactCreateForm(null, false, false, true, true);
 		createForm.setValue(createNewContact(person));
 		createForm.setPerson(person);
-		createForm.setPersonDetailsReadOnly();
 
-		final CommitDiscardWrapperComponent<ContactCreateForm> createComponent = new CommitDiscardWrapperComponent<>(
-			createForm,
-			UserProvider.getCurrent().hasUserRight(UserRight.CONTACT_CREATE),
-			createForm.getFieldGroup());
+		final CommitDiscardWrapperComponent<ContactCreateForm> createComponent =
+			new CommitDiscardWrapperComponent<>(createForm, UiUtil.permitted(UserRight.CONTACT_CREATE), createForm.getFieldGroup());
 
 		createComponent.addCommitListener(() -> {
 			if (!createForm.getFieldGroup().isModified()) {
@@ -629,9 +685,7 @@ public class ContactController {
 				}
 			});
 
-			contactSelect.setSelectionChangeCallback((commitAllowed) -> {
-				component.getCommitButton().setEnabled(commitAllowed);
-			});
+			contactSelect.setSelectionChangeCallback(commitAllowed -> component.getCommitButton().setEnabled(commitAllowed));
 
 			VaadinUiUtil.showModalPopupWindow(component, I18nProperties.getString(Strings.headingPickOrCreateContact));
 			contactSelect.selectBestMatch();
@@ -652,14 +706,14 @@ public class ContactController {
 		boolean isPsuedonymized) {
 
 		//editForm.setWidth(editForm.getWidth() * 8/12, Unit.PIXELS);
-		ContactDto contact = FacadeProvider.getContactFacade().getByUuid(contactUuid);
+		ContactDto contact = FacadeProvider.getContactFacade().getContactByUuid(contactUuid);
 		DeletionInfoDto automaticDeletionInfoDto = FacadeProvider.getContactFacade().getAutomaticDeletionInfo(contactUuid);
 		DeletionInfoDto manuallyDeletionInfoDto = FacadeProvider.getContactFacade().getManuallyDeletionInfo(contactUuid);
 
 		ContactDataForm editForm = new ContactDataForm(contact.getDisease(), viewMode, isPsuedonymized, contact.isInJurisdiction());
 		editForm.setValue(contact);
 		final CommitDiscardWrapperComponent<ContactDataForm> editComponent =
-			new CommitDiscardWrapperComponent<ContactDataForm>(editForm, true, editForm.getFieldGroup());
+			new CommitDiscardWrapperComponent<>(editForm, true, editForm.getFieldGroup());
 
 		editComponent.getButtonsPanel()
 			.addComponentAsFirst(new DeletionLabel(automaticDeletionInfoDto, manuallyDeletionInfoDto, contact.isDeleted(), ContactDto.I18N_PREFIX));
@@ -682,23 +736,26 @@ public class ContactController {
 			}
 		});
 
-		if (UserProvider.getCurrent().hasUserRight(UserRight.CONTACT_DELETE)) {
-			editComponent.addDeleteWithReasonOrRestoreListener(
-				ContactsView.VIEW_NAME,
-				getDeleteConfirmationDetails(Collections.singletonList(contact.getUuid())),
-				I18nProperties.getString(Strings.entityContact),
-				contactUuid,
-				FacadeProvider.getContactFacade());
-		}
+		if (UiUtil.getUserRoles().stream().anyMatch(userRoleDto -> !userRoleDto.isRestrictAccessToAssignedEntities())
+			|| DataHelper.equal(contact.getContactOfficer(), UiUtil.getUserReference())) {
+			if (UiUtil.permitted(UserRight.CONTACT_DELETE)) {
+				editComponent.addDeleteWithReasonOrRestoreListener(
+					ContactsView.VIEW_NAME,
+					getDeleteConfirmationDetails(Collections.singletonList(contact.getUuid())),
+					I18nProperties.getString(Strings.entityContact),
+					contactUuid,
+					FacadeProvider.getContactFacade());
+			}
 
-		// Initialize 'Archive' button
-		if (UserProvider.getCurrent().hasUserRight(UserRight.CONTACT_ARCHIVE)) {
-			ControllerProvider.getArchiveController()
-				.addArchivingButton(
-					contact,
-					ArchiveHandlers.forContact(),
-					editComponent,
-					() -> navigateToView(ContactDataView.VIEW_NAME, contact.getUuid(), false));
+			// Initialize 'Archive' button
+			if (UiUtil.permitted(UserRight.CONTACT_ARCHIVE)) {
+				ControllerProvider.getArchiveController()
+					.addArchivingButton(
+						contact,
+						ArchiveHandlers.forContact(),
+						editComponent,
+						() -> navigateToView(ContactDataView.VIEW_NAME, contact.getUuid(), false));
+			}
 		}
 
 		editComponent.restrictEditableComponentsOnEditView(
@@ -718,11 +775,11 @@ public class ContactController {
 		return hasPendingRequest ? "<br/>" + I18nProperties.getString(Strings.messageDeleteWithPendingShareRequest) + "<br/>" : "";
 	}
 
-	public void showBulkContactDataEditComponent(
-		Collection<? extends ContactIndexDto> selectedContacts,
+	public <T extends ContactIndexDto> void showBulkContactDataEditComponent(
+		Collection<T> selectedContacts,
 		String caseUuid,
 		AbstractContactGrid<?> contactGrid) {
-		if (selectedContacts.size() == 0) {
+		if (selectedContacts.isEmpty()) {
 			new Notification(
 				I18nProperties.getString(Strings.headingNoContactsSelected),
 				I18nProperties.getString(Strings.messageNoContactsSelected),
@@ -758,9 +815,10 @@ public class ContactController {
 			ContactFacade contactFacade = FacadeProvider.getContactFacade();
 
 			boolean classificationChange = form.getClassificationCheckBox().getValue();
-			boolean contactOfficerChange = district != null ? form.getContactOfficerCheckBox().getValue() : false;
+			boolean contactOfficerChange = district != null && form.getContactOfficerCheckBox().getValue();
 
 			List<ContactIndexDto> selectedContactsCpy = new ArrayList<>(selectedContacts);
+
 			BulkOperationHandler.<ContactIndexDto> forBulkEdit()
 				.doBulkOperation(
 					selectedEntries -> contactFacade.saveBulkContacts(
@@ -769,15 +827,16 @@ public class ContactController {
 						classificationChange,
 						contactOfficerChange),
 					selectedContactsCpy,
-					null,
-					null,
 					bulkOperationCallback(caseUuid, contactGrid, popupWindow));
 		});
 
 		editView.addDiscardListener(popupWindow::close);
 	}
 
-	private Consumer<List<ContactIndexDto>> bulkOperationCallback(String caseUuid, AbstractContactGrid<?> contactGrid, Window popupWindow) {
+	private <T extends ContactIndexDto> Consumer<List<T>> bulkOperationCallback(
+		String caseUuid,
+		AbstractContactGrid<?> contactGrid,
+		Window popupWindow) {
 		return remainingContacts -> {
 			if (popupWindow != null) {
 				popupWindow.close();
@@ -799,10 +858,30 @@ public class ContactController {
 		};
 	}
 
+	public void sendEmailsToAllSelectedItems(Collection<? extends ContactIndexDto> selectedRows, AbstractContactGrid<?> contactGrid) {
+		if (selectedRows.isEmpty()) {
+			new Notification(
+				I18nProperties.getString(Strings.headingNoContactsSelected),
+				I18nProperties.getString(Strings.messageNoContactsSelected),
+				Type.WARNING_MESSAGE,
+				false).show(Page.getCurrent());
+		} else {
+			ControllerProvider.getExternalEmailController()
+				.sendBulkEmail(
+					DocumentWorkflow.CONTACT_EMAIL,
+					RootEntityType.ROOT_CONTACT,
+					DocumentRelatedEntityType.CONTACT,
+					selectedRows,
+					bulkOperationCallback(null, contactGrid, null),
+					ContactIndexDto::toReference,
+					DocumentWorkflow.QUARANTINE_ORDER_CONTACT);
+		}
+	}
+
 	public void deleteAllSelectedItems(Collection<? extends ContactIndexDto> selectedRows, AbstractContactGrid<?> contactGrid) {
 
 		ControllerProvider.getDeleteRestoreController()
-			.deleteAllSelectedItems(selectedRows, null, null, DeleteRestoreHandlers.forContact(), bulkOperationCallback(null, contactGrid, null));
+			.deleteAllSelectedItems(selectedRows, DeleteRestoreHandlers.forContact(), bulkOperationCallback(null, contactGrid, null));
 
 	}
 
@@ -811,8 +890,8 @@ public class ContactController {
 			.restoreSelectedItems(selectedRows, DeleteRestoreHandlers.forContact(), bulkOperationCallback(null, contactGrid, null));
 	}
 
-	public void cancelFollowUpOfAllSelectedItems(
-		Collection<? extends ContactIndexDto> selectedRows,
+	public <T extends ContactIndexDto> void cancelFollowUpOfAllSelectedItems(
+		Collection<T> selectedRows,
 		String caseUuid,
 		AbstractContactGrid<?> contactGrid) {
 
@@ -831,35 +910,39 @@ public class ContactController {
 				640,
 				confirmed -> {
 					if (Boolean.TRUE.equals(confirmed)) {
-						String userName = UserProvider.getCurrent().getUserName();
+						String userName = UiUtil.getUserName();
 
 						new BulkOperationHandler<ContactIndexDto>(
 							Strings.messageFollowUpCanceled,
+							Strings.messageVisitsWithWrongStatusNotCancelled,
+							Strings.headingSomeVisitsNotCancelled,
+							Strings.headingVisitsNotCancelled,
+							Strings.messageCountVisitsNotCancelled,
 							null,
 							null,
-							null,
-							Strings.messageFollowUpCanceledForSome,
-							null,
-							null).doBulkOperation(batch -> {
+							Strings.messageCountVisitsNotCancelledAccessDeniedReason,
+							Strings.messageNoEligibleVisitForCancellation,
+							Strings.infoBulkProcessFinishedWithSkipsOutsideJurisdictionOrNotEligible,
+							Strings.infoBulkProcessFinishedWithoutSuccess).doBulkOperation(batch -> {
+								List<ProcessedEntity> processedContacts = new ArrayList<>();
+
 								for (ContactIndexDto contact : batch) {
 									if (!FollowUpStatus.NO_FOLLOW_UP.equals(contact.getFollowUpStatus())
 										&& !FollowUpStatus.CANCELED.equals(contact.getFollowUpStatus())) {
-										ContactDto contactDto = FacadeProvider.getContactFacade().getByUuid(contact.getUuid());
-										contactDto.setFollowUpStatus(FollowUpStatus.CANCELED);
-										contactDto.addToFollowUpComment(String.format(I18nProperties.getString(Strings.infoCanceledBy), userName));
-										FacadeProvider.getContactFacade().save(contactDto);
+										processedContacts.add(setFollowUpStatus(contact, FollowUpStatus.CANCELED, Strings.infoCanceledBy, userName));
+									} else {
+										processedContacts.add(new ProcessedEntity(contact.getUuid(), ProcessedEntityStatus.NOT_ELIGIBLE));
 									}
 								}
-
-								return batch.size();
-							}, new ArrayList<>(selectedRows), null, null, bulkOperationCallback(caseUuid, contactGrid, null));
+								return processedContacts;
+							}, new ArrayList<>(selectedRows), bulkOperationCallback(caseUuid, contactGrid, null));
 					}
 				});
 		}
 	}
 
-	public void setAllSelectedItemsToLostToFollowUp(
-		Collection<? extends ContactIndexDto> selectedRows,
+	public <T extends ContactIndexDto> void setAllSelectedItemsToLostToFollowUp(
+		Collection<T> selectedRows,
 		String caseUuid,
 		AbstractContactGrid<?> contactGrid) {
 		if (selectedRows.isEmpty()) {
@@ -877,31 +960,54 @@ public class ContactController {
 				640,
 				confirmed -> {
 					if (Boolean.TRUE.equals(confirmed)) {
-						String userName = UserProvider.getCurrent().getUserName();
+						String userName = UiUtil.getUserName();
 
 						new BulkOperationHandler<ContactIndexDto>(
 							Strings.messageFollowUpStatusChanged,
+							Strings.messageVisitsWithWrongStatusNotSetToLost,
+							Strings.headingSomeVisitsNotSetToLost,
+							Strings.headingVisitsNotSetToLost,
+							Strings.messageCountVisitsNotSetToLost,
 							null,
 							null,
-							null,
-							Strings.messageFollowUpStatusChangedForSome,
-							null,
-							null).doBulkOperation(batch -> {
+							Strings.messageCountVisitsNotSetToLostAccessDeniedReason,
+							Strings.messageNoEligibleVisitForSettingToLost,
+							Strings.infoBulkProcessFinishedWithSkipsOutsideJurisdictionOrNotEligible,
+							Strings.infoBulkProcessFinishedWithoutSuccess).doBulkOperation(batch -> {
+								List<ProcessedEntity> processedContacts = new ArrayList<>();
+
 								for (ContactIndexDto contact : batch) {
 									if (contact.getFollowUpStatus() != FollowUpStatus.NO_FOLLOW_UP) {
-										ContactDto contactDto = FacadeProvider.getContactFacade().getByUuid(contact.getUuid());
-										contactDto.setFollowUpStatus(FollowUpStatus.LOST);
-										contactDto
-											.addToFollowUpComment(String.format(I18nProperties.getString(Strings.infoLostToFollowUpBy), userName));
-										FacadeProvider.getContactFacade().save(contactDto);
+										processedContacts
+											.add(setFollowUpStatus(contact, FollowUpStatus.LOST, Strings.infoLostToFollowUpBy, userName));
+									} else {
+										processedContacts.add(new ProcessedEntity(contact.getUuid(), ProcessedEntityStatus.NOT_ELIGIBLE));
 									}
 								}
-
-								return batch.size();
-							}, new ArrayList<>(selectedRows), null, null, bulkOperationCallback(caseUuid, contactGrid, null));
+								return processedContacts;
+							}, new ArrayList<>(selectedRows), bulkOperationCallback(caseUuid, contactGrid, null));
 					}
 				});
 		}
+	}
+
+	public ProcessedEntity setFollowUpStatus(ContactIndexDto contact, FollowUpStatus followUpStatus, String followUpComment, String userName) {
+
+		ProcessedEntity processedContact;
+		ContactDto contactDto = FacadeProvider.getContactFacade().getByUuid(contact.getUuid());
+		contactDto.setFollowUpStatus(followUpStatus);
+		contactDto.addToFollowUpComment(String.format(I18nProperties.getString(followUpComment), userName));
+		try {
+			FacadeProvider.getContactFacade().save(contactDto);
+			processedContact = new ProcessedEntity(contact.getUuid(), ProcessedEntityStatus.SUCCESS);
+		} catch (AccessDeniedException e) {
+			processedContact = new ProcessedEntity(contact.getUuid(), ProcessedEntityStatus.ACCESS_DENIED_FAILURE);
+			logger.error("The follow up status of contact with uuid {} could not be set due to an AccessDeniedException", contact.getUuid(), e);
+		} catch (Exception e) {
+			processedContact = new ProcessedEntity(contact.getUuid(), ProcessedEntityStatus.INTERNAL_FAILURE);
+			logger.error("The follow up status of contact with uuid {} could not be set due to an Exception", contact.getUuid(), e);
+		}
+		return processedContact;
 	}
 
 	public void openSelectCaseForContactWindow(Disease disease, Consumer<CaseSelectionDto> selectedCaseCallback) {
@@ -912,13 +1018,9 @@ public class ContactController {
 		final CommitDiscardWrapperComponent<CaseSelectionField> component = new CommitDiscardWrapperComponent<>(selectionField);
 		component.getCommitButton().setCaption(I18nProperties.getCaption(Captions.actionConfirm));
 		component.getCommitButton().setEnabled(false);
-		component.addCommitListener(() -> {
-			selectedCaseCallback.accept(selectionField.getValue());
-		});
+		component.addCommitListener(() -> selectedCaseCallback.accept(selectionField.getValue()));
 
-		selectionField.setSelectionChangeCallback((commitAllowed) -> {
-			component.getCommitButton().setEnabled(commitAllowed);
-		});
+		selectionField.setSelectionChangeCallback(commitAllowed -> component.getCommitButton().setEnabled(commitAllowed));
 
 		VaadinUiUtil.showModalPopupWindow(component, I18nProperties.getString(Strings.headingSelectSourceCase));
 	}
@@ -927,17 +1029,39 @@ public class ContactController {
 
 		ContactDto contact = FacadeProvider.getContactFacade().getByUuid(contactUuid);
 		EpiDataDto epiData = contact.getEpiData();
-		EpiDataForm epiDataForm =
-			new EpiDataForm(contact.getDisease(), ContactDto.class, epiData.isPseudonymized(), epiData.isInJurisdiction(), null, isEditAllowed);
+
+		List<CustomizableFieldMetadataDto> epiDataMetadata =
+			FacadeProvider.getCustomizableFieldMetadataFacade().getActiveFieldsForContext(CustomizableFieldContext.EPIDATA);
+		Map<CustomizableFieldMetadataDto, CustomizableFieldValueDto> epiDataFieldValues =
+			FacadeProvider.getCustomizableFieldValueFacade().getValuesForEntity(epiData.getUuid(), CustomizableFieldContext.EPIDATA);
+
+		EpiDataForm epiDataForm = new EpiDataForm(
+			contact.getDisease(),
+			ContactDto.class,
+			epiData.isPseudonymized(),
+			epiData.isInJurisdiction(),
+			null,
+			isEditAllowed,
+			null,
+			epiDataMetadata,
+			epiDataFieldValues);
 		epiDataForm.setValue(epiData);
 
-		final CommitDiscardWrapperComponent<EpiDataForm> editView =
-			new CommitDiscardWrapperComponent<EpiDataForm>(epiDataForm, epiDataForm.getFieldGroup());
+		final CommitDiscardWrapperComponent<EpiDataForm> editView = new CommitDiscardWrapperComponent<>(epiDataForm, epiDataForm.getFieldGroup());
+
+		epiDataForm.addCustomizableFieldValueChangeListener(e -> editView.setDirty(true));
+		editView.addDiscardListener(epiDataForm::resetCustomizableFieldValues);
 
 		editView.addCommitListener(() -> {
 			ContactDto contactDto = FacadeProvider.getContactFacade().getByUuid(contactUuid);
 			contactDto.setEpiData(epiDataForm.getValue());
 			FacadeProvider.getContactFacade().save(contactDto);
+			FacadeProvider.getCustomizableFieldValueFacade()
+				.saveEntityCustomFields(contactDto.getEpiData().getUuid(), CustomizableFieldContext.EPIDATA, epiDataForm.collectCurrentFieldValues());
+			epiDataForm.collectExposureCustomizableFieldValues()
+				.forEach(
+					(exposureUuid, fields) -> FacadeProvider.getCustomizableFieldValueFacade()
+						.saveEntityCustomFields(exposureUuid, CustomizableFieldContext.EXPOSURE, fields));
 			Notification.show(I18nProperties.getString(Strings.messageContactSaved), Type.WARNING_MESSAGE);
 			SormasUI.refreshView();
 		});
@@ -948,7 +1072,7 @@ public class ContactController {
 	public void deleteContact(ContactIndexDto contact, Runnable callback) {
 		DeletableUtils.showDeleteWithReasonPopup(
 			String.format(I18nProperties.getString(Strings.confirmationDeleteEntity), I18nProperties.getString(Strings.entityContact)),
-			(deleteDetails) -> {
+			deleteDetails -> {
 				FacadeProvider.getContactFacade().delete(contact.getUuid(), deleteDetails);
 				callback.run();
 			});
@@ -1018,11 +1142,11 @@ public class ContactController {
 		}
 
 		ControllerProvider.getEventController()
-			.selectOrCreateEventForContactList(selectedRows.stream().map(ContactIndexDto::toReference).collect(Collectors.toList()), remaining -> {
-				bulkOperationCallback(null, contactGrid, null).accept(
+			.selectOrCreateEventForContactList(
+				selectedRows.stream().map(ContactIndexDto::toReference).collect(Collectors.toList()),
+				remaining -> bulkOperationCallback(null, contactGrid, null).accept(
 					selectedRows.stream()
 						.filter(s -> remaining.stream().anyMatch(r -> r.getUuid().equals(s.getUuid())))
-						.collect(Collectors.toList()));
-			});
+						.collect(Collectors.toList())));
 	}
 }

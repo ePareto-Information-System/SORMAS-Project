@@ -26,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.Timestamp;
@@ -50,6 +51,8 @@ import de.symeda.sormas.api.caze.CaseDataDto;
 import de.symeda.sormas.api.caze.InvestigationStatus;
 import de.symeda.sormas.api.common.DeletionDetails;
 import de.symeda.sormas.api.contact.ContactDto;
+import de.symeda.sormas.api.environment.EnvironmentDto;
+import de.symeda.sormas.api.environment.EnvironmentMedia;
 import de.symeda.sormas.api.event.EventDto;
 import de.symeda.sormas.api.event.EventInvestigationStatus;
 import de.symeda.sormas.api.event.EventStatus;
@@ -71,6 +74,7 @@ import de.symeda.sormas.api.user.DefaultUserRole;
 import de.symeda.sormas.api.user.JurisdictionLevel;
 import de.symeda.sormas.api.user.UserDto;
 import de.symeda.sormas.api.user.UserRight;
+import de.symeda.sormas.api.utils.AccessDeniedException;
 import de.symeda.sormas.api.utils.DataHelper;
 import de.symeda.sormas.api.utils.DateHelper;
 import de.symeda.sormas.backend.AbstractBeanTest;
@@ -105,6 +109,7 @@ public class TaskFacadeEjbTest extends AbstractBeanTest {
 			caze.toReference(),
 			null,
 			null,
+			null,
 			DateHelper.addDays(new Date(), 1),
 			user.toReference());
 
@@ -113,6 +118,62 @@ public class TaskFacadeEjbTest extends AbstractBeanTest {
 		List<TaskIndexDto> tasks =
 			getTaskFacade().getIndexList(new TaskCriteria().relevanceStatus(EntityRelevanceStatus.ACTIVE_AND_ARCHIVED), 0, 100, null);
 		assertEquals(0, tasks.size());
+	}
+
+	@Test
+	public void testGetByUuidForArchivedTask() {
+		UserDto user1 = creator.createUser(
+			null,
+			null,
+			null,
+			"User1",
+			"User1",
+			"User1",
+			JurisdictionLevel.NATION,
+			UserRight.CASE_VIEW,
+			UserRight.TASK_VIEW,
+			UserRight.PERSON_VIEW,
+			UserRight.PERSON_EDIT,
+			UserRight.CONTACT_VIEW,
+			UserRight.CONTACT_EDIT,
+			UserRight.TASK_VIEW_ARCHIVED);
+
+		UserDto user2 = creator.createUser(
+			null,
+			null,
+			null,
+			"User",
+			"User",
+			"User",
+			JurisdictionLevel.NATION,
+			UserRight.CASE_VIEW,
+			UserRight.TASK_VIEW,
+			UserRight.PERSON_VIEW,
+			UserRight.PERSON_EDIT,
+			UserRight.CONTACT_VIEW,
+			UserRight.CONTACT_EDIT);
+
+		TaskDto task = creator.createTask(
+			TaskContext.GENERAL,
+			TaskType.OTHER,
+			TaskStatus.PENDING,
+			null,
+			null,
+			null,
+			null,
+			DateHelper.addDays(new Date(), 1),
+			user1.toReference());
+
+		TaskFacadeEjb.TaskFacadeEjbLocal cut = getBean(TaskFacadeEjb.TaskFacadeEjbLocal.class);
+		cut.archive(task.getUuid());
+
+		//user1 has TASK_VIEW_ARCHIVED right
+		loginWith(user1);
+		assertEquals(getTaskFacade().getTaskByUuid(task.getUuid()).getUuid(), task.getUuid());
+
+		//user2 does not have TASK_VIEW_ARCHIVED right
+		loginWith(user2);
+		assertThrows(AccessDeniedException.class, () -> getTaskFacade().getTaskByUuid(task.getUuid()));
 	}
 
 	@Test
@@ -129,15 +190,16 @@ public class TaskFacadeEjbTest extends AbstractBeanTest {
 			null,
 			null,
 			null,
+			null,
 			DateHelper.addDays(new Date(), 1),
 			user.toReference());
 		// Database should contain the created task
-		assertNotNull(getTaskFacade().getByUuid(task.getUuid()));
+		assertNotNull(getTaskFacade().getTaskByUuid(task.getUuid()));
 
 		getTaskFacade().delete(task.getUuid());
 
 		// Database should not contain the created task
-		assertNull(getTaskFacade().getByUuid(task.getUuid()));
+		assertNull(getTaskFacade().getTaskByUuid(task.getUuid()));
 	}
 
 	@Test
@@ -147,6 +209,126 @@ public class TaskFacadeEjbTest extends AbstractBeanTest {
 		UserDto user = creator.createSurveillanceSupervisor(rdcf);
 		// Database should contain the created task
 		assertNotNull(getTaskFacade().getIndexList(null, 0, 100, null));
+	}
+
+	@Test
+	public void testGetIndexListByARestrictedAccessToAssignedEntitiesUser() {
+		RDCF rdcf = creator.createRDCF();
+
+		UserDto user = creator.createNationalUser();
+		UserDto surveillanceOfficer = creator.createSurveillanceOfficer(rdcf);
+		assertNotNull(getTaskFacade().getIndexList(null, 0, 100, null));
+
+		//test tasks related to cases
+		loginWith(user);
+		String lastName = "Person";
+		PersonDto cazePerson = creator.createPerson("Case", lastName);
+		final CaseDataDto firstCase = creator.createCase(
+			surveillanceOfficer.toReference(),
+			cazePerson.toReference(),
+			Disease.EVD,
+			CaseClassification.PROBABLE,
+			InvestigationStatus.PENDING,
+			new Date(),
+			rdcf);
+		final CaseDataDto secondCase = creator.createCase(
+			surveillanceOfficer.toReference(),
+			cazePerson.toReference(),
+			Disease.EVD,
+			CaseClassification.PROBABLE,
+			InvestigationStatus.PENDING,
+			new Date(),
+			rdcf,
+			c -> c.setHealthFacilityDetails("abc"));
+		assertEquals(2, getTaskFacade().getIndexList(null, 0, 100, null).size());
+
+		useNationalAdminLogin();
+		UserDto surveillanceOfficerWithRestrictedAccessToAssignedEntities =
+			creator.createSurveillanceOfficerWithRestrictedAccessToAssignedEntities(rdcf);
+		loginWith(surveillanceOfficerWithRestrictedAccessToAssignedEntities);
+		assertTrue(getCurrentUserService().isRestrictedToAssignedEntities());
+		assertEquals(0, getTaskFacade().getIndexList(null, 0, 100, null).size());
+
+		loginWith(user);
+		firstCase.setSurveillanceOfficer(surveillanceOfficerWithRestrictedAccessToAssignedEntities.toReference());
+		getCaseFacade().save(firstCase);
+		loginWith(surveillanceOfficerWithRestrictedAccessToAssignedEntities);
+		assertEquals(1, getTaskFacade().getIndexList(null, 0, 100, null).size());
+
+		//test tasks related to contacts
+		loginWith(user);
+		PersonDto contactPerson = creator.createPerson("Contact2", "Person2");
+		final ContactDto contact =
+			creator.createContact(user.toReference(), user.toReference(), contactPerson.toReference(), null, new Date(), new Date(), Disease.EVD);
+		assertEquals(3, getTaskFacade().getIndexList(null, 0, 100, null).size());
+		loginWith(surveillanceOfficerWithRestrictedAccessToAssignedEntities);
+		assertEquals(1, getTaskFacade().getIndexList(null, 0, 100, null).size());
+		loginWith(user);
+		contact.setContactOfficer(surveillanceOfficerWithRestrictedAccessToAssignedEntities.toReference());
+		getContactFacade().save(contact);
+		loginWith(surveillanceOfficerWithRestrictedAccessToAssignedEntities);
+		assertEquals(2, getTaskFacade().getIndexList(null, 0, 100, null).size());
+
+		//test tasks related to events
+		loginWith(user);
+		final EventDto event = creator.createEvent(
+			EventStatus.SIGNAL,
+			EventInvestigationStatus.PENDING,
+			"TitleEv1",
+			"DescriptionEv1",
+			"First",
+			"Name",
+			"12345",
+			TypeOfPlace.PUBLIC_PLACE,
+			DateHelper.subtractDays(new Date(), 1),
+			new Date(),
+			user.toReference(),
+			user.toReference(),
+			Disease.EVD,
+			rdcf);
+		creator.createTask(
+			TaskContext.EVENT,
+			TaskType.OTHER,
+			TaskStatus.PENDING,
+			null,
+			null,
+			event.toReference(),
+			null,
+			DateHelper.addDays(new Date(), 1),
+			user.toReference());
+		assertEquals(4, getTaskFacade().getIndexList(null, 0, 100, null).size());
+
+		loginWith(surveillanceOfficerWithRestrictedAccessToAssignedEntities);
+		assertEquals(2, getTaskFacade().getIndexList(null, 0, 100, null).size());
+
+		loginWith(user);
+		event.setResponsibleUser(surveillanceOfficerWithRestrictedAccessToAssignedEntities.toReference());
+		getEventFacade().save(event);
+		loginWith(surveillanceOfficerWithRestrictedAccessToAssignedEntities);
+		assertEquals(3, getTaskFacade().getIndexList(null, 0, 100, null).size());
+
+		//test tasks related to environments
+		loginWith(user);
+		EnvironmentDto environment = creator.createEnvironment("Test Environment", EnvironmentMedia.WATER, user.toReference(), rdcf);
+		creator.createTask(
+			TaskContext.ENVIRONMENT,
+			TaskType.OTHER,
+			TaskStatus.PENDING,
+			null,
+			null,
+			null,
+			environment.toReference(),
+			DateHelper.addDays(new Date(), 1),
+			user.toReference());
+		assertEquals(5, getTaskFacade().getIndexList(null, 0, 100, null).size());
+		loginWith(surveillanceOfficerWithRestrictedAccessToAssignedEntities);
+		assertEquals(3, getTaskFacade().getIndexList(null, 0, 100, null).size());
+
+		loginWith(user);
+		environment.setResponsibleUser(surveillanceOfficerWithRestrictedAccessToAssignedEntities.toReference());
+		getEnvironmentFacade().save(environment);
+		loginWith(surveillanceOfficerWithRestrictedAccessToAssignedEntities);
+		assertEquals(4, getTaskFacade().getIndexList(null, 0, 100, null).size());
 	}
 
 	@Test
@@ -189,6 +371,7 @@ public class TaskFacadeEjbTest extends AbstractBeanTest {
 			null,
 			null,
 			null,
+			null,
 			DateHelper.addDays(new Date(), 1),
 			user.toReference());
 		creator.createTask(
@@ -196,6 +379,7 @@ public class TaskFacadeEjbTest extends AbstractBeanTest {
 			TaskType.OTHER,
 			TaskStatus.PENDING,
 			caze.toReference(),
+			null,
 			null,
 			null,
 			DateHelper.addDays(new Date(), 1),
@@ -207,6 +391,7 @@ public class TaskFacadeEjbTest extends AbstractBeanTest {
 			null,
 			contact.toReference(),
 			null,
+			null,
 			DateHelper.addDays(new Date(), 1),
 			user.toReference());
 		creator.createTask(
@@ -216,6 +401,7 @@ public class TaskFacadeEjbTest extends AbstractBeanTest {
 			null,
 			null,
 			event.toReference(),
+			null,
 			DateHelper.addDays(new Date(), 1),
 			user.toReference());
 		// getAllActiveTasks and getAllUuids should return length 4+1+1 (case investigation & contact investigation)
@@ -283,6 +469,7 @@ public class TaskFacadeEjbTest extends AbstractBeanTest {
 			null,
 			null,
 			null,
+			null,
 			DateHelper.addDays(new Date(), 1),
 			user.toReference());
 		creator.createTask(
@@ -290,6 +477,7 @@ public class TaskFacadeEjbTest extends AbstractBeanTest {
 			TaskType.OTHER,
 			TaskStatus.PENDING,
 			caze.toReference(),
+			null,
 			null,
 			null,
 			DateHelper.addDays(new Date(), 1),
@@ -301,6 +489,7 @@ public class TaskFacadeEjbTest extends AbstractBeanTest {
 			null,
 			contact.toReference(),
 			null,
+			null,
 			DateHelper.addDays(new Date(), 1),
 			user.toReference());
 		creator.createTask(
@@ -310,6 +499,7 @@ public class TaskFacadeEjbTest extends AbstractBeanTest {
 			null,
 			null,
 			event.toReference(),
+			null,
 			DateHelper.addDays(new Date(), 1),
 			user.toReference());
 
@@ -407,6 +597,7 @@ public class TaskFacadeEjbTest extends AbstractBeanTest {
 			TaskType.CASE_INVESTIGATION,
 			TaskStatus.PENDING,
 			caze.toReference(),
+			null,
 			null,
 			null,
 			new Date(),
@@ -541,6 +732,7 @@ public class TaskFacadeEjbTest extends AbstractBeanTest {
 			null,
 			null,
 			null,
+			null,
 			DateHelper.addDays(new Date(), 1),
 			user.toReference());
 
@@ -549,6 +741,7 @@ public class TaskFacadeEjbTest extends AbstractBeanTest {
 			TaskType.OTHER,
 			TaskStatus.PENDING,
 			caze.toReference(),
+			null,
 			null,
 			null,
 			DateHelper.addDays(new Date(), 1),
@@ -562,6 +755,7 @@ public class TaskFacadeEjbTest extends AbstractBeanTest {
 			null,
 			contactDto.toReference(),
 			null,
+			null,
 			DateHelper.addDays(new Date(), 1),
 			user.toReference());
 
@@ -573,6 +767,7 @@ public class TaskFacadeEjbTest extends AbstractBeanTest {
 			null,
 			null,
 			eventDto.toReference(),
+			null,
 			DateHelper.addDays(new Date(), 1),
 			user.toReference());
 
@@ -643,6 +838,7 @@ public class TaskFacadeEjbTest extends AbstractBeanTest {
 			null,
 			null,
 			eventDto.toReference(),
+			null,
 			DateHelper.addDays(new Date(), 1),
 			user.toReference());
 		TaskDto taskEvent2 = creator.createTask(
@@ -652,6 +848,7 @@ public class TaskFacadeEjbTest extends AbstractBeanTest {
 			null,
 			null,
 			eventDto.toReference(),
+			null,
 			DateHelper.addDays(new Date(), 1),
 			noEventNoCaseViewUser.toReference());
 
@@ -727,8 +924,8 @@ public class TaskFacadeEjbTest extends AbstractBeanTest {
 		RDCF rdcf = creator.createRDCF();
 		UserDto user = creator.createSurveillanceOfficer(rdcf);
 
-		TaskDto task =
-			creator.createTask(TaskContext.GENERAL, TaskType.ANIMAL_TESTING, TaskStatus.PENDING, null, null, null, new Date(), user.toReference());
+		TaskDto task = creator
+			.createTask(TaskContext.GENERAL, TaskType.ANIMAL_TESTING, TaskStatus.PENDING, null, null, null, null, new Date(), user.toReference());
 		getTaskFacade().archive(Collections.singletonList(task.getUuid()));
 
 		List<TaskIndexDto> archivedTasks =
@@ -771,8 +968,8 @@ public class TaskFacadeEjbTest extends AbstractBeanTest {
 		RDCF rdcf = creator.createRDCF();
 		UserDto user = creator.createSurveillanceOfficer(rdcf);
 
-		TaskDto task =
-			creator.createTask(TaskContext.GENERAL, TaskType.ANIMAL_TESTING, TaskStatus.PENDING, null, null, null, new Date(), user.toReference());
+		TaskDto task = creator
+			.createTask(TaskContext.GENERAL, TaskType.ANIMAL_TESTING, TaskStatus.PENDING, null, null, null, null, new Date(), user.toReference());
 		assertThat(getTaskFacade().getEditPermissionType(task.getUuid()), is(EditPermissionType.ALLOWED));
 
 		getTaskFacade().archive(Collections.singletonList(task.getUuid()));

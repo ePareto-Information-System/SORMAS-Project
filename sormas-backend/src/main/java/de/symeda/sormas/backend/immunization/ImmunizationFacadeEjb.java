@@ -18,10 +18,19 @@ package de.symeda.sormas.backend.immunization;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.Date;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 import javax.annotation.Resource;
+import javax.annotation.security.PermitAll;
 import javax.ejb.EJB;
 import javax.ejb.LocalBean;
 import javax.ejb.Stateless;
@@ -46,19 +55,25 @@ import de.symeda.sormas.backend.sormastosormas.share.outgoing.SormasToSormasShar
 import de.symeda.sormas.backend.sormastosormas.share.outgoing.SormasToSormasShareInfoService;
 import de.symeda.sormas.backend.user.UserService;
 import de.symeda.sormas.backend.util.JurisdictionHelper;
+import de.symeda.sormas.api.ConfigFacade;
+import de.symeda.sormas.backend.common.ConfigFacadeEjb;
+import de.symeda.sormas.backend.common.ConfigFacadeEjb.ConfigFacadeEjbLocal;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import de.symeda.sormas.api.CountryHelper;
+import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.EntityDto;
 import de.symeda.sormas.api.caze.CaseCriteria;
 import de.symeda.sormas.api.caze.CaseDataDto;
 import de.symeda.sormas.api.caze.CaseOutcome;
 import de.symeda.sormas.api.caze.CaseReferenceDto;
-import de.symeda.sormas.api.common.CoreEntityType;
+import de.symeda.sormas.api.caze.VaccinationInfoSource;
+import de.symeda.sormas.api.common.DeletableEntityType;
 import de.symeda.sormas.api.common.DeletionDetails;
 import de.symeda.sormas.api.common.Page;
-import de.symeda.sormas.api.deletionconfiguration.DeletionReference;
-import de.symeda.sormas.api.i18n.Captions;
+import de.symeda.sormas.api.common.progress.ProcessedEntity;
+import de.symeda.sormas.api.common.progress.ProcessedEntityStatus;
 import de.symeda.sormas.api.i18n.I18nProperties;
 import de.symeda.sormas.api.i18n.Strings;
 import de.symeda.sormas.api.i18n.Validations;
@@ -72,25 +87,33 @@ import de.symeda.sormas.api.immunization.ImmunizationManagementStatus;
 import de.symeda.sormas.api.immunization.ImmunizationReferenceDto;
 import de.symeda.sormas.api.immunization.ImmunizationSimilarityCriteria;
 import de.symeda.sormas.api.immunization.ImmunizationStatus;
+import de.symeda.sormas.api.immunization.ImmunizationValidityCalculator;
+import de.symeda.sormas.api.immunization.IsImmunization;
 import de.symeda.sormas.api.immunization.MeansOfImmunization;
+import de.symeda.sormas.api.immunization.VaccinationStatusData;
 import de.symeda.sormas.api.person.PersonDto;
-import de.symeda.sormas.api.person.PersonReferenceDto;
 import de.symeda.sormas.api.sample.PathogenTestDto;
 import de.symeda.sormas.api.sample.PathogenTestResultType;
 import de.symeda.sormas.api.sormastosormas.ShareTreeCriteria;
 import de.symeda.sormas.api.sormastosormas.share.incoming.ShareRequestDataType;
+import de.symeda.sormas.api.systemconfiguration.SystemConfigurationValueFacade;
+import de.symeda.sormas.api.user.UserReferenceDto;
 import de.symeda.sormas.api.user.UserRight;
 import de.symeda.sormas.api.utils.AccessDeniedException;
 import de.symeda.sormas.api.utils.DataHelper;
 import de.symeda.sormas.api.utils.DateHelper;
 import de.symeda.sormas.api.utils.SortProperty;
 import de.symeda.sormas.api.utils.ValidationRuntimeException;
+import de.symeda.sormas.api.utils.fieldaccess.checkers.AnnotationBasedFieldAccessChecker.SpecialAccessCheck;
 import de.symeda.sormas.api.vaccination.VaccinationDto;
 import de.symeda.sormas.backend.FacadeHelper;
 import de.symeda.sormas.backend.caze.CaseFacadeEjb;
 import de.symeda.sormas.backend.caze.CaseService;
 import de.symeda.sormas.backend.common.AbstractCoreFacadeEjb;
+import de.symeda.sormas.backend.common.ConfigFacadeEjb.ConfigFacadeEjbLocal;
+import de.symeda.sormas.backend.contact.ContactService;
 import de.symeda.sormas.backend.event.EventParticipant;
+import de.symeda.sormas.backend.event.EventParticipantService;
 import de.symeda.sormas.backend.immunization.entity.Immunization;
 import de.symeda.sormas.backend.infrastructure.community.CommunityFacadeEjb;
 import de.symeda.sormas.backend.infrastructure.community.CommunityService;
@@ -115,6 +138,7 @@ import de.symeda.sormas.backend.sormastosormas.origin.SormasToSormasOriginInfoFa
 import de.symeda.sormas.backend.sormastosormas.origin.SormasToSormasOriginInfoService;
 import de.symeda.sormas.backend.sormastosormas.share.outgoing.ShareInfoHelper;
 import de.symeda.sormas.backend.sormastosormas.share.outgoing.ShareRequestInfo;
+import de.symeda.sormas.backend.specialcaseaccess.SpecialCaseAccessService;
 import de.symeda.sormas.backend.user.User;
 import de.symeda.sormas.backend.user.UserFacadeEjb;
 import de.symeda.sormas.backend.util.DtoHelper;
@@ -133,6 +157,11 @@ public class ImmunizationFacadeEjb
 
 	private final Logger logger = LoggerFactory.getLogger(ImmunizationFacadeEjb.class);
 
+	private static final String USE_DETERMINED_VACCINATION_STATUS_CONFIG_KEY = "USE_DETERMINED_VACCINATION_STATUS";
+	private static final String USE_QUICK_IMMUNIZATION_CREATION_CONFIG_KEY = "USE_QUICK_IMMUNIZATION_CREATION";
+	private static final ImmunizationValidityCalculator DEFAULT_IMMUNIZATION_VALIDITY_CALCULATOR = new DefaultImmunizationValidityCalculator();
+	private static final ImmunizationValidityCalculator LUXEMBOURG_IMMUNIZATION_VALIDITY_CALCULATOR = new LuxembourgImmunizationValidityCalculator();
+
 	@EJB
 	private DirectoryImmunizationService directoryImmunizationService;
 	@EJB
@@ -147,6 +176,10 @@ public class ImmunizationFacadeEjb
 	private FacilityService facilityService;
 	@EJB
 	private CaseService caseService;
+	@EJB
+	private ContactService contactService;
+	@EJB
+	private EventParticipantService eventParticipantService;
 	@EJB
 	private CountryService countryService;
 	@EJB
@@ -171,6 +204,12 @@ public class ImmunizationFacadeEjb
 	private SormasToSormasEventFacadeEjb.SormasToSormasEventFacadeEjbLocal sormasToSormasEventFacadeEjbLocal;
 	@EJB
 	private VaccinationService vaccinationService;
+	@EJB
+	private SpecialCaseAccessService specialCaseAccessService;
+	@EJB
+	private ConfigFacadeEjbLocal configFacade;
+	@EJB
+	private SystemConfigurationValueFacade systemConfigurationValue;
 
 	@EJB
 	private UserService userService;
@@ -218,6 +257,8 @@ public class ImmunizationFacadeEjb
 		dto.setImmunizationStatus(entity.getImmunizationStatus());
 		dto.setMeansOfImmunization(entity.getMeansOfImmunization());
 		dto.setMeansOfImmunizationDetails(entity.getMeansOfImmunizationDetails());
+		dto.setInjectionFacility(entity.getInjectionFacility());
+		dto.setVaccinationInfoSource(entity.getVaccinationInfoSource());
 		dto.setImmunizationManagementStatus(entity.getImmunizationManagementStatus());
 		dto.setExternalId(entity.getExternalId());
 		dto.setResponsibleRegion(RegionFacadeEjb.toReferenceDto(entity.getResponsibleRegion()));
@@ -272,8 +313,8 @@ public class ImmunizationFacadeEjb
 	}
 
 	@Override
-	protected CoreEntityType getCoreEntityType() {
-		return CoreEntityType.IMMUNIZATION;
+	protected DeletableEntityType getDeletableEntityType() {
+		return DeletableEntityType.IMMUNIZATION;
 	}
 
 	@Override
@@ -323,6 +364,15 @@ public class ImmunizationFacadeEjb
 	}
 
 	@Override
+	public ImmunizationDto getImmunizationByUuid(String uuid) {
+		if (isArchived(uuid) && !userService.hasRight(UserRight.IMMUNIZATION_VIEW_ARCHIVED)) {
+			throw new AccessDeniedException(I18nProperties.getString(Strings.errorAccessDenied));
+		}
+
+		return getByUuid(uuid);
+	}
+
+	@Override
 	@RightsAllowed(UserRight._IMMUNIZATION_DELETE)
 	public void delete(String uuid, DeletionDetails deletionDetails) {
 		Immunization immunization = service.getByUuid(uuid);
@@ -331,21 +381,37 @@ public class ImmunizationFacadeEjb
 			throw new AccessDeniedException(I18nProperties.getString(Strings.messageImmunizationOutsideJurisdictionDeletionDenied));
 		}
 
+		Long personId = immunization.getPerson() != null ? immunization.getPerson().getId() : null;
+		Disease disease = immunization.getDisease();
+
 		service.delete(immunization, deletionDetails);
+		updateDependentVaccinationStatuses(personId, disease);
 	}
 
 	@Override
 	@RightsAllowed(UserRight._IMMUNIZATION_DELETE)
-	public List<String> delete(List<String> uuids, DeletionDetails deletionDetails) {
-		List<String> deletedImmunizationUuids = new ArrayList<>();
+	public List<ProcessedEntity> delete(List<String> uuids, DeletionDetails deletionDetails) {
+		List<ProcessedEntity> processedImmunizations = new ArrayList<>();
 		List<Immunization> immunizationsToBeDeleted = service.getByUuids(uuids);
+
 		if (immunizationsToBeDeleted != null) {
 			immunizationsToBeDeleted.forEach(immunizationToBeDeleted -> {
-				service.delete(immunizationToBeDeleted, deletionDetails);
-				deletedImmunizationUuids.add(immunizationToBeDeleted.getUuid());
+				try {
+					delete(immunizationToBeDeleted.getUuid(), deletionDetails);
+					processedImmunizations.add(new ProcessedEntity(immunizationToBeDeleted.getUuid(), ProcessedEntityStatus.SUCCESS));
+				} catch (AccessDeniedException e) {
+					processedImmunizations.add(new ProcessedEntity(immunizationToBeDeleted.getUuid(), ProcessedEntityStatus.ACCESS_DENIED_FAILURE));
+					logger.error(
+						"The immunization with uuid {} could not be deleted due to a AccessDeniedException",
+						immunizationToBeDeleted.getUuid(),
+						e);
+				} catch (Exception e) {
+					processedImmunizations.add(new ProcessedEntity(immunizationToBeDeleted.getUuid(), ProcessedEntityStatus.INTERNAL_FAILURE));
+					logger.error("The immunization with uuid {} could not be deleted due to an Exception", immunizationToBeDeleted.getUuid(), e);
+				}
 			});
 		}
-		return deletedImmunizationUuids;
+		return processedImmunizations;
 	}
 
 	@Override
@@ -361,21 +427,22 @@ public class ImmunizationFacadeEjb
 
 	@Override
 	@RightsAllowed(UserRight._IMMUNIZATION_DELETE)
-	public List<String> restore(List<String> uuids) {
-		List<String> restoredImmunizationUuids = new ArrayList<>();
+	public List<ProcessedEntity> restore(List<String> uuids) {
+		List<ProcessedEntity> processedImmunizationUuids = new ArrayList<>();
 		List<Immunization> immunizationsToBeRestored = service.getByUuids(uuids);
 
 		if (immunizationsToBeRestored != null) {
 			immunizationsToBeRestored.forEach(immunizationToBeRestored -> {
 				try {
 					service.restore(immunizationToBeRestored);
-					restoredImmunizationUuids.add(immunizationToBeRestored.getUuid());
+					processedImmunizationUuids.add(new ProcessedEntity(immunizationToBeRestored.getUuid(), ProcessedEntityStatus.SUCCESS));
 				} catch (Exception e) {
-					logger.error("The immunization with uuid:" + immunizationToBeRestored.getUuid() + "could not be restored");
+					processedImmunizationUuids.add(new ProcessedEntity(immunizationToBeRestored.getUuid(), ProcessedEntityStatus.INTERNAL_FAILURE));
+					logger.error("The immunization with uuid {} could not be restored due to an Exception", immunizationToBeRestored.getUuid(), e);
 				}
 			});
 		}
-		return restoredImmunizationUuids;
+		return processedImmunizationUuids;
 	}
 
 	@Override
@@ -414,7 +481,7 @@ public class ImmunizationFacadeEjb
 
 		ImmunizationDto existingDto = toDto(existingImmunization);
 
-		Pseudonymizer pseudonymizer = createPseudonymizer();
+		Pseudonymizer<ImmunizationDto> pseudonymizer = createPseudonymizer(existingImmunization);
 		restorePseudonymizedDto(dto, existingDto, existingImmunization, pseudonymizer);
 
 		validate(dto);
@@ -423,40 +490,51 @@ public class ImmunizationFacadeEjb
 
 		service.updateImmunizationStatusBasedOnVaccinations(immunization);
 
-		immunization.getVaccinations().forEach(vaccination -> {
-			VaccinationDto existingVaccination = null;
-			if (existingDto != null) {
-				existingVaccination = existingDto.getVaccinations()
-					.stream()
-					.filter(vaccinationDto -> vaccination.getUuid().equals(vaccinationDto.getUuid()))
-					.findAny()
-					.orElse(null);
-			}
-
-			vaccinationFacade
-				.updateVaccinationStatuses(vaccination, existingVaccination, immunization.getPerson().getId(), immunization.getDisease());
-		});
-
 		service.ensurePersisted(immunization);
+
+		updateDependentVaccinationStatuses(immunization.getPerson().getId(), immunization.getDisease());
 
 		onImmunizationChanged(immunization, internal);
 
 		return toPseudonymizedDto(immunization, pseudonymizer);
 	}
 
+	private void updateDependentVaccinationStatuses(Long personId, Disease disease) {
+		if (personId == null || disease == null) {
+			return;
+		}
+
+		caseService.updateVaccinationStatuses(personId, disease, null);
+		contactService.updateVaccinationStatuses(personId, disease, null);
+		eventParticipantService.updateVaccinationStatuses(personId, disease, null);
+	}
+
 	@Override
-	protected void pseudonymizeDto(Immunization source, ImmunizationDto dto, Pseudonymizer pseudonymizer, boolean inJurisdiction) {
+	protected Pseudonymizer<ImmunizationDto> createPseudonymizer(List<Immunization> immunizations) {
+		return Pseudonymizer.getDefault(userService, getSpecialAccessChecker(immunizations), configFacade.getCountryCode());
+	}
+
+	private <T extends IsImmunization> SpecialAccessCheck<T> getSpecialAccessChecker(Collection<? extends IsImmunization> immunizations) {
+		List<String> specialAccessUuids = specialCaseAccessService.getImmunizationUuidsWithSpecialAccess(immunizations);
+
+		return i -> specialAccessUuids.contains(i.getUuid());
+	}
+
+	@Override
+	protected void pseudonymizeDto(Immunization source, ImmunizationDto dto, Pseudonymizer<ImmunizationDto> pseudonymizer, boolean inJurisdiction) {
 
 		if (dto != null) {
 			pseudonymizer.pseudonymizeDto(ImmunizationDto.class, dto, inJurisdiction, c -> {
-				User currentUser = userService.getCurrentUser();
-				pseudonymizer.pseudonymizeUser(source.getReportingUser(), currentUser, dto::setReportingUser);
-				pseudonymizer.pseudonymizeDto(PersonReferenceDto.class, c.getPerson(), inJurisdiction, null);
+				pseudonymizer.pseudonymizeUser(source.getReportingUser(), userService.getCurrentUser(), dto::setReportingUser, dto);
 			});
 		}
 	}
 
-	protected void restorePseudonymizedDto(ImmunizationDto dto, ImmunizationDto existingDto, Immunization entity, Pseudonymizer pseudonymizer) {
+	protected void restorePseudonymizedDto(
+		ImmunizationDto dto,
+		ImmunizationDto existingDto,
+		Immunization entity,
+		Pseudonymizer<ImmunizationDto> pseudonymizer) {
 		if (existingDto != null) {
 			final boolean inJurisdiction = service.inJurisdictionOrOwned(entity);
 			final User currentUser = userService.getCurrentUser();
@@ -501,7 +579,7 @@ public class ImmunizationFacadeEjb
 	@Override
 	public List<ImmunizationIndexDto> getIndexList(ImmunizationCriteria criteria, Integer first, Integer max, List<SortProperty> sortProperties) {
 		List<ImmunizationIndexDto> resultsList = directoryImmunizationService.getIndexList(criteria, first, max, sortProperties);
-		Pseudonymizer pseudonymizer = Pseudonymizer.getDefault(userService::hasRight, I18nProperties.getCaption(Captions.inaccessibleValue));
+		Pseudonymizer<ImmunizationIndexDto> pseudonymizer = createGenericPlaceholderPseudonymizer(getSpecialAccessChecker(resultsList));
 		pseudonymizer.pseudonymizeDtoCollection(ImmunizationIndexDto.class, resultsList, ImmunizationIndexDto::isInJurisdiction, null);
 		return resultsList;
 	}
@@ -552,6 +630,8 @@ public class ImmunizationFacadeEjb
 		}
 		target.setMeansOfImmunization(source.getMeansOfImmunization());
 		target.setMeansOfImmunizationDetails(source.getMeansOfImmunizationDetails());
+		target.setInjectionFacility(source.getInjectionFacility());
+		target.setVaccinationInfoSource(source.getVaccinationInfoSource());
 		if (source.getImmunizationManagementStatus() != null) {
 			target.setImmunizationManagementStatus(source.getImmunizationManagementStatus());
 		}
@@ -600,6 +680,7 @@ public class ImmunizationFacadeEjb
 			}
 			target.getVaccinations().clear();
 			target.getVaccinations().addAll(vaccinationEntities);
+			updateVaccinationInfoSourceFromVaccinations(target);
 		}
 
 		if (source.getSormasToSormasOriginInfo() != null) {
@@ -611,6 +692,38 @@ public class ImmunizationFacadeEjb
 		target.setOtherDeletionReason(source.getOtherDeletionReason());
 
 		return target;
+	}
+
+	@RightsAllowed({
+		UserRight._IMMUNIZATION_CREATE,
+		UserRight._IMMUNIZATION_EDIT })
+	public void updateVaccinationInfoSourceFromVaccinations(Immunization immunization) {
+		if (immunization == null
+			|| immunization.getMeansOfImmunization() == MeansOfImmunization.NOT_IMMUNIZED
+			|| immunization.getVaccinations() == null
+			|| immunization.getVaccinations().isEmpty()) {
+			return;
+		}
+
+		List<VaccinationInfoSource> vaccinationInfoSources =
+			immunization.getVaccinations().stream().map(Vaccination::getVaccinationInfoSource).collect(Collectors.toList());
+
+		boolean allUnknownOrNull = vaccinationInfoSources.stream().allMatch(source -> source == null || source == VaccinationInfoSource.UNKNOWN);
+		if (allUnknownOrNull) {
+			immunization.setVaccinationInfoSource(VaccinationInfoSource.UNKNOWN);
+			return;
+		}
+
+		Set<VaccinationInfoSource> distinctKnownSources =
+			vaccinationInfoSources.stream().filter(source -> source != null && source != VaccinationInfoSource.UNKNOWN).collect(Collectors.toSet());
+
+		if (distinctKnownSources.size() == 1) {
+			VaccinationInfoSource commonSource = distinctKnownSources.iterator().next();
+			boolean allEntriesHaveSameSource = vaccinationInfoSources.stream().allMatch(commonSource::equals);
+			immunization.setVaccinationInfoSource(allEntriesHaveSameSource ? commonSource : null);
+		} else {
+			immunization.setVaccinationInfoSource(null);
+		}
 	}
 
 	@Override
@@ -785,23 +898,22 @@ public class ImmunizationFacadeEjb
 
 	@Override
 	@RightsAllowed(UserRight._IMMUNIZATION_ARCHIVE)
-	public void archive(String entityUuid, Date endOfProcessingDate) {
-		super.archive(entityUuid, endOfProcessingDate);
+	public ProcessedEntity archive(String entityUuid, Date endOfProcessingDate) {
+		return super.archive(entityUuid, endOfProcessingDate);
 	}
 
 	@Override
 	@RightsAllowed(UserRight._IMMUNIZATION_ARCHIVE)
-	public void dearchive(List<String> entityUuids, String dearchiveReason) {
-		super.dearchive(entityUuids, dearchiveReason);
-	}
+	public List<ProcessedEntity> dearchive(List<String> entityUuids, String dearchiveReason) {
+		List<ProcessedEntity> processedEntities;
 
-	@Override
-	protected String getDeleteReferenceField(DeletionReference deletionReference) {
-		if (deletionReference == DeletionReference.REPORT) {
-			return Immunization.REPORT_DATE;
+		if (userService.hasRight(UserRight.IMMUNIZATION_VIEW_ARCHIVED)) {
+			processedEntities = super.dearchive(entityUuids, dearchiveReason);
+		} else {
+			processedEntities = service.buildProcessedEntities(entityUuids, ProcessedEntityStatus.ACCESS_DENIED_FAILURE);
 		}
 
-		return super.getDeleteReferenceField(deletionReference);
+		return processedEntities;
 	}
 
 
@@ -857,6 +969,85 @@ public class ImmunizationFacadeEjb
 	}
 
 
+	@Override
+	@PermitAll
+	public boolean isUseDeterminedVaccinationStatus() {
+		return Boolean.valueOf(systemConfigurationValue.getValue(USE_DETERMINED_VACCINATION_STATUS_CONFIG_KEY));
+	}
+
+	@Override
+	@PermitAll
+	public boolean isUseQuickImmunizationCreation() {
+		return Boolean.valueOf(systemConfigurationValue.getValue(USE_QUICK_IMMUNIZATION_CREATION_CONFIG_KEY));
+	}
+
+	@Override
+	public Date getSuggestedValidFrom(Disease disease, MeansOfImmunization meansOfImmunization, Date immunizationDate, Integer numberOfDoses) {
+		return getImmunizationValidityCalculator().calculateValidFrom(disease, meansOfImmunization, immunizationDate, numberOfDoses);
+	}
+
+	@Override
+	public Date getSuggestedValidUntil(Disease disease, MeansOfImmunization meansOfImmunization, Date validFrom, Integer numberOfDoses) {
+		return getImmunizationValidityCalculator().calculateValidUntil(disease, meansOfImmunization, validFrom, numberOfDoses);
+	}
+
+	private ImmunizationValidityCalculator getImmunizationValidityCalculator() {
+		if (CountryHelper.isCountry(configFacade.getCountryLocale(), CountryHelper.COUNTRY_CODE_LUXEMBOURG)) {
+			return LUXEMBOURG_IMMUNIZATION_VALIDITY_CALCULATOR;
+		}
+
+		return DEFAULT_IMMUNIZATION_VALIDITY_CALCULATOR;
+	}
+
+	@Override
+	@RightsAllowed({
+		UserRight._IMMUNIZATION_CREATE,
+		UserRight._IMMUNIZATION_EDIT })
+	public ImmunizationDto saveQuickImmunization(ImmunizationDto dto, VaccinationInfoSource vaccinationInfoSource, Date dateOfMostRecentDose) {
+		dto.setVaccinationInfoSource(vaccinationInfoSource);
+
+		if (dto.getValidFrom() == null) {
+			dto.setValidFrom(getSuggestedValidFrom(dto.getDisease(), dto.getMeansOfImmunization(), dateOfMostRecentDose, dto.getNumberOfDoses()));
+		}
+		if (dto.getValidUntil() == null) {
+			dto.setValidUntil(getSuggestedValidUntil(dto.getDisease(), dto.getMeansOfImmunization(), dto.getValidFrom(), dto.getNumberOfDoses()));
+		}
+
+		Integer numberOfDoses = dto.getNumberOfDoses();
+		if (numberOfDoses != null && numberOfDoses > 0) {
+			UserReferenceDto currentUser = userService.getCurrentUser().toReference();
+			for (int i = 1; i <= numberOfDoses; i++) {
+				VaccinationDto vaccination = VaccinationDto.build(currentUser);
+				vaccination.setImmunization(dto.toReference());
+				vaccination.setVaccinationInfoSource(vaccinationInfoSource);
+				if (i == numberOfDoses) {
+					vaccination.setVaccinationDate(dateOfMostRecentDose);
+				}
+				dto.getVaccinations().add(vaccination);
+			}
+		}
+
+		dto.setImmunizationManagementStatus(ImmunizationManagementStatus.ONGOING);
+		dto.setImmunizationStatus(ImmunizationStatus.NOT_ACQUIRED);
+
+		// To be consistent with the old system, we set the immunization status to acquired if the means of immunization is not immunized.
+		// In the existing system the immunization status is set to acquired if the number of doses matches the number of vaccinations.
+		// Because we are pre-filling the vaccinations, we need to set the immunization status to acquired if the number of doses matches the number of vaccinations.
+		// Alternatively we could check the validity based on disease (e.g. if disease requires 2 doses, we need to set the immunization status to acquired only if the number of doses matches).
+		// Special case to be handled in future MATERNAL_VACCINATION, MONOCLONAL_ANTIBODY.
+		if (dto.getMeansOfImmunization() != MeansOfImmunization.NOT_IMMUNIZED) {
+			dto.setImmunizationManagementStatus(ImmunizationManagementStatus.COMPLETED);
+			dto.setImmunizationStatus(ImmunizationStatus.ACQUIRED);
+		}
+
+		return save(dto);
+	}
+
+	@Override
+	@RightsAllowed(UserRight._IMMUNIZATION_VIEW)
+	public VaccinationStatusData getVaccinationStatusData(String personUuid, Disease disease, Date referenceDate) {
+		return service.deriveVaccinationStatus(personUuid, disease, referenceDate);
+	}
 
 	@LocalBean
 	@Stateless

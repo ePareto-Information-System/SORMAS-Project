@@ -8,7 +8,7 @@ import de.symeda.sormas.api.utils.PersonalData;
 import de.symeda.sormas.api.utils.SensitiveData;
 import de.symeda.sormas.api.utils.pseudonymization.PseudonymizableIndexDto;
 
-public class TravelEntryIndexDto extends PseudonymizableIndexDto implements Serializable, Cloneable {
+public class TravelEntryIndexDto extends PseudonymizableIndexDto implements IsTravelEntry, Serializable, Cloneable {
 
 	public static final String I18N_PREFIX = "TravelEntry";
 
@@ -167,5 +167,9 @@ public class TravelEntryIndexDto extends PseudonymizableIndexDto implements Seri
 
 	public void setInJurisdiction(boolean inJurisdiction) {
 		isInJurisdiction = inJurisdiction;
+	}
+
+	public TravelEntryReferenceDto toReference() {
+		return new TravelEntryReferenceDto(getUuid());
 	}
 }

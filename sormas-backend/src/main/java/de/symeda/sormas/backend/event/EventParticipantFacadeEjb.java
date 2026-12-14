@@ -28,9 +28,11 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import javax.annotation.security.PermitAll;
 import javax.ejb.EJB;
@@ -43,6 +45,7 @@ import javax.persistence.Tuple;
 import javax.persistence.criteria.CriteriaBuilder;
 import javax.persistence.criteria.CriteriaQuery;
 import javax.persistence.criteria.Expression;
+import javax.persistence.criteria.From;
 import javax.persistence.criteria.Join;
 import javax.persistence.criteria.JoinType;
 import javax.persistence.criteria.Order;
@@ -54,20 +57,22 @@ import javax.validation.Valid;
 import javax.validation.constraints.NotNull;
 
 import de.symeda.sormas.backend.common.*;
-import org.apache.commons.collections.CollectionUtils;
+import org.apache.commons.collections4.CollectionUtils;
+
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.Language;
-import de.symeda.sormas.api.caze.BirthDateDto;
-import de.symeda.sormas.api.caze.BurialInfoDto;
 import de.symeda.sormas.api.caze.CaseExportDto;
 import de.symeda.sormas.api.caze.EmbeddedSampleExportDto;
-import de.symeda.sormas.api.common.CoreEntityType;
+import de.symeda.sormas.api.caze.VaccinationStatus;
+import de.symeda.sormas.api.common.DeletableEntityType;
 import de.symeda.sormas.api.common.DeletionDetails;
 import de.symeda.sormas.api.common.Page;
+import de.symeda.sormas.api.common.progress.ProcessedEntity;
+import de.symeda.sormas.api.common.progress.ProcessedEntityStatus;
 import de.symeda.sormas.api.event.EventDto;
 import de.symeda.sormas.api.event.EventParticipantCriteria;
 import de.symeda.sormas.api.event.EventParticipantDto;
@@ -78,12 +83,13 @@ import de.symeda.sormas.api.event.EventParticipantListEntryDto;
 import de.symeda.sormas.api.event.EventParticipantReferenceDto;
 import de.symeda.sormas.api.event.EventParticipantSelectionDto;
 import de.symeda.sormas.api.event.EventReferenceDto;
+import de.symeda.sormas.api.event.IsEventParticipant;
 import de.symeda.sormas.api.event.SimilarEventParticipantDto;
 import de.symeda.sormas.api.externalsurveillancetool.ExternalSurveillanceToolRuntimeException;
-import de.symeda.sormas.api.i18n.Captions;
 import de.symeda.sormas.api.i18n.I18nProperties;
 import de.symeda.sormas.api.i18n.Strings;
 import de.symeda.sormas.api.i18n.Validations;
+import de.symeda.sormas.api.immunization.ImmunizationReferenceDto;
 import de.symeda.sormas.api.immunization.MeansOfImmunization;
 import de.symeda.sormas.api.importexport.ExportConfigurationDto;
 import de.symeda.sormas.api.infrastructure.facility.FacilityHelper;
@@ -96,10 +102,16 @@ import de.symeda.sormas.api.utils.AccessDeniedException;
 import de.symeda.sormas.api.utils.DataHelper;
 import de.symeda.sormas.api.utils.SortProperty;
 import de.symeda.sormas.api.utils.ValidationRuntimeException;
+import de.symeda.sormas.api.utils.fieldaccess.checkers.AnnotationBasedFieldAccessChecker.SpecialAccessCheck;
 import de.symeda.sormas.backend.FacadeHelper;
 import de.symeda.sormas.backend.caze.Case;
 import de.symeda.sormas.backend.caze.CaseFacadeEjb;
 import de.symeda.sormas.backend.caze.CaseService;
+import de.symeda.sormas.backend.common.AbstractCoreFacadeEjb;
+import de.symeda.sormas.backend.common.AbstractDomainObject;
+import de.symeda.sormas.backend.common.ConfigFacadeEjb.ConfigFacadeEjbLocal;
+import de.symeda.sormas.backend.common.CriteriaBuilderHelper;
+import de.symeda.sormas.backend.common.NotificationService;
 import de.symeda.sormas.backend.common.messaging.MessageContents;
 import de.symeda.sormas.backend.common.messaging.MessageSubject;
 import de.symeda.sormas.backend.common.messaging.NotificationDeliveryFailedException;
@@ -126,6 +138,7 @@ import de.symeda.sormas.backend.sample.Sample;
 import de.symeda.sormas.backend.sormastosormas.origin.SormasToSormasOriginInfoFacadeEjb;
 import de.symeda.sormas.backend.sormastosormas.origin.SormasToSormasOriginInfoService;
 import de.symeda.sormas.backend.sormastosormas.share.outgoing.ShareInfoHelper;
+import de.symeda.sormas.backend.specialcaseaccess.SpecialCaseAccessService;
 import de.symeda.sormas.backend.user.User;
 import de.symeda.sormas.backend.util.DtoHelper;
 import de.symeda.sormas.backend.util.IterableHelper;
@@ -171,6 +184,10 @@ public class EventParticipantFacadeEjb
 	private VaccinationFacadeEjb.VaccinationFacadeEjbLocal vaccinationFacade;
 	@EJB
 	private VaccinationService vaccinationService;
+	@EJB
+	private SpecialCaseAccessService specialCaseAccessService;
+	@EJB
+	private ConfigFacadeEjbLocal configFacade;
 
 	public EventParticipantFacadeEjb() {
 	}
@@ -271,7 +288,10 @@ public class EventParticipantFacadeEjb
 
 	@Override
 	public EventParticipantDto getEventParticipantByUuid(String uuid) {
-		// todo plainly duplicated from AbstractCoreFacadeEjb.getByUuid
+		if (isArchived(uuid) && !userService.hasRight(UserRight.EVENTPARTICIPANT_VIEW_ARCHIVED)) {
+			throw new AccessDeniedException(I18nProperties.getString(Strings.errorAccessDenied));
+		}
+
 		return toPseudonymizedDto(service.getByUuid(uuid));
 	}
 
@@ -307,12 +327,10 @@ public class EventParticipantFacadeEjb
 
 		EventParticipantDto existingDto = toDto(existingParticipant);
 
-		User user = userService.getCurrentUser();
-
 		EventReferenceDto eventReferenceDto = dto.getEvent();
 		Event event = eventService.getByUuid(eventReferenceDto.getUuid());
 
-		Pseudonymizer pseudonymizer = createPseudonymizer();
+		Pseudonymizer<EventParticipantDto> pseudonymizer = createPseudonymizer(existingParticipant);
 		restorePseudonymizedDto(dto, existingDto, existingParticipant, pseudonymizer);
 
 		validate(dto);
@@ -346,7 +364,7 @@ public class EventParticipantFacadeEjb
 		CriteriaBuilder cb = em.getCriteriaBuilder();
 		CriteriaQuery<EventParticipantSelectionDto> cq = cb.createQuery(EventParticipantSelectionDto.class);
 		Root<Event> eventRoot = cq.from(Event.class);
-		Join<Event, EventParticipant> eventParticipantJoin = eventRoot.join(Event.EVENT_PERSONS, JoinType.INNER);
+		Join<Event, EventParticipant> eventParticipantJoin = eventRoot.join(Event.EVENT_PARTICIPANTS, JoinType.INNER);
 		Join<EventParticipant, Person> personJoin = eventParticipantJoin.join(EventParticipant.PERSON, JoinType.INNER);
 		Join<EventParticipant, Case> caseJoin = eventParticipantJoin.join(EventParticipant.RESULTING_CASE, JoinType.LEFT);
 		Join<EventParticipant, District> districtJoin = eventParticipantJoin.join(EventParticipant.DISTRICT, JoinType.LEFT);
@@ -399,7 +417,7 @@ public class EventParticipantFacadeEjb
 
 		final Subquery<Long> personSubquery = cq.subquery(Long.class);
 		final Root<Event> eventRoot = personSubquery.from(Event.class);
-		Join<Event, EventParticipant> eventParticipantJoin = eventRoot.join(Event.EVENT_PERSONS, JoinType.INNER);
+		Join<Event, EventParticipant> eventParticipantJoin = eventRoot.join(Event.EVENT_PARTICIPANTS, JoinType.INNER);
 		Join<EventParticipant, Person> personJoin = eventParticipantJoin.join(EventParticipant.PERSON, JoinType.INNER);
 
 		personSubquery.select(eventRoot.get(Event.UUID));
@@ -418,11 +436,38 @@ public class EventParticipantFacadeEjb
 		EventParticipant newEventParticipant,
 		boolean syncShares) {
 
-		if (existingEventParticipant == null) {
+		if (existingEventParticipant == null || hasVaccinationReferenceChanged(existingEventParticipant, newEventParticipant)) {
 			vaccinationFacade.updateVaccinationStatuses(newEventParticipant);
 		}
 
 		eventFacade.onEventChange(event, syncShares);
+	}
+
+	private boolean hasVaccinationReferenceChanged(EventParticipantDto existingEventParticipant, EventParticipant newEventParticipant) {
+		return existingEventParticipant != null
+			&& (!Objects.equals(
+				existingEventParticipant.getEvent() != null ? existingEventParticipant.getEvent().getUuid() : null,
+				newEventParticipant.getEvent() != null ? newEventParticipant.getEvent().getUuid() : null)
+				|| !Objects.equals(
+					existingEventParticipant.getPerson() != null ? existingEventParticipant.getPerson().getUuid() : null,
+					newEventParticipant.getPerson() != null ? newEventParticipant.getPerson().getUuid() : null));
+	}
+
+	@Override
+	@RightsAllowed({
+		UserRight._EVENTPARTICIPANT_EDIT,
+		UserRight._IMMUNIZATION_EDIT })
+	public void updateVaccinationStatuses(EventParticipantReferenceDto eventParticipantRef) {
+		EventParticipant eventParticipant = service.getByReferenceDto(eventParticipantRef);
+		vaccinationFacade.updateVaccinationStatuses(eventParticipant);
+		service.ensurePersisted(eventParticipant);
+		eventFacade.onEventChange(eventFacade.toDto(eventParticipant.getEvent()), true);
+	}
+
+	@Override
+	@RightsAllowed(UserRight._EVENTPARTICIPANT_EDIT)
+	public void deleteVaccinationStatuses(ImmunizationReferenceDto immunizationRef) {
+		service.clearVaccinationStatuses(immunizationRef);
 	}
 
 	private void notifyEventResponsibleUsersOfCommonEventParticipant(EventParticipant eventParticipant, Event event) {
@@ -508,24 +553,38 @@ public class EventParticipantFacadeEjb
 
 	@Override
 	@RightsAllowed(UserRight._EVENTPARTICIPANT_DELETE)
-	public List<String> delete(List<String> uuids, DeletionDetails deletionDetails) {
-		List<String> deletedEventParticipantUuids = new ArrayList<>();
+	public List<ProcessedEntity> delete(List<String> uuids, DeletionDetails deletionDetails) {
+		List<ProcessedEntity> processedEventParticipants = new ArrayList<>();
 		List<EventParticipant> eventParticipantsToBeDeleted = service.getByUuids(uuids);
 
 		if (eventParticipantsToBeDeleted != null) {
 			eventParticipantsToBeDeleted.forEach(eventParticipantToBeDeleted -> {
-				if (!eventParticipantToBeDeleted.isDeleted()) {
-					try {
+
+				try {
+					if (!eventParticipantToBeDeleted.isDeleted()) {
 						delete(eventParticipantToBeDeleted.getUuid(), deletionDetails);
-						deletedEventParticipantUuids.add(eventParticipantToBeDeleted.getUuid());
-					} catch (Exception e) {
-						logger.error("The event participant with uuid:" + eventParticipantToBeDeleted.getUuid() + "could not be deleted");
+						processedEventParticipants.add(new ProcessedEntity(eventParticipantToBeDeleted.getUuid(), ProcessedEntityStatus.SUCCESS));
+					} else {
+						processedEventParticipants
+							.add(new ProcessedEntity(eventParticipantToBeDeleted.getUuid(), ProcessedEntityStatus.NOT_ELIGIBLE));
 					}
+				} catch (AccessDeniedException e) {
+					processedEventParticipants
+						.add(new ProcessedEntity(eventParticipantToBeDeleted.getUuid(), ProcessedEntityStatus.ACCESS_DENIED_FAILURE));
+					logger.error(
+						"The event participant with uuid {} could not be deleted due to a AccessDeniedException",
+						eventParticipantToBeDeleted.getUuid(),
+						e);
+				} catch (Exception e) {
+					processedEventParticipants
+						.add(new ProcessedEntity(eventParticipantToBeDeleted.getUuid(), ProcessedEntityStatus.INTERNAL_FAILURE));
+					logger.error(
+						"The event participant with uuid:" + eventParticipantToBeDeleted.getUuid() + "could not be deleted due to an Exception");
 				}
 			});
 		}
 
-		return deletedEventParticipantUuids;
+		return processedEventParticipants;
 	}
 
 	@Override
@@ -541,152 +600,129 @@ public class EventParticipantFacadeEjb
 
 	@Override
 	@RightsAllowed(UserRight._EVENTPARTICIPANT_DELETE)
-	public List<String> restore(List<String> uuids) {
-		List<String> restoredEventParticipantUuids = new ArrayList<>();
+	public List<ProcessedEntity> restore(List<String> uuids) {
+		List<ProcessedEntity> processedEventParticipants = new ArrayList<>();
 		List<EventParticipant> eventParticipantsToBeRestored = service.getByUuids(uuids);
 
 		if (eventParticipantsToBeRestored != null) {
 			eventParticipantsToBeRestored.forEach(eventParticipantToBeRestored -> {
 				try {
-					restore(eventParticipantToBeRestored.getUuid());
-					restoredEventParticipantUuids.add(eventParticipantToBeRestored.getUuid());
+					final boolean isPersonNotParticipant = getByEventAndPersons(
+						eventParticipantToBeRestored.getEvent().getUuid(),
+						Collections.singletonList(eventParticipantToBeRestored.getPerson().getUuid())).isEmpty();
+					if (isPersonNotParticipant) {
+						restore(eventParticipantToBeRestored.getUuid());
+						processedEventParticipants.add(new ProcessedEntity(eventParticipantToBeRestored.getUuid(), ProcessedEntityStatus.SUCCESS));
+					} else {
+						processedEventParticipants
+							.add(new ProcessedEntity(eventParticipantToBeRestored.getUuid(), ProcessedEntityStatus.NOT_ELIGIBLE));
+					}
+
 				} catch (Exception e) {
-					logger.error("The event participant with uuid:" + eventParticipantToBeRestored.getUuid() + "could not be restored");
+					processedEventParticipants
+						.add(new ProcessedEntity(eventParticipantToBeRestored.getUuid(), ProcessedEntityStatus.INTERNAL_FAILURE));
+					logger.error(
+						"The event participant with uuid {} could not be restored due to an Exception",
+						eventParticipantToBeRestored.getUuid(),
+						e);
 				}
 			});
 		}
 
-		return restoredEventParticipantUuids;
+		return processedEventParticipants;
 	}
 
 	@Override
 	public List<EventParticipantIndexDto> getIndexList(
-			EventParticipantCriteria eventParticipantCriteria,
-			Integer first,
-			Integer max,
-			List<SortProperty> sortProperties) {
+		EventParticipantCriteria eventParticipantCriteria,
+		Integer first,
+		Integer max,
+		List<SortProperty> sortProperties) {
 
 		if ((eventParticipantCriteria == null) || (eventParticipantCriteria.getEvent() == null && eventParticipantCriteria.getPerson() == null)) {
-			return new ArrayList<>(); // Retrieving an index list independent of an event is not possible
+			// Retrieving an index list independent of an event is not possible
+			return new ArrayList<>();
 		}
 
-		final CriteriaBuilder cb = em.getCriteriaBuilder();
-		final CriteriaQuery<EventParticipantIndexDto> cq = cb.createQuery(EventParticipantIndexDto.class);
-		final Root<EventParticipant> eventParticipant = cq.from(EventParticipant.class);
-		final EventParticipantQueryContext queryContext = new EventParticipantQueryContext(cb, cq, eventParticipant);
-		EventParticipantJoins joins = queryContext.getJoins();
+		List<Long> indexListIds = getIndexListIds(eventParticipantCriteria, first, max, sortProperties);
 
-		Join<EventParticipant, Person> person = joins.getPerson();
-		Join<EventParticipant, Case> resultingCase = joins.getResultingCase();
-		Join<EventParticipant, Event> event = joins.getEvent();
-		final Join<EventParticipant, Sample> samples = eventParticipant.join(EventParticipant.SAMPLES, JoinType.LEFT);
-		samples.on(
+		List<EventParticipantIndexDto> indexList = new ArrayList<>();
+
+		IterableHelper.executeBatched(indexListIds, ModelConstants.PARAMETER_LIMIT, batchedIds -> {
+			final CriteriaBuilder cb = em.getCriteriaBuilder();
+			final CriteriaQuery<Tuple> cq = cb.createQuery(Tuple.class);
+			final Root<EventParticipant> eventParticipant = cq.from(EventParticipant.class);
+			final EventParticipantQueryContext queryContext = new EventParticipantQueryContext(cb, cq, eventParticipant);
+			EventParticipantJoins joins = queryContext.getJoins();
+
+			Join<EventParticipant, Person> person = joins.getPerson();
+			Join<EventParticipant, Case> resultingCase = joins.getResultingCase();
+			Join<EventParticipant, Event> event = joins.getEvent();
+			final Join<EventParticipant, Sample> samples = queryContext.getSamplesJoin();
+
+			Subquery<Number> labResultSq = cq.subquery(Number.class);
+			Root<Sample> labResultsSqRoot = labResultSq.from(Sample.class);
+			labResultSq.where(
 				cb.and(
-						cb.isFalse(samples.get(DeletableAdo.DELETED)),
-						cb.equal(samples.get(Sample.ASSOCIATED_EVENT_PARTICIPANT), eventParticipant.get(AbstractDomainObject.ID))));
+					cb.equal(labResultsSqRoot.get(Sample.ASSOCIATED_EVENT_PARTICIPANT), eventParticipant),
+					cb.isFalse(labResultsSqRoot.get(Sample.DELETED))));
+			labResultSq.distinct(true);
+			labResultSq.select(cb.max(labResultsSqRoot.get(Sample.PATHOGEN_TEST_RESULT)));
 
-		Expression<Object> inJurisdictionSelector = JurisdictionHelper.booleanSelector(cb, service.inJurisdiction(queryContext));
-		Expression<Object> inJurisdictionOrOwnedSelector = JurisdictionHelper.booleanSelector(cb, service.inJurisdictionOrOwned(queryContext));
-		cq.multiselect(
-				eventParticipant.get(EventParticipant.UUID),
-				person.get(Person.UUID),
-				resultingCase.get(Case.UUID),
-				event.get(Event.UUID),
-				person.get(Person.FIRST_NAME),
-				person.get(Person.LAST_NAME),
-				person.get(Person.OTHER_NAME),
-				person.get(Person.SEX),
-				person.get(Person.APPROXIMATE_AGE),
-				person.get(Person.APPROXIMATE_AGE_TYPE),
-				eventParticipant.get(EventParticipant.INVOLVEMENT_DESCRIPTION),
-				// POSITIVE is the max value of available results
-				cb.max(samples.get(Sample.PATHOGEN_TEST_RESULT)),
-				// all samples have the same date, but have to be aggregated
-				cb.max(samples.get(Sample.SAMPLE_DATE_TIME)),
-				eventParticipant.get(EventParticipant.VACCINATION_STATUS),
-				joins.getEventParticipantReportingUser().get(User.UUID),
-				eventParticipant.get(EventParticipant.DELETION_REASON),
-				eventParticipant.get(EventParticipant.OTHER_DELETION_REASON),
-				inJurisdictionSelector,
-				inJurisdictionOrOwnedSelector);
-		cq.groupBy(
-				eventParticipant.get(EventParticipant.ID),
-				eventParticipant.get(EventParticipant.UUID),
-				person.get(Person.UUID),
-				resultingCase.get(Case.UUID),
-				event.get(Event.UUID),
-				person.get(Person.FIRST_NAME),
-				person.get(Person.LAST_NAME),
-				person.get(Person.OTHER_NAME),
-				person.get(Person.SEX),
-				person.get(Person.APPROXIMATE_AGE),
-				person.get(Person.APPROXIMATE_AGE_TYPE),
-				eventParticipant.get(EventParticipant.INVOLVEMENT_DESCRIPTION),
-				eventParticipant.get(EventParticipant.VACCINATION_STATUS),
-				joins.getEventParticipantReportingUser().get(User.ID),
-				joins.getEventParticipantReportingUser().get(User.UUID),
-				inJurisdictionSelector,
-				inJurisdictionOrOwnedSelector);
+			Subquery<Number> sampleDateSq = cq.subquery(Number.class);
+			Root<Sample> sampleSqRoot = sampleDateSq.from(Sample.class);
+			sampleDateSq.where(
+				cb.and(
+					cb.equal(sampleSqRoot.get(Sample.ASSOCIATED_EVENT_PARTICIPANT), eventParticipant),
+					cb.isFalse(sampleSqRoot.get(Sample.DELETED))));
+			sampleDateSq.distinct(true);
+			sampleDateSq.select(cb.max(sampleSqRoot.get(Sample.SAMPLE_DATE_TIME)));
 
-		Predicate filter = service.buildCriteriaFilter(eventParticipantCriteria, queryContext);
+			Expression<Boolean> inJurisdictionSelector = JurisdictionHelper.booleanSelector(cb, service.inJurisdiction(queryContext));
+			Expression<Boolean> inJurisdictionOrOwnedSelector = JurisdictionHelper.booleanSelector(cb, service.inJurisdictionOrOwned(queryContext));
 
-		if (eventParticipantCriteria.getPathogenTestResult() != null) {
-			filter = CriteriaBuilderHelper
-					.and(cb, filter, cb.equal(samples.get(Sample.PATHOGEN_TEST_RESULT), eventParticipantCriteria.getPathogenTestResult()));
-		}
+			cq.multiselect(
+				Stream
+					.concat(
+						Stream.of(
+							eventParticipant.get(EventParticipant.UUID),
+							person.get(Person.UUID),
+							resultingCase.get(Case.UUID),
+							event.get(Event.UUID),
+							person.get(Person.FIRST_NAME),
+							person.get(Person.LAST_NAME),
+							person.get(Person.OTHER_NAME),
+							person.get(Person.SEX),
+							person.get(Person.APPROXIMATE_AGE),
+							eventParticipant.get(EventParticipant.INVOLVEMENT_DESCRIPTION),
+							labResultSq,
+							sampleDateSq,
+							eventParticipant.get(EventParticipant.VACCINATION_STATUS),
+							eventParticipant.get(EventParticipant.DELETION_REASON),
+							eventParticipant.get(EventParticipant.OTHER_DELETION_REASON),
+							inJurisdictionSelector,
+							inJurisdictionOrOwnedSelector),
+						sortBy(sortProperties, queryContext).stream())
+					.collect(Collectors.toList()));
+			cq.where(eventParticipant.get(EventParticipant.ID).in(batchedIds));
+			cq.distinct(true);
 
-		if (filter != null) {
-			cq.where(filter);
-		}
-
-		if (sortProperties != null && sortProperties.size() > 0) {
-			List<Order> order = new ArrayList<>(sortProperties.size());
-			for (SortProperty sortProperty : sortProperties) {
-				Expression<?> expression;
-				switch (sortProperty.propertyName) {
-					case EventParticipantIndexDto.UUID:
-					case EventParticipantIndexDto.INVOLVEMENT_DESCRIPTION:
-					case EventParticipantIndexDto.VACCINATION_STATUS:
-						expression = eventParticipant.get(sortProperty.propertyName);
-						break;
-					case EventParticipantIndexDto.PERSON_UUID:
-						expression = person.get(Person.UUID);
-						break;
-					case EventParticipantIndexDto.APPROXIMATE_AGE:
-					case EventParticipantIndexDto.SEX:
-					case EventParticipantIndexDto.LAST_NAME:
-					case EventParticipantIndexDto.FIRST_NAME:
-					case EventParticipantIndexDto.OTHER_NAME:
-						expression = person.get(sortProperty.propertyName);
-						break;
-					case EventParticipantIndexDto.CASE_UUID:
-						expression = resultingCase.get(Case.UUID);
-						break;
-					default:
-						throw new IllegalArgumentException(sortProperty.propertyName);
-				}
-				order.add(sortProperty.ascending ? cb.asc(expression) : cb.desc(expression));
-			}
-			cq.orderBy(order);
-		} else {
-			cq.orderBy(cb.desc(person.get(Person.LAST_NAME)));
-		}
-
-		List<EventParticipantIndexDto> indexList = QueryHelper.getResultList(em, cq, first, max);
+			indexList.addAll(QueryHelper.getResultList(em, cq, new EventParticipantIndexDtoResultTransformer(), null, null));
+		});
 
 		if (!indexList.isEmpty()) {
 			Map<String, Long> eventParticipantContactCount = getContactCountPerEventParticipant(
-					indexList.stream().map(EventParticipantIndexDto::getUuid).collect(Collectors.toList()),
-					eventParticipantCriteria);
+				indexList.stream().map(EventParticipantIndexDto::getUuid).collect(Collectors.toList()),
+				eventParticipantCriteria);
 
 			for (EventParticipantIndexDto eventParticipantIndexDto : indexList) {
 				Optional.ofNullable(eventParticipantContactCount.get(eventParticipantIndexDto.getUuid()))
-						.ifPresent(eventParticipantIndexDto::setContactCount);
+					.ifPresent(eventParticipantIndexDto::setContactCount);
 			}
 		}
 
-		Pseudonymizer pseudonymizer = Pseudonymizer.getDefault(userService::hasRight, I18nProperties.getCaption(Captions.inaccessibleValue));
-		pseudonymizer.pseudonymizeDtoCollection(EventParticipantIndexDto.class, indexList, p -> p.getInJurisdictionOrOwned(), null);
+		Pseudonymizer<EventParticipantIndexDto> pseudonymizer = createGenericPlaceholderPseudonymizer(createSpecialAccessChecker(indexList));
+		pseudonymizer.pseudonymizeDtoCollection(EventParticipantIndexDto.class, indexList, EventParticipantIndexDto::getInJurisdictionOrOwned, null);
 
 		return indexList;
 	}
@@ -736,6 +772,7 @@ public class EventParticipantFacadeEjb
 		List<Selection<?>> selections = new ArrayList<>();
 		CriteriaBuilder cb = eventParticipantQueryContext.getCriteriaBuilder();
 		CriteriaQuery<?> cq = eventParticipantQueryContext.getQuery();
+		From<?, EventParticipant> eventParticipantRoot = eventParticipantQueryContext.getRoot();
 		EventParticipantJoins joins = eventParticipantQueryContext.getJoins();
 
 		if (sortProperties != null && sortProperties.size() > 0) {
@@ -744,21 +781,26 @@ public class EventParticipantFacadeEjb
 				Expression<?> expression;
 				switch (sortProperty.propertyName) {
 				case EventParticipantIndexDto.UUID:
-				case EventParticipantIndexDto.INVOLVEMENT_DESCRIPTION:
 				case EventParticipantIndexDto.VACCINATION_STATUS:
-					expression = eventParticipantQueryContext.getRoot().get(sortProperty.propertyName);
+					expression = eventParticipantRoot.get(sortProperty.propertyName);
+					break;
+				case EventParticipantIndexDto.INVOLVEMENT_DESCRIPTION:
+					expression = cb.lower(eventParticipantRoot.get(sortProperty.propertyName));
 					break;
 				case EventParticipantIndexDto.PERSON_UUID:
 					expression = joins.getPerson().get(Person.UUID);
 					break;
 				case EventParticipantIndexDto.APPROXIMATE_AGE:
 				case EventParticipantIndexDto.SEX:
-				case EventParticipantIndexDto.LAST_NAME:
-				case EventParticipantIndexDto.FIRST_NAME:
 					expression = joins.getPerson().get(sortProperty.propertyName);
 					break;
+				case EventParticipantIndexDto.LAST_NAME:
+				case EventParticipantIndexDto.FIRST_NAME:
+				case EventParticipantIndexDto.OTHER_NAME:
+					expression = cb.lower(joins.getPerson().get(sortProperty.propertyName));
+					break;
 				case EventParticipantIndexDto.CASE_UUID:
-					expression = joins.getResultingCase().get(Case.UUID);
+					expression = cb.lower(joins.getResultingCase().get(Case.UUID));
 					break;
 				default:
 					throw new IllegalArgumentException(sortProperty.propertyName);
@@ -768,9 +810,9 @@ public class EventParticipantFacadeEjb
 			}
 			cq.orderBy(order);
 		} else {
-			Expression<?> lastName = joins.getPerson().get(Person.LAST_NAME);
-			cq.orderBy(cb.desc(lastName));
-			selections.add(lastName);
+			Expression<?> changeDate = eventParticipantRoot.get(EventParticipant.CHANGE_DATE);
+			cq.orderBy(cb.desc(changeDate));
+			selections.add(changeDate);
 		}
 
 		return selections;
@@ -796,16 +838,19 @@ public class EventParticipantFacadeEjb
 			event.get(Event.END_DATE),
 			JurisdictionHelper.booleanSelector(cb, service.inJurisdictionOrOwned(queryContext)));
 
-		Predicate filter =
-			CriteriaBuilderHelper.and(cb, service.buildCriteriaFilter(eventParticipantCriteria, queryContext), cb.isFalse(event.get(Event.DELETED)));
+		Predicate filter = CriteriaBuilderHelper.and(
+			cb,
+			service.buildCriteriaFilter(eventParticipantCriteria, queryContext),
+			cb.isFalse(event.get(Event.DELETED)),
+			cb.isFalse(event.get(Event.ARCHIVED)));
 
 		cq.where(filter);
 		cq.orderBy(cb.desc(eventParticipant.get(EventParticipant.CREATION_DATE)));
 
 		List<EventParticipantListEntryDto> result = QueryHelper.getResultList(em, cq, first, max);
 
-		Pseudonymizer pseudonymizer = Pseudonymizer.getDefault(userService::hasRight, I18nProperties.getCaption(Captions.inaccessibleValue));
-		pseudonymizer.pseudonymizeDtoCollection(EventParticipantListEntryDto.class, result, p -> p.getInJurisdiction(), null);
+		Pseudonymizer<EventParticipantListEntryDto> pseudonymizer = createGenericPlaceholderPseudonymizer(createSpecialAccessChecker(result));
+		pseudonymizer.pseudonymizeDtoCollection(EventParticipantListEntryDto.class, result, EventParticipantListEntryDto::getInJurisdiction, null);
 
 		return result;
 	}
@@ -840,6 +885,7 @@ public class EventParticipantFacadeEjb
 
 		cq.multiselect(
 			eventParticipant.get(EventParticipant.ID),
+			eventParticipant.get(EventParticipant.UUID),
 			person.get(Person.ID),
 			person.get(Person.UUID),
 			eventParticipant.get(EventParticipant.UUID),
@@ -962,7 +1008,8 @@ public class EventParticipantFacadeEjb
 				immunizations = immunizationList.stream().collect(Collectors.groupingBy(i -> i.getPerson().getId()));
 			}
 
-			Pseudonymizer pseudonymizer = Pseudonymizer.getDefault(userService::hasRight, I18nProperties.getCaption(Captions.inaccessibleValue));
+			Pseudonymizer<EventParticipantExportDto> pseudonymizer =
+				createGenericPlaceholderPseudonymizer(createSpecialAccessChecker(eventParticipantResultList));
 			for (EventParticipantExportDto exportDto : eventParticipantResultList) {
 				final boolean inJurisdiction = exportDto.getInJurisdiction();
 
@@ -1028,9 +1075,7 @@ public class EventParticipantFacadeEjb
 				Optional.ofNullable(eventParticipantContactCount.get(exportDto.getEventParticipantUuid())).ifPresent(exportDto::setContactCount);
 
 				pseudonymizer.pseudonymizeDto(EventParticipantExportDto.class, exportDto, inJurisdiction, (c) -> {
-					pseudonymizer.pseudonymizeDto(BirthDateDto.class, c.getBirthdate(), inJurisdiction, null);
-					pseudonymizer.pseudonymizeDtoCollection(EmbeddedSampleExportDto.class, c.getEventParticipantSamples(), s -> inJurisdiction, null);
-					pseudonymizer.pseudonymizeDto(BurialInfoDto.class, c.getBurialInfo(), inJurisdiction, null);
+					pseudonymizer.pseudonymizeEmbeddedDtoCollection(EmbeddedSampleExportDto.class, c.getEventParticipantSamples(), inJurisdiction, c);
 				});
 			}
 		}
@@ -1125,12 +1170,13 @@ public class EventParticipantFacadeEjb
 			return null;
 		}
 
-		return service.getFirst(criteria)
-			.map(e -> toPseudonymizedDto(e, Pseudonymizer.getDefault(userService::hasRight, I18nProperties.getCaption(Captions.inaccessibleValue))))
-			.orElse(null);
+		return service.getFirst(criteria).map(e -> toPseudonymizedDto(e, createGenericPlaceholderPseudonymizer())).orElse(null);
 	}
 
 	public EventParticipant fillOrBuildEntity(@NotNull EventParticipantDto source, EventParticipant target, boolean checkChangeDate) {
+		boolean targetWasNull = target == null;
+		VaccinationStatus previousVaccinationStatus = target != null ? target.getVaccinationStatus() : null;
+		String previousVaccinationStatusDetails = target != null ? target.getVaccinationStatusDetails() : null;
 
 		target = DtoHelper.fillOrBuildEntity(source, target, EventParticipant::new, checkChangeDate);
 
@@ -1143,6 +1189,20 @@ public class EventParticipantFacadeEjb
 		target.setDistrict(districtService.getByReferenceDto(source.getDistrict()));
 
 		target.setVaccinationStatus(source.getVaccinationStatus());
+		target.setVaccinationStatusDetails(source.getVaccinationStatusDetails());
+		boolean vaccinationStatusManuallyUpdated = targetWasNull
+			? source.getVaccinationStatus() != null || source.getVaccinationStatusDetails() != null
+			: !Objects.equals(previousVaccinationStatus, source.getVaccinationStatus())
+				|| !Objects.equals(previousVaccinationStatusDetails, source.getVaccinationStatusDetails());
+		if (vaccinationStatusManuallyUpdated) {
+			target.setVaccinationStatusLastUpdated(null);
+			target.setNumberOfDoses(null);
+			target.setInformationReliability(null);
+		} else {
+			target.setVaccinationStatusLastUpdated(source.getVaccinationStatusLastUpdated());
+			target.setNumberOfDoses(source.getNumberOfDoses());
+			target.setInformationReliability(source.getInformationReliability());
+		}
 
 		if (source.getSormasToSormasOriginInfo() != null) {
 			target.setSormasToSormasOriginInfo(originInfoService.getByUuid(source.getSormasToSormasOriginInfo().getUuid()));
@@ -1156,13 +1216,31 @@ public class EventParticipantFacadeEjb
 	}
 
 	@Override
-	protected void pseudonymizeDto(EventParticipant source, EventParticipantDto dto, Pseudonymizer pseudonymizer, boolean inJurisdiction) {
+	protected Pseudonymizer<EventParticipantDto> createPseudonymizer(List<EventParticipant> eventParticipants) {
+		return Pseudonymizer.getDefault(userService, createSpecialAccessChecker(eventParticipants), configFacade.getCountryCode());
+	}
+
+	private <T extends IsEventParticipant> SpecialAccessCheck<T> createSpecialAccessChecker(
+		Collection<? extends IsEventParticipant> eventParticipants) {
+		List<String> withSpecialAccess = specialCaseAccessService.getEventParticipantUuidsWithSpecialAccess(eventParticipants);
+
+		return ep -> withSpecialAccess.contains(ep.getUuid());
+	}
+
+	@Override
+	protected void pseudonymizeDto(
+		EventParticipant source,
+		EventParticipantDto dto,
+		Pseudonymizer<EventParticipantDto> pseudonymizer,
+		boolean inJurisdiction) {
 
 		if (source != null) {
 			validate(dto);
 
-			pseudonymizer.pseudonymizeDto(EventParticipantDto.class, dto, inJurisdiction, null);
-			dto.getPerson().getAddresses().forEach(l -> pseudonymizer.pseudonymizeDto(LocationDto.class, l, inJurisdiction, null));
+			pseudonymizer.pseudonymizeDto(EventParticipantDto.class, dto, inJurisdiction, (ep) -> {
+				pseudonymizer.pseudonymizeUser(source.getReportingUser(), userService.getCurrentUser(), ep::setReportingUser, ep);
+			});
+			dto.getPerson().getAddresses().forEach(l -> pseudonymizer.pseudonymizeEmbeddedDto(LocationDto.class, l, inJurisdiction, dto));
 		}
 	}
 
@@ -1170,11 +1248,12 @@ public class EventParticipantFacadeEjb
 		EventParticipantDto dto,
 		EventParticipantDto originalDto,
 		EventParticipant originalEventParticipant,
-		Pseudonymizer pseudonymizer) {
+		Pseudonymizer<EventParticipantDto> pseudonymizer) {
 
 		if (originalDto != null) {
 			pseudonymizer
 				.restorePseudonymizedValues(EventParticipantDto.class, dto, originalDto, service.inJurisdictionOrOwned(originalEventParticipant));
+			pseudonymizer.restoreUser(originalEventParticipant.getReportingUser(), userService.getCurrentUser(), dto, dto::setReportingUser);
 		}
 	}
 
@@ -1198,6 +1277,10 @@ public class EventParticipantFacadeEjb
 		target.setRegion(RegionFacadeEjb.toReferenceDto(source.getRegion()));
 		target.setDistrict(DistrictFacadeEjb.toReferenceDto(source.getDistrict()));
 		target.setVaccinationStatus(source.getVaccinationStatus());
+		target.setVaccinationStatusDetails(source.getVaccinationStatusDetails());
+		target.setVaccinationStatusLastUpdated(source.getVaccinationStatusLastUpdated());
+		target.setNumberOfDoses(source.getNumberOfDoses());
+		target.setInformationReliability(source.getInformationReliability());
 
 		target.setSormasToSormasOriginInfo(SormasToSormasOriginInfoFacadeEjb.toDto(source.getSormasToSormasOriginInfo()));
 		target.setOwnershipHandedOver(source.getSormasToSormasShares().stream().anyMatch(ShareInfoHelper::isOwnerShipHandedOver));
@@ -1241,7 +1324,8 @@ public class EventParticipantFacadeEjb
 		Join<EventParticipant, Person> personJoin = eventParticipantQueryContext.getJoins().getPerson();
 		Join<EventParticipant, Event> eventJoin = eventParticipantQueryContext.getJoins().getEvent();
 
-		Expression<Object> jurisdictionSelector = JurisdictionHelper.booleanSelector(cb, service.inJurisdictionOrOwned(eventParticipantQueryContext));
+		Expression<Boolean> jurisdictionSelector =
+			JurisdictionHelper.booleanSelector(cb, service.inJurisdictionOrOwned(eventParticipantQueryContext));
 		cq.multiselect(
 			eventParticipantRoot.get(EventParticipant.UUID),
 			personJoin.get(Person.FIRST_NAME),
@@ -1277,7 +1361,7 @@ public class EventParticipantFacadeEjb
 
 		List<SimilarEventParticipantDto> participants = em.createQuery(cq).getResultList();
 
-		Pseudonymizer pseudonymizer = createPseudonymizer();
+		Pseudonymizer<SimilarEventParticipantDto> pseudonymizer = createGenericPseudonymizer(createSpecialAccessChecker(participants));
 		pseudonymizer.pseudonymizeDtoCollection(SimilarEventParticipantDto.class, participants, SimilarEventParticipantDto::getInJurisdiction, null);
 
 		if (Boolean.TRUE.equals(criteria.getExcludePseudonymized())) {
@@ -1300,26 +1384,38 @@ public class EventParticipantFacadeEjb
 		Join<EventParticipant, Person> personJoin = eventParticipantRoot.join(Contact.PERSON, JoinType.LEFT);
 		Join<EventParticipant, Event> eventJoin = eventParticipantRoot.join(EventParticipant.EVENT, JoinType.INNER);
 
-		cq.where(cb.and(cb.equal(eventJoin.get(Event.UUID), eventUuid), cb.in(personJoin.get(EventParticipant.UUID)).value(personUuids)));
+		cq.where(
+			cb.and(
+				cb.equal(eventJoin.get(Event.UUID), eventUuid),
+				cb.in(personJoin.get(EventParticipant.UUID)).value(personUuids),
+				service.createDefaultFilter(cb, eventParticipantRoot)));
 
 		return toDtos(em.createQuery(cq).getResultList().stream());
 	}
 
 	@Override
 	@RightsAllowed(UserRight._EVENTPARTICIPANT_ARCHIVE)
-	public void archive(String entityUuid, Date endOfProcessingDate) {
-		super.archive(entityUuid, endOfProcessingDate);
+	public ProcessedEntity archive(String entityUuid, Date endOfProcessingDate) throws ExternalSurveillanceToolRuntimeException {
+		return super.archive(entityUuid, endOfProcessingDate);
 	}
 
 	@Override
 	@RightsAllowed(UserRight._EVENTPARTICIPANT_ARCHIVE)
-	public void dearchive(List<String> entityUuids, String dearchiveReason) {
-		super.dearchive(entityUuids, dearchiveReason);
+	public List<ProcessedEntity> dearchive(List<String> entityUuids, String dearchiveReason) {
+		List<ProcessedEntity> processedEntities;
+
+		if (userService.hasRight(UserRight.EVENTPARTICIPANT_VIEW_ARCHIVED)) {
+			processedEntities = super.dearchive(entityUuids, dearchiveReason);
+		} else {
+			processedEntities = service.buildProcessedEntities(entityUuids, ProcessedEntityStatus.ACCESS_DENIED_FAILURE);
+		}
+
+		return processedEntities;
 	}
 
 	@Override
-	protected CoreEntityType getCoreEntityType() {
-		return CoreEntityType.EVENT_PARTICIPANT;
+	protected DeletableEntityType getDeletableEntityType() {
+		return DeletableEntityType.EVENT_PARTICIPANT;
 	}
 
 

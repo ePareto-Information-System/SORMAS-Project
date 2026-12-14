@@ -15,11 +15,12 @@
 
 package de.symeda.sormas.ui.externalmessage;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 
-import org.apache.commons.collections.CollectionUtils;
+import org.apache.commons.collections4.CollectionUtils;
 
 import com.vaadin.v7.data.Property;
 import com.vaadin.v7.data.Validator;
@@ -43,6 +44,7 @@ import de.symeda.sormas.api.i18n.Strings;
 import de.symeda.sormas.api.user.UserDto;
 import de.symeda.sormas.api.user.UserReferenceDto;
 import de.symeda.sormas.api.user.UserRight;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.utils.AbstractFilterForm;
 import de.symeda.sormas.ui.utils.ComboBoxWithPlaceholder;
 import de.symeda.sormas.ui.utils.DateComparisonValidator;
@@ -56,7 +58,7 @@ public class ExternalMessageGridFilterForm extends AbstractFilterForm<ExternalMe
 	private static final long serialVersionUID = -7375416530959728367L;
 
 	protected ExternalMessageGridFilterForm() {
-		super(ExternalMessageCriteria.class, ExternalMessageIndexDto.I18N_PREFIX);
+		super(ExternalMessageCriteria.class, ExternalMessageIndexDto.I18N_PREFIX, null);
 	}
 
 	@Override
@@ -92,23 +94,35 @@ public class ExternalMessageGridFilterForm extends AbstractFilterForm<ExternalMe
 				200));
 		contentSearchField.setNullRepresentation("");
 
-		ComboBoxWithPlaceholder assignee = addField(ExternalMessageCriteria.ASSIGNEE, ComboBoxWithPlaceholder.class);
+		ComboBoxWithPlaceholder assignee =
+			addField(FieldConfiguration.pixelSized(ExternalMessageCriteria.ASSIGNEE, 200), ComboBoxWithPlaceholder.class);
 		assignee.addItem(new UserReferenceDto(ReferenceDto.NO_REFERENCE_UUID, "", "", I18nProperties.getCaption(Captions.unassigned)));
-		assignee.addItems(FacadeProvider.getUserFacade().getUsersByRegionAndRights(user.getRegion(), null, UserRight.EXTERNAL_MESSAGE_PROCESS));
+
+		final ArrayList<UserReferenceDto> users = new ArrayList<>();
+		users.addAll(
+			FacadeProvider.getUserFacade()
+				.getUsersByRegionAndRights(UiUtil.getUser().getRegion(), null, UserRight.EXTERNAL_MESSAGE_LABORATORY_PROCESS));
+		users.addAll(
+			FacadeProvider.getUserFacade()
+				.getUsersByRegionAndRights(UiUtil.getUser().getRegion(), null, UserRight.EXTERNAL_MESSAGE_DOCTOR_DECLARATION_PROCESS));
+
+		assignee.addItems(users);
+		
 		assignee.setNullSelectionAllowed(true);
 
-		addField(ExternalMessageDto.TYPE, ComboBox.class);
-
+		addField(FieldConfiguration.pixelSized(ExternalMessageDto.TYPE, 140), ComboBox.class);
 		addField(FieldConfiguration.pixelSized(ExternalMessageCriteria.DISEASE, 140));
 		addField(FieldConfiguration.pixelSized(CaseDataDto.DISEASE_VARIANT, 140), ComboBox.class);
 
 		DateTimeField messageDateFrom = addField(ExternalMessageCriteria.MESSAGE_DATE_FROM, DateTimeField.class);
 		messageDateFrom.setCaption(I18nProperties.getPrefixCaption(ExternalMessageCriteria.I18N_PREFIX, ExternalMessageCriteria.MESSAGE_DATE_FROM));
 		messageDateFrom.setInputPrompt(I18nProperties.getString(Strings.promptExternalMessagesDateFrom));
+		messageDateFrom.setDescription(I18nProperties.getString(Strings.promptExternalMessagesDateFrom));
 
 		DateTimeField messageDateTo = addField(ExternalMessageCriteria.MESSAGE_DATE_TO, DateTimeField.class);
 		messageDateTo.setCaption(I18nProperties.getPrefixCaption(ExternalMessageCriteria.I18N_PREFIX, ExternalMessageCriteria.MESSAGE_DATE_TO));
 		messageDateTo.setInputPrompt(I18nProperties.getString(Strings.promptExternalMessagesDateTo));
+		messageDateTo.setDescription(I18nProperties.getString(Strings.promptExternalMessagesDateTo));
 		DateComparisonValidator.addStartEndValidators(messageDateFrom, messageDateTo, false);
 
 		DateField personBirthDateFrom = addField(

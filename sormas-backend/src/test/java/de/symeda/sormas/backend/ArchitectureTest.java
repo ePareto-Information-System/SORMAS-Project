@@ -3,6 +3,7 @@ package de.symeda.sormas.backend;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.fields;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -45,6 +46,8 @@ import de.symeda.sormas.backend.dashboard.sample.SampleDashboardFacadeEjb;
 import de.symeda.sormas.backend.docgeneration.DocumentTemplateFacadeEjb;
 import de.symeda.sormas.backend.document.DocumentFacadeEjb;
 import de.symeda.sormas.backend.environment.EnvironmentFacadeEjb;
+import de.symeda.sormas.backend.environment.EnvironmentImportFacadeEjb;
+import de.symeda.sormas.backend.environment.environmentsample.EnvironmentSampleFacadeEjb;
 import de.symeda.sormas.backend.event.EventFacadeEjb;
 import de.symeda.sormas.backend.event.EventGroupFacadeEjb;
 import de.symeda.sormas.backend.event.EventParticipantFacadeEjb;
@@ -67,10 +70,14 @@ import de.symeda.sormas.backend.infrastructure.facility.FacilityFacadeEjb;
 import de.symeda.sormas.backend.infrastructure.pointofentry.PointOfEntryFacadeEjb;
 import de.symeda.sormas.backend.infrastructure.region.RegionFacadeEjb;
 import de.symeda.sormas.backend.infrastructure.subcontinent.SubcontinentFacadeEjb;
+import de.symeda.sormas.backend.manualmessagelog.ManualMessageLogFacadeEjb;
 import de.symeda.sormas.backend.outbreak.OutbreakFacadeEjb;
+import de.symeda.sormas.backend.person.notifier.NotifierEjb;
 import de.symeda.sormas.backend.report.AggregateReportFacadeEjb;
 import de.symeda.sormas.backend.report.WeeklyReportFacadeEjb;
 import de.symeda.sormas.backend.sample.SampleFacadeEjb;
+import de.symeda.sormas.backend.selfreport.SelfReportFacadeEjb;
+import de.symeda.sormas.backend.selfreport.SelfReportImportFacadeEjb;
 import de.symeda.sormas.backend.sormastosormas.AbstractSormasToSormasInterface;
 import de.symeda.sormas.backend.sormastosormas.SormasToSormasFacadeEjb;
 import de.symeda.sormas.backend.sormastosormas.entities.caze.SormasToSormasCaseFacadeEjb;
@@ -81,6 +88,11 @@ import de.symeda.sormas.backend.sormastosormas.origin.SormasToSormasOriginInfoFa
 import de.symeda.sormas.backend.sormastosormas.share.incoming.SormasToSormasShareRequestFacadeEJB;
 import de.symeda.sormas.backend.sormastosormas.share.outgoing.ShareRequestInfoFacadeEjb;
 import de.symeda.sormas.backend.sormastosormas.share.outgoing.SormasToSormasShareInfoFacadeEjb;
+import de.symeda.sormas.backend.specialcaseaccess.SpecialCaseAccessFacadeEjb;
+import de.symeda.sormas.backend.survey.SurveyFacadeEjb;
+import de.symeda.sormas.backend.survey.SurveyTokenFacadeEjb;
+import de.symeda.sormas.backend.systemconfiguration.SystemConfigurationCategoryEjb;
+import de.symeda.sormas.backend.systemconfiguration.SystemConfigurationValueEjb;
 import de.symeda.sormas.backend.task.TaskFacadeEjb;
 import de.symeda.sormas.backend.therapy.PrescriptionFacadeEjb;
 import de.symeda.sormas.backend.therapy.TreatmentFacadeEjb;
@@ -111,6 +123,10 @@ public class ArchitectureTest {
 
 	@ArchTest
 	public static final ArchRule dontUseRolesAllowedMethodAnnotationRule = methods().should().notBeAnnotatedWith(RolesAllowed.class);
+
+	@ArchTest
+	public static final ArchRule dontUseCommonsCollections3Rule =
+		noClasses().should().dependOnClassesThat().resideInAPackage("org.apache.commons.collections");
 
 	private static final DescribedPredicate<JavaClass> classesInDataDictionary =
 		new DescribedPredicate<JavaClass>("are used as data dictionary entity") {
@@ -276,7 +292,11 @@ public class ArchitectureTest {
 				"getExternalMessagesAdapterVersion",
 				"fetchAndSaveExternalMessages",
 				"bulkAssignExternalMessages",
-				"delete"),
+				"delete",
+				"executeSurveyProcessing",
+				"overwriteSurveyResponse",
+				"reAttemptSurveyProcessing",
+				"saveAndProcessSurveyResponses"),
 			classes);
 	}
 
@@ -448,6 +468,65 @@ public class ArchitectureTest {
 	@ArchTest
 	public void testEnvironmentFacadeEjbAuthorization(JavaClasses classes) {
 		assertFacadeEjbAnnotated(EnvironmentFacadeEjb.class, classes);
+	}
+
+	@ArchTest
+	public void testEnvironmentSampleFacadeEjbAuthorization(JavaClasses classes) {
+		assertFacadeEjbAnnotated(EnvironmentSampleFacadeEjb.class, classes);
+	}
+
+	@ArchTest
+	public void testEnvironmentImportFacadeEjbAuthorization(JavaClasses classes) {
+		assertFacadeEjbAnnotated(EnvironmentImportFacadeEjb.class, AuthMode.CLASS_ONLY, classes);
+	}
+
+	@ArchTest
+	public void testManualMessageLogFacadeEjbAuthorization(JavaClasses classes) {
+		assertFacadeEjbAnnotated(ManualMessageLogFacadeEjb.class, AuthMode.METHODS_ONLY, classes);
+	}
+
+	@ArchTest
+	public void testSpecialCaseAccessFacadeEjbAuthorization(JavaClasses classes) {
+		assertFacadeEjbAnnotated(
+			SpecialCaseAccessFacadeEjb.class,
+			AuthMode.CLASS_ONLY,
+			Collections.singletonList("deleteExpiredSpecialCaseAccesses"),
+			classes);
+	}
+
+	@ArchTest
+	public void testSelfReportFacadeEjbAuthorization(JavaClasses classes) {
+		assertFacadeEjbAnnotated(SelfReportFacadeEjb.class, AuthMode.CLASS_AND_METHODS, classes);
+	}
+
+	@ArchTest
+	public void testSelfReportImportFacadeEjbAuthorization(JavaClasses classes) {
+		assertFacadeEjbAnnotated(SelfReportImportFacadeEjb.class, AuthMode.CLASS_ONLY, classes);
+	}
+
+	@ArchTest
+	public void testSurveyFacadeEjbAuthorization(JavaClasses classes) {
+		assertFacadeEjbAnnotated(SurveyFacadeEjb.class, AuthMode.CLASS_AND_METHODS, classes);
+	}
+
+	@ArchTest
+	public void testSurveyTokenFacadeEjbAuthorization(JavaClasses classes) {
+		assertFacadeEjbAnnotated(SurveyTokenFacadeEjb.class, AuthMode.CLASS_AND_METHODS, classes);
+	}
+
+	@ArchTest
+	public void testSystemConfigurationCategoryEjbAuthorization(JavaClasses classes) {
+		assertFacadeEjbAnnotated(SystemConfigurationCategoryEjb.class, AuthMode.CLASS_AND_METHODS, classes);
+	}
+
+	@ArchTest
+	public void testSystemConfigurationValueEjbAuthorization(JavaClasses classes) {
+		assertFacadeEjbAnnotated(SystemConfigurationValueEjb.class, AuthMode.CLASS_AND_METHODS, classes);
+	}
+
+	@ArchTest
+	public void testNotifierEjbAuthorization(JavaClasses classes) {
+		assertFacadeEjbAnnotated(NotifierEjb.class, AuthMode.CLASS_AND_METHODS, classes);
 	}
 
 	private void assertFacadeEjbAnnotated(Class<?> facadeEjbClass, JavaClasses classes) {

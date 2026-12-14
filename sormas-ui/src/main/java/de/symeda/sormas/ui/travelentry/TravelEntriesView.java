@@ -2,7 +2,6 @@ package de.symeda.sormas.ui.travelentry;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 
 import com.vaadin.icons.VaadinIcons;
 import com.vaadin.navigator.ViewChangeListener;
@@ -19,7 +18,7 @@ import com.vaadin.v7.ui.ComboBox;
 
 import de.symeda.sormas.api.EntityRelevanceStatus;
 import de.symeda.sormas.api.FacadeProvider;
-import de.symeda.sormas.api.common.CoreEntityType;
+import de.symeda.sormas.api.common.DeletableEntityType;
 import de.symeda.sormas.api.feature.FeatureType;
 import de.symeda.sormas.api.feature.FeatureTypeProperty;
 import de.symeda.sormas.api.i18n.Captions;
@@ -28,7 +27,7 @@ import de.symeda.sormas.api.i18n.Strings;
 import de.symeda.sormas.api.travelentry.TravelEntryCriteria;
 import de.symeda.sormas.api.user.UserRight;
 import de.symeda.sormas.ui.ControllerProvider;
-import de.symeda.sormas.ui.UserProvider;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.ViewModelProviders;
 import de.symeda.sormas.ui.travelentry.importer.TravelEntryImportLayout;
 import de.symeda.sormas.ui.utils.AbstractView;
@@ -82,7 +81,7 @@ public class TravelEntriesView extends AbstractView {
 
 		addComponent(gridLayout);
 
-		if (UserProvider.getCurrent().hasUserRight(UserRight.TRAVEL_ENTRY_CREATE)) {
+		if (UiUtil.permitted(UserRight.TRAVEL_ENTRY_CREATE)) {
 			addHeaderComponent(ButtonHelper.createIconButton(I18nProperties.getCaption(Captions.actionImport), VaadinIcons.UPLOAD, e -> {
 				Window popupWindow = VaadinUiUtil.showPopupWindow(new TravelEntryImportLayout());
 				popupWindow.setCaption(I18nProperties.getString(Strings.headingImportTravelEntries));
@@ -94,8 +93,7 @@ public class TravelEntriesView extends AbstractView {
 			addHeaderComponent(createButton);
 		}
 
-		if (UserProvider.getCurrent().hasUserRight(UserRight.TRAVEL_ENTRY_DELETE)
-			&& UserProvider.getCurrent().hasUserRight(UserRight.PERFORM_BULK_OPERATIONS)) {
+		if (UiUtil.permitted(UserRight.TRAVEL_ENTRY_DELETE, UserRight.PERFORM_BULK_OPERATIONS)) {
 
 			Button btnEnterBulkEditMode = ButtonHelper.createIconButton(Captions.actionEnterBulkEditMode, VaadinIcons.CHECK_SQUARE_O, null);
 			btnEnterBulkEditMode.setVisible(!viewConfiguration.isInEagerMode());
@@ -187,12 +185,16 @@ public class TravelEntriesView extends AbstractView {
 		actionButtonsLayout.setSpacing(true);
 
 		// Show active/archived/all dropdown
-		if (Objects.nonNull(UserProvider.getCurrent()) && UserProvider.getCurrent().hasUserRight(UserRight.TRAVEL_ENTRY_VIEW)) {
+		if (UiUtil.permitted(UserRight.TRAVEL_ENTRY_VIEW)) {
 
-			if (FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.AUTOMATIC_ARCHIVING, CoreEntityType.TRAVEL_ENTRY)) {
+			if (UiUtil.enabled(FeatureType.AUTOMATIC_ARCHIVING, DeletableEntityType.TRAVEL_ENTRY)) {
 
 				int daysAfterTravelEntryGetsArchived = FacadeProvider.getFeatureConfigurationFacade()
-					.getProperty(FeatureType.AUTOMATIC_ARCHIVING, CoreEntityType.TRAVEL_ENTRY, FeatureTypeProperty.THRESHOLD_IN_DAYS, Integer.class);
+					.getProperty(
+						FeatureType.AUTOMATIC_ARCHIVING,
+						DeletableEntityType.TRAVEL_ENTRY,
+						FeatureTypeProperty.THRESHOLD_IN_DAYS,
+						Integer.class);
 				if (daysAfterTravelEntryGetsArchived > 0) {
 					relevanceStatusInfoLabel = new Label(
 						VaadinIcons.INFO_CIRCLE.getHtml() + " "
@@ -210,15 +212,22 @@ public class TravelEntriesView extends AbstractView {
 			relevanceStatusFilter.setNullSelectionAllowed(false);
 			relevanceStatusFilter.setTextInputAllowed(false);
 			relevanceStatusFilter.addItems((Object[]) EntityRelevanceStatus.values());
+
 			relevanceStatusFilter.setItemCaption(EntityRelevanceStatus.ACTIVE, I18nProperties.getCaption(Captions.travelEntryActiveTravelEntries));
-			relevanceStatusFilter
-				.setItemCaption(EntityRelevanceStatus.ARCHIVED, I18nProperties.getCaption(Captions.travelEntryArchivedTravelEntries));
-			relevanceStatusFilter.setItemCaption(
-				EntityRelevanceStatus.ACTIVE_AND_ARCHIVED,
-				I18nProperties.getCaption(Captions.travelEntryAllActiveAndArchivedTravelEntries));
+
+			if (UiUtil.permitted(UserRight.TRAVEL_ENTRY_VIEW_ARCHIVED)) {
+				relevanceStatusFilter
+					.setItemCaption(EntityRelevanceStatus.ARCHIVED, I18nProperties.getCaption(Captions.travelEntryArchivedTravelEntries));
+				relevanceStatusFilter.setItemCaption(
+					EntityRelevanceStatus.ACTIVE_AND_ARCHIVED,
+					I18nProperties.getCaption(Captions.travelEntryAllActiveAndArchivedTravelEntries));
+			} else {
+				relevanceStatusFilter.removeItem(EntityRelevanceStatus.ARCHIVED);
+				relevanceStatusFilter.removeItem(EntityRelevanceStatus.ACTIVE_AND_ARCHIVED);
+			}
 			relevanceStatusFilter.setCaption("");
 
-			if (UserProvider.getCurrent().hasUserRight(UserRight.TRAVEL_ENTRY_DELETE)) {
+			if (UiUtil.permitted(UserRight.TRAVEL_ENTRY_DELETE)) {
 				relevanceStatusFilter
 					.setItemCaption(EntityRelevanceStatus.DELETED, I18nProperties.getCaption(Captions.TravelEntry_deletedTravelEntries));
 			} else {
@@ -229,6 +238,11 @@ public class TravelEntriesView extends AbstractView {
 				if (relevanceStatusInfoLabel != null) {
 					relevanceStatusInfoLabel.setVisible(EntityRelevanceStatus.ARCHIVED.equals(e.getProperty().getValue()));
 				}
+
+				if (grid.getColumn(grid.DELETE_REASON_COLUMN) != null) {
+					grid.getColumn(grid.DELETE_REASON_COLUMN).setHidden(!relevanceStatusFilter.getValue().equals(EntityRelevanceStatus.DELETED));
+				}
+
 				criteria.relevanceStatus((EntityRelevanceStatus) e.getProperty().getValue());
 				navigateTo(criteria);
 			});
@@ -236,8 +250,7 @@ public class TravelEntriesView extends AbstractView {
 		}
 
 		// Bulk operation dropdown
-		if (UserProvider.getCurrent().hasUserRight(UserRight.TRAVEL_ENTRY_DELETE)
-			&& UserProvider.getCurrent().hasUserRight(UserRight.PERFORM_BULK_OPERATIONS)) {
+		if (UiUtil.permitted(UserRight.TRAVEL_ENTRY_DELETE, UserRight.PERFORM_BULK_OPERATIONS)) {
 			List<MenuBarHelper.MenuBarItem> bulkActions = new ArrayList<>();
 			if (criteria.getRelevanceStatus() != EntityRelevanceStatus.DELETED) {
 				bulkActions.add(
@@ -248,6 +261,11 @@ public class TravelEntriesView extends AbstractView {
 							items -> ControllerProvider.getTravelEntryController()
 								.deleteAllSelectedItems(items, (TravelEntryGrid) grid, () -> navigateTo(criteria)),
 							true)));
+				bulkActions.add(new MenuBarHelper.MenuBarItem(I18nProperties.getCaption(Captions.bulkEmailSend), VaadinIcons.ENVELOPE, mi -> {
+					grid.bulkActionHandler(
+						items -> ControllerProvider.getTravelEntryController().sendEmailsToAllSelectedItems(items, (TravelEntryGrid) grid),
+						true);
+				}, UiUtil.permitted(UserRight.PERFORM_BULK_OPERATIONS) && UiUtil.permitted(UserRight.EXTERNAL_EMAIL_SEND)));
 			} else {
 				bulkActions.add(
 					new MenuBarHelper.MenuBarItem(

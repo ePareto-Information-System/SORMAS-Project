@@ -21,7 +21,7 @@ import javax.persistence.criteria.Root;
 import javax.validation.Valid;
 import javax.validation.constraints.NotNull;
 
-import org.apache.commons.collections.CollectionUtils;
+import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 
 import de.symeda.sormas.api.common.Page;
@@ -200,18 +200,20 @@ public class PointOfEntryFacadeEjb
 				Expression<?> expression;
 				switch (sortProperty.propertyName) {
 				case PointOfEntry.NAME:
+				case PointOfEntry.EXTERNAL_ID:
+					expression = cb.lower(root.get(sortProperty.propertyName));
+					break;
 				case PointOfEntry.POINT_OF_ENTRY_TYPE:
 				case PointOfEntry.LATITUDE:
 				case PointOfEntry.LONGITUDE:
 				case PointOfEntry.ACTIVE:
-				case PointOfEntry.EXTERNAL_ID:
 					expression = root.get(sortProperty.propertyName);
 					break;
 				case Facility.REGION:
-					expression = region.get(Region.NAME);
+					expression = cb.lower(region.get(Region.NAME));
 					break;
 				case Facility.DISTRICT:
-					expression = district.get(District.NAME);
+					expression = cb.lower(district.get(District.NAME));
 					break;
 				default:
 					throw new IllegalArgumentException(sortProperty.propertyName);
@@ -220,7 +222,10 @@ public class PointOfEntryFacadeEjb
 			}
 			cq.orderBy(order);
 		} else {
-			cq.orderBy(cb.asc(region.get(Region.NAME)), cb.asc(district.get(District.NAME)), cb.asc(root.get(PointOfEntry.NAME)));
+			cq.orderBy(
+				cb.asc(cb.lower(region.get(Region.NAME))),
+				cb.asc(cb.lower(district.get(District.NAME))),
+				cb.asc(cb.lower(root.get(PointOfEntry.NAME))));
 		}
 
 		cq.select(root);
@@ -229,12 +234,14 @@ public class PointOfEntryFacadeEjb
 	}
 
 	@Override
+	@RightsAllowed(UserRight._CASE_VIEW)
 	public PointOfEntryDto getByCaseUuid(String caseUuid) {
 
 		return toPseudonymizedDto(service.getByCaseUuid(caseUuid));
 	}
 
 	@Override
+	@RightsAllowed(UserRight._CASE_VIEW)
 	public boolean existsForCase(String caseUuid) {
 
 		return service.existsForCase(caseUuid);
@@ -275,9 +282,9 @@ public class PointOfEntryFacadeEjb
 		target.setActive(source.isActive());
 		target.setRegion(regionService.getByReferenceDto(source.getRegion()));
 		target.setDistrict(districtService.getByReferenceDto(source.getDistrict()));
-		target.setArchived(source.isArchived());
 		target.setExternalID(source.getExternalID());
-		target.setCentrallyManaged(source.isCentrallyManaged());
+		applyFillOrBuildEntityInheritance(target, source);
+
 		return target;
 	}
 
@@ -297,9 +304,8 @@ public class PointOfEntryFacadeEjb
 		dto.setLongitude(entity.getLongitude());
 		dto.setRegion(RegionFacadeEjb.toReferenceDto(entity.getRegion()));
 		dto.setDistrict(DistrictFacadeEjb.toReferenceDto(entity.getDistrict()));
-		dto.setArchived(entity.isArchived());
 		dto.setExternalID(entity.getExternalID());
-		dto.setCentrallyManaged(entity.isCentrallyManaged());
+		applyToDtoInheritance(dto, entity);
 
 		return dto;
 	}

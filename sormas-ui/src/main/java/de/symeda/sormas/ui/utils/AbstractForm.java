@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 import javax.validation.constraints.Max;
 import javax.validation.constraints.Min;
@@ -14,7 +15,6 @@ import de.symeda.sormas.api.Disease;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.vaadin.server.Sizeable;
 import com.vaadin.ui.Component;
 import com.vaadin.ui.CustomLayout;
 import com.vaadin.ui.TextArea;
@@ -37,7 +37,7 @@ import de.symeda.sormas.api.i18n.Validations;
 import de.symeda.sormas.api.person.PersonDto;
 import de.symeda.sormas.api.utils.DateHelper;
 
-public abstract class AbstractForm<T> extends CustomField<T> {
+public abstract class AbstractForm<T> extends CustomField<T> implements WithChildComponents {
 
 	private static final long serialVersionUID = -3816438104870246080L;
 
@@ -91,6 +91,11 @@ public abstract class AbstractForm<T> extends CustomField<T> {
 		layout.setHeightUndefined();
 
 		return layout;
+	}
+
+	@Override
+	public void forEachComponent(Consumer<Component> componentConsumer) {
+		getContent().iterator().forEachRemaining(componentConsumer);
 	}
 
 	public BeanFieldGroup<T> getFieldGroup() {
@@ -183,6 +188,15 @@ public abstract class AbstractForm<T> extends CustomField<T> {
 
 		if (configuration.getStyle() != null) {
 			CssStyles.style(field, configuration.getStyle());
+		}
+
+		if (configuration.getValidationMessageProperty() != null && field instanceof com.vaadin.v7.ui.TextField) {
+			((com.vaadin.v7.ui.TextField) field)
+				.setConversionError(I18nProperties.getValidationError(Validations.onlyNumbersAllowed, field.getCaption()));
+		}
+
+		if (configuration.getValueChangeListener() != null && field instanceof AbstractField) {
+			((AbstractField<?>) field).addValueChangeListener(configuration.getValueChangeListener());
 		}
 	}
 
@@ -351,19 +365,28 @@ public abstract class AbstractForm<T> extends CustomField<T> {
 	}
 
 	public void addBirthDateFields(CustomLayout moreFiltersContainer, String yearPropertyId, String monthPropertyId, String dayPropertyId) {
-		final ComboBox birthDateYYYY = addField(moreFiltersContainer, yearPropertyId, ComboBox.class);
-		birthDateYYYY.setInputPrompt(I18nProperties.getPrefixCaption(PersonDto.I18N_PREFIX, PersonDto.BIRTH_DATE_YYYY));
-		birthDateYYYY.setWidth(140, Sizeable.Unit.PIXELS);
+		final ComboBox birthDateYYYY = addField(
+			moreFiltersContainer,
+			ComboBox.class,
+			FieldConfiguration
+				.withCaptionAndPixelSized(yearPropertyId, I18nProperties.getPrefixCaption(PersonDto.I18N_PREFIX, PersonDto.BIRTH_DATE_YYYY), 140));
+
 		birthDateYYYY.addItems(DateHelper.getYearsToNow());
 		birthDateYYYY.setItemCaptionMode(AbstractSelect.ItemCaptionMode.ID_TOSTRING);
-		final ComboBox birthDateMM = addField(moreFiltersContainer, monthPropertyId, ComboBox.class);
-		birthDateMM.setInputPrompt(I18nProperties.getPrefixCaption(PersonDto.I18N_PREFIX, PersonDto.BIRTH_DATE_MM));
-		birthDateMM.setWidth(140, Sizeable.Unit.PIXELS);
+
+		final ComboBox birthDateMM = addField(
+			moreFiltersContainer,
+			ComboBox.class,
+			FieldConfiguration
+				.withCaptionAndPixelSized(monthPropertyId, I18nProperties.getPrefixCaption(PersonDto.I18N_PREFIX, PersonDto.BIRTH_DATE_MM), 140));
 		birthDateMM.addItems(DateHelper.getMonthsInYear());
 		DateHelper.getMonthsInYear().forEach(month -> birthDateMM.setItemCaption(month, Month.values()[month - 1].toString()));
-		final ComboBox birthDateDD = addField(moreFiltersContainer, dayPropertyId, ComboBox.class);
-		birthDateDD.setInputPrompt(I18nProperties.getPrefixCaption(PersonDto.I18N_PREFIX, PersonDto.BIRTH_DATE_DD));
-		birthDateDD.setWidth(140, Sizeable.Unit.PIXELS);
+
+		final ComboBox birthDateDD = addField(
+			moreFiltersContainer,
+			ComboBox.class,
+			FieldConfiguration
+				.withCaptionAndPixelSized(dayPropertyId, I18nProperties.getPrefixCaption(PersonDto.I18N_PREFIX, PersonDto.BIRTH_DATE_DD), 140));
 	}
 
 	@SuppressWarnings("rawtypes")

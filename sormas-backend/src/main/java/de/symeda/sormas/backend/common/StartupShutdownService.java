@@ -14,6 +14,7 @@
  */
 package de.symeda.sormas.backend.common;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -26,6 +27,7 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Optional;
@@ -54,7 +56,7 @@ import javax.inject.Inject;
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
 
-import org.apache.commons.collections.CollectionUtils;
+import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -64,6 +66,7 @@ import de.symeda.sormas.api.AuthProvider;
 import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.Language;
 import de.symeda.sormas.api.customizableenum.CustomizableEnumType;
+import de.symeda.sormas.api.docgeneneration.DocumentWorkflow;
 import de.symeda.sormas.api.externaljournal.PatientDiaryConfig;
 import de.symeda.sormas.api.externaljournal.SymptomJournalConfig;
 import de.symeda.sormas.api.externaljournal.UserConfig;
@@ -88,6 +91,8 @@ import de.symeda.sormas.backend.customizableenum.CustomizableEnumValueService;
 import de.symeda.sormas.backend.deletionconfiguration.DeletionConfigurationService;
 import de.symeda.sormas.backend.disease.DiseaseConfiguration;
 import de.symeda.sormas.backend.disease.DiseaseConfigurationService;
+import de.symeda.sormas.backend.docgeneration.DocumentTemplate;
+import de.symeda.sormas.backend.docgeneration.DocumentTemplateService;
 import de.symeda.sormas.backend.feature.FeatureConfigurationFacadeEjb;
 import de.symeda.sormas.backend.feature.FeatureConfigurationService;
 import de.symeda.sormas.backend.importexport.ImportFacadeEjb.ImportFacadeEjbLocal;
@@ -189,6 +194,8 @@ public class StartupShutdownService {
 	private CustomizableEnumFacadeEjb.CustomizableEnumFacadeEjbLocal customizableEnumFacade;
 	@EJB
 	private CustomizableEnumValueService customizableEnumValueService;
+	@EJB
+	private DocumentTemplateService documentTemplateService;
 
 	@Inject
 	private Event<PasswordResetEvent> passwordResetEvent;
@@ -671,11 +678,6 @@ public class StartupShutdownService {
 
 		AuthProvider authProvider = AuthProvider.getProvider(configFacade);
 
-		if (!authProvider.isUserSyncSupported()) {
-			logger.info("Active Authentication Provider {} doesn't support user sync", authProvider.getName());
-			return;
-		}
-
 		if (!authProvider.isUserSyncAtStartupEnabled()) {
 			logger.info("User sync at startup is disabled. Enable this in SORMAS properties if the active Authentication Provider supports it");
 			return;
@@ -733,7 +735,7 @@ public class StartupShutdownService {
 	static boolean isSupportedDatabaseVersion(String versionString) {
 
 		String versionBegin = versionString.split(" ")[0];
-		String versionRegexp = Stream.of("9\\.5", "9\\.5\\.\\d+", "9\\.6", "9\\.6\\.\\d+", "10\\.\\d+").collect(Collectors.joining(")|(", "(", ")"));
+		String versionRegexp = Stream.of("14\\.\\d+", "15\\.\\d+").collect(Collectors.joining(")|(", "(", ")"));
 		return versionBegin.matches(versionRegexp);
 	}
 
@@ -749,6 +751,8 @@ public class StartupShutdownService {
 		} else {
 			databaseVersion = null;
 		}
+
+		logger.info("Current databaseVersion: [{}]", databaseVersion);
 
 		try (InputStream schemaStream = Thread.currentThread().getContextClassLoader().getResourceAsStream(schemaFileName);
 			Scanner scanner = new Scanner(schemaStream, StandardCharsets.UTF_8.name())) {
@@ -936,6 +940,9 @@ public class StartupShutdownService {
 			case 530:
 				fillDefaultUserRole(DefaultUserRole.ENVIRONMENTAL_SURVEILLANCE_USER);
 				break;
+			case 553:
+				createEntitiesForDocumentTemplates();
+				break;
 			default:
 				throw new NoSuchElementException(DataHelper.toStringNullable(versionNeedingUpgrade));
 			}
@@ -1104,6 +1111,30 @@ public class StartupShutdownService {
 		} catch (IOException e) {
 			logger.error("Could not create event participant import template .csv file.");
 		}
+
+		try {
+			importFacade.generateEnvironmentImportTemplateFile(featureConfigurations);
+		} catch (IOException e) {
+			logger.error("Could not create environment import template .csv file.");
+		}
+
+		try {
+			importFacade.generateSelfReportImportTemplateFile(featureConfigurations);
+		} catch (IOException | NoSuchFieldException e) {
+			logger.error("Could not create self report import template .csv file.");
+		}
+
+		try {
+			importFacade.generateSurveyTokenImportTemplateFile(featureConfigurations);
+		} catch (IOException | NoSuchFieldException e) {
+			logger.error("Could not create survey token import template .csv file.");
+		}
+
+		try {
+			importFacade.generateSurveyTokenResponsesImportTemplateFile(featureConfigurations);
+		} catch (IOException | NoSuchFieldException e) {
+			logger.error("Could not create survey token responses import template .csv file.");
+		}
 	}
 
 	private void createMissingDiseaseConfigurations() {
@@ -1112,6 +1143,21 @@ public class StartupShutdownService {
 		Arrays.stream(Disease.values()).filter(d -> !configuredDiseases.contains(d)).forEach(d -> {
 			DiseaseConfiguration configuration = DiseaseConfiguration.build(d);
 			diseaseConfigurationService.ensurePersisted(configuration);
+		});
+	}
+
+	private void createEntitiesForDocumentTemplates() {
+		Map<DocumentWorkflow, List<File>> templateFiles = documentTemplateService.getAllTemplateFiles();
+
+		templateFiles.forEach((workflow, files) -> {
+			for (File file : files) {
+				DocumentTemplate documentTemplate = new DocumentTemplate();
+				documentTemplate.setUuid(DataHelper.createUuid());
+				documentTemplate.setWorkflow(workflow);
+				documentTemplate.setFileName(file.getName());
+
+				documentTemplateService.ensurePersisted(documentTemplate);
+			}
 		});
 	}
 

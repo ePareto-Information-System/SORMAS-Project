@@ -29,7 +29,9 @@ import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.InfrastructureDataReferenceDto;
 import de.symeda.sormas.api.caze.CaseReferenceDto;
 import de.symeda.sormas.api.common.Page;
+import de.symeda.sormas.api.common.progress.ProcessedEntity;
 import de.symeda.sormas.api.contact.ContactReferenceDto;
+import de.symeda.sormas.api.environment.EnvironmentReferenceDto;
 import de.symeda.sormas.api.event.EventReferenceDto;
 import de.symeda.sormas.api.infrastructure.district.DistrictReferenceDto;
 import de.symeda.sormas.api.infrastructure.region.RegionReferenceDto;
@@ -42,7 +44,9 @@ public interface UserFacade {
 
 	UserDto getByUuid(String uuid);
 
-	UserDto saveUser(@Valid UserDto dto, boolean isCurrentUser);
+	UserDto saveUser(@Valid UserDto dto, boolean isUserSettingsUpdate);
+
+	UserDto saveUserRolesAndRestrictions(UserDto user, Set<UserRoleReferenceDto> userRoles);
 
 	boolean isLoginUnique(String uuid, String userName);
 
@@ -117,7 +121,8 @@ public interface UserFacade {
 		InfrastructureDataReferenceDto infrastructure,
 		JurisdictionLevel jurisdictionLevel,
 		JurisdictionLevel allowedJurisdictionLevel,
-		Disease limitedDisease);
+		Disease limitedDisease,
+		UserRight... userRights);
 
 	List<UserReferenceDto> getAllUserRefs(boolean includeInactive);
 
@@ -157,9 +162,9 @@ public interface UserFacade {
 
 	List<UserDto> getUsersWithDefaultPassword();
 
-	void enableUsers(List<String> userUuids);
+	List<ProcessedEntity> enableUsers(List<String> userUuids);
 
-	void disableUsers(List<String> userUuids);
+	List<ProcessedEntity> disableUsers(List<String> userUuids);
 
 	List<UserReferenceDto> getUsersHavingCaseInJurisdiction(CaseReferenceDto caseReferenceDto);
 
@@ -168,6 +173,8 @@ public interface UserFacade {
 	List<UserReferenceDto> getUsersHavingEventInJurisdiction(EventReferenceDto event);
 
 	List<UserReferenceDto> getUsersHavingTravelEntryInJurisdiction(TravelEntryReferenceDto travelEntryReferenceDto);
+
+	List<UserReferenceDto> getUsersHavingEnvironmentInJurisdiction(EnvironmentReferenceDto environmentReferenceDto);
 
 	List<UserReferenceWithTaskNumbersDto> getAssignableUsersWithTaskNumbers(@NotNull TaskContextIndexCriteria taskContextIndexCriteria);
 
@@ -186,4 +193,8 @@ public interface UserFacade {
 	 * @return A set containing the user rights associated to all user roles assigned to the user
 	 */
 	List<UserRight> getUserRights(String userUuid);
+
+	void syncUsersFromAuthenticationProvider();
+
+	boolean isSyncEnabled();
 }

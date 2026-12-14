@@ -17,6 +17,7 @@
 		<class>de.symeda.sormas.backend.epidata.EpiData</class>
 		<class>de.symeda.sormas.backend.riskfactor.RiskFactor</class>
 		<class>de.symeda.sormas.backend.environment.SignalVerification</class>
+		<class>de.symeda.sormas.backend.environment.environmentsample.EnvironmentSample</class>
 		<class>de.symeda.sormas.backend.event.Event</class>
 		<class>de.symeda.sormas.backend.event.EventParticipant</class>
 		<class>de.symeda.sormas.backend.event.EventGroup</class>
@@ -77,8 +78,9 @@
 		<class>de.symeda.sormas.backend.sormastosormas.share.outgoing.SormasToSormasShareInfo</class>
 		<class>de.symeda.sormas.backend.sormastosormas.share.outgoing.ShareRequestInfo</class>
 		<class>de.symeda.sormas.backend.document.Document</class>
+		<class>de.symeda.sormas.backend.document.DocumentRelatedEntity</class>
 		<class>de.symeda.sormas.backend.exposure.Exposure</class>
-		<class>de.symeda.sormas.backend.common.messaging.ManualMessageLog</class>
+		<class>de.symeda.sormas.backend.manualmessagelog.ManualMessageLog</class>
 		<class>de.symeda.sormas.backend.systemevent.SystemEvent</class>
 		<class>de.symeda.sormas.backend.externalmessage.ExternalMessage</class>
 		<class>de.symeda.sormas.backend.caze.surveillancereport.SurveillanceReport</class>
@@ -89,6 +91,8 @@
 		<class>de.symeda.sormas.backend.infrastructure.subcontinent.Subcontinent</class>
 		<class>de.symeda.sormas.backend.sormastosormas.share.incoming.SormasToSormasShareRequest</class>
 		<class>de.symeda.sormas.backend.customizableenum.CustomizableEnumValue</class>
+		<class>de.symeda.sormas.backend.customizablefield.CustomizableFieldMetadata</class>
+		<class>de.symeda.sormas.backend.customizablefield.CustomizableFieldValue</class>
 		<class>de.symeda.sormas.backend.immunization.entity.BaseImmunization</class>
 		<class>de.symeda.sormas.backend.immunization.entity.Immunization</class>
 		<class>de.symeda.sormas.backend.immunization.entity.DirectoryImmunization</class>
@@ -106,7 +110,24 @@
 		<class>de.symeda.sormas.backend.containmentmeasure.ContainmentMeasure</class>
 		<class>de.symeda.sormas.backend.infrastructure.formbuilder.FormBuilder</class>
 		<class>de.symeda.sormas.backend.infrastructure.formfiield.FormField</class>
-		<exclude-unlisted-classes>true</exclude-unlisted-classes>
+		<class>de.symeda.sormas.backend.adverseeventsfollowingimmunization.entity.Aefi</class>
+		<class>de.symeda.sormas.backend.adverseeventsfollowingimmunization.entity.AdverseEvents</class>
+		<class>de.symeda.sormas.backend.adverseeventsfollowingimmunization.entity.AefiInvestigation</class>
+		<class>de.symeda.sormas.backend.specialcaseaccess.SpecialCaseAccess</class>
+		<class>de.symeda.sormas.backend.selfreport.SelfReport</class>
+		<class>de.symeda.sormas.backend.docgeneration.DocumentTemplate</class>
+		<class>de.symeda.sormas.backend.survey.Survey</class>
+		<class>de.symeda.sormas.backend.survey.SurveyToken</class>
+		<class>de.symeda.sormas.backend.systemconfiguration.SystemConfigurationValue</class>
+		<class>de.symeda.sormas.backend.systemconfiguration.SystemConfigurationCategory</class>
+		<class>de.symeda.sormas.backend.person.notifier.Notifier</class>
+		<class>de.symeda.sormas.backend.therapy.DrugSusceptibility</class>
+		<class>de.symeda.sormas.backend.epipulse.EpipulseExport</class>
+        <class>de.symeda.sormas.backend.epipulse.EpipulseDatasourceConfiguration</class>
+        <class>de.symeda.sormas.backend.epipulse.EpipulseLocationConfiguration</class>
+        <class>de.symeda.sormas.backend.epipulse.EpipulseSubjectcodeConfiguration</class>
+
+        <exclude-unlisted-classes>true</exclude-unlisted-classes>
 
 		<shared-cache-mode>ENABLE_SELECTIVE</shared-cache-mode>
 		<validation-mode>CALLBACK</validation-mode>

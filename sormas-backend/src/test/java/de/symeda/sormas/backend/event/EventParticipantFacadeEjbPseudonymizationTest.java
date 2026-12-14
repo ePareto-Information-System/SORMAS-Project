@@ -16,16 +16,25 @@
 package de.symeda.sormas.backend.event;
 
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.emptyString;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.isEmptyString;
+import static org.hamcrest.Matchers.notNullValue;
+import static org.hamcrest.Matchers.nullValue;
 
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.Date;
 import java.util.List;
+import java.util.function.Consumer;
 
 import org.junit.jupiter.api.Test;
 
+import de.symeda.sormas.api.Language;
+import de.symeda.sormas.api.caze.CaseDataDto;
 import de.symeda.sormas.api.event.EventDto;
 import de.symeda.sormas.api.event.EventInvestigationStatus;
+import de.symeda.sormas.api.event.EventParticipantCriteria;
 import de.symeda.sormas.api.event.EventParticipantDto;
 import de.symeda.sormas.api.event.EventStatus;
 import de.symeda.sormas.api.i18n.Captions;
@@ -35,6 +44,7 @@ import de.symeda.sormas.api.person.Sex;
 import de.symeda.sormas.api.user.DefaultUserRole;
 import de.symeda.sormas.api.user.UserDto;
 import de.symeda.sormas.api.utils.AccessDeniedException;
+import de.symeda.sormas.api.utils.DateHelper;
 import de.symeda.sormas.backend.AbstractBeanTest;
 import de.symeda.sormas.backend.TestDataCreator;
 
@@ -79,10 +89,82 @@ public class EventParticipantFacadeEjbPseudonymizationTest extends AbstractBeanT
 	}
 
 	@Test
-	public void testEventOutsideJurisdiction() {
+	public void testEventParticipantOutsideJurisdiction() {
 		EventParticipantDto eventParticipant = createEventParticipant(user1, rdcf1);
 
 		assertPseudonymized(getEventParticipantFacade().getEventParticipantByUuid(eventParticipant.getUuid()));
+	}
+
+	@Test
+	public void testPseudonymizedGetByUuidWithLimitedUser() {
+		loginWith(nationalAdmin);
+
+		// event within limited user's jurisdiction
+		EventParticipantDto eventParticipant1 = createEventParticipant(user1, rdcf1, e -> e.setConnectionNumber("123"));
+
+		// event outside limited user's jurisdiction
+		EventParticipantDto eventParticipant2 = createEventParticipant(user2, rdcf2, e -> e.setConnectionNumber("456"));
+
+		UserDto surveillanceOfficerWithRestrictedAccessToAssignedEntities =
+			creator.createSurveillanceOfficerWithRestrictedAccessToAssignedEntities(rdcf1);
+
+		loginWith(surveillanceOfficerWithRestrictedAccessToAssignedEntities);
+		final EventDto testEvent1 = getEventFacade().getEventByUuid(eventParticipant1.getEvent().getUuid(), false);
+		assertThat(testEvent1.isPseudonymized(), is(true));
+		assertThat(testEvent1.getConnectionNumber(), is(emptyString()));
+		final EventParticipantDto testEventParticipant1 = getEventParticipantFacade().getEventParticipantByUuid(eventParticipant1.getUuid());
+		assertThat(testEventParticipant1.isPseudonymized(), is(true));
+		assertThat(testEventParticipant1.getPerson().getFirstName(), is("Confidential"));
+
+		final EventDto testEvent1Second = getEventFacade().getEventByUuid(eventParticipant2.getEvent().getUuid(), false);
+		assertThat(testEvent1Second.isPseudonymized(), is(true));
+		assertThat(testEvent1Second.getConnectionNumber(), is(emptyString()));
+		final EventParticipantDto testEventParticipant1Second = getEventParticipantFacade().getEventParticipantByUuid(eventParticipant2.getUuid());
+		assertThat(testEventParticipant1Second.isPseudonymized(), is(true));
+		assertThat(testEventParticipant1Second.getPerson().getFirstName(), is("Confidential"));
+
+		// event created by limited user in the same jurisdiction
+		EventParticipantDto eventParticipant3 =
+			createEventParticipant(surveillanceOfficerWithRestrictedAccessToAssignedEntities, rdcf1, e -> e.setConnectionNumber("789"));
+
+		// event created by limited user outside it's jurisdiction
+		EventParticipantDto eventParticipant4 =
+			createEventParticipant(surveillanceOfficerWithRestrictedAccessToAssignedEntities, rdcf2, e -> e.setConnectionNumber("987"));
+
+		loginWith(nationalAdmin);
+		testEvent1.setResponsibleUser(surveillanceOfficerWithRestrictedAccessToAssignedEntities.toReference());
+		getEventFacade().save(testEvent1);
+		testEvent1Second.setResponsibleUser(surveillanceOfficerWithRestrictedAccessToAssignedEntities.toReference());
+		getEventFacade().save(testEvent1Second);
+
+		loginWith(surveillanceOfficerWithRestrictedAccessToAssignedEntities);
+		final EventDto testEvent3 = getEventFacade().getEventByUuid(eventParticipant1.getEvent().getUuid(), false);
+		assertThat(testEvent3.isPseudonymized(), is(false));
+		assertThat(testEvent3.getConnectionNumber(), is("123"));
+		final EventParticipantDto testEventParticipant3 = getEventParticipantFacade().getEventParticipantByUuid(eventParticipant1.getUuid());
+		assertThat(testEventParticipant3.isPseudonymized(), is(false));
+		assertThat(testEventParticipant3.getPerson().getFirstName(), is("John"));
+
+		final EventDto testEvent3Second = getEventFacade().getEventByUuid(eventParticipant2.getEvent().getUuid(), false);
+		assertThat(testEvent3Second.isPseudonymized(), is(false));
+		assertThat(testEvent3Second.getConnectionNumber(), is("456"));
+		final EventParticipantDto testEventParticipant3Second = getEventParticipantFacade().getEventParticipantByUuid(eventParticipant2.getUuid());
+		assertThat(testEventParticipant3Second.isPseudonymized(), is(false));
+		assertThat(testEventParticipant3Second.getPerson().getFirstName(), is("John"));
+
+		final EventDto testEvent3Third = getEventFacade().getEventByUuid(eventParticipant3.getEvent().getUuid(), false);
+		assertThat(testEvent3Third.isPseudonymized(), is(false));
+		assertThat(testEvent3Third.getConnectionNumber(), is("789"));
+		final EventParticipantDto testEventParticipant3Third = getEventParticipantFacade().getEventParticipantByUuid(eventParticipant3.getUuid());
+		assertThat(testEventParticipant3Third.isPseudonymized(), is(false));
+		assertThat(testEventParticipant3Third.getPerson().getFirstName(), is("John"));
+
+		final EventDto testEvent3Fourth = getEventFacade().getEventByUuid(eventParticipant4.getEvent().getUuid(), false);
+		assertThat(testEvent3Fourth.isPseudonymized(), is(false));
+		assertThat(testEvent3Fourth.getConnectionNumber(), is("987"));
+		final EventParticipantDto testEventParticipant3Fourth = getEventParticipantFacade().getEventParticipantByUuid(eventParticipant4.getUuid());
+		assertThat(testEventParticipant3Fourth.isPseudonymized(), is(false));
+		assertThat(testEventParticipant3Fourth.getPerson().getFirstName(), is("John"));
 	}
 
 	@Test
@@ -125,7 +207,7 @@ public class EventParticipantFacadeEjbPseudonymizationTest extends AbstractBeanT
 		assertThat(savedPerson.getAddress().getCity(), is("Test City"));
 
 		loginWith(user2);
-		// saving of invent participant should not be possible
+		// saving of event participant should not be possible
 		assertThrowsWithMessage(
 			AccessDeniedException.class,
 			"This event participant is not editable any more",
@@ -137,6 +219,7 @@ public class EventParticipantFacadeEjbPseudonymizationTest extends AbstractBeanT
 		EventParticipantDto participant = createEventParticipant(user2, rdcf2);
 
 		participant.setPseudonymized(true);
+		participant.setReportingUser(null);
 		participant.setInvolvementDescription(null);
 		participant.getPerson().setFirstName(null);
 		participant.getPerson().setLastName(null);
@@ -149,6 +232,7 @@ public class EventParticipantFacadeEjbPseudonymizationTest extends AbstractBeanT
 
 		EventParticipant saved = getEventParticipantService().getByUuid(participant.getUuid());
 
+		assertThat(saved.getReportingUser(), is(notNullValue()));
 		assertThat(saved.getInvolvementDescription(), is("Test involvement descr"));
 		assertThat(saved.getPerson().getFirstName(), is("John"));
 		assertThat(saved.getPerson().getLastName(), is("Smith"));
@@ -158,11 +242,47 @@ public class EventParticipantFacadeEjbPseudonymizationTest extends AbstractBeanT
 		assertThat(saved.getPerson().getAddress().getCity(), is("Test City"));
 	}
 
+	@Test
+	public void testEventParticipantCasePersonWithSpecialAccess() {
+		loginWith(user1);
+
+		EventParticipantDto eventParticipant = createEventParticipant(user1, rdcf1);
+		CaseDataDto caze = creator.createCase(user1.toReference(), eventParticipant.getPerson().toReference(), rdcf1);
+		creator.createSpecialCaseAccess(caze.toReference(), nationalAdmin.toReference(), user2.toReference(), DateHelper.addDays(new Date(), 1));
+
+		eventParticipant.setResultingCase(caze.toReference());
+		getEventParticipantFacade().save(eventParticipant);
+
+		loginWith(user2);
+
+		assertNotPseudonymized(getEventParticipantFacade().getEventParticipantByUuid(eventParticipant.getUuid()));
+		assertNotPseudonymized(getEventParticipantFacade().getByUuid(eventParticipant.getUuid()));
+		assertNotPseudonymized(getEventParticipantFacade().getByUuids(Collections.singletonList(eventParticipant.getUuid())).get(0));
+		assertNotPseudonymized(getEventParticipantFacade().getAllAfter(new Date(0)).get(0));
+		assertThat(
+			getEventParticipantFacade().getIndexList(new EventParticipantCriteria().withEvent(eventParticipant.getEvent()), null, null, null)
+				.get(0)
+				.isPseudonymized(),
+			is(false));
+		assertThat(
+			getEventParticipantFacade().getExportList(new EventParticipantCriteria(), null, 0, Integer.MAX_VALUE, Language.EN, null)
+				.get(0)
+				.getFirstName(),
+			is(eventParticipant.getPerson().getFirstName()));
+	}
+
 	private EventParticipantDto createEventParticipant(UserDto user, TestDataCreator.RDCF rdcf) {
+		return createEventParticipant(user, rdcf, null);
+	}
+
+	private EventParticipantDto createEventParticipant(UserDto user, TestDataCreator.RDCF rdcf, Consumer<EventDto> eventCustomSettings) {
 		EventDto event = creator.createEvent(EventStatus.SIGNAL, EventInvestigationStatus.PENDING, "", "", user.toReference(), null, e -> {
 			e.getEventLocation().setRegion(rdcf.region);
 			e.getEventLocation().setDistrict(rdcf.district);
 			e.getEventLocation().setCommunity(rdcf.community);
+			if (eventCustomSettings != null) {
+				eventCustomSettings.accept(e);
+			}
 		});
 
 		PersonDto person = creator.createPerson("John", "Smith", Sex.MALE, 1980, 10, 23, p -> {
@@ -187,6 +307,7 @@ public class EventParticipantFacadeEjbPseudonymizationTest extends AbstractBeanT
 
 	private void assertPseudonymized(EventParticipantDto eventParticipant) {
 		assertThat(eventParticipant.getInvolvementDescription(), isEmptyString());
+		assertThat(eventParticipant.getReportingUser(), is(nullValue()));
 		assertThat(eventParticipant.getPerson().getFirstName(), is(I18nProperties.getCaption(Captions.inaccessibleValue)));
 		assertThat(eventParticipant.getPerson().getLastName(), is(I18nProperties.getCaption(Captions.inaccessibleValue)));
 		assertThat(eventParticipant.getPerson().getAddress().getStreet(), isEmptyString());

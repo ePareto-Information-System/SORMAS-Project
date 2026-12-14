@@ -25,6 +25,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import javax.annotation.PostConstruct;
 import javax.ejb.EJB;
@@ -52,13 +53,16 @@ import org.keycloak.representations.idm.UserRepresentation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.google.common.base.Functions;
 import com.jayway.jsonpath.JsonPath;
 
 import de.symeda.sormas.api.AuthProvider;
 import de.symeda.sormas.api.Language;
 import de.symeda.sormas.api.user.UserRight;
+import de.symeda.sormas.api.utils.DataHelper.Pair;
 import de.symeda.sormas.backend.common.ConfigFacadeEjb.ConfigFacadeEjbLocal;
 import de.symeda.sormas.backend.user.event.PasswordResetEvent;
+import de.symeda.sormas.backend.user.event.SyncUsersFromProviderEvent;
 import de.symeda.sormas.backend.user.event.UserCreateEvent;
 import de.symeda.sormas.backend.user.event.UserUpdateEvent;
 
@@ -229,6 +233,46 @@ public class KeycloakService {
 		}
 	}
 
+	public void handleSyncUsersFromProviderEvent(@Observes SyncUsersFromProviderEvent syncUsersFromProviderEvent) {
+		Optional<Keycloak> keycloak = getKeycloakInstance();
+		if (keycloak.isEmpty()) {
+			logger.warn("Cannot obtain keycloak instance. Will not sync users from provider");
+			return;
+		}
+
+		List<User> existingUsers = syncUsersFromProviderEvent.getExistingUsers();
+		Map<String, User> existingUsersByExternalId =
+			existingUsers.stream().collect(Collectors.toMap(User::getExternalId, Functions.identity(), (u1, u2) -> u1));
+		List<UserRepresentation> providerUsers = keycloak.get().realm(REALM_NAME).users().list();
+		List<User> syncedUsers = providerUsers.stream().map(userRepresentation -> {
+			String userNameId = userRepresentation.getId();
+
+			User sormasUser = existingUsersByExternalId.get(userNameId);
+			if (sormasUser == null) {
+				sormasUser =
+					existingUsers.stream().filter(u -> u.getUserName().equals(userRepresentation.getUsername())).findFirst().orElse(new User());
+			}
+			logger.error("{}", userRepresentation);
+			updateUser(sormasUser, userRepresentation);
+
+			return sormasUser;
+		}).collect(Collectors.toList());
+
+		List<Pair<String, String>> providerUserIdentifiers =
+			providerUsers.stream().map(ur -> Pair.createPair(ur.getId(), ur.getUsername())).collect(Collectors.toList());
+		List<User> deletedUsers = existingUsers.stream()
+			.filter(
+				u -> providerUserIdentifiers.stream()
+					.noneMatch(
+						ui -> StringUtils.isNotBlank(u.getExternalId())
+							? ui.getElement0().equals(u.getExternalId())
+							: ui.getElement1().equals(u.getUserName())))
+			.collect(Collectors.toList());
+
+		syncUsersFromProviderEvent.getCallback().accept(syncedUsers, deletedUsers);
+
+	}
+
 	/**
 	 * Creates a {@link UserRepresentation} from the SORMAS user and send the request to create the user to Keycloak.
 	 *
@@ -272,6 +316,17 @@ public class KeycloakService {
 		}
 
 		return userRepresentation;
+	}
+
+	private void updateUser(User user, UserRepresentation userRepresentation) {
+		user.setUserName(userRepresentation.getUsername());
+		user.setExternalId(userRepresentation.getId());
+		user.setActive(userRepresentation.isEnabled());
+		user.setUserName(userRepresentation.getUsername());
+		user.setFirstName(userRepresentation.getFirstName());
+		user.setLastName(userRepresentation.getLastName());
+		user.setLanguage(getLanguage(userRepresentation));
+		user.setUserEmail(userRepresentation.getEmail());
 	}
 
 	private Optional<UserRepresentation> updateUser(Keycloak keycloak, String existingUsername, User newUser) {
@@ -369,6 +424,17 @@ public class KeycloakService {
 
 	private void sendPasswordResetEmail(Keycloak keycloak, String userId) {
 		keycloak.realm(REALM_NAME).users().get(userId).executeActionsEmail(Collections.singletonList(ACTION_UPDATE_PASSWORD));
+	}
+
+	private Language getLanguage(UserRepresentation userRepresentation) {
+		Map<String, List<String>> attributes = userRepresentation.getAttributes();
+		if (attributes != null) {
+			List<String> locale = attributes.get(LOCALE);
+			if (locale != null && !locale.isEmpty()) {
+				return Language.fromLocaleString(locale.get(0));
+			}
+		}
+		return null;
 	}
 
 	private void setLanguage(UserRepresentation userRepresentation, Language language) {

@@ -19,16 +19,24 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.util.Date;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import org.junit.jupiter.api.Test;
 
 import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.caze.CaseDataDto;
 import de.symeda.sormas.api.dashboard.SampleDashboardCriteria;
+import de.symeda.sormas.api.dashboard.sample.MapSampleDto;
 import de.symeda.sormas.api.dashboard.sample.SampleShipmentStatus;
+import de.symeda.sormas.api.disease.DiseaseVariant;
+import de.symeda.sormas.api.environment.EnvironmentDto;
+import de.symeda.sormas.api.environment.EnvironmentMedia;
+import de.symeda.sormas.api.environment.environmentsample.EnvironmentSampleDto;
 import de.symeda.sormas.api.event.EventDto;
 import de.symeda.sormas.api.event.EventParticipantDto;
+import de.symeda.sormas.api.infrastructure.facility.FacilityDto;
 import de.symeda.sormas.api.infrastructure.facility.FacilityReferenceDto;
 import de.symeda.sormas.api.infrastructure.facility.FacilityType;
 import de.symeda.sormas.api.sample.PathogenTestDto;
@@ -300,6 +308,125 @@ public class SampleDashboardFacadeEjbTest extends AbstractBeanTest {
 		assertEquals(1, pathogenTestCountsForRelevantDate.get(PathogenTestResultType.POSITIVE));
 	}
 
+	@Test
+	public void testGetSamplesForMap() {
+		EnvironmentDto environment = creator.createEnvironment("Test river", EnvironmentMedia.WATER, user.toReference(), rdcf, e -> {
+			e.getLocation().setLatitude(1.0);
+			e.getLocation().setLongitude(1.0);
+		});
+
+		FacilityDto lab = creator.createFacility("Test lab", rdcf.region, rdcf.district, null, FacilityType.LABORATORY);
+		EnvironmentSampleDto sampleWithCoordinates =
+			creator.createEnvironmentSample(environment.toReference(), user.toReference(), rdcf, lab.toReference(), s -> {
+				s.getLocation().setLatitude(3.0);
+				s.getLocation().setLongitude(4.0);
+			});
+
+		EnvironmentSampleDto sampleWithRegionDistrict =
+			creator.createEnvironmentSample(environment.toReference(), user.toReference(), rdcf, lab.toReference(), s -> {
+				s.getLocation().setRegion(rdcf.region);
+				s.getLocation().setDistrict(rdcf.district);
+				s.getLocation().setLatitude(5.0);
+				s.getLocation().setLongitude(6.0);
+			});
+
+		assertEquals(2, getSampleDashboardFacade().countEnvironmentalSamplesForMap(new SampleDashboardCriteria()));
+		List<MapSampleDto> samples = getSampleDashboardFacade().getEnvironmentalSamplesForMap(new SampleDashboardCriteria());
+		assertEquals(2, samples.size());
+		assertEquals(
+			1,
+			samples.stream()
+				.filter(
+					s -> Objects.equals(s.getLatitude(), sampleWithCoordinates.getLocation().getLatitude())
+						&& Objects.equals(s.getLongitude(), sampleWithCoordinates.getLocation().getLongitude()))
+				.count());
+		assertEquals(
+			1,
+			samples.stream()
+				.filter(
+					s -> Objects.equals(s.getLatitude(), sampleWithRegionDistrict.getLocation().getLatitude())
+						&& Objects.equals(s.getLongitude(), sampleWithRegionDistrict.getLocation().getLongitude()))
+				.count());
+
+		SampleDashboardCriteria criteria = new SampleDashboardCriteria();
+		criteria.region(rdcf.region);
+		criteria.district(rdcf.district);
+		List<MapSampleDto> samplesInDistrict = getSampleDashboardFacade().getEnvironmentalSamplesForMap(criteria);
+		assertEquals(
+			1,
+			samplesInDistrict.stream()
+				.filter(
+					s -> Objects.equals(s.getLatitude(), sampleWithRegionDistrict.getLocation().getLatitude())
+						&& Objects.equals(s.getLongitude(), sampleWithRegionDistrict.getLocation().getLongitude()))
+				.count());
+	}
+
+	@Test
+	public void testGetEnvironmentSamplesByPathogenTestDate() {
+		EnvironmentDto environment = creator.createEnvironment("Test river", EnvironmentMedia.WATER, user.toReference(), rdcf, null);
+
+		FacilityDto lab = creator.createFacility("Test lab", rdcf.region, rdcf.district, null, FacilityType.LABORATORY);
+		EnvironmentSampleDto sample = creator.createEnvironmentSample(environment.toReference(), user.toReference(), rdcf, lab.toReference(), s -> {
+			s.setSampleDateTime(DateHelper.subtractDays(new Date(), 10));
+			s.getLocation().setLatitude(3.0);
+			s.getLocation().setLongitude(4.0);
+		});
+
+		creator.createPathogenTest(
+			sample.toReference(),
+			PathogenTestType.CULTURE,
+			creator.createPathogen("TEST_PATHOGEN", "Test Pathogen"),
+			lab.toReference(),
+			user.toReference(),
+			PathogenTestResultType.POSITIVE,
+			t -> t.setTestDateTime(DateHelper.subtractDays(new Date(), 2)));
+
+		SampleDashboardCriteria criteria = new SampleDashboardCriteria();
+		criteria.dateBetween(DateHelper.subtractDays(new Date(), 5), new Date());
+		criteria.sampleDateType(SampleDashboardFilterDateType.MOST_RELEVANT);
+		assertEquals(1, getSampleDashboardFacade().countEnvironmentalSamplesForMap(criteria));
+		assertEquals(1, getSampleDashboardFacade().getEnvironmentalSamplesForMap(criteria).size());
+	}
+
+	@Test
+	public void getSampleCountsByLabFilters() {
+		DiseaseVariant variant = creator.createDiseaseVariant("BF.1.2", Disease.CORONAVIRUS);
+
+		// Positive sample with serotype "Serogroup B" and the variant.
+		SampleDto positiveSample = createSampleByResultType(caze, reportDate, PathogenTestResultType.POSITIVE, SampleMaterial.BLOOD);
+		creator.createPathogenTest(positiveSample.toReference(), user.toReference(), t -> {
+			t.setTestedDisease(Disease.CORONAVIRUS);
+			t.setLab(rdcf.facility);
+			t.setSerotypeText("Serogroup B");
+			t.setTestedDiseaseVariant(variant);
+		});
+
+		// Negative sample with serotype "Type A" and no variant.
+		SampleDto negativeSample = createSampleByResultType(caze, reportDate, PathogenTestResultType.NEGATIVE, SampleMaterial.CRUST);
+		creator.createPathogenTest(negativeSample.toReference(), user.toReference(), t -> {
+			t.setTestedDisease(Disease.CORONAVIRUS);
+			t.setLab(rdcf.facility);
+			t.setSerotypeText("Type A");
+		});
+
+		// Test result filter: only the positive sample (sample-level final result).
+		Map<PathogenTestResultType, Long> byResult =
+			getSampleDashboardFacade().getSampleCountsByResultType(new SampleDashboardCriteria().pathogenTestResult(PathogenTestResultType.POSITIVE));
+		assertEquals(1L, byResult.getOrDefault(PathogenTestResultType.POSITIVE, 0L));
+		assertNull(byResult.get(PathogenTestResultType.NEGATIVE));
+
+		// Variant filter matches only the sample whose test carries the variant.
+		Map<PathogenTestResultType, Long> byVariant =
+			getSampleDashboardFacade().getSampleCountsByResultType(new SampleDashboardCriteria().diseaseVariant(variant));
+		assertEquals(1L, byVariant.values().stream().mapToLong(Long::longValue).sum());
+		assertEquals(1L, byVariant.getOrDefault(PathogenTestResultType.POSITIVE, 0L));
+
+		// Mismatched combination returns nothing.
+		Map<PathogenTestResultType, Long> none = getSampleDashboardFacade().getSampleCountsByResultType(
+			new SampleDashboardCriteria().pathogenTestResult(PathogenTestResultType.POSITIVE).sampleMaterial(SampleMaterial.PUS));
+		assertEquals(0L, none.values().stream().mapToLong(Long::longValue).sum());
+	}
+
 	public SampleDto createSampleByResultType(
 		CaseDataDto caze,
 		Date sampleDateTime,
@@ -347,7 +474,7 @@ public class SampleDashboardFacadeEjbTest extends AbstractBeanTest {
 		PathogenTestResultType pathogenTestResultType) {
 		return creator.createPathogenTest(
 			sample.toReference(),
-			PathogenTestType.RAPID_TEST,
+			PathogenTestType.LATERAL_FLOW_ASSAY,
 			disease,
 			reportDate,
 			rdcf.facility,

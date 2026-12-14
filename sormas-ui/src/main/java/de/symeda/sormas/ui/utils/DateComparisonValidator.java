@@ -40,6 +40,7 @@ public class DateComparisonValidator extends AbstractValidator<Date> {
 
 	private Field<Date> dateField;
 	private Supplier<Date> referenceDateSupplier;
+	private Supplier<String> errorMessageSupplier;
 	private boolean earlierOrSame;
 	private boolean changeInvalidCommitted;
 	private boolean dateOnly = true;
@@ -56,6 +57,47 @@ public class DateComparisonValidator extends AbstractValidator<Date> {
 		this.referenceDateSupplier = referenceDateSupplier;
 		this.earlierOrSame = earlierOrSame;
 		this.changeInvalidCommitted = changeInvalidCommitted;
+	}
+
+	/**
+	 * To compare the time along with dates, set dateOnly to false.
+	 *
+	 * @param dateField
+	 * @param referenceDateSupplier
+	 * @param earlierOrSame
+	 * @param changeInvalidCommitted
+	 * @param dateOnly
+	 * @param errorMessage
+	 */
+	public DateComparisonValidator(
+		Field<Date> dateField,
+		Supplier<Date> referenceDateSupplier,
+		boolean earlierOrSame,
+		boolean changeInvalidCommitted,
+		boolean dateOnly,
+		String errorMessage) {
+
+		super(errorMessage);
+		this.dateField = dateField;
+		this.referenceDateSupplier = referenceDateSupplier;
+		this.earlierOrSame = earlierOrSame;
+		this.dateOnly = dateOnly;
+		this.changeInvalidCommitted = changeInvalidCommitted;
+	}
+
+	public DateComparisonValidator(
+		Field<Date> dateField,
+		Supplier<Date> referenceDateSupplier,
+		boolean earlierOrSame,
+		boolean changeInvalidCommitted,
+		Supplier<String> errorMessageSupplier) {
+
+		super(null);
+		this.dateField = dateField;
+		this.referenceDateSupplier = referenceDateSupplier;
+		this.earlierOrSame = earlierOrSame;
+		this.changeInvalidCommitted = changeInvalidCommitted;
+		this.errorMessageSupplier = errorMessageSupplier;
 	}
 
 	public DateComparisonValidator(
@@ -97,6 +139,8 @@ public class DateComparisonValidator extends AbstractValidator<Date> {
 				if (changeInvalidCommitted) {
 					dateField.setInvalidCommitted(false);
 				}
+
+				setErrorMessage(errorMessageSupplier != null ? errorMessageSupplier.get() : getErrorMessage());
 				return false;
 			}
 		} else {
@@ -109,6 +153,8 @@ public class DateComparisonValidator extends AbstractValidator<Date> {
 				if (changeInvalidCommitted) {
 					dateField.setInvalidCommitted(false);
 				}
+
+				setErrorMessage(errorMessageSupplier != null ? errorMessageSupplier.get() : getErrorMessage());
 				return false;
 			}
 		}

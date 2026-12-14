@@ -29,6 +29,7 @@ import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.FacadeProvider;
 import de.symeda.sormas.api.caze.CaseClassification;
 import de.symeda.sormas.api.caze.CaseDataDto;
+import de.symeda.sormas.api.feature.FeatureType;
 import de.symeda.sormas.api.i18n.Captions;
 import de.symeda.sormas.api.i18n.I18nProperties;
 import de.symeda.sormas.api.i18n.Strings;
@@ -43,6 +44,7 @@ import de.symeda.sormas.api.user.UserRight;
 import de.symeda.sormas.api.utils.DateHelper;
 import de.symeda.sormas.api.utils.UtilDate;
 import de.symeda.sormas.api.utils.ValidationRuntimeException;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.UserProvider;
 import de.symeda.sormas.ui.utils.ButtonHelper;
 import de.symeda.sormas.ui.utils.CssStyles;
@@ -103,7 +105,6 @@ public class LineListingLayout extends VerticalLayout {
 		district = new ComboBox<>(I18nProperties.getPrefixCaption(CaseDataDto.I18N_PREFIX, CaseDataDto.RESPONSIBLE_DISTRICT));
 		district.setItemCaptionGenerator(item -> item.buildCaption());
 		district.setId("lineListingDistrict");
-		district.addValueChangeListener(e -> setEpidNumberPrefixes());
 		sharedInformationBar.addComponent(district);
 
 		typeGroup = new ComboBox<>(I18nProperties.getCaption(Captions.Facility_typeGroup));
@@ -155,14 +156,20 @@ public class LineListingLayout extends VerticalLayout {
 		lineComponent.setSpacing(false);
 		addComponent(lineComponent);
 
-		UserProvider currentUserProvider = UserProvider.getCurrent();
-		if (currentUserProvider != null && currentUserProvider.hasRegionJurisdictionLevel()) {
-			RegionReferenceDto userRegion = currentUserProvider.getUser().getRegion();
+		if (UiUtil.hasRegionJurisdictionLevel()) {
+			RegionReferenceDto userRegion = UiUtil.getUser().getRegion();
 			region.setValue(userRegion);
 			region.setVisible(false);
 			updateDistricts(userRegion);
 		} else {
 			region.setItems(FacadeProvider.getRegionFacade().getAllActiveByServerCountry());
+		}
+
+		if (UiUtil.enabled(FeatureType.HIDE_JURISDICTION_FIELDS)) {
+			region.setVisible(false);
+			region.setValue(FacadeProvider.getRegionFacade().getDefaultInfrastructureReference());
+			district.setVisible(false);
+			district.setValue(FacadeProvider.getDistrictFacade().getDefaultInfrastructureReference());
 		}
 
 		HorizontalLayout actionBar = new HorizontalLayout();
@@ -336,7 +343,7 @@ public class LineListingLayout extends VerticalLayout {
 				caze.getSymptoms().setOnsetDate(UtilDate.from(caseLineDto.getDateOfOnset()));
 			}
 			if (UserProvider.getCurrent() != null) {
-				caze.setReportingUser(UserProvider.getCurrent().getUserReference());
+				caze.setReportingUser(UiUtil.getUserReference());
 			}
 			result.setEntity(caze);
 
@@ -449,7 +456,6 @@ public class LineListingLayout extends VerticalLayout {
 			community = new ComboBox<>();
 			community.setItemCaptionGenerator(item -> item.buildCaption());
 			community.setId("lineListingCommunity_" + lineIndex);
-			community.addStyleName(CssStyles.SOFT_REQUIRED);
 			community.addValueChangeListener(e -> {
 				FieldHelper.removeItems(facility);
 				CommunityReferenceDto communityDto = e.getValue();
@@ -475,7 +481,6 @@ public class LineListingLayout extends VerticalLayout {
 
 			facilityDetails = new TextField();
 			facilityDetails.setId("lineListingFacilityDetails_" + lineIndex);
-			CssStyles.style(facilityDetails, CssStyles.SOFT_REQUIRED);
 			facilityDetails.setVisible(false);
 			updateFacilityFields(facility, facilityDetails);
 			binder.forField(facilityDetails)
@@ -590,6 +595,11 @@ public class LineListingLayout extends VerticalLayout {
 			} else {
 				formatAsOtherLine();
 			}
+
+			if (UiUtil.enabled(FeatureType.HIDE_JURISDICTION_FIELDS)) {
+				community.setVisible(false);
+				community.setValue(FacadeProvider.getCommunityFacade().getDefaultInfrastructureReference());
+			}
 		}
 
 		public void setBean(CaseLineDto bean) {
@@ -651,6 +661,10 @@ public class LineListingLayout extends VerticalLayout {
 			facility.setRequiredIndicatorVisible(visible);
 //			firstname.setRequiredIndicatorVisible(visible);
 //			lastname.setRequiredIndicatorVisible(visible);
+			CssStyles.style(dateOfReport, CssStyles.CAPTION_HIDDEN);
+			CssStyles.style(facility, CssStyles.CAPTION_HIDDEN);
+			CssStyles.style(facilityDetails, CssStyles.CAPTION_HIDDEN);
+			person.hideCaptions();
 		}
 
 		private void setItemCaptionsForMonths(ComboBox<Integer> comboBox) {
@@ -664,10 +678,6 @@ public class LineListingLayout extends VerticalLayout {
 			if (daysInMonth.contains(currentlySelected)) {
 				dateOfBirthDay.setValue(currentlySelected);
 			}
-			// CssStyles.style(dateOfReport, CssStyles.SOFT_REQUIRED, CssStyles.CAPTION_HIDDEN);
-			// CssStyles.style(facility, CssStyles.SOFT_REQUIRED, CssStyles.CAPTION_HIDDEN);
-			// CssStyles.style(facilityDetails, CssStyles.SOFT_REQUIRED, CssStyles.CAPTION_HIDDEN);
-			// person.hideCaptions();
 		}
 
 		private void updateFacilityFields(ComboBox<FacilityReferenceDto> cbFacility, TextField tfFacilityDetails) {
@@ -702,9 +712,7 @@ public class LineListingLayout extends VerticalLayout {
 
 		private boolean shouldShowEpidNumber() {
 			ConfigFacade configFacade = FacadeProvider.getConfigFacade();
-			UserProvider currentUserProvider = UserProvider.getCurrent();
-			return currentUserProvider != null
-				&& currentUserProvider.hasUserRight(UserRight.CASE_CHANGE_EPID_NUMBER)
+			return UiUtil.permitted(UserRight.CASE_CHANGE_EPID_NUMBER)
 				&& !configFacade.isConfiguredCountry(CountryHelper.COUNTRY_CODE_GERMANY)
 				&& !configFacade.isConfiguredCountry(CountryHelper.COUNTRY_CODE_SWITZERLAND);
 		}

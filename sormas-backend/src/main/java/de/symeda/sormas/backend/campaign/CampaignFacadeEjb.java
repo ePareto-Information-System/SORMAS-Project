@@ -24,7 +24,7 @@ import javax.persistence.criteria.Root;
 import javax.validation.Valid;
 import javax.validation.constraints.NotNull;
 
-import org.apache.commons.collections.CollectionUtils;
+import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.NotImplementedException;
 import org.apache.commons.lang3.StringUtils;
 
@@ -35,8 +35,10 @@ import de.symeda.sormas.api.campaign.CampaignIndexDto;
 import de.symeda.sormas.api.campaign.CampaignReferenceDto;
 import de.symeda.sormas.api.campaign.diagram.CampaignDashboardElement;
 import de.symeda.sormas.api.campaign.form.CampaignFormMetaReferenceDto;
-import de.symeda.sormas.api.common.CoreEntityType;
+import de.symeda.sormas.api.common.DeletableEntityType;
 import de.symeda.sormas.api.common.DeletionDetails;
+import de.symeda.sormas.api.common.progress.ProcessedEntity;
+import de.symeda.sormas.api.common.progress.ProcessedEntityStatus;
 import de.symeda.sormas.api.deletionconfiguration.DeletionInfoDto;
 import de.symeda.sormas.api.i18n.I18nProperties;
 import de.symeda.sormas.api.i18n.Strings;
@@ -102,10 +104,12 @@ public class CampaignFacadeEjb
 				Expression<?> expression;
 				switch (sortProperty.propertyName) {
 				case CampaignIndexDto.UUID:
-				case CampaignIndexDto.NAME:
 				case CampaignIndexDto.START_DATE:
 				case CampaignIndexDto.END_DATE:
 					expression = campaign.get(sortProperty.propertyName);
+					break;
+				case CampaignIndexDto.NAME:
+					expression = cb.lower(campaign.get(sortProperty.propertyName));
 					break;
 				default:
 					throw new IllegalArgumentException(sortProperty.propertyName);
@@ -143,6 +147,15 @@ public class CampaignFacadeEjb
 		final Campaign lastStartedCampaign = q.getResultList().stream().findFirst().orElse(null);
 
 		return toReferenceDto(lastStartedCampaign);
+	}
+
+	@Override
+	public CampaignDto getCampaignByUuid(String uuid) {
+		if (isArchived(uuid) && !userService.hasRight(UserRight.CAMPAIGN_VIEW_ARCHIVED)) {
+			throw new AccessDeniedException(I18nProperties.getString(Strings.errorAccessDenied));
+		}
+
+		return getByUuid(uuid);
 	}
 
 	@Override
@@ -362,7 +375,7 @@ public class CampaignFacadeEjb
 
 	@Override
 	@RightsAllowed(UserRight._CAMPAIGN_DELETE)
-	public List<String> delete(List<String> uuids, DeletionDetails deletionDetails) {
+	public List<ProcessedEntity> delete(List<String> uuids, DeletionDetails deletionDetails) {
 		throw new NotImplementedException();
 	}
 
@@ -379,17 +392,17 @@ public class CampaignFacadeEjb
 
 	@Override
 	@RightsAllowed(UserRight._CAMPAIGN_DELETE)
-	public List<String> restore(List<String> uuids) {
+	public List<ProcessedEntity> restore(List<String> uuids) {
 		throw new NotImplementedException();
 	}
 
 	@Override
-	protected void pseudonymizeDto(Campaign source, CampaignDto dto, Pseudonymizer pseudonymizer, boolean inJurisdiction) {
+	protected void pseudonymizeDto(Campaign source, CampaignDto dto, Pseudonymizer<CampaignDto> pseudonymizer, boolean inJurisdiction) {
 		// No pseudonymization for Campaign entities
 	}
 
 	@Override
-	protected void restorePseudonymizedDto(CampaignDto dto, CampaignDto existingDto, Campaign entity, Pseudonymizer pseudonymizer) {
+	protected void restorePseudonymizedDto(CampaignDto dto, CampaignDto existingDto, Campaign entity, Pseudonymizer<CampaignDto> pseudonymizer) {
 		// No pseudonymization for Campaign entities
 	}
 
@@ -410,8 +423,8 @@ public class CampaignFacadeEjb
 	}
 
 	@Override
-	protected CoreEntityType getCoreEntityType() {
-		return CoreEntityType.CAMPAIGN;
+	protected DeletableEntityType getDeletableEntityType() {
+		return DeletableEntityType.CAMPAIGN;
 	}
 
 	@Override
@@ -421,20 +434,27 @@ public class CampaignFacadeEjb
 
 	@Override
 	@RightsAllowed(UserRight._CAMPAIGN_ARCHIVE)
-	public void archive(String entityUuid, Date endOfProcessingDate) {
-		super.archive(entityUuid, endOfProcessingDate);
+	public ProcessedEntity archive(String entityUuid, Date endOfProcessingDate) {
+		return super.archive(entityUuid, endOfProcessingDate);
 	}
 
 	@Override
 	@RightsAllowed(UserRight._CAMPAIGN_ARCHIVE)
-	public void archive(List<String> entityUuids) {
-		super.archive(entityUuids);
+	public List<ProcessedEntity> archive(List<String> entityUuids) {
+		return super.archive(entityUuids);
 	}
 
 	@Override
 	@RightsAllowed(UserRight._CAMPAIGN_ARCHIVE)
-	public void dearchive(List<String> entityUuids, String dearchiveReason) {
-		super.dearchive(entityUuids, dearchiveReason);
+	public List<ProcessedEntity> dearchive(List<String> entityUuids, String dearchiveReason) {
+		List<ProcessedEntity> processedEntities;
+		if (userService.hasRight(UserRight.CAMPAIGN_VIEW_ARCHIVED)) {
+			processedEntities = super.dearchive(entityUuids, dearchiveReason);
+		} else {
+			processedEntities = service.buildProcessedEntities(entityUuids, ProcessedEntityStatus.ACCESS_DENIED_FAILURE);
+		}
+
+		return processedEntities;
 	}
 
 	@Override

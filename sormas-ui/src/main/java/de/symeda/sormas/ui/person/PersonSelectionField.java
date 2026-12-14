@@ -36,7 +36,7 @@ import de.symeda.sormas.api.person.PersonHelper;
 import de.symeda.sormas.api.person.PersonSimilarityCriteria;
 import de.symeda.sormas.api.person.SimilarPersonDto;
 import de.symeda.sormas.api.utils.fieldvisibility.FieldVisibilityCheckers;
-import de.symeda.sormas.ui.UserProvider;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.utils.CssStyles;
 import de.symeda.sormas.ui.utils.VaadinUiUtil;
 
@@ -81,9 +81,8 @@ public class PersonSelectionField extends CustomField<SimilarPersonDto> {
 
 		initializeGrid();
 
-		this.hasMatches = referencePerson == null
-			? false
-			: FacadeProvider.getPersonFacade().checkMatchingNameInDatabase(UserProvider.getCurrent().getUserReference(), defaultCriteria);
+		this.hasMatches =
+			referencePerson != null && FacadeProvider.getPersonFacade().checkMatchingNameInDatabase(UiUtil.getUserReference(), defaultCriteria);
 		if (infoTextWithoutMatches == null) {
 			this.infoText = infoText;
 		} else {
@@ -135,19 +134,20 @@ public class PersonSelectionField extends CustomField<SimilarPersonDto> {
 		HorizontalLayout personDetailsLayout2 = new HorizontalLayout();
 		personDetailsLayout2.setSpacing(true);
 
-		addLabelIfVisible(
-			personDetailsLayout2,
-			referencePerson.getAddress().getDistrict() != null ? referencePerson.getAddress().getDistrict().buildCaption() : "",
-			LocationDto.I18N_PREFIX,
-			LocationDto.DISTRICT,
-			LocationDto.class);
-
-		addLabelIfVisible(
-			personDetailsLayout2,
-			referencePerson.getAddress().getCommunity() != null ? referencePerson.getAddress().getCommunity().buildCaption() : "",
-			LocationDto.I18N_PREFIX,
-			LocationDto.COMMUNITY,
-			LocationDto.class);
+		if (UiUtil.disabled(FeatureType.HIDE_JURISDICTION_FIELDS)) {
+			addLabelIfVisible(
+				personDetailsLayout2,
+				referencePerson.getAddress().getDistrict() != null ? referencePerson.getAddress().getDistrict().buildCaption() : "",
+				LocationDto.I18N_PREFIX,
+				LocationDto.DISTRICT,
+				LocationDto.class);
+			addLabelIfVisible(
+				personDetailsLayout2,
+				referencePerson.getAddress().getCommunity() != null ? referencePerson.getAddress().getCommunity().buildCaption() : "",
+				LocationDto.I18N_PREFIX,
+				LocationDto.COMMUNITY,
+				LocationDto.class);
+		}
 
 		addLabelIfVisible(
 			personDetailsLayout2,
@@ -207,7 +207,7 @@ public class PersonSelectionField extends CustomField<SimilarPersonDto> {
 		if (hasMatches) {
 			selectPersonOption.add(SELECT_PERSON);
 		}
-		if (FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.PERSON_DUPLICATE_CUSTOM_SEARCH)) {
+		if (UiUtil.enabled(FeatureType.PERSON_DUPLICATE_CUSTOM_SEARCH)) {
 			selectPersonOption.add(SEARCH_AND_SELECT_PERSON);
 		}
 
@@ -269,7 +269,7 @@ public class PersonSelectionField extends CustomField<SimilarPersonDto> {
 	 * Load a grid of all persons similar to the given reference person.
 	 */
 	protected void initializeGrid() {
-		defaultCriteria = PersonSimilarityCriteria.forPerson(referencePerson, true);
+		defaultCriteria = PersonSimilarityCriteria.forPerson(referencePerson, true, false);
 		personGrid = new PersonSelectionGrid();
 
 		personGrid.addSelectionListener(e -> {

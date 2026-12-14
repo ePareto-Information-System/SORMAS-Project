@@ -14,6 +14,34 @@
  */
 package de.symeda.sormas.backend.infrastructure.facility;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+
+import javax.annotation.security.PermitAll;
+import javax.ejb.EJB;
+import javax.ejb.LocalBean;
+import javax.ejb.Stateless;
+import javax.inject.Inject;
+import javax.persistence.criteria.CriteriaBuilder;
+import javax.persistence.criteria.CriteriaQuery;
+import javax.persistence.criteria.Expression;
+import javax.persistence.criteria.Join;
+import javax.persistence.criteria.JoinType;
+import javax.persistence.criteria.Order;
+import javax.persistence.criteria.Predicate;
+import javax.persistence.criteria.Root;
+import javax.validation.Valid;
+import javax.validation.constraints.NotNull;
+
+import org.apache.commons.collections4.CollectionUtils;
+
 import de.symeda.sormas.api.ReferenceDto;
 import de.symeda.sormas.api.common.Page;
 import de.symeda.sormas.api.disease.DiseaseConfigurationDto;
@@ -42,18 +70,6 @@ import de.symeda.sormas.backend.user.UserService;
 import de.symeda.sormas.backend.util.DtoHelper;
 import de.symeda.sormas.backend.util.QueryHelper;
 import de.symeda.sormas.backend.util.RightsAllowed;
-import org.apache.commons.collections.CollectionUtils;
-
-import javax.annotation.security.PermitAll;
-import javax.ejb.EJB;
-import javax.ejb.LocalBean;
-import javax.ejb.Stateless;
-import javax.inject.Inject;
-import javax.persistence.criteria.*;
-import javax.validation.Valid;
-import javax.validation.constraints.NotNull;
-import java.util.*;
-import java.util.stream.Collectors;
 
 @Stateless(name = "FacilityFacade")
 @RightsAllowed(UserRight._INFRASTRUCTURE_VIEW)
@@ -87,6 +103,34 @@ public class FacilityFacadeEjb
 	}
 
 	@Override
+	@PermitAll
+	public List<FacilityReferenceDto> getActiveFacilitiesByType(FacilityType type, boolean includeOtherFacility, boolean includeNoneFacility) {
+
+		List<Facility> facilities = service.getActiveFacilitiesByType(type, includeOtherFacility, includeNoneFacility);
+		return facilities.stream().map(FacilityFacadeEjb::toReferenceDto).collect(Collectors.toList());
+	}
+
+	@Override
+	@PermitAll
+	public List<FacilityReferenceDto> getActiveFacilitiesNameMatching(
+		FacilityType type,
+		Pattern pattern,
+		boolean includeOtherFacility,
+		boolean includeNoneFacility) {
+
+		if (pattern == null) {
+			return getActiveFacilitiesByType(type, includeOtherFacility, includeNoneFacility);
+		}
+
+		final List<Facility> facilities = service.getActiveFacilitiesByType(type, includeOtherFacility, includeNoneFacility);
+		return facilities.stream()
+			.filter(facility -> facility.getName() != null && pattern.matcher(facility.getName()).find())
+			.map(FacilityFacadeEjb::toReferenceDto)
+			.collect(Collectors.toList());
+	}
+
+	@Override
+	@PermitAll
 	public List<FacilityReferenceDto> getActiveFacilitiesByCommunityAndType(
 			CommunityReferenceDto communityRef,
 			FacilityType type,
@@ -330,7 +374,22 @@ public class FacilityFacadeEjb
 
 	@Override
 	public List<FacilityReferenceDto> getByNameAndType(String name, DistrictReferenceDto districtRef, CommunityReferenceDto communityRef, FacilityType type, boolean includeArchivedEntities) {
-		return null;
+		return service
+			.getFacilitiesByNameAndType(
+				name,
+				districtService.getByReferenceDto(districtRef),
+				communityService.getByReferenceDto(communityRef),
+				type,
+				includeArchivedEntities)
+			.stream()
+			.map(FacilityFacadeEjb::toReferenceDto)
+			.collect(Collectors.toList());
+	}
+
+	@Override
+	public FacilityReferenceDto getByAddress(String street, String houseNumber, String postalCode, String city) {
+
+		return toReferenceDto(service.getByAddress(street, houseNumber, postalCode, city));
 	}
 
 	@Override
@@ -408,7 +467,6 @@ public class FacilityFacadeEjb
 		dto.setContactPersonEmail(entity.getContactPersonEmail());
 		dto.setLatitude(entity.getLatitude());
 		dto.setLongitude(entity.getLongitude());
-		dto.setArchived(entity.isArchived());
 		dto.setExternalID(entity.getExternalID());
 		dto.setCentrallyManaged(entity.isCentrallyManaged());
 		if(entity.getDiseases() != null) {
@@ -451,6 +509,7 @@ public class FacilityFacadeEjb
 					})
 					.collect(Collectors.toSet()));
 		}
+		applyToDtoInheritance(dto, entity);
 
 		return dto;
 	}
@@ -482,42 +541,44 @@ public class FacilityFacadeEjb
 			for (SortProperty sortProperty : sortProperties) {
 				Expression<?> expression;
 				switch (sortProperty.propertyName) {
-					case Facility.NAME:
-					case Facility.POSTAL_CODE:
-					case Facility.CITY:
-					case Facility.STREET:
-					case Facility.HOUSE_NUMBER:
-					case Facility.ADDITIONAL_INFORMATION:
-					case Facility.LATITUDE:
-					case Facility.LONGITUDE:
-					case Facility.EXTERNAL_ID:
-					case Facility.TYPE:
-						expression = facility.get(sortProperty.propertyName);
-						break;
-					case FacilityIndexDto.DISEASES:
-						expression = facility.get(Facility.UUID);
-						break;
-					case Facility.REGION:
-						expression = region.get(Region.NAME);
-						break;
-					case Facility.DISTRICT:
-						expression = district.get(District.NAME);
-						break;
-					case Facility.COMMUNITY:
-						expression = community.get(Community.NAME);
-						break;
-					default:
-						throw new IllegalArgumentException(sortProperty.propertyName);
+				case Facility.NAME:
+				case Facility.POSTAL_CODE:
+				case Facility.CITY:
+				case Facility.STREET:
+				case Facility.HOUSE_NUMBER:
+				case Facility.ADDITIONAL_INFORMATION:
+				case Facility.EXTERNAL_ID:
+					expression = cb.lower(facility.get(sortProperty.propertyName));
+					break;
+				case FacilityIndexDto.DISEASES:
+					expression = facility.get(Facility.UUID);
+					break;
+				case Facility.LATITUDE:
+				case Facility.LONGITUDE:
+				case Facility.TYPE:
+					expression = facility.get(sortProperty.propertyName);
+					break;
+				case Facility.REGION:
+					expression = cb.lower(region.get(Region.NAME));
+					break;
+				case Facility.DISTRICT:
+					expression = cb.lower(district.get(District.NAME));
+					break;
+				case Facility.COMMUNITY:
+					expression = cb.lower(community.get(Community.NAME));
+					break;
+				default:
+					throw new IllegalArgumentException(sortProperty.propertyName);
 				}
 				order.add(sortProperty.ascending ? cb.asc(expression) : cb.desc(expression));
 			}
 			cq.orderBy(order);
 		} else {
 			cq.orderBy(
-					cb.asc(region.get(Region.NAME)),
-					cb.asc(district.get(District.NAME)),
-					cb.asc(community.get(Community.NAME)),
-					cb.asc(facility.get(Facility.NAME)));
+				cb.asc(cb.lower(region.get(Region.NAME))),
+				cb.asc(cb.lower(district.get(District.NAME))),
+				cb.asc(cb.lower(community.get(Community.NAME))),
+				cb.asc(cb.lower(facility.get(Facility.NAME))));
 		}
 
 		cq.multiselect(
@@ -700,11 +761,9 @@ public class FacilityFacadeEjb
 		target = DtoHelper.fillOrBuildEntity(source, target, Facility::new, checkChangeDate, allowUuidOverwrite);
 
 		target.setName(source.getName());
-
 		target.setRegion(regionService.getByReferenceDto(source.getRegion()));
 		target.setDistrict(districtService.getByReferenceDto(source.getDistrict()));
 		target.setCommunity(communityService.getByReferenceDto(source.getCommunity()));
-
 		target.setCity(source.getCity());
 		target.setPostalCode(source.getPostalCode());
 		target.setStreet(source.getStreet());
@@ -718,7 +777,6 @@ public class FacilityFacadeEjb
 		target.setLatitude(source.getLatitude());
 		target.setLongitude(source.getLongitude());
 		target.setType(source.getType());
-		target.setArchived(source.isArchived());
 		target.setExternalID(source.getExternalID());
 		target.setCentrallyManaged(source.isCentrallyManaged());
 
@@ -732,6 +790,8 @@ public class FacilityFacadeEjb
 
 			}
 		}
+		applyFillOrBuildEntityInheritance(target, source);
+
 		return target;
 	}
 

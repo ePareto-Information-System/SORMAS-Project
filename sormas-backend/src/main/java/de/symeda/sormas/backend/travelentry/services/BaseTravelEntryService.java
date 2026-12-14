@@ -6,10 +6,16 @@ import javax.persistence.criteria.CriteriaQuery;
 import javax.persistence.criteria.From;
 import javax.persistence.criteria.Predicate;
 
+import de.symeda.sormas.api.common.DeletableEntityType;
+import de.symeda.sormas.api.deletionconfiguration.DeletionReference;
+import de.symeda.sormas.api.person.PersonAssociation;
+import de.symeda.sormas.api.person.PersonCriteria;
 import de.symeda.sormas.backend.common.AbstractCoreAdoService;
 import de.symeda.sormas.backend.common.ChangeDateBuilder;
 import de.symeda.sormas.backend.common.CriteriaBuilderHelper;
-import de.symeda.sormas.backend.contact.Contact;
+import de.symeda.sormas.backend.person.PersonQueryContext;
+import de.symeda.sormas.backend.person.PersonService;
+import de.symeda.sormas.backend.specialcaseaccess.SpecialCaseAccessService;
 import de.symeda.sormas.backend.travelentry.TravelEntry;
 import de.symeda.sormas.backend.travelentry.TravelEntryJoins;
 import de.symeda.sormas.backend.travelentry.TravelEntryJurisdictionPredicateValidator;
@@ -21,9 +27,13 @@ public abstract class BaseTravelEntryService extends AbstractCoreAdoService<Trav
 
 	@EJB
 	protected UserService userService;
+	@EJB
+	private PersonService personService;
+	@EJB
+	private SpecialCaseAccessService specialCaseAccessService;
 
 	protected BaseTravelEntryService() {
-		super(TravelEntry.class);
+		super(TravelEntry.class, DeletableEntityType.TRAVEL_ENTRY);
 	}
 
 	@Override
@@ -62,9 +72,17 @@ public abstract class BaseTravelEntryService extends AbstractCoreAdoService<Trav
 		Predicate filter = null;
 		if (checkJurisdictionAndLimitedDisease) {
 			filter = inJurisdictionOrOwned(qc);
-			if (currentUser.getLimitedDisease() != null) {
-				filter = CriteriaBuilderHelper.and(cb, filter, cb.equal(qc.getRoot().get(Contact.DISEASE), currentUser.getLimitedDisease()));
+
+			if (filter != null) {
+				filter = CriteriaBuilderHelper.or(
+					cb,
+					filter,
+					specialCaseAccessService
+						.createSpecialCaseAccessFilter(cb, qc.getJoins().getPersonJoins().getCaseJoins().getSpecialCaseAccesses()));
 			}
+
+			filter = CriteriaBuilderHelper
+				.and(cb, filter, CriteriaBuilderHelper.limitedDiseasePredicate(cb, currentUser, qc.getRoot().get(TravelEntry.DISEASE)));
 		}
 		return filter;
 	}
@@ -90,5 +108,16 @@ public abstract class BaseTravelEntryService extends AbstractCoreAdoService<Trav
 	protected <T extends ChangeDateBuilder<T>> T addChangeDates(T builder, TravelEntryJoins joins, boolean includeExtendedChangeDateFilters) {
 
 		return super.addChangeDates(builder, joins, includeExtendedChangeDateFilters);
+	}
+
+	@Override
+	protected String getDeleteReferenceField(DeletionReference deletionReference) {
+		if (deletionReference.equals(DeletionReference.ORIGIN)) {
+			return TravelEntry.DATE_OF_ARRIVAL;
+		} else if (deletionReference == DeletionReference.REPORT) {
+			return TravelEntry.REPORT_DATE;
+		}
+
+		return super.getDeleteReferenceField(deletionReference);
 	}
 }

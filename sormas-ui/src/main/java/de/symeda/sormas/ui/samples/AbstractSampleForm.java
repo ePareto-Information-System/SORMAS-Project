@@ -1,6 +1,21 @@
 package de.symeda.sormas.ui.samples;
 
 import com.vaadin.ui.Button;
+import static de.symeda.sormas.ui.utils.CssStyles.HSPACE_RIGHT_4;
+import static de.symeda.sormas.ui.utils.CssStyles.VSPACE_3;
+import static de.symeda.sormas.ui.utils.CssStyles.VSPACE_4;
+import static de.symeda.sormas.ui.utils.CssStyles.VSPACE_TOP_3;
+import static de.symeda.sormas.ui.utils.LayoutUtil.fluidRowLocs;
+import static de.symeda.sormas.ui.utils.LayoutUtil.loc;
+import static de.symeda.sormas.ui.utils.LayoutUtil.locCss;
+
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.Date;
+import java.util.List;
+import java.util.stream.Collectors;
+
 import com.vaadin.ui.CssLayout;
 import com.vaadin.ui.Label;
 import com.vaadin.ui.themes.ValoTheme;
@@ -31,10 +46,13 @@ import de.symeda.sormas.api.utils.fieldvisibility.FieldVisibilityCheckers;
 import de.symeda.sormas.api.utils.pseudonymization.SampleDispatchMode;
 import de.symeda.sormas.ui.ControllerProvider;
 import de.symeda.sormas.ui.UserProvider;
+import de.symeda.sormas.api.utils.Diseases;
+import de.symeda.sormas.api.utils.fieldvisibility.checkers.CountryFieldVisibilityChecker;
+import de.symeda.sormas.ui.UiUtil;
+import de.symeda.sormas.ui.utils.UserField;
 import de.symeda.sormas.ui.utils.*;
 
 import java.util.*;
-import java.util.stream.Collectors;
 
 import static de.symeda.sormas.ui.utils.CssStyles.*;
 import static de.symeda.sormas.ui.utils.LayoutUtil.*;
@@ -104,7 +122,7 @@ public abstract class AbstractSampleForm extends AbstractEditForm<SampleDto> {
 	//@formatter:off
     protected static final String SAMPLE_COMMON_HTML_LAYOUT =
 			fluidRowLocs(SampleDto.SAMPLE_PURPOSE) +
-            fluidRowLocs(SampleDto.UUID, REPORT_INFO_LABEL_LOC) +
+            fluidRowLocs(SampleDto.UUID, REPORT_INFO_LABEL_LOC, SampleDto.REPORTING_USER) +
                     fluidRowLocs(SampleDto.CSF_SAMPLE_COLLECTED) +
                     fluidRowLocs(6, SampleDto.CSF_REASON) +
 					fluidRowLocs(6, SampleDto.HAS_SAMPLE_BEEN_COLLECTED) +
@@ -236,7 +254,7 @@ public abstract class AbstractSampleForm extends AbstractEditForm<SampleDto> {
 
 
     protected static final String GUINEA_WORM_LAYOUT =
-				fluidRowLocs(SampleDto.UUID, REPORT_INFO_LABEL_LOC) +
+				fluidRowLocs(SampleDto.UUID, REPORT_INFO_LABEL_LOC, SampleDto.REPORTING_USER) +
                 fluidRowLocs(SampleDto.SAMPLE_DATE_TIME) +
 				fluidRowLocs(SampleDto.LAB_LOCAL) +
 				fluidRowLocs(6, SampleDto.LAB_LOCAL_DETAILS) +
@@ -258,9 +276,9 @@ public abstract class AbstractSampleForm extends AbstractEditForm<SampleDto> {
 				fluidRowLocs(SampleDto.REMARKS) +
 				fluidRowLocs(SampleDto.CONFIRMED_AS_GUINEA_WORM) +
 				fluidRowLocs(SampleDto.PATHOGEN_TEST_RESULT);
-				
+
 	protected static final String MEASLES_LAYOUT =
-			fluidRowLocs(SampleDto.UUID, REPORT_INFO_LABEL_LOC) +
+			fluidRowLocs(SampleDto.UUID, REPORT_INFO_LABEL_LOC, SampleDto.REPORTING_USER) +
 			fluidRowLocs(SampleDto.SAMPLE_DATE_TIME) +
 			fluidRowLocs(SampleDto.LAB, SampleDto.LAB_DETAILS) +
 			fluidRowLocs(4, SampleDto.FIELD_SAMPLE_ID) +
@@ -271,9 +289,9 @@ public abstract class AbstractSampleForm extends AbstractEditForm<SampleDto> {
 			locCss(VSPACE_TOP_3, SampleDto.RECEIVED) +
 			fluidRowLocs(SampleDto.RECEIVED_DATE,SampleDto.LAB_SAMPLE_ID, SampleDto.SPECIMEN_CONDITION) +
 			fluidRowLocs(SampleDto.NO_TEST_POSSIBLE_REASON, SampleDto.PATHOGEN_TEST_RESULT);
-			
+
 	protected static final String CHOLERA_HTML_LAYOUT =
-					fluidRowLocs(SampleDto.UUID, REPORT_INFO_LABEL_LOC) +
+					fluidRowLocs(SampleDto.UUID, REPORT_INFO_LABEL_LOC, SampleDto.REPORTING_USER) +
 					fluidRowLocs(SampleDto.SAMPLE_DATE_TIME) +
 					fluidRowLocs(SampleDto.LAB, SampleDto.LAB_DETAILS) +
 							fluidRowLocs(6, SampleDto.SAMPLE_MATERIAL, 6, SampleDto.SAMPLE_MATERIAL_TEXT) +
@@ -288,7 +306,7 @@ public abstract class AbstractSampleForm extends AbstractEditForm<SampleDto> {
 					fluidRowLocs("", SampleDto.PATHOGEN_TEST_RESULT);
 
 	protected static final String AHF_LAYOUT =
-			fluidRowLocs(SampleDto.UUID, REPORT_INFO_LABEL_LOC) +
+			fluidRowLocs(SampleDto.UUID, REPORT_INFO_LABEL_LOC, SampleDto.REPORTING_USER) +
 					fluidRowLocs(SampleDto.HAS_SAMPLE_BEEN_COLLECTED, SampleDto.SAMPLE_DATE_TIME) +
 					fluidRowLocs(SampleDto.LAB, SampleDto.LAB_DETAILS) +
 					fluidRowLocs(SampleDto.SAMPLE_MATERIAL, SampleDto.SAMPLE_MATERIAL_TEXT) +
@@ -311,6 +329,7 @@ public abstract class AbstractSampleForm extends AbstractEditForm<SampleDto> {
 			FieldVisibilityCheckers.withDisease(disease).andWithCountry(FacadeProvider.getConfigFacade().getCountryLocale()),
 			fieldAccessCheckers,
 			disease);
+		this.disease = disease;
 	}
 
     protected void addCommonFields() {
@@ -329,7 +348,7 @@ public abstract class AbstractSampleForm extends AbstractEditForm<SampleDto> {
 
 		final NullableOptionGroup samplePurpose = addField(SampleDto.SAMPLE_PURPOSE, NullableOptionGroup.class);
 		addField(SampleDto.UUID).setReadOnly(true);
-		addField(SampleDto.REPORTING_USER).setReadOnly(true);
+
 		samplePurpose.addValueChangeListener(e -> updateRequestedTestFields());
 		labSampleId = addField(SampleDto.LAB_SAMPLE_ID, TextField.class);
 		labSampleId.setVisible(false);
@@ -448,11 +467,11 @@ public abstract class AbstractSampleForm extends AbstractEditForm<SampleDto> {
         final ContactReferenceDto associatedContact = getValue().getAssociatedContact();
         final EventParticipantReferenceDto associatedEventParticipant = getValue().getAssociatedEventParticipant();
 
-        if (associatedCase != null && UserProvider.getCurrent().hasAllUserRights(UserRight.CASE_VIEW)) {
+        if (associatedCase != null && UiUtil.permitted(UserRight.CASE_VIEW)) {
             disease = getDiseaseFromCase(associatedCase.getUuid());
-        } else if (associatedContact != null && UserProvider.getCurrent().hasAllUserRights(UserRight.CONTACT_VIEW)) {
+        } else if (associatedContact != null && UiUtil.permitted(UserRight.CONTACT_VIEW)) {
             disease = getDiseaseFromContact(associatedContact.getUuid());
-        } else if (associatedEventParticipant != null && UserProvider.getCurrent().hasAllUserRights(UserRight.EVENT_VIEW)) {
+        } else if (associatedEventParticipant != null && UiUtil.permitted(UserRight.EVENT_VIEW)) {
             EventReferenceDto eventReferenceDto = FacadeProvider.getEventParticipantFacade().getEventParticipantByUuid(associatedEventParticipant.getUuid()).getEvent();
             if (eventReferenceDto != null) {
                 disease = getDiseaseFromEvent(eventReferenceDto.getUuid());
@@ -461,11 +480,12 @@ public abstract class AbstractSampleForm extends AbstractEditForm<SampleDto> {
 
         samplePurposeField.setRequired(true);
         sampleMaterialComboBox = addField(SampleDto.SAMPLE_MATERIAL);
+		updateSampleMaterialItems(sampleMaterialComboBox, null);
         UserReferenceDto reportingUser = getValue().getReportingUser();
 
         if (disease == Disease.IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS) {
-            if (UserProvider.getCurrent().hasUserRight(UserRight.SAMPLE_EDIT_NOT_OWNED)
-                    || (reportingUser != null && UserProvider.getCurrent().getUuid().equals(reportingUser.getUuid()))) {
+            if (UiUtil.permitted(UserRight.SAMPLE_EDIT_NOT_OWNED)
+                    || (reportingUser != null && UiUtil.getUserUuid().equals(reportingUser.getUuid()))) {
                 FieldHelper.setVisibleWhen(
                         getFieldGroup(),
                         Arrays.asList(SampleDto.SHIPMENT_DATE, SampleDto.SHIPMENT_DETAILS),
@@ -499,8 +519,8 @@ public abstract class AbstractSampleForm extends AbstractEditForm<SampleDto> {
                 getField(SampleDto.SAMPLE_SOURCE).setEnabled(false);
             }
         } else {
-            if (UserProvider.getCurrent().hasUserRight(UserRight.SAMPLE_EDIT_NOT_OWNED)
-                    || (reportingUser != null && UserProvider.getCurrent().getUuid().equals(reportingUser.getUuid()))) {
+            if (UiUtil.permitted(UserRight.SAMPLE_EDIT_NOT_OWNED)
+                    || (reportingUser != null && UiUtil.getUserUuid().equals(reportingUser.getUuid()))) {
                 FieldHelper.setVisibleWhen(
                         getFieldGroup(),
                         Arrays.asList(SampleDto.SHIPMENT_DATE, SampleDto.SHIPMENT_DETAILS),
@@ -541,11 +561,14 @@ public abstract class AbstractSampleForm extends AbstractEditForm<SampleDto> {
                 .append(" ")
                 .append(DateFormatHelper.formatLocalDateTime(getValue().getReportDateTime()));
         if (reportingUser != null) {
-            reportInfoText.append(" ").append(I18nProperties.getString(Strings.by)).append(" ").append(reportingUser.toString());
+            reportInfoText.append(" ").append(I18nProperties.getString(Strings.by)).append(" ");
         }
         Label reportInfoLabel = new Label(reportInfoText.toString());
         reportInfoLabel.setEnabled(false);
         getContent().addComponent(reportInfoLabel, REPORT_INFO_LABEL_LOC);
+        UserField reportingUserField = addField(SampleDto.REPORTING_USER, UserField.class);
+        reportingUserField.setParentPseudonymizedSupplier(() -> getValue().isPseudonymized());
+        reportingUserField.setReadOnly(true);
 
         SampleReferenceDto referredFromRef = FacadeProvider.getSampleFacade().getReferredFrom(getValue().getUuid());
         if (referredFromRef != null) {
@@ -669,11 +692,51 @@ public abstract class AbstractSampleForm extends AbstractEditForm<SampleDto> {
 		hideFieldsForSelectedDisease(disease);
         setSampleMaterialTypesForDisease(disease);
 		FieldHelper.setVisibleWhen(
+			getFieldGroup(),
+			Arrays.asList(SampleDto.RECEIVED_DATE, SampleDto.LAB_SAMPLE_ID, SampleDto.SPECIMEN_CONDITION),
+			SampleDto.RECEIVED,
+			Arrays.asList(true),
+			true);
+		FieldHelper.setEnabledWhen(
+			getFieldGroup(),
+			receivedField,
+			Arrays.asList(true),
+			Arrays.asList(SampleDto.RECEIVED_DATE, SampleDto.LAB_SAMPLE_ID, SampleDto.SPECIMEN_CONDITION),
+			true);
+
+		// The sample source dropdown is no longer shown for any disease (#13948 issue #13959); the field is
+		// kept bound so existing values still round-trip and appear in exports.
+		getField(SampleDto.SAMPLE_SOURCE).setVisible(false);
+
+		
+		if (UiUtil.permitted(UserRight.SAMPLE_EDIT_NOT_OWNED) || (reportingUser != null && UiUtil.getUserUuid().equals(reportingUser.getUuid()))) {
+			FieldHelper.setVisibleWhen(
 				getFieldGroup(),
 				Arrays.asList(SampleDto.RECEIVED_DATE, SampleDto.SPECIMEN_CONDITION),
 				SampleDto.RECEIVED,
 				Arrays.asList(true),
 				true);
+			FieldHelper.setEnabledWhen(
+				getFieldGroup(),
+				shippedField,
+				Arrays.asList(true),
+				Arrays.asList(SampleDto.SHIPMENT_DATE, SampleDto.SHIPMENT_DETAILS),
+				true);
+			FieldHelper.setRequiredWhen(
+				getFieldGroup(),
+				SampleDto.SAMPLE_PURPOSE,
+				Arrays.asList(SampleDto.LAB),
+				Arrays.asList(SamplePurpose.EXTERNAL, null));
+			setRequired(true, SampleDto.SAMPLE_DATE_TIME, SampleDto.SAMPLE_MATERIAL);
+		} else {
+			getField(SampleDto.SAMPLE_DATE_TIME).setEnabled(false);
+			getField(SampleDto.SAMPLE_MATERIAL).setEnabled(false);
+			getField(SampleDto.SAMPLE_MATERIAL_TEXT).setEnabled(false);
+			getField(SampleDto.LAB).setEnabled(false);
+			shippedField.setEnabled(false);
+			getField(SampleDto.SHIPMENT_DATE).setEnabled(false);
+			getField(SampleDto.SHIPMENT_DETAILS).setEnabled(false);
+		}
     }
 
 
@@ -744,10 +807,40 @@ public abstract class AbstractSampleForm extends AbstractEditForm<SampleDto> {
         validatedFields.forEach(field -> field.addValueChangeListener(r -> validatedFields.forEach(otherField -> otherField.setValidationVisible(!otherField.isValid()))));
     }
 
-    protected void setVisibilities() {
+    	private void updateSampleMaterialItems(ComboBox sampleMaterial, SampleMaterial selectedMaterial) {
+
+		final CountryFieldVisibilityChecker countryChecker = new CountryFieldVisibilityChecker(FacadeProvider.getConfigFacade().getCountryLocale());
+		final List<SampleMaterial> diseaseVisible = Diseases.DiseasesConfiguration.getVisibleValues(SampleMaterial.class, disease);
+
+		List<SampleMaterial> items = Arrays.stream(SampleMaterial.values())
+			.filter(
+				material -> material == selectedMaterial
+					|| (!material.isDeprecated() && isVisibleForCountry(material, countryChecker) && diseaseVisible.contains(material)))
+			.sorted(Comparator.comparing(SampleMaterial::toString, String.CASE_INSENSITIVE_ORDER))
+			.collect(Collectors.toList());
+
+		FieldHelper.updateEnumData(sampleMaterial, items);
+	}
+
+	private static boolean isVisibleForCountry(SampleMaterial material, CountryFieldVisibilityChecker countryChecker) {
+		try {
+			return countryChecker.isVisible(SampleMaterial.class.getField(material.name()));
+		} catch (NoSuchFieldException e) {
+			return true;
+		}
+	}
+
+	@Override
+	public void setValue(SampleDto newFieldValue) {
+		// Make sure a persisted (possibly deprecated) material is offered before the field group binds the value
+		updateSampleMaterialItems((ComboBox) getField(SampleDto.SAMPLE_MATERIAL), newFieldValue != null ? newFieldValue.getSampleMaterial() : null);
+		super.setValue(newFieldValue);
+	}
+
+	protected void setVisibilities() {
 
 		FieldHelper
-				.setVisibleWhen(getFieldGroup(), SampleDto.SAMPLE_MATERIAL_TEXT, SampleDto.SAMPLE_MATERIAL, Arrays.asList(SampleMaterial.OTHER), true);
+				.setVisibleWhen(getFieldGroup(), SampleDto.SAMPLE_MATERIAL_TEXT, SampleDto.SAMPLE_MATERIAL, Arrays.asList(SampleMaterial.OTHER, SampleMaterial.CLINICAL_SAMPLE), true);
 		FieldHelper.setVisibleWhen(
 			getFieldGroup(),
 			SampleDto.NO_TEST_POSSIBLE_REASON,
@@ -875,72 +968,7 @@ public abstract class AbstractSampleForm extends AbstractEditForm<SampleDto> {
     CheckBox sampleMaterialRequestedField = addField(SampleDto.SAMPLE_MATERIAL_REQUESTED, CheckBox.class);
     Field<?> sampleMaterialTestingField = getField(SampleDto.SAMPLE_MATERIAL_REQUESTED);
 
-    private void updateRequestedTestFields() {
 
-        boolean showRequestFields = getField(SampleDto.SAMPLE_PURPOSE).getValue() != SamplePurpose.INTERNAL;
-        UserReferenceDto reportingUser = getValue() != null ? getValue().getReportingUser() : null;
-        boolean canEditRequest = showRequestFields
-                && (UserProvider.getCurrent().hasUserRight(UserRight.SAMPLE_EDIT_NOT_OWNED)
-                || reportingUser != null && UserProvider.getCurrent().getUuid().equals(reportingUser.getUuid()));
-        boolean canOnlyReadRequests = !canEditRequest && showRequestFields;
-        boolean canUseAdditionalTests = UserProvider.getCurrent().hasUserRight(UserRight.ADDITIONAL_TEST_VIEW)
-                && FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.ADDITIONAL_TESTS);
-
-        Field<?> pathogenTestingField = getField(SampleDto.PATHOGEN_TESTING_REQUESTED);
-        pathogenTestingField.setVisible(canEditRequest);
-        if (!showRequestFields) {
-            pathogenTestingField.clear();
-        }
-
-        Field<?> additionalTestingField = getField(SampleDto.ADDITIONAL_TESTING_REQUESTED);
-        additionalTestingField.setVisible(canEditRequest && canUseAdditionalTests);
-        if (!showRequestFields) {
-            additionalTestingField.clear();
-        }
-
-        boolean pathogenTestsRequested = Boolean.TRUE.equals(pathogenTestingField.getValue());
-        setVisible(pathogenTestsRequested, SampleDto.REQUESTED_PATHOGEN_TESTS, SampleDto.REQUESTED_OTHER_PATHOGEN_TESTS);
-
-        getContent().getComponent(PATHOGEN_TESTING_INFO_LOC).setVisible(pathogenTestsRequested);
-
-        boolean additionalTestsRequested = Boolean.TRUE.equals(additionalTestingField.getValue());
-        setVisible(additionalTestsRequested, SampleDto.REQUESTED_ADDITIONAL_TESTS, SampleDto.REQUESTED_OTHER_ADDITIONAL_TESTS);
-        getContent().getComponent(ADDITIONAL_TESTING_INFO_LOC).setVisible(additionalTestsRequested);
-
-        getContent().getComponent(PATHOGEN_TESTING_READ_HEADLINE_LOC).setVisible(canOnlyReadRequests);
-        getContent().getComponent(ADDITIONAL_TESTING_READ_HEADLINE_LOC).setVisible(canOnlyReadRequests && canUseAdditionalTests);
-
-        handleDiseaseField(Disease.NEW_INFLUENZA, Disease.CSM, Disease.SARI, Disease.FOODBORNE_ILLNESS, Disease.IMMEDIATE_CASE_BASED_FORM_OTHER_CONDITIONS, Disease.UNSPECIFIED_VHF, Disease.MONKEYPOX);
-
-        if (getValue() != null && canOnlyReadRequests) {
-            CssLayout requestedPathogenTestsLayout = new CssLayout();
-            CssStyles.style(requestedPathogenTestsLayout, VSPACE_3);
-            for (PathogenTestType testType : getValue().getRequestedPathogenTests()) {
-                Label testLabel = new Label(testType.toString());
-                testLabel.setWidthUndefined();
-                CssStyles.style(testLabel, CssStyles.LABEL_ROUNDED_CORNERS, CssStyles.LABEL_BACKGROUND_FOCUS_LIGHT, VSPACE_4, HSPACE_RIGHT_4);
-                requestedPathogenTestsLayout.addComponent(testLabel);
-            }
-            getContent().addComponent(requestedPathogenTestsLayout, REQUESTED_PATHOGEN_TESTS_READ_LOC);
-        } else {
-            getContent().removeComponent(REQUESTED_PATHOGEN_TESTS_READ_LOC);
-        }
-
-        if (getValue() != null && canOnlyReadRequests && canUseAdditionalTests) {
-            CssLayout requestedAdditionalTestsLayout = new CssLayout();
-            CssStyles.style(requestedAdditionalTestsLayout, VSPACE_3);
-            for (AdditionalTestType testType : getValue().getRequestedAdditionalTests()) {
-                Label testLabel = new Label(testType.toString());
-                testLabel.setWidthUndefined();
-                CssStyles.style(testLabel, CssStyles.LABEL_ROUNDED_CORNERS, CssStyles.LABEL_BACKGROUND_FOCUS_LIGHT, VSPACE_4, HSPACE_RIGHT_4);
-                requestedAdditionalTestsLayout.addComponent(testLabel);
-            }
-            getContent().addComponent(requestedAdditionalTestsLayout, REQUESTED_ADDITIONAL_TESTS_READ_LOC);
-        } else {
-            getContent().removeComponent(REQUESTED_ADDITIONAL_TESTS_READ_LOC);
-        }
-
-    }
 
 
     private void disableField(String field) {
@@ -1405,5 +1433,56 @@ public abstract class AbstractSampleForm extends AbstractEditForm<SampleDto> {
 
 
 
+	}
+
+
+	private void updateRequestedTestFields() {
+
+		boolean showRequestFields = getField(SampleDto.SAMPLE_PURPOSE).getValue() != SamplePurpose.INTERNAL;
+		UserReferenceDto reportingUser = getValue() != null ? getValue().getReportingUser() : null;
+		boolean canEditRequest = showRequestFields
+			&& (UiUtil.permitted(UserRight.SAMPLE_EDIT_NOT_OWNED) || reportingUser != null && UiUtil.getUserUuid().equals(reportingUser.getUuid()));
+		boolean canOnlyReadRequests = !canEditRequest && showRequestFields;
+		boolean canUseAdditionalTests = UiUtil.permitted(FeatureType.ADDITIONAL_TESTS, UserRight.ADDITIONAL_TEST_VIEW);
+
+		// The "Request pathogen tests to be performed?" section is always hidden (epic #13948, issue #13953).
+		// Its fields stay bound (added in initializeRequestedTestFields) so existing values still round-trip
+		// and appear in exports. Only the additional-tests request section below remains visible.
+		Field<?> pathogenTestingField = getField(SampleDto.PATHOGEN_TESTING_REQUESTED);
+		pathogenTestingField.setVisible(false);
+		setVisible(false, SampleDto.REQUESTED_PATHOGEN_TESTS, SampleDto.REQUESTED_OTHER_PATHOGEN_TESTS);
+		getContent().getComponent(PATHOGEN_TESTING_INFO_LOC).setVisible(false);
+		getContent().getComponent(PATHOGEN_TESTING_READ_HEADLINE_LOC).setVisible(false);
+		getContent().removeComponent(REQUESTED_PATHOGEN_TESTS_READ_LOC);
+
+		Field<?> additionalTestingField = getField(SampleDto.ADDITIONAL_TESTING_REQUESTED);
+		additionalTestingField.setVisible(canEditRequest && canUseAdditionalTests);
+		if (!showRequestFields) {
+			additionalTestingField.clear();
+		}
+
+		boolean additionalTestsRequested = Boolean.TRUE.equals(additionalTestingField.getValue());
+		setVisible(additionalTestsRequested, SampleDto.REQUESTED_ADDITIONAL_TESTS, SampleDto.REQUESTED_OTHER_ADDITIONAL_TESTS);
+		getContent().getComponent(ADDITIONAL_TESTING_INFO_LOC).setVisible(additionalTestsRequested);
+
+		getContent().getComponent(ADDITIONAL_TESTING_READ_HEADLINE_LOC).setVisible(canOnlyReadRequests && canUseAdditionalTests);
+
+		if (getValue() != null && canOnlyReadRequests && canUseAdditionalTests) {
+			CssLayout requestedAdditionalTestsLayout = new CssLayout();
+			CssStyles.style(requestedAdditionalTestsLayout, VSPACE_3);
+			for (AdditionalTestType testType : getValue().getRequestedAdditionalTests()) {
+				Label testLabel = new Label(testType.toString());
+				testLabel.setWidthUndefined();
+				CssStyles.style(testLabel, CssStyles.LABEL_ROUNDED_CORNERS, CssStyles.LABEL_BACKGROUND_FOCUS_LIGHT, VSPACE_4, HSPACE_RIGHT_4);
+				requestedAdditionalTestsLayout.addComponent(testLabel);
+			}
+			getContent().addComponent(requestedAdditionalTestsLayout, REQUESTED_ADDITIONAL_TESTS_READ_LOC);
+		} else {
+			getContent().removeComponent(REQUESTED_ADDITIONAL_TESTS_READ_LOC);
+		}
+	}
+
+	public Disease getDisease() {
+		return disease;
 	}
 }

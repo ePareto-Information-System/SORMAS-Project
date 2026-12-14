@@ -20,7 +20,7 @@ import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 
-import org.apache.commons.collections.CollectionUtils;
+import org.apache.commons.collections4.CollectionUtils;
 
 import android.view.View;
 
@@ -89,7 +89,7 @@ public class ImmunizationEditFragment extends BaseEditFragment<FragmentImmunizat
 			activityRootData,
 			FieldVisibilityCheckers.withDisease(activityRootData.getDisease())
 				.add(new CountryFieldVisibilityChecker(ConfigProvider.getServerLocale())),
-			UiFieldAccessCheckers.getDefault(activityRootData.isPseudonymized()));
+			UiFieldAccessCheckers.getDefault(activityRootData.isPseudonymized(), ConfigProvider.getServerCountryCode()));
 
 		immunizationEditFragment.setMeansOfImmunizationChange(meansOfImmunizationChange);
 
@@ -255,6 +255,7 @@ public class ImmunizationEditFragment extends BaseEditFragment<FragmentImmunizat
 		if(!isFieldAccessible(ImmunizationDto.class, contentBinding.immunizationHealthFacility)){
 			FieldVisibilityAndAccessHelper.setFieldInaccessibleValue(contentBinding.facilityTypeGroup);
 		}
+		contentBinding.immunizationReportingUser.setPseudonymized(record.isPseudonymized());
 	}
 
 	@Override

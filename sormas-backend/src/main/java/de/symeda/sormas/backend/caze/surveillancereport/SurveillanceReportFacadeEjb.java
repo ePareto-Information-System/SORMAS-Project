@@ -52,6 +52,7 @@ import de.symeda.sormas.api.utils.ValidationRuntimeException;
 import de.symeda.sormas.backend.caze.CaseFacadeEjb;
 import de.symeda.sormas.backend.caze.CaseService;
 import de.symeda.sormas.backend.common.AbstractBaseEjb;
+import de.symeda.sormas.backend.common.ConfigFacadeEjb.ConfigFacadeEjbLocal;
 import de.symeda.sormas.backend.externalmessage.ExternalMessageFacadeEjb.ExternalMessageFacadeEjbLocal;
 import de.symeda.sormas.backend.infrastructure.district.DistrictFacadeEjb;
 import de.symeda.sormas.backend.infrastructure.district.DistrictService;
@@ -64,6 +65,7 @@ import de.symeda.sormas.backend.sormastosormas.entities.caze.SormasToSormasCaseF
 import de.symeda.sormas.backend.sormastosormas.origin.SormasToSormasOriginInfoFacadeEjb;
 import de.symeda.sormas.backend.sormastosormas.origin.SormasToSormasOriginInfoService;
 import de.symeda.sormas.backend.sormastosormas.share.outgoing.ShareInfoHelper;
+import de.symeda.sormas.backend.specialcaseaccess.SpecialCaseAccessService;
 import de.symeda.sormas.backend.user.User;
 import de.symeda.sormas.backend.util.DtoHelper;
 import de.symeda.sormas.backend.util.ModelConstants;
@@ -100,6 +102,10 @@ public class SurveillanceReportFacadeEjb
 //	private ManagedScheduledExecutorService executorService;
 	@EJB
 	private SormasToSormasCaseFacadeEjbLocal sormasToSormasCaseFacade;
+	@EJB
+	private SpecialCaseAccessService specialCaseAccessService;
+	@EJB
+	private ConfigFacadeEjbLocal configFacade;
 
 	private CaseFacadeEjb caseFacade;
 
@@ -128,7 +134,9 @@ public class SurveillanceReportFacadeEjb
 		DtoHelper.fillDto(target, source);
 
 		target.setReportingType(source.getReportingType());
-		target.setCreatingUser(source.getCreatingUser().toReference());
+		target.setExternalId(source.getExternalId());
+		target.setReportingUser(source.getReportingUser() != null ? source.getReportingUser().toReference() : null);
+		target.setCreatingUser(source.getCreatingUser() != null ? source.getCreatingUser().toReference() : null);
 		target.setReportDate(source.getReportDate());
 		target.setDateOfDiagnosis(source.getDateOfDiagnosis());
 		target.setFacilityRegion(RegionFacadeEjb.toReferenceDto(source.getFacilityRegion()));
@@ -197,6 +205,7 @@ public class SurveillanceReportFacadeEjb
 		target.setReportingType(source.getReportingType());
 		target.setExternalId(source.getExternalId());
 		target.setReportingUser(userService.getByReferenceDto(source.getReportingUser()));
+		target.setCreatingUser(resolveCreatingUser(source, target));
 		target.setReportDate(source.getReportDate());
 		target.setDateOfDiagnosis(source.getDateOfDiagnosis());
 		target.setFacilityRegion(regionService.getByReferenceDto(source.getFacilityRegion()));
@@ -205,6 +214,9 @@ public class SurveillanceReportFacadeEjb
 		target.setFacility(facilityService.getByReferenceDto(source.getFacility()));
 		target.setFacilityDetails(source.getFacilityDetails());
 		target.setNotificationDetails(source.getNotificationDetails());
+		target.setTreatmentStarted(source.getTreatmentStarted());
+		target.setTreatmentNotApplicable(source.isTreatmentNotApplicable());
+		target.setTreatmentStartDate(source.getTreatmentStartDate());
 		target.setCaze(caseService.getByReferenceDto(source.getCaze()));
 
 		if (source.getSormasToSormasOriginInfo() != null) {
@@ -220,14 +232,24 @@ public class SurveillanceReportFacadeEjb
 	}
 
 	@Override
-	protected void pseudonymizeDto(SurveillanceReport source, SurveillanceReportDto dto, Pseudonymizer pseudonymizer, boolean inJurisdiction) {
+	protected Pseudonymizer<SurveillanceReportDto> createPseudonymizer(List<SurveillanceReport> surveillanceReports) {
+		List<String> withSpecialAccess = specialCaseAccessService.getSurveillanceReportUuidsWithSpecialAccess(surveillanceReports);
+		return Pseudonymizer.getDefault(userService, r -> withSpecialAccess.contains(r.getUuid()), configFacade.getCountryCode());
+	}
+
+	@Override
+	protected void pseudonymizeDto(
+		SurveillanceReport source,
+		SurveillanceReportDto dto,
+		Pseudonymizer<SurveillanceReportDto> pseudonymizer,
+		boolean inJurisdiction) {
 		User currentUser = userService.getCurrentUser();
 
 		pseudonymizer.pseudonymizeDto(
 			SurveillanceReportDto.class,
 			dto,
 			inJurisdiction,
-			(reportDto) -> pseudonymizer.pseudonymizeUser(source.getReportingUser(), currentUser, reportDto::setReportingUser));
+			reportDto -> pseudonymizer.pseudonymizeUser(source.getReportingUser(), currentUser, reportDto::setReportingUser, reportDto));
 	}
 
 	@Override
@@ -235,7 +257,7 @@ public class SurveillanceReportFacadeEjb
 		SurveillanceReportDto dto,
 		SurveillanceReportDto existingDto,
 		SurveillanceReport existingReport,
-		Pseudonymizer pseudonymizer) {
+		Pseudonymizer<SurveillanceReportDto> pseudonymizer) {
 		if (existingDto != null) {
 			boolean inJurisdiction = service.inJurisdictionOrOwned(existingReport);
 			User currentUser = userService.getCurrentUser();
@@ -286,7 +308,7 @@ public class SurveillanceReportFacadeEjb
 				DtoHelper.fillOrBuildEntity(source, service.getByUuid(source.getUuid()), SurveillanceReport::new, checkChangeDate);
 
 		target.setReportingType(source.getReportingType());
-		target.setCreatingUser(userService.getByReferenceDto(source.getCreatingUser()));
+		target.setCreatingUser(resolveCreatingUser(source, target));
 		target.setReportDate(source.getReportDate());
 		target.setDateOfDiagnosis(source.getDateOfDiagnosis());
 		target.setFacilityRegion(regionService.getByReferenceDto(source.getFacilityRegion()));
@@ -295,10 +317,25 @@ public class SurveillanceReportFacadeEjb
 		target.setFacility(facilityService.getByReferenceDto(source.getFacility()));
 		target.setFacilityDetails(source.getFacilityDetails());
 		target.setNotificationDetails(source.getNotificationDetails());
+		target.setTreatmentStarted(source.getTreatmentStarted());
+		target.setTreatmentNotApplicable(source.isTreatmentNotApplicable());
+		target.setTreatmentStartDate(source.getTreatmentStartDate());
 		target.setCaze(caseService.getByReferenceDto(source.getCaze()));
+
 
 		return target;
 
+	}
+
+	private User resolveCreatingUser(SurveillanceReportDto source, SurveillanceReport target) {
+		if (source.getCreatingUser() != null) {
+			return userService.getByReferenceDto(source.getCreatingUser());
+		}
+		if (target.getCreatingUser() != null) {
+			return target.getCreatingUser();
+		}
+		User currentUser = userService.getCurrentUser();
+		return currentUser != null ? currentUser : userService.getByReferenceDto(source.getReportingUser());
 	}
 
 	@RightsAllowed(UserRight._CASE_EDIT)
@@ -311,7 +348,7 @@ public class SurveillanceReportFacadeEjb
 			throw new AccessDeniedException(I18nProperties.getString(Strings.errorSurveillanceReportNotEditable));
 		}
 
-		Pseudonymizer pseudonymizer = createPseudonymizer();
+		Pseudonymizer<SurveillanceReportDto> pseudonymizer = createPseudonymizer(existingReport);
 		restorePseudonymizedDto(dto, existingReportDto, existingReport, pseudonymizer);
 
 		validate(dto);

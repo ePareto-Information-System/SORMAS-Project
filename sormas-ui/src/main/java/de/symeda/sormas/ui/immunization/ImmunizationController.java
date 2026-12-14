@@ -10,6 +10,7 @@ import com.vaadin.ui.Notification;
 
 import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.FacadeProvider;
+import de.symeda.sormas.api.caze.VaccinationInfoSource;
 import de.symeda.sormas.api.common.DeletionReason;
 import de.symeda.sormas.api.deletionconfiguration.DeletionInfoDto;
 import de.symeda.sormas.api.i18n.Captions;
@@ -18,17 +19,23 @@ import de.symeda.sormas.api.i18n.Strings;
 import de.symeda.sormas.api.immunization.ImmunizationDto;
 import de.symeda.sormas.api.immunization.ImmunizationSimilarityCriteria;
 import de.symeda.sormas.api.immunization.ImmunizationStatus;
+import de.symeda.sormas.api.infrastructure.district.DistrictReferenceDto;
+import de.symeda.sormas.api.infrastructure.region.RegionReferenceDto;
 import de.symeda.sormas.api.person.PersonDto;
 import de.symeda.sormas.api.person.PersonReferenceDto;
+import de.symeda.sormas.api.user.UserDto;
 import de.symeda.sormas.api.user.UserRight;
 import de.symeda.sormas.api.utils.DataHelper;
 import de.symeda.sormas.ui.ControllerProvider;
 import de.symeda.sormas.ui.SormasUI;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.UserProvider;
 import de.symeda.sormas.ui.immunization.components.fields.pickorcreate.ImmunizationPickOrCreateField;
 import de.symeda.sormas.ui.immunization.components.fields.popup.SimilarImmunizationPopup;
 import de.symeda.sormas.ui.immunization.components.form.ImmunizationCreationForm;
 import de.symeda.sormas.ui.immunization.components.form.ImmunizationDataForm;
+import de.symeda.sormas.ui.immunization.components.form.QuickImmunizationCreationForm;
+import de.symeda.sormas.ui.person.PersonSelectionGrid;
 import de.symeda.sormas.ui.utils.ArchiveHandlers;
 import de.symeda.sormas.ui.utils.CommitDiscardWrapperComponent;
 import de.symeda.sormas.ui.utils.NotificationHelper;
@@ -39,6 +46,9 @@ import de.symeda.sormas.ui.utils.components.page.title.TitleLayoutHelper;
 
 public class ImmunizationController {
 
+	private boolean immunizationSaveTriggered;
+	private CommitDiscardWrapperComponent<ImmunizationCreationForm> immunizationCreateComponent;
+
 	public void registerViews(Navigator navigator) {
 		navigator.addView(ImmunizationsView.VIEW_NAME, ImmunizationsView.class);
 		navigator.addView(ImmunizationDataView.VIEW_NAME, ImmunizationDataView.class);
@@ -46,17 +56,79 @@ public class ImmunizationController {
 	}
 
 	public void create() {
-		CommitDiscardWrapperComponent<ImmunizationCreationForm> immunizationCreateComponent = getImmunizationCreateComponent();
+		immunizationCreateComponent = getImmunizationCreateComponent();
 		if (immunizationCreateComponent != null) {
 			VaadinUiUtil.showModalPopupWindow(immunizationCreateComponent, I18nProperties.getString(Strings.headingCreateNewImmunization));
 		}
 	}
 
 	public void create(PersonReferenceDto person, Disease disease) {
-		CommitDiscardWrapperComponent<ImmunizationCreationForm> immunizationCreateComponent = getImmunizationCreateComponent(person, disease);
-		if (immunizationCreateComponent != null) {
-			VaadinUiUtil.showModalPopupWindow(immunizationCreateComponent, I18nProperties.getString(Strings.headingCreateNewImmunization));
+		create(person, disease, null, null);
+	}
+
+	public void create(PersonReferenceDto person, Disease disease, Runnable savedCallback) {
+		create(person, disease, null, savedCallback);
+	}
+
+	public void create(PersonReferenceDto person, Disease disease, String diseaseDetails) {
+		create(person, disease, diseaseDetails, null);
+	}
+
+	public void create(PersonReferenceDto person, Disease disease, String diseaseDetails, Runnable savedCallback) {
+		CommitDiscardWrapperComponent<?> createComponent = getImmunizationCreateComponent(person, disease, diseaseDetails, savedCallback);
+		if (createComponent != null) {
+			VaadinUiUtil.showModalPopupWindow(createComponent, I18nProperties.getString(Strings.headingCreateNewImmunization));
 		}
+	}
+
+	private CommitDiscardWrapperComponent<QuickImmunizationCreationForm> buildQuickCreateComponent(
+		PersonReferenceDto person,
+		Disease disease,
+		String diseaseDetails,
+		Runnable savedCallback) {
+
+		UserProvider currentUserProvider = UiUtil.getCurrentUserProvider();
+		if (currentUserProvider == null) {
+			return null;
+		}
+
+		QuickImmunizationCreationForm createForm = new QuickImmunizationCreationForm();
+
+		ImmunizationDto immunization = ImmunizationDto.build(person);
+		immunization.setDisease(disease);
+		immunization.setDiseaseDetails(diseaseDetails);
+		immunization.setReportingUser(currentUserProvider.getUserReference());
+
+		UserDto currentUser = currentUserProvider.getUser();
+		RegionReferenceDto userRegion = currentUser.getRegion();
+		DistrictReferenceDto userDistrict = currentUser.getDistrict();
+		immunization.setResponsibleRegion(userRegion != null ? userRegion : FacadeProvider.getRegionFacade().getDefaultInfrastructureReference());
+		immunization
+			.setResponsibleDistrict(userDistrict != null ? userDistrict : FacadeProvider.getDistrictFacade().getDefaultInfrastructureReference());
+
+		createForm.setValue(immunization);
+
+		final CommitDiscardWrapperComponent<QuickImmunizationCreationForm> viewComponent = new CommitDiscardWrapperComponent<>(
+			createForm,
+			currentUserProvider.hasUserRight(UserRight.IMMUNIZATION_CREATE),
+			createForm.getFieldGroup());
+
+		viewComponent.addCommitListener(() -> {
+			if (!createForm.getFieldGroup().isModified()) {
+				final ImmunizationDto dto = createForm.getValue();
+				VaccinationInfoSource vaccinationInfoSource = createForm.getVaccinationInfoSource();
+				Date dateOfMostRecentDose = createForm.getDateOfMostRecentDose();
+
+				FacadeProvider.getImmunizationFacade().saveQuickImmunization(dto, vaccinationInfoSource, dateOfMostRecentDose);
+
+				Notification.show(I18nProperties.getString(Strings.messageQuickImmunizationSaved), Notification.Type.HUMANIZED_MESSAGE);
+				if (savedCallback != null) {
+					savedCallback.run();
+				}
+			}
+		});
+
+		return viewComponent;
 	}
 
 	public void navigateToImmunization(String uuid) {
@@ -69,7 +141,7 @@ public class ImmunizationController {
 	}
 
 	private CommitDiscardWrapperComponent<ImmunizationCreationForm> getImmunizationCreateComponent() {
-		UserProvider currentUserProvider = UserProvider.getCurrent();
+		UserProvider currentUserProvider = UiUtil.getCurrentUserProvider();
 		if (currentUserProvider != null) {
 			ImmunizationCreationForm createForm = new ImmunizationCreationForm();
 			ImmunizationDto immunization = ImmunizationDto.build(null);
@@ -80,6 +152,7 @@ public class ImmunizationController {
 				currentUserProvider.hasUserRight(UserRight.IMMUNIZATION_CREATE),
 				createForm.getFieldGroup());
 
+			immunizationSaveTriggered = false;
 			viewComponent.addCommitListener(() -> {
 				if (!createForm.getFieldGroup().isModified()) {
 					final ImmunizationDto dto = createForm.getValue();
@@ -89,16 +162,44 @@ public class ImmunizationController {
 						selectOrCreateimmunizationForPerson(dto, searchedPerson.toReference());
 					} else {
 						final PersonDto person = createForm.getPerson();
-						ControllerProvider.getPersonController()
-							.selectOrCreatePerson(
-								person,
-								I18nProperties.getString(Strings.infoSelectOrCreatePersonForImmunization),
-								selectedPerson -> {
-									if (selectedPerson != null) {
-										selectOrCreateimmunizationForPerson(dto, selectedPerson);
-									}
-								},
-								true);
+						if (createForm.getWarningSimilarPersons() != null) {
+							CommitDiscardWrapperComponent<PersonSelectionGrid> warningPopUpDuplicatePerson =
+								(CommitDiscardWrapperComponent<PersonSelectionGrid>) viewComponent.getWrappedComponent()
+									.getWarningSimilarPersons()
+									.getContent();
+							warningPopUpDuplicatePerson.getDiscardButton().setVisible(true);
+							warningPopUpDuplicatePerson.getCommitButton().setCaption(I18nProperties.getCaption(Captions.actionContinue));
+							warningPopUpDuplicatePerson.addDoneListener(() -> {
+								if (!immunizationSaveTriggered) {
+									VaadinUiUtil.showModalPopupWindow(viewComponent, I18nProperties.getString(Strings.headingCreateNewImmunization));
+								}
+							});
+
+							warningPopUpDuplicatePerson.addCommitListener(() -> {
+								immunizationSaveTriggered = true;
+								ControllerProvider.getPersonController()
+									.selectOrCreatePerson(
+										person,
+										I18nProperties.getString(Strings.infoSelectOrCreatePersonForImmunization),
+										selectedPerson -> {
+											if (selectedPerson != null) {
+												selectOrCreateimmunizationForPerson(dto, selectedPerson);
+											}
+										},
+										true);
+							});
+						} else {
+							ControllerProvider.getPersonController()
+								.selectOrCreatePerson(
+									person,
+									I18nProperties.getString(Strings.infoSelectOrCreatePersonForImmunization),
+									selectedPerson -> {
+										if (selectedPerson != null) {
+											selectOrCreateimmunizationForPerson(dto, selectedPerson);
+										}
+									},
+									true);
+						}
 					}
 				}
 			});
@@ -107,14 +208,22 @@ public class ImmunizationController {
 		return null;
 	}
 
-	private CommitDiscardWrapperComponent<ImmunizationCreationForm> getImmunizationCreateComponent(
+	private CommitDiscardWrapperComponent<?> getImmunizationCreateComponent(
 		PersonReferenceDto personReferenceDto,
-		Disease disease) {
-		UserProvider currentUserProvider = UserProvider.getCurrent();
+		Disease disease,
+		String diseaseDetails,
+		Runnable savedCallback) {
+
+		if (FacadeProvider.getImmunizationFacade().isUseQuickImmunizationCreation()) {
+			return buildQuickCreateComponent(personReferenceDto, disease, diseaseDetails, savedCallback);
+		}
+
+		UserProvider currentUserProvider = UiUtil.getCurrentUserProvider();
 		if (currentUserProvider != null) {
 			ImmunizationCreationForm createForm = new ImmunizationCreationForm(personReferenceDto, disease);
 			ImmunizationDto immunization = ImmunizationDto.build(personReferenceDto);
 			immunization.setDisease(disease);
+			immunization.setDiseaseDetails(diseaseDetails);
 			immunization.setReportingUser(currentUserProvider.getUserReference());
 			createForm.setValue(immunization);
 			final CommitDiscardWrapperComponent<ImmunizationCreationForm> viewComponent = new CommitDiscardWrapperComponent<>(
@@ -134,9 +243,10 @@ public class ImmunizationController {
 		return null;
 	}
 
-	public CommitDiscardWrapperComponent<ImmunizationDataForm> getImmunizationDataEditComponent(
-		ImmunizationDto immunizationDto,
-		Consumer<Runnable> actionCallback) {
+	public CommitDiscardWrapperComponent<ImmunizationDataForm> getImmunizationDataEditComponent(String uuid, Consumer<Runnable> actionCallback) {
+
+		//String uuid = immunizationDto.getUuid();
+		ImmunizationDto immunizationDto = FacadeProvider.getImmunizationFacade().getImmunizationByUuid(uuid);
 
 		ImmunizationDataForm immunizationDataForm = new ImmunizationDataForm(
 			immunizationDto.isPseudonymized(),
@@ -145,7 +255,6 @@ public class ImmunizationController {
 			actionCallback);
 		immunizationDataForm.setValue(immunizationDto);
 
-		UserProvider currentUserProvider = UserProvider.getCurrent();
 		CommitDiscardWrapperComponent<ImmunizationDataForm> editComponent =
 			new CommitDiscardWrapperComponent<ImmunizationDataForm>(immunizationDataForm, true, immunizationDataForm.getFieldGroup()) {
 
@@ -156,8 +265,8 @@ public class ImmunizationController {
 				}
 			};
 
-		DeletionInfoDto automaticDeletionInfoDto = FacadeProvider.getImmunizationFacade().getAutomaticDeletionInfo(immunizationDto.getUuid());
-		DeletionInfoDto manuallyDeletionInfoDto = FacadeProvider.getImmunizationFacade().getManuallyDeletionInfo(immunizationDto.getUuid());
+		DeletionInfoDto automaticDeletionInfoDto = FacadeProvider.getImmunizationFacade().getAutomaticDeletionInfo(uuid);
+		DeletionInfoDto manuallyDeletionInfoDto = FacadeProvider.getImmunizationFacade().getManuallyDeletionInfo(uuid);
 
 		editComponent.getButtonsPanel()
 			.addComponentAsFirst(
@@ -173,42 +282,34 @@ public class ImmunizationController {
 		editComponent.addCommitListener(() -> {
 			if (!immunizationDataForm.getFieldGroup().isModified()) {
 				ImmunizationDto immunizationDtoValue = immunizationDataForm.getValue();
-				List<ImmunizationDto> similarImmunizations = findSimilarImmunizations(immunizationDtoValue);
-				if (similarImmunizations.isEmpty()) {
-					FacadeProvider.getImmunizationFacade().save(immunizationDtoValue);
-					if (immunizationDtoValue.getImmunizationStatus() == ImmunizationStatus.ACQUIRED) {
-						NotificationHelper.showNotification(
-							I18nProperties.getString(Strings.messageImmunizationSavedVaccinationStatusUpdated),
-							Notification.Type.WARNING_MESSAGE,
-							-1);
-					} else {
-						Notification.show(I18nProperties.getString(Strings.messageImmunizationSaved), Notification.Type.WARNING_MESSAGE);
-					}
-					SormasUI.refreshView();
+
+				FacadeProvider.getImmunizationFacade().save(immunizationDtoValue);
+				if (immunizationDtoValue.getImmunizationStatus() == ImmunizationStatus.ACQUIRED) {
+					NotificationHelper.showNotification(
+						I18nProperties.getString(Strings.messageImmunizationSavedVaccinationStatusUpdated),
+						Notification.Type.WARNING_MESSAGE,
+						-1);
 				} else {
-					showSimilarImmunizationPopup(immunizationDtoValue, similarImmunizations.get(0), this::saveImmunization);
+					Notification.show(I18nProperties.getString(Strings.messageImmunizationSaved), Notification.Type.WARNING_MESSAGE);
 				}
+				SormasUI.refreshView();
 			}
 		});
 
 		// Initialize 'Delete' button
-		if (UserProvider.getCurrent().hasUserRight(UserRight.IMMUNIZATION_DELETE)) {
+		if (UiUtil.permitted(UserRight.IMMUNIZATION_DELETE)) {
 			editComponent.addDeleteWithReasonOrRestoreListener(
 				ImmunizationsView.VIEW_NAME,
 				null,
 				I18nProperties.getString(Strings.entityImmunization),
-				immunizationDto.getUuid(),
+				uuid,
 				FacadeProvider.getImmunizationFacade());
 		}
 
 		// Initialize 'Archive' button
-		if (UserProvider.getCurrent().hasUserRight(UserRight.IMMUNIZATION_ARCHIVE)) {
+		if (UiUtil.permitted(UserRight.IMMUNIZATION_ARCHIVE)) {
 			ControllerProvider.getArchiveController()
-				.addArchivingButton(
-					immunizationDto,
-					ArchiveHandlers.forImmunization(),
-					editComponent,
-					() -> navigateToImmunization(immunizationDto.getUuid()));
+				.addArchivingButton(immunizationDto, ArchiveHandlers.forImmunization(), editComponent, () -> navigateToImmunization(uuid));
 		}
 
 		editComponent.restrictEditableComponentsOnEditView(
@@ -216,16 +317,10 @@ public class ImmunizationController {
 			null,
 			UserRight.IMMUNIZATION_DELETE,
 			UserRight.IMMUNIZATION_ARCHIVE,
-			null,
+			FacadeProvider.getImmunizationFacade().getEditPermissionType(uuid),
 			immunizationDto.isInJurisdiction());
 
 		return editComponent;
-	}
-
-	private void saveImmunization(ImmunizationDto immunizationDtoValue) {
-		FacadeProvider.getImmunizationFacade().save(immunizationDtoValue);
-		Notification.show(I18nProperties.getString(Strings.messageImmunizationSaved), Notification.Type.WARNING_MESSAGE);
-		SormasUI.refreshView();
 	}
 
 	public TitleLayout getImmunizationViewTitleLayout(String uuid) {
@@ -243,7 +338,7 @@ public class ImmunizationController {
 	}
 
 	private ImmunizationDto findImmunization(String uuid) {
-		return FacadeProvider.getImmunizationFacade().getByUuid(uuid);
+		return FacadeProvider.getImmunizationFacade().getImmunizationByUuid(uuid);
 	}
 
 	private void selectOrCreateimmunizationForPerson(ImmunizationDto dto, PersonReferenceDto selectedPerson) {
@@ -288,6 +383,14 @@ public class ImmunizationController {
 		}
 	}
 
+	/**
+	 * Finds similar immunizations based on start date and end date.
+	 * 
+	 * @deprecated It has been deprecated, kept for now in case the functionality will be revised and needed again.
+	 * @param immunizationDto
+	 * @return
+	 */
+	@Deprecated(forRemoval = true)
 	private List<ImmunizationDto> findSimilarImmunizations(ImmunizationDto immunizationDto) {
 		ImmunizationSimilarityCriteria criteria = new ImmunizationSimilarityCriteria.Builder().withImmunization(immunizationDto.getUuid())
 			.withDisease(immunizationDto.getDisease())
@@ -300,6 +403,15 @@ public class ImmunizationController {
 		return FacadeProvider.getImmunizationFacade().getSimilarImmunizations(criteria);
 	}
 
+	/**
+	 * Dispays a dialog to notify user of similar immunizations.
+	 * 
+	 * @deprecated It has been deprecated, kept for now in case the functionality will be revised and needed again.
+	 * @param immunizationDto
+	 * @param similarImmunization
+	 * @param callback
+	 */
+	@Deprecated(forRemoval = true)
 	private void showSimilarImmunizationPopup(
 		ImmunizationDto immunizationDto,
 		ImmunizationDto similarImmunization,

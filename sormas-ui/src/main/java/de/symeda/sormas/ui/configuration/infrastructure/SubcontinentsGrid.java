@@ -15,13 +15,6 @@
 
 package de.symeda.sormas.ui.configuration.infrastructure;
 
-import java.util.List;
-import java.util.function.Predicate;
-import java.util.stream.Stream;
-
-import org.apache.commons.lang3.StringUtils;
-
-import de.symeda.sormas.api.EntityRelevanceStatus;
 import de.symeda.sormas.api.FacadeProvider;
 import de.symeda.sormas.api.feature.FeatureType;
 import de.symeda.sormas.api.i18n.I18nProperties;
@@ -29,16 +22,15 @@ import de.symeda.sormas.api.infrastructure.subcontinent.SubcontinentCriteria;
 import de.symeda.sormas.api.infrastructure.subcontinent.SubcontinentIndexDto;
 import de.symeda.sormas.api.user.UserRight;
 import de.symeda.sormas.ui.ControllerProvider;
-import de.symeda.sormas.ui.UserProvider;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.ViewModelProviders;
 import de.symeda.sormas.ui.utils.FilteredGrid;
 import de.symeda.sormas.ui.utils.ViewConfiguration;
 
 public class SubcontinentsGrid extends FilteredGrid<SubcontinentIndexDto, SubcontinentCriteria> {
 
-	private List<SubcontinentIndexDto> allSubcontinents;
-
 	public SubcontinentsGrid(SubcontinentCriteria criteria) {
+
 		super(SubcontinentIndexDto.class);
 
 		setSizeFull();
@@ -47,7 +39,7 @@ public class SubcontinentsGrid extends FilteredGrid<SubcontinentIndexDto, Subcon
 		setInEagerMode(viewConfiguration.isInEagerMode());
 
 		super.setCriteria(criteria, true);
-		if (isInEagerMode() && UserProvider.getCurrent().hasUserRight(UserRight.PERFORM_BULK_OPERATIONS)) {
+		if (isInEagerMode() && UiUtil.permitted(UserRight.PERFORM_BULK_OPERATIONS)) {
 			setCriteria(criteria);
 			setEagerDataProvider();
 		} else {
@@ -62,8 +54,7 @@ public class SubcontinentsGrid extends FilteredGrid<SubcontinentIndexDto, Subcon
 			SubcontinentIndexDto.DEFAULT_NAME);
 		getColumn(SubcontinentIndexDto.DEFAULT_NAME).setHidden(true);
 
-		if (FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.EDIT_INFRASTRUCTURE_DATA)
-			&& UserProvider.getCurrent().hasUserRight(UserRight.INFRASTRUCTURE_EDIT)) {
+		if (UiUtil.permitted(FeatureType.EDIT_INFRASTRUCTURE_DATA, UserRight.INFRASTRUCTURE_EDIT)) {
 			addEditColumn(e -> ControllerProvider.getInfrastructureController().editSubcontinent(e.getUuid()));
 		}
 
@@ -88,40 +79,4 @@ public class SubcontinentsGrid extends FilteredGrid<SubcontinentIndexDto, Subcon
 		setEagerDataProvider(FacadeProvider.getSubcontinentFacade()::getIndexList);
 	}
 
-	private Stream<SubcontinentIndexDto> createFilteredStream() {
-
-		// get all filter properties
-		String nameLike = getCriteria().getNameLike() != null ? getCriteria().getNameLike().toLowerCase() : null;
-		String continentUuid = getCriteria().getContinent() != null ? getCriteria().getContinent().getUuid() : null;
-		EntityRelevanceStatus relevanceStatus = getCriteria().getRelevanceStatus();
-
-		Predicate<SubcontinentIndexDto> filters = x -> true; // "empty" basefilter
-
-		// name filter
-		if (!StringUtils.isEmpty(nameLike)) {
-			filters = filters.and(
-				subcontinent -> (subcontinent.getDefaultName().toLowerCase().contains(nameLike)
-					|| subcontinent.getDisplayName().toLowerCase().contains(nameLike)));
-		}
-		// continent filter
-		if (continentUuid != null) {
-			filters =
-				filters.and(subcontinent -> (subcontinent.getContinent() != null && subcontinent.getContinent().getUuid().equals(continentUuid)));
-		}
-		// relevancestatus filter (active/archived/all)
-		if (relevanceStatus != null) {
-			switch (relevanceStatus) {
-			case ACTIVE:
-				filters = filters.and(subcontinent -> (!subcontinent.isArchived()));
-				break;
-			case ARCHIVED:
-				filters = filters.and(subcontinent -> (subcontinent.isArchived()));
-				break;
-			}
-		}
-
-		// apply filters
-		return allSubcontinents.stream().filter(filters);
-
-	}
 }

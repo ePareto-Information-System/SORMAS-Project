@@ -40,18 +40,6 @@ public interface ConfigFacade {
 
 	String getSormasStatsUrl();
 
-	boolean isFeatureAutomaticCaseClassification();
-
-	String getEmailSenderAddress();
-
-	String getEmailSenderName();
-
-	String getSmsSenderName();
-
-	String getSmsAuthKey();
-
-	String getSmsAuthSecret();
-
 	String getDocumentFilesPath();
 
 	String getTempFilesPath();
@@ -84,6 +72,8 @@ public interface ConfigFacade {
 
 	boolean isDuplicateChecksExcludePersonsOfArchivedEntries();
 
+	boolean isDuplicateChecksNationalHealthIdOverridesCriteria();
+
 	double getNameSimilarityThreshold();
 
 	int getInfrastructureSyncThreshold();
@@ -101,6 +91,8 @@ public interface ConfigFacade {
 	int getMapZoom();
 
 	String getGeocodingServiceUrlTemplate();
+
+	String getGeocodingServiceUserAgent();
 
 	String getGeocodingLongitudeJsonPath();
 
@@ -127,6 +119,8 @@ public interface ConfigFacade {
 	String getAuthenticationProvider();
 
 	boolean isAuthenticationProviderUserSyncAtStartupEnabled();
+
+	String getAuthenticationProviderSyncedNewUserRole();
 
 	boolean isExternalJournalActive();
 
@@ -155,4 +149,14 @@ public interface ConfigFacade {
 	void resetRequestContext();
 
 	String[] getAllowedFileExtensions();
+
+	CaseClassificationCalculationMode getCaseClassificationCalculationMode(Disease disease);
+
+	boolean isAnyCaseClassificationCalculationEnabled();
+
+	Integer getNegaiveCovidTestsMaxAgeDays();
+
+	long getMinimumEmancipatedAge();
+
+	long getMinimumAdultAge();
 }

@@ -16,11 +16,18 @@ package de.symeda.sormas.ui.events;
 
 import static de.symeda.sormas.ui.docgeneration.QuarantineOrderDocumentsComponent.QUARANTINE_LOC;
 
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
+
+import com.vaadin.ui.Label;
 import com.vaadin.ui.VerticalLayout;
 
+import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.EditPermissionType;
 import de.symeda.sormas.api.FacadeProvider;
 import de.symeda.sormas.api.docgeneneration.DocumentWorkflow;
+import de.symeda.sormas.api.docgeneneration.RootEntityType;
 import de.symeda.sormas.api.event.EventDto;
 import de.symeda.sormas.api.event.EventParticipantDto;
 import de.symeda.sormas.api.event.EventParticipantReferenceDto;
@@ -40,18 +47,29 @@ import de.symeda.sormas.api.vaccination.VaccinationCriteria;
 import de.symeda.sormas.ui.ControllerProvider;
 import de.symeda.sormas.ui.SubMenu;
 import de.symeda.sormas.ui.UserProvider;
+import de.symeda.sormas.ui.SormasUI;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.contact.ContactListComponent;
 import de.symeda.sormas.ui.docgeneration.QuarantineOrderDocumentsComponent;
 import de.symeda.sormas.ui.externalmessage.ExternalMessagesView;
+import de.symeda.sormas.ui.UiUtil;
+import de.symeda.sormas.ui.email.ExternalEmailSideComponent;
+import de.symeda.sormas.ui.immunization.components.panel.VaccinationStatusPanel;
 import de.symeda.sormas.ui.immunization.immunizationlink.ImmunizationListComponent;
+import de.symeda.sormas.ui.samples.HasName;
 import de.symeda.sormas.ui.samples.sampleLink.SampleListComponent;
 import de.symeda.sormas.ui.samples.sampleLink.SampleListComponentLayout;
 import de.symeda.sormas.ui.sormastosormas.SormasToSormasListComponent;
 import de.symeda.sormas.ui.utils.*;
+import de.symeda.sormas.ui.utils.CommitDiscardWrapperComponent;
+import de.symeda.sormas.ui.utils.CssStyles;
+import de.symeda.sormas.ui.utils.DetailSubComponentWrapper;
+import de.symeda.sormas.ui.utils.LayoutWithSidePanel;
+import de.symeda.sormas.ui.utils.VaadinUiUtil;
 import de.symeda.sormas.ui.utils.components.sidecomponent.SideComponentLayout;
 import de.symeda.sormas.ui.vaccination.list.VaccinationListComponent;
 
-public class EventParticipantDataView extends AbstractEventParticipantView {
+public class EventParticipantDataView extends AbstractEventParticipantView implements HasName {
 
 	private static final long serialVersionUID = -1L;
 
@@ -63,8 +81,17 @@ public class EventParticipantDataView extends AbstractEventParticipantView {
 	public static final String IMMUNIZATION_LOC = "immunizations";
 	public static final String VACCINATIONS_LOC = "vaccinations";
 	public static final String SORMAS_TO_SORMAS_LOC = "sormasToSormas";
+	public static final String EXTERNAL_EMAILS_LOC = "externalEmails";
 
 	private CommitDiscardWrapperComponent<EventParticipantEditForm> editComponent;
+
+	//@formatter:off
+	private static final Set<Disease> IMMUNIZATION_EXCLUDED_DISEASES = new HashSet<>(Arrays.asList(
+		Disease.GIARDIASIS, 
+		Disease.CRYPTOSPORIDIOSIS, 
+		Disease.SALMONELLOSIS, 
+		Disease.SHIGELLOSIS));
+	//@formatter:on
 
 	public EventParticipantDataView() {
 		super(VIEW_NAME);
@@ -93,7 +120,8 @@ public class EventParticipantDataView extends AbstractEventParticipantView {
 			IMMUNIZATION_LOC,
 			VACCINATIONS_LOC,
 			QUARANTINE_LOC,
-			SORMAS_TO_SORMAS_LOC);
+			SORMAS_TO_SORMAS_LOC,
+			EXTERNAL_EMAILS_LOC);
 
 		container.addComponent(layout);
 
@@ -116,7 +144,7 @@ public class EventParticipantDataView extends AbstractEventParticipantView {
 //			layout.addSidePanelComponent(sampleListComponentLayout, SAMPLES_LOC);
 //		}
 
-		if (UserProvider.getCurrent().hasUserRight(UserRight.CONTACT_VIEW)) {
+		if (UiUtil.permitted(UserRight.CONTACT_VIEW)) {
 			VerticalLayout contactsLayout = new VerticalLayout();
 			contactsLayout.setMargin(false);
 			contactsLayout.setSpacing(false);
@@ -145,24 +173,33 @@ public class EventParticipantDataView extends AbstractEventParticipantView {
 			new VaccinationCriteria.Builder(eventParticipant.getPerson().toReference()).withDisease(event.getDisease()).build();
 		QuarantineOrderDocumentsComponent.addComponentToLayout(
 			layout,
+			RootEntityType.ROOT_EVENT_PARTICIPANT,
 			eventParticipantRef,
 			DocumentWorkflow.QUARANTINE_ORDER_EVENT_PARTICIPANT,
+			event.getDisease(),
 			sampleCriteria,
 			vaccinationCriteria);
 
-		if (FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.IMMUNIZATION_MANAGEMENT)
-			&& UserProvider.getCurrent().hasUserRight(UserRight.IMMUNIZATION_VIEW)
-			&& event.getDisease() != null) {
+		if (UiUtil.permitted(FeatureType.IMMUNIZATION_MANAGEMENT, UserRight.IMMUNIZATION_VIEW)
+			&& event.getDisease() != null
+			&& !IMMUNIZATION_EXCLUDED_DISEASES.contains(event.getDisease())) {
+			final VaccinationStatusPanel vaccinationStatusPanel = VaccinationStatusPanel.forEventParticipant(eventParticipant, event);
+			if (eventParticipant.getVaccinationStatusLastUpdated() == null && UiUtil.permitted(UserRight.IMMUNIZATION_EDIT)) {
+				showVaccinationStatusUpdateDialog(eventParticipant);
+			}
 			if (!FacadeProvider.getFeatureConfigurationFacade()
 				.isPropertyValueTrue(FeatureType.IMMUNIZATION_MANAGEMENT, FeatureTypeProperty.REDUCED)) {
 				layout.addSidePanelComponent(
 					new SideComponentLayout(
 						new ImmunizationListComponent(
 							() -> new ImmunizationListCriteria.Builder(eventParticipant.getPerson().toReference()).withDisease(event.getDisease())
+								.withDiseaseDetails(event.getDiseaseDetails())
 								.build(),
 							null,
 							this::showUnsavedChangesPopup,
-							editAllowed)),
+							editAllowed,
+							vaccinationStatusPanel,
+							SormasUI::refreshView)),
 					IMMUNIZATION_LOC);
 			} else {
 				layout.addSidePanelComponent(new SideComponentLayout(new VaccinationListComponent(() -> {
@@ -181,8 +218,29 @@ public class EventParticipantDataView extends AbstractEventParticipantView {
 			}
 		}
 
+		if (UiUtil.permitted(FeatureType.EXTERNAL_EMAILS, UserRight.EXTERNAL_EMAIL_SEND)) {
+			ExternalEmailSideComponent externalEmailSideComponent =
+				ExternalEmailSideComponent.forEventParticipant(eventParticipant, editAllowed, this::showUnsavedChangesPopup);
+			layout.addSidePanelComponent(new SideComponentLayout(externalEmailSideComponent), EXTERNAL_EMAILS_LOC);
+		}
+
 		final boolean deleted = FacadeProvider.getEventParticipantFacade().isDeleted(uuid);
 		layout.disableIfNecessary(deleted, eventParticipantEditAllowed);
+	}
+
+	private void showVaccinationStatusUpdateDialog(EventParticipantDto eventParticipant) {
+		VaadinUiUtil.showConfirmationPopup(
+			I18nProperties.getCaption(Captions.CaseData_vaccinationStatusUpdate),
+			new Label(I18nProperties.getString(Strings.confirmationVaccinationStatusSync)),
+			I18nProperties.getString(Strings.yes),
+			I18nProperties.getString(Strings.no),
+			600,
+			confirmed -> {
+				if (Boolean.TRUE == confirmed) {
+					FacadeProvider.getEventParticipantFacade().updateVaccinationStatuses(eventParticipant.toReference());
+					ControllerProvider.getEventParticipantController().navigateToData(eventParticipant.getUuid());
+				}
+			});
 	}
 
 	@Override
@@ -223,5 +281,10 @@ public class EventParticipantDataView extends AbstractEventParticipantView {
 			newComponent.setEnabled(false);
 		}
 
+	}
+
+	@Override
+	public String getName() {
+		return VIEW_NAME;
 	}
 }

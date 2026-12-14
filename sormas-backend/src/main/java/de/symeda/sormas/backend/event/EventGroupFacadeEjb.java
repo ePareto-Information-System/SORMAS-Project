@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import javax.ejb.EJB;
 import javax.ejb.LocalBean;
@@ -54,7 +55,10 @@ import org.slf4j.LoggerFactory;
 import com.google.common.collect.Maps;
 import com.google.common.collect.Sets;
 
+import de.symeda.sormas.api.EditPermissionType;
 import de.symeda.sormas.api.common.Page;
+import de.symeda.sormas.api.common.progress.ProcessedEntity;
+import de.symeda.sormas.api.common.progress.ProcessedEntityStatus;
 import de.symeda.sormas.api.event.EventGroupCriteria;
 import de.symeda.sormas.api.event.EventGroupDto;
 import de.symeda.sormas.api.event.EventGroupFacade;
@@ -67,6 +71,7 @@ import de.symeda.sormas.api.infrastructure.region.RegionReferenceDto;
 import de.symeda.sormas.api.user.JurisdictionLevel;
 import de.symeda.sormas.api.user.NotificationType;
 import de.symeda.sormas.api.user.UserRight;
+import de.symeda.sormas.api.utils.AccessDeniedException;
 import de.symeda.sormas.api.utils.DataHelper;
 import de.symeda.sormas.api.utils.SortProperty;
 import de.symeda.sormas.backend.FacadeHelper;
@@ -134,6 +139,10 @@ public class EventGroupFacadeEjb implements EventGroupFacade {
 
 	@Override
 	public EventGroupDto getEventGroupByUuid(String uuid) {
+		if (isArchived(uuid) && !userService.hasRight(UserRight.EVENTGROUP_VIEW_ARCHIVED)) {
+			throw new AccessDeniedException(I18nProperties.getString(Strings.errorAccessDenied));
+		}
+
 		return toDto(eventGroupService.getByUuid(uuid));
 	}
 
@@ -176,7 +185,7 @@ public class EventGroupFacadeEjb implements EventGroupFacade {
 		List<EventGroupIndexDto> eventGroups = new ArrayList<>();
 		IterableHelper.executeBatched(indexListIds, ModelConstants.PARAMETER_LIMIT, batchedIds -> {
 			CriteriaBuilder cb = em.getCriteriaBuilder();
-			CriteriaQuery<EventGroupIndexDto> cq = cb.createQuery(EventGroupIndexDto.class);
+			CriteriaQuery<Tuple> cq = cb.createQuery(Tuple.class);
 			Root<EventGroup> eventGroup = cq.from(EventGroup.class);
 			EventGroupQueryContext queryContext = new EventGroupQueryContext(cb, cq, eventGroup);
 
@@ -190,17 +199,19 @@ public class EventGroupFacadeEjb implements EventGroupFacade {
 					eventService.createDefaultFilter(cb, eventSubQueryJoin)));
 			eventCountSubquery.groupBy(eventGroupSubQuery.get(EventGroup.ID));
 
-			cq.multiselect(
-				eventGroup.get(EventGroup.UUID),
-				eventGroup.get(EventGroup.NAME),
-				eventGroup.get(EventGroup.CHANGE_DATE),
-				eventCountSubquery.getSelection());
+			List<Order> orderList = getOrderList(sortProperties, queryContext);
 
+			cq.multiselect(
+				Stream
+					.concat(
+						Stream.of(eventGroup.get(EventGroup.UUID), eventGroup.get(EventGroup.NAME), eventCountSubquery.getSelection()),
+						orderList.stream().map(Order::getExpression))
+					.collect(Collectors.toList()));
 			cq.where(eventGroup.get(EventGroup.ID).in(batchedIds));
-			cq.orderBy(getOrderList(sortProperties, queryContext));
+			cq.orderBy(orderList);
 			cq.distinct(true);
 
-			eventGroups.addAll(QueryHelper.getResultList(em, cq, first, max));
+			eventGroups.addAll(QueryHelper.getResultList(em, cq, new EventGroupDtoResultTransformer(), null, null));
 		});
 
 		return eventGroups;
@@ -255,8 +266,10 @@ public class EventGroupFacadeEjb implements EventGroupFacade {
 				Expression<?> expression;
 				switch (sortProperty.propertyName) {
 				case EventGroupIndexDto.UUID:
-				case EventGroupIndexDto.NAME:
 					expression = eventGroupRoot.get(sortProperty.propertyName);
+					break;
+				case EventGroupIndexDto.NAME:
+					expression = cb.lower(eventGroupRoot.get(sortProperty.propertyName));
 					break;
 				default:
 					throw new IllegalArgumentException(sortProperty.propertyName);
@@ -324,6 +337,10 @@ public class EventGroupFacadeEjb implements EventGroupFacade {
 		EventGroup existingEventGroup = eventGroupService.getByUuid(dto.getUuid());
 		FacadeHelper.checkCreateAndEditRights(existingEventGroup, userService, UserRight.EVENTGROUP_CREATE, UserRight.EVENTGROUP_EDIT);
 
+		if (!isEditAllowed(dto.getUuid())) {
+			throw new AccessDeniedException(I18nProperties.getString(Strings.errorAccessDenied));
+		}
+
 		EventGroup eventGroup = fillOrBuildEntity(dto, existingEventGroup, checkChangeDate);
 
 		final JurisdictionLevel jurisdictionLevel = currentUser.getJurisdictionLevel();
@@ -345,30 +362,44 @@ public class EventGroupFacadeEjb implements EventGroupFacade {
 	@Override
 	@RightsAllowed(UserRight._EVENTGROUP_LINK)
 	public void linkEventToGroup(EventReferenceDto eventReference, EventGroupReferenceDto eventGroupReference) {
-		linkEventsToGroup(Collections.singletonList(eventReference), eventGroupReference);
+		Event event = eventService.getByReferenceDto(eventReference);
+		EventGroup eventGroup = eventGroupService.getByReferenceDto(eventGroupReference);
+
+		linkEventToGroup(event, userService.getCurrentUser(), List.of(eventGroup));
 	}
 
 	@Override
 	@RightsAllowed(UserRight._EVENTGROUP_LINK)
-	public void linkEventsToGroup(List<EventReferenceDto> eventReferences, EventGroupReferenceDto eventGroupReference) {
-		linkEventsToGroups(
-			eventReferences.stream().map(EventReferenceDto::getUuid).collect(Collectors.toList()),
-			Collections.singletonList(eventGroupReference.getUuid()));
+	public List<ProcessedEntity> linkEventsToGroup(List<EventReferenceDto> eventReferences, EventGroupReferenceDto eventGroupReference) {
+		List<String> eventUuids = eventReferences.stream().map(EventReferenceDto::getUuid).collect(Collectors.toList());
+
+		return linkEventsToGroups(
+			eventUuids,
+			Collections.singletonList(eventGroupReference.getUuid()),
+			getAlreadyLinkedEventUuidsToGroup(eventUuids, Collections.singletonList(eventGroupReference.getUuid())));
 	}
 
 	@Override
 	@RightsAllowed(UserRight._EVENTGROUP_LINK)
 	public void linkEventToGroups(EventReferenceDto eventReference, List<EventGroupReferenceDto> eventGroupReferences) {
+
 		linkEventsToGroups(
 			Collections.singletonList(eventReference.getUuid()),
-			eventGroupReferences.stream().map(EventGroupReferenceDto::getUuid).collect(Collectors.toList()));
+			eventGroupReferences.stream().map(EventGroupReferenceDto::getUuid).collect(Collectors.toList()),
+			getAlreadyLinkedEventUuidsToGroup(
+				Collections.singletonList(eventReference.getUuid()),
+				eventGroupReferences.stream().map(EventGroupReferenceDto::getUuid).collect(Collectors.toList())));
 	}
 
 	@Override
 	@RightsAllowed(UserRight._EVENTGROUP_LINK)
-	public void linkEventsToGroups(List<String> eventUuids, List<String> eventGroupUuids) {
+	public List<ProcessedEntity> linkEventsToGroups(
+		List<String> eventUuids,
+		List<String> eventGroupUuids,
+		List<String> alreadyLinkedEventUuidsToGroup) {
+
 		if (CollectionUtils.isEmpty(eventGroupUuids) || CollectionUtils.isEmpty(eventUuids)) {
-			return;
+			return new ArrayList<>();
 		}
 
 		List<Event> events = eventService.getByUuids(eventUuids);
@@ -376,39 +407,92 @@ public class EventGroupFacadeEjb implements EventGroupFacade {
 
 		User currentUser = userService.getCurrentUser();
 
+		List<ProcessedEntity> processedEvents = new ArrayList<>();
 		for (Event event : events) {
-			final JurisdictionLevel jurisdictionLevel = currentUser.getJurisdictionLevel();
-			if (!eventFacade.isInJurisdictionOrOwned(event.getUuid()) && (jurisdictionLevel != JurisdictionLevel.NATION) && !currentUser.isAdmin()) {
-				throw new UnsupportedOperationException(
-					"User " + currentUser.getUuid() + " is not allowed to link events from another region to an event group.");
-			}
+			try {
+				if (!alreadyLinkedEventUuidsToGroup.contains(event.getUuid())) {
+					linkEventToGroup(event, currentUser, eventGroups);
+					processedEvents.add(new ProcessedEntity(event.getUuid(), ProcessedEntityStatus.SUCCESS));
+				} else {
+					processedEvents.add(new ProcessedEntity(event.getUuid(), ProcessedEntityStatus.NOT_ELIGIBLE));
+				}
 
-			// Check that the event group is not already related to this event
-			List<EventGroup> filteredEventGroups = eventGroups;
-			if (eventGroups == null) {
-				filteredEventGroups = Collections.emptyList();
+			} catch (AccessDeniedException e) {
+				processedEvents.add(new ProcessedEntity(event.getUuid(), ProcessedEntityStatus.ACCESS_DENIED_FAILURE));
+				logger.error("The event with uuid {} could not be linked due to an AccessDeniedException", event.getUuid(), e);
+			} catch (Exception e) {
+				processedEvents.add(new ProcessedEntity(event.getUuid(), ProcessedEntityStatus.INTERNAL_FAILURE));
+				logger.error("The event with uuid {} could not be linked due to an AccessDeniedException", event.getUuid(), e);
 			}
+		}
 
-			if (event.getEventGroups() != null) {
-				Set<String> alreadyRelatedUuids = event.getEventGroups().stream().map(EventGroup::getUuid).collect(Collectors.toSet());
-				filteredEventGroups = filteredEventGroups.stream()
-					.filter(eventGroup -> !alreadyRelatedUuids.contains(eventGroup.getUuid()))
-					.collect(Collectors.toList());
-			}
+		Set<String> linkedEventUuids = processedEvents.stream()
+			.filter(event -> event.getProcessedEntityStatus().equals(ProcessedEntityStatus.SUCCESS))
+			.map(ProcessedEntity::getEntityUuid)
+			.collect(Collectors.toSet());
 
-			if (filteredEventGroups.isEmpty()) {
-				continue;
-			}
+		notifyEventAddedToEventGroup(eventGroupUuids.get(0), linkedEventUuids);
 
+		return processedEvents;
+	}
+
+	@RightsAllowed(UserRight._EVENTGROUP_LINK)
+	public void linkEventToGroup(Event event, User currentUser, List<EventGroup> eventGroups) {
+		final JurisdictionLevel jurisdictionLevel = currentUser.getJurisdictionLevel();
+		if (!eventFacade.isInJurisdictionOrOwned(event.getUuid()) && (jurisdictionLevel != JurisdictionLevel.NATION) && !currentUser.isAdmin()) {
+			throw new AccessDeniedException(
+				"User " + currentUser.getUuid() + " is not allowed to link events from another region to an event group.");
+		}
+
+		List<EventGroup> eventGroupsToLinkTo = getEventGroupsNotLinkedTo(event, eventGroups);
+
+		if (!eventGroupsToLinkTo.isEmpty()) {
 			List<EventGroup> groups = new ArrayList<>();
 			if (event.getEventGroups() != null) {
 				groups.addAll(event.getEventGroups());
 			}
-			groups.addAll(filteredEventGroups);
+			groups.addAll(eventGroupsToLinkTo);
 			event.setEventGroups(groups);
 
 			eventService.ensurePersisted(event);
 		}
+	}
+
+	public List<String> getAlreadyLinkedEventUuidsToGroup(List<String> eventUuids, List<String> eventGroupUuids) {
+		List<Event> events = eventService.getByUuids(eventUuids);
+		List<EventGroup> eventGroups = eventGroupService.getByUuids(eventGroupUuids);
+
+		List<EventGroup> filteredEventGroups;
+		List<String> alreadyLinkedEventUuids = new ArrayList<>();
+		for (Event event : events) {
+			filteredEventGroups = getEventGroupsNotLinkedTo(event, eventGroups);
+			if (filteredEventGroups.isEmpty()) {
+				alreadyLinkedEventUuids.add(event.getUuid());
+			}
+		}
+		return alreadyLinkedEventUuids;
+	}
+
+	@Override
+	public EditPermissionType getEditPermissionType(String uuid) {
+		return eventGroupService.getEditPermissionType(uuid);
+	}
+
+	private boolean isEditAllowed(String uuid) {
+		return getEditPermissionType(uuid) == EditPermissionType.ALLOWED;
+	}
+
+	public List<EventGroup> getEventGroupsNotLinkedTo(Event event, List<EventGroup> eventGroups) {
+		List<EventGroup> filteredEventGroups = eventGroups != null ? eventGroups : Collections.emptyList();
+
+		// Check that the event group is not already related to this event
+		if (event.getEventGroups() != null) {
+			Set<String> alreadyRelatedUuids = event.getEventGroups().stream().map(EventGroup::getUuid).collect(Collectors.toSet());
+			filteredEventGroups =
+				filteredEventGroups.stream().filter(eventGroup -> !alreadyRelatedUuids.contains(eventGroup.getUuid())).collect(Collectors.toList());
+		}
+
+		return filteredEventGroups;
 	}
 
 	@Override
@@ -420,8 +504,7 @@ public class EventGroupFacadeEjb implements EventGroupFacade {
 
 		final JurisdictionLevel jurisdictionLevel = currentUser.getJurisdictionLevel();
 		if (!eventFacade.isInJurisdictionOrOwned(event.getUuid()) && (jurisdictionLevel != JurisdictionLevel.NATION) && !currentUser.isAdmin()) {
-			throw new UnsupportedOperationException(
-				"User " + currentUser.getUuid() + " is not allowed to unlink events from another region to an event group.");
+			throw new AccessDeniedException(I18nProperties.getString(Strings.errorAccessDenied));
 		}
 
 		// Check that the event group is not already unlinked to this event
@@ -471,25 +554,16 @@ public class EventGroupFacadeEjb implements EventGroupFacade {
 
 	@Override
 	@RightsAllowed(UserRight._EVENTGROUP_ARCHIVE)
-	public void archiveOrDearchiveEventGroup(String uuid, boolean archive) {
-		User currentUser = userService.getCurrentUser();
+	public void archiveEventGroup(String uuid) {
+		archiveOrDearchiveEventGroup(uuid, true);
+	}
 
-		EventGroup eventGroup = eventGroupService.getByUuid(uuid);
-
-		final JurisdictionLevel jurisdictionLevel = currentUser.getJurisdictionLevel();
-		if ((jurisdictionLevel != JurisdictionLevel.NATION) && !currentUser.isAdmin()) {
-			List<RegionReferenceDto> regions = getEventGroupRelatedRegions(eventGroup.getUuid());
-			for (RegionReferenceDto region : regions) {
-				if (!userService.hasRegion(region)) {
-					throw new UnsupportedOperationException(
-						"User " + currentUser.getUuid() + " is not allowed to " + (archive ? "" : "de")
-							+ "archive event groups related to another region.");
-				}
-			}
+	@Override
+	@RightsAllowed(UserRight._EVENTGROUP_ARCHIVE)
+	public void dearchiveEventGroup(String uuid) {
+		if (userService.hasRight(UserRight.EVENTGROUP_VIEW_ARCHIVED)) {
+			archiveOrDearchiveEventGroup(uuid, false);
 		}
-
-		eventGroup.setArchived(archive);
-		eventGroupService.ensurePersisted(eventGroup);
 	}
 
 	@Override
@@ -649,6 +723,27 @@ public class EventGroupFacadeEjb implements EventGroupFacade {
 			caption += " (" + user.getUserEmail() + ")";
 		}
 		return caption;
+	}
+
+	private void archiveOrDearchiveEventGroup(String uuid, boolean archive) {
+		User currentUser = userService.getCurrentUser();
+
+		EventGroup eventGroup = eventGroupService.getByUuid(uuid);
+
+		final JurisdictionLevel jurisdictionLevel = currentUser.getJurisdictionLevel();
+		if ((jurisdictionLevel != JurisdictionLevel.NATION) && !currentUser.isAdmin()) {
+			List<RegionReferenceDto> regions = getEventGroupRelatedRegions(eventGroup.getUuid());
+			for (RegionReferenceDto region : regions) {
+				if (!userService.hasRegion(region)) {
+					throw new UnsupportedOperationException(
+						"User " + currentUser.getUuid() + " is not allowed to " + (archive ? "" : "de")
+							+ "archive event groups related to another region.");
+				}
+			}
+		}
+
+		eventGroup.setArchived(archive);
+		eventGroupService.ensurePersisted(eventGroup);
 	}
 
 	public static EventGroupDto toDto(EventGroup source) {

@@ -33,6 +33,9 @@ import javax.naming.NamingException;
 import javax.persistence.EntityManager;
 import javax.persistence.Query;
 
+import de.symeda.sormas.api.environment.environmentsample.EnvironmentSampleFacade;
+import de.symeda.sormas.backend.environment.environmentsample.EnvironmentSampleFacadeEjb;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -57,7 +60,7 @@ import de.symeda.sormas.api.caze.porthealthinfo.PortHealthInfoFacade;
 import de.symeda.sormas.api.caze.surveillancereport.SurveillanceReportFacade;
 import de.symeda.sormas.api.clinicalcourse.ClinicalCourseFacade;
 import de.symeda.sormas.api.clinicalcourse.ClinicalVisitFacade;
-import de.symeda.sormas.api.common.CoreEntityType;
+import de.symeda.sormas.api.common.DeletableEntityType;
 import de.symeda.sormas.api.customizableenum.CustomizableEnumFacade;
 import de.symeda.sormas.api.dashboard.DashboardFacade;
 import de.symeda.sormas.api.dashboard.sample.SampleDashboardFacade;
@@ -70,6 +73,7 @@ import de.symeda.sormas.api.document.DocumentFacade;
 import de.symeda.sormas.api.externalmessage.ExternalMessageFacade;
 import de.symeda.sormas.api.externalmessage.labmessage.SampleReportFacade;
 import de.symeda.sormas.api.externalmessage.labmessage.TestReportFacade;
+import de.symeda.sormas.api.externalmessage.processing.ExternalMessageProcessingFacade;
 import de.symeda.sormas.api.externalsurveillancetool.ExternalSurveillanceToolFacade;
 import de.symeda.sormas.api.feature.FeatureConfigurationFacade;
 import de.symeda.sormas.api.geo.GeoShapeProvider;
@@ -150,6 +154,7 @@ import de.symeda.sormas.backend.docgeneration.EventDocumentFacadeEjb;
 import de.symeda.sormas.backend.docgeneration.QuarantineOrderFacadeEjb;
 import de.symeda.sormas.backend.document.DocumentFacadeEjb;
 import de.symeda.sormas.backend.document.DocumentService;
+import de.symeda.sormas.backend.environment.EnvironmentFacadeEjb.EnvironmentFacadeEjbLocal;
 import de.symeda.sormas.backend.event.EventFacadeEjb.EventFacadeEjbLocal;
 import de.symeda.sormas.backend.event.EventParticipantFacadeEjb.EventParticipantFacadeEjbLocal;
 import de.symeda.sormas.backend.event.EventParticipantService;
@@ -192,6 +197,7 @@ import de.symeda.sormas.backend.infrastructure.subcontinent.SubcontinentService;
 import de.symeda.sormas.backend.outbreak.OutbreakFacadeEjb.OutbreakFacadeEjbLocal;
 import de.symeda.sormas.backend.person.PersonFacadeEjb.PersonFacadeEjbLocal;
 import de.symeda.sormas.backend.person.PersonService;
+import de.symeda.sormas.backend.person.notifier.NotifierEjb;
 import de.symeda.sormas.backend.report.AggregateReportFacadeEjb;
 import de.symeda.sormas.backend.report.WeeklyReportFacadeEjb.WeeklyReportFacadeEjbLocal;
 import de.symeda.sormas.backend.sample.AdditionalTestFacadeEjb.AdditionalTestFacadeEjbLocal;
@@ -200,6 +206,7 @@ import de.symeda.sormas.backend.sample.PathogenTestFacadeEjb.PathogenTestFacadeE
 import de.symeda.sormas.backend.sample.PathogenTestService;
 import de.symeda.sormas.backend.sample.SampleFacadeEjb.SampleFacadeEjbLocal;
 import de.symeda.sormas.backend.sample.SampleService;
+import de.symeda.sormas.backend.selfreport.SelfReportFacadeEjb;
 import de.symeda.sormas.backend.share.ExternalShareInfoFacadeEjb.ExternalShareInfoFacadeEjbLocal;
 import de.symeda.sormas.backend.share.ExternalShareInfoService;
 import de.symeda.sormas.backend.sormastosormas.SormasToSormasFacadeEjb.SormasToSormasFacadeEjbLocal;
@@ -403,18 +410,18 @@ public abstract class AbstractBeanTest {
 	}
 
 	protected void createDeletionConfigurations() {
-		createDeletionConfigurations(CoreEntityType.CASE);
-		createDeletionConfigurations(CoreEntityType.CONTACT);
-		createDeletionConfigurations(CoreEntityType.EVENT);
-		createDeletionConfigurations(CoreEntityType.EVENT_PARTICIPANT);
-		createDeletionConfigurations(CoreEntityType.IMMUNIZATION);
-		createDeletionConfigurations(CoreEntityType.TRAVEL_ENTRY);
+		createDeletionConfigurations(DeletableEntityType.CASE);
+		createDeletionConfigurations(DeletableEntityType.CONTACT);
+		createDeletionConfigurations(DeletableEntityType.EVENT);
+		createDeletionConfigurations(DeletableEntityType.EVENT_PARTICIPANT);
+		createDeletionConfigurations(DeletableEntityType.IMMUNIZATION);
+		createDeletionConfigurations(DeletableEntityType.TRAVEL_ENTRY);
 	}
 
-	private void createDeletionConfigurations(CoreEntityType coreEntityType) {
+	private void createDeletionConfigurations(DeletableEntityType deletableEntityType) {
 		DeletionConfigurationService deletionConfigurationService = getBean(DeletionConfigurationService.class);
-		deletionConfigurationService.ensurePersisted(DeletionConfiguration.build(coreEntityType, DeletionReference.CREATION, 3650));
-		deletionConfigurationService.ensurePersisted(DeletionConfiguration.build(coreEntityType, DeletionReference.MANUAL_DELETION, 90));
+		deletionConfigurationService.ensurePersisted(DeletionConfiguration.build(deletableEntityType, DeletionReference.CREATION, 3650));
+		deletionConfigurationService.ensurePersisted(DeletionConfiguration.build(deletableEntityType, DeletionReference.MANUAL_DELETION, 90));
 	}
 
 	public ConfigFacade getConfigFacade() {
@@ -981,12 +988,57 @@ public abstract class AbstractBeanTest {
 		return getBean(SampleReportFacadeEjb.SampleReportFacadeEjbLocal.class);
 	}
 
+	public EnvironmentFacadeEjbLocal getEnvironmentFacade() {
+		return getBean(EnvironmentFacadeEjbLocal.class);
+	}
+
+	public SelfReportFacadeEjb.SelfReportFacadeEjbLocal getSelfReportFacade() {
+		return getBean(SelfReportFacadeEjb.SelfReportFacadeEjbLocal.class);
+	}
+
 	public SampleReportService getSampleReportService() {
 		return getBean(SampleReportService.class);
+	}
+
+	public NotifierEjb.NotifierEjbLocal getNotifierFacade() {
+		return getBean(NotifierEjb.NotifierEjbLocal.class);
+	}
+
+	public EnvironmentSampleFacade getEnvironmentSampleFacade() {
+		return getBean(EnvironmentSampleFacadeEjb.EnvironmentSampleFacadeEjbLocal.class);
 	}
 
 	public <T extends Throwable> void assertThrowsWithMessage(Class<T> expectedType, String expectedMessage, Executable executable) {
 		T throwable = assertThrows(expectedType, executable);
 		assertEquals(expectedMessage, throwable.getMessage());
+	}
+
+	@NotNull
+	public ExternalMessageProcessingFacade getExternalMessageProcessingFacade() {
+		return new ExternalMessageProcessingFacade(
+			getExternalMessageFacade(),
+			getConfigFacade(),
+			getFeatureConfigurationFacade(),
+			getPersonFacade(),
+			getCaseFacade(),
+			getContactFacade(),
+			getEventFacade(),
+			getEventParticipantFacade(),
+			getSampleFacade(),
+			getPathogenTestFacade(),
+			getRegionFacade(),
+			getDistrictFacade(),
+			getCommunityFacade(),
+			getFacilityFacade(),
+			getCustomizableEnumFacade(),
+			getCountryFacade(),
+			getSurveillanceReportFacade(),
+			getNotifierFacade()) {
+
+			@Override
+			public boolean hasAllUserRights(UserRight... userRights) {
+				return true;
+			}
+		};
 	}
 }

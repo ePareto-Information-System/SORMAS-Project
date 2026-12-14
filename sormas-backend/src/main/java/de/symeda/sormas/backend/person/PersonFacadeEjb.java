@@ -21,6 +21,7 @@ import static java.util.stream.Collectors.maxBy;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
@@ -50,7 +51,8 @@ import javax.validation.constraints.NotNull;
 
 
 import de.symeda.sormas.api.person.*;
-import org.apache.commons.collections.CollectionUtils;
+import org.apache.commons.collections4.CollectionUtils;
+
 import org.apache.commons.lang3.SerializationUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -63,8 +65,6 @@ import com.google.i18n.phonenumbers.Phonenumber;
 import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.EditPermissionType;
 import de.symeda.sormas.api.RequestContextHolder;
-import de.symeda.sormas.api.caze.AgeAndBirthDateDto;
-import de.symeda.sormas.api.caze.BirthDateDto;
 import de.symeda.sormas.api.caze.CaseClassification;
 import de.symeda.sormas.api.caze.CaseCriteria;
 import de.symeda.sormas.api.caze.CaseDataDto;
@@ -78,7 +78,8 @@ import de.symeda.sormas.api.event.EventParticipantCriteria;
 import de.symeda.sormas.api.externaldata.ExternalDataDto;
 import de.symeda.sormas.api.externaldata.ExternalDataUpdateException;
 import de.symeda.sormas.api.feature.FeatureType;
-import de.symeda.sormas.api.i18n.Captions;
+import de.symeda.sormas.api.geocoding.GeocodingConfigurationException;
+import de.symeda.sormas.api.geocoding.GeocodingFacade;
 import de.symeda.sormas.api.i18n.I18nProperties;
 import de.symeda.sormas.api.i18n.Strings;
 import de.symeda.sormas.api.i18n.Validations;
@@ -88,6 +89,7 @@ import de.symeda.sormas.api.infrastructure.facility.FacilityDto;
 import de.symeda.sormas.api.location.LocationDto;
 import de.symeda.sormas.api.person.ApproximateAgeType.ApproximateAgeHelper;
 import de.symeda.sormas.api.person.CauseOfDeath;
+import de.symeda.sormas.api.person.IsPerson;
 import de.symeda.sormas.api.person.JournalPersonDto;
 import de.symeda.sormas.api.person.PersonAddressType;
 import de.symeda.sormas.api.person.PersonAssociation;
@@ -112,9 +114,11 @@ import de.symeda.sormas.api.utils.AccessDeniedException;
 import de.symeda.sormas.api.utils.DataHelper;
 import de.symeda.sormas.api.utils.DataHelper.Pair;
 import de.symeda.sormas.api.utils.DateHelper;
+import de.symeda.sormas.api.utils.DtoCopyHelper;
 import de.symeda.sormas.api.utils.LocationHelper;
 import de.symeda.sormas.api.utils.SortProperty;
 import de.symeda.sormas.api.utils.ValidationRuntimeException;
+import de.symeda.sormas.api.utils.fieldaccess.checkers.AnnotationBasedFieldAccessChecker.SpecialAccessCheck;
 import de.symeda.sormas.api.vaccination.VaccinationDto;
 import de.symeda.sormas.backend.FacadeHelper;
 import de.symeda.sormas.backend.caze.Case;
@@ -127,6 +131,7 @@ import de.symeda.sormas.backend.caze.CaseUserFilterCriteria;
 import de.symeda.sormas.backend.common.AbstractAdoService;
 import de.symeda.sormas.backend.common.AbstractBaseEjb;
 import de.symeda.sormas.backend.common.AbstractDomainObject;
+import de.symeda.sormas.backend.common.ConfigFacadeEjb.ConfigFacadeEjbLocal;
 import de.symeda.sormas.backend.common.CriteriaBuilderHelper;
 import de.symeda.sormas.backend.contact.Contact;
 import de.symeda.sormas.backend.contact.ContactFacadeEjb;
@@ -170,6 +175,7 @@ import de.symeda.sormas.backend.location.LocationFacadeEjb.LocationFacadeEjbLoca
 import de.symeda.sormas.backend.location.LocationService;
 import de.symeda.sormas.backend.sample.SampleService;
 import de.symeda.sormas.backend.sormastosormas.origin.SormasToSormasOriginInfoService;
+import de.symeda.sormas.backend.specialcaseaccess.SpecialCaseAccessService;
 import de.symeda.sormas.backend.travelentry.TravelEntry;
 import de.symeda.sormas.backend.travelentry.services.TravelEntryService;
 import de.symeda.sormas.backend.user.User;
@@ -250,6 +256,13 @@ public class PersonFacadeEjb extends AbstractBaseEjb<Person, PersonDto, PersonIn
 	private SampleService sampleService;
 	@EJB
 	private PersonService personService;
+	@EJB
+	private SpecialCaseAccessService specialCaseAccessService;
+	@EJB
+	private ConfigFacadeEjbLocal configFacade;
+	@EJB
+	private GeocodingFacade geoCodingFacade;
+
 	public PersonFacadeEjb() {
 	}
 
@@ -481,7 +494,12 @@ public class PersonFacadeEjb extends AbstractBaseEjb<Person, PersonDto, PersonIn
 		UserRight._PERSON_VIEW,
 		UserRight._EXTERNAL_VISITS })
 	public PersonDto getByUuid(String uuid) {
-		return super.getByUuid(uuid);
+		return Optional.of(uuid).map(u -> service.getByUuid(u, true)).map(person -> {
+			// fixes some cases where EntityManager retrieves recently updated entities from cache instead of querying the database
+			// e.g. after saving a case person the UI shows the original data
+			em.refresh(person);
+			return person;
+		}).map(this::toPseudonymizedDto).orElse(null);
 	}
 
 	@Override
@@ -645,7 +663,7 @@ public class PersonFacadeEjb extends AbstractBaseEjb<Person, PersonDto, PersonIn
 
 		onPersonChanged(existingPerson, person, syncShares);
 
-		return toPseudonymizedDto(person, createPseudonymizer(), existingPerson == null || isAdoInJurisdiction(person));
+		return toPseudonymizedDto(person, createPseudonymizer(person), existingPerson == null || isAdoInJurisdiction(person));
 	}
 
 	/**
@@ -1183,6 +1201,9 @@ public class PersonFacadeEjb extends AbstractBaseEjb<Person, PersonDto, PersonIn
 		target.setPlaceOfBirthFacilityDetails(source.getPlaceOfBirthFacilityDetails());
 		target.setGestationAgeAtBirth(source.getGestationAgeAtBirth());
 		target.setBirthWeight(source.getBirthWeight());
+		target.setGestationalAgeCategory(source.getGestationalAgeCategory());
+		target.setBirthWeightCategory(source.getBirthWeightCategory());
+		target.setMultipleBirth(source.getMultipleBirth());
 
 		target.setPassportNumber(source.getPassportNumber());
 		target.setNationalHealthId(source.getNationalHealthId());
@@ -1249,7 +1270,12 @@ public class PersonFacadeEjb extends AbstractBaseEjb<Person, PersonDto, PersonIn
 		target.setService(source.getService());
 		target.setQualification(source.getQualification());
 		target.setOtherId(source.getOtherId());
-
+		target.setIncapacitated(source.isIncapacitated());
+		target.setEmancipated(source.isEmancipated());
+		target.setEntryDate(source.getEntryDate());
+		target.setLivingStatus(source.getLivingStatus());
+		target.setWorkPlace(source.getWorkPlace());
+		target.setWorkPlaceText(source.getWorkPlaceText());
 		return target;
 	}
 
@@ -1316,13 +1342,23 @@ public class PersonFacadeEjb extends AbstractBaseEjb<Person, PersonDto, PersonIn
 	@RightsAllowed(UserRight._PERSON_EDIT)
 	public long setMissingGeoCoordinates(boolean overwriteExistingCoordinates) {
 
+		// Quit early without configuration
+		if (!geoCodingFacade.isConfigurationValid()) {
+			logger.warn("Geocoding is not configured.");
+			return 0L;
+		}
+
 		// The uuid-list is filtered by the users jurisdiction and retrieved in batches to avoid timeouts
 		List<String> personUuidList = getAllUuidsBatched(2500, overwriteExistingCoordinates);
 
 		// Run updates in batches to avoid large JPA cache
 		List<Long> batchResults = new ArrayList<>();
 		IterableHelper.executeBatched(personUuidList, 100, batchedUuids -> {
-			batchResults.add(service.updateGeoLocation(batchedUuids, overwriteExistingCoordinates));
+			try {
+				batchResults.add(service.updateGeoLocation(batchedUuids, overwriteExistingCoordinates));
+			} catch (GeocodingConfigurationException e) {
+				logger.warn("Geocoding is not configured.", e);
+			}
 		});
 		return batchResults.stream().reduce(0L, Long::sum);
 	}
@@ -1393,6 +1429,20 @@ public class PersonFacadeEjb extends AbstractBaseEjb<Person, PersonDto, PersonIn
 			for (Case personCase : personCases) {
 				CaseDataDto existingCase = CaseFacadeEjb.toCaseDto(personCase);
 				caseFacade.onCaseChanged(existingCase, personCase, syncShares);
+			}
+
+			if (newPerson.getCauseOfDeathDisease() != null) {
+				List<Case> causeOfDeathDiseasePersonCases = personCases.stream()
+					.filter(caseDataDto -> caseDataDto.getDisease().equals(newPerson.getCauseOfDeathDisease()))
+					.collect(Collectors.toList());
+				if (!causeOfDeathDiseasePersonCases.isEmpty()) {
+					Case lastCase = Collections.max(causeOfDeathDiseasePersonCases, Comparator.comparing(Case::getReportDate));
+					lastCase.setOutcome(CaseOutcome.DECEASED);
+					lastCase.setOutcomeDate(newPerson.getDeathDate());
+					lastCase.setSequelae(null);
+					lastCase.setSequelaeDetails("");
+					caseService.ensurePersisted(lastCase);
+				}
 			}
 
 			List<Contact> personContacts = contactService.findBy(new ContactCriteria().setPerson(new PersonReferenceDto(newPerson.getUuid())), null);
@@ -1558,117 +1608,75 @@ public class PersonFacadeEjb extends AbstractBaseEjb<Person, PersonDto, PersonIn
 	public List<PersonIndexDto> getIndexList(PersonCriteria criteria, Integer first, Integer max, List<SortProperty> sortProperties) {
 
 		long startTime = DateHelper.startTime();
-		final CriteriaBuilder cb = em.getCriteriaBuilder();
-		final CriteriaQuery<PersonIndexDto> cq = cb.createQuery(PersonIndexDto.class);
-		final Root<Person> person = cq.from(Person.class);
 
-		final PersonQueryContext personQueryContext = new PersonQueryContext(cb, cq, person);
-		final PersonJoins personJoins = personQueryContext.getJoins();
-		personJoins.configure(criteria);
+		List<Long> indexListIds = getIndexListIds(criteria, first, max, sortProperties);
 
-		final Join<Person, Location> location = personJoins.getAddress();
-		final Join<Location, District> district = personJoins.getAddressJoins().getDistrict();
+		List<PersonIndexDto> persons = new ArrayList<>();
 
-		final Subquery<String> phoneSubQuery = cq.subquery(String.class);
-		final Root<PersonContactDetail> phoneRoot = phoneSubQuery.from(PersonContactDetail.class);
-		phoneSubQuery.where(
-				cb.and(
-						cb.equal(phoneRoot.get(PersonContactDetail.PERSON), person),
-						cb.isTrue(phoneRoot.get(PersonContactDetail.PRIMARY_CONTACT)),
-						cb.equal(phoneRoot.get(PersonContactDetail.PERSON_CONTACT_DETAIL_TYPE), PersonContactDetailType.PHONE)));
-		phoneSubQuery.select(phoneRoot.get(PersonContactDetail.CONTACT_INFORMATION));
+		IterableHelper.executeBatched(indexListIds, ModelConstants.PARAMETER_LIMIT, batchedIds -> {
+			final CriteriaBuilder cb = em.getCriteriaBuilder();
+			final CriteriaQuery<Tuple> cq = cb.createQuery(Tuple.class);
+			final Root<Person> person = cq.from(Person.class);
 
-		final Subquery<String> emailSubQuery = cq.subquery(String.class);
-		final Root<PersonContactDetail> emailRoot = emailSubQuery.from(PersonContactDetail.class);
-		emailSubQuery.where(
-				cb.and(
-						cb.equal(emailRoot.get(PersonContactDetail.PERSON), person),
-						cb.isTrue(emailRoot.get(PersonContactDetail.PRIMARY_CONTACT)),
-						cb.equal(emailRoot.get(PersonContactDetail.PERSON_CONTACT_DETAIL_TYPE), PersonContactDetailType.EMAIL)));
-		emailSubQuery.select(emailRoot.get(PersonContactDetail.CONTACT_INFORMATION));
+			final PersonQueryContext personQueryContext = new PersonQueryContext(cb, cq, person);
+			final PersonJoins personJoins = personQueryContext.getJoins();
+			personJoins.configure(criteria);
 
-		// make sure to check the sorting by the multi-select order if you extend the selections here
-		cq.multiselect(
-				person.get(Person.UUID),
-				person.get(Person.FIRST_NAME),
-				person.get(Person.LAST_NAME),
-				person.get(Person.OTHER_NAME),
-				person.get(Person.APPROXIMATE_AGE),
-				person.get(Person.APPROXIMATE_AGE_TYPE),
-				person.get(Person.BIRTHDATE_DD),
-				person.get(Person.BIRTHDATE_MM),
-				person.get(Person.BIRTHDATE_YYYY),
-				person.get(Person.SEX),
-				district.get(District.NAME),
-				location.get(Location.STREET),
-				location.get(Location.HOUSE_NUMBER),
-				location.get(Location.POSTAL_CODE),
-				location.get(Location.CITY),
-				phoneSubQuery.alias(PersonIndexDto.PHONE),
-				emailSubQuery.alias(PersonIndexDto.EMAIL_ADDRESS),
-				person.get(Person.CHANGE_DATE),
-				JurisdictionHelper.booleanSelector(cb, personService.inJurisdictionOrOwned(personQueryContext)));
+			final Join<Person, Location> location = personJoins.getAddress();
+			final Join<Location, District> district = personJoins.getAddressJoins().getDistrict();
 
-		Predicate filter = createIndexListFilter(criteria, personQueryContext);
-		if (filter != null) {
-			cq.where(filter);
-		}
-		cq.distinct(true);
+			final Join<Person, PersonContactDetail> phone = personQueryContext.getPhoneJoin();
+			final Join<Person, PersonContactDetail> email = personQueryContext.getEmailAddressJoin();
 
-		if (sortProperties != null && sortProperties.size() > 0) {
-			List<Order> order = new ArrayList<Order>(sortProperties.size());
-			for (SortProperty sortProperty : sortProperties) {
-				Expression<?> expression;
-				switch (sortProperty.propertyName) {
-					case PersonIndexDto.UUID:
-					case PersonIndexDto.FIRST_NAME:
-					case PersonIndexDto.LAST_NAME:
-					case PersonIndexDto.OTHER_NAME:
-					case PersonIndexDto.SEX:
-						expression = person.get(sortProperty.propertyName);
-						break;
-					case PersonIndexDto.PHONE:
-						expression = cb.literal(15); // order in the multiselect - Postgres limitation - needed to make sure it uses the same expression for ordering
-						break;
-					case PersonIndexDto.EMAIL_ADDRESS:
-						expression = cb.literal(16); // order in the multiselect - Postgres limitation - needed to make sure it uses the same expression for ordering
-						break;
-					case PersonIndexDto.AGE_AND_BIRTH_DATE:
-						expression = person.get(Person.APPROXIMATE_AGE);
-						break;
-					case PersonIndexDto.DISTRICT:
-						expression = district.get(District.NAME);
-						break;
-					case PersonIndexDto.STREET:
-					case PersonIndexDto.HOUSE_NUMBER:
-					case PersonIndexDto.POSTAL_CODE:
-					case PersonIndexDto.CITY:
-						expression = location.get(sortProperty.propertyName);
-						break;
-					default:
-						throw new IllegalArgumentException(sortProperty.propertyName);
-				}
-				order.add(sortProperty.ascending ? cb.asc(expression) : cb.desc(expression));
+			// make sure to check the sorting by the multi-select order if you extend the selections here
+			cq.multiselect(
+				Stream
+					.concat(
+						Stream.of(
+							person.get(Person.UUID),
+							person.get(Person.FIRST_NAME),
+							person.get(Person.LAST_NAME),
+							person.get(Person.OTHER_NAME),
+							person.get(Person.APPROXIMATE_AGE),
+							person.get(Person.APPROXIMATE_AGE_TYPE),
+							person.get(Person.BIRTHDATE_DD),
+							person.get(Person.BIRTHDATE_MM),
+							person.get(Person.BIRTHDATE_YYYY),
+							person.get(Person.SEX),
+							district.get(District.NAME),
+							location.get(Location.STREET),
+							location.get(Location.HOUSE_NUMBER),
+							location.get(Location.POSTAL_CODE),
+							location.get(Location.CITY),
+							phone.get(PersonContactDetail.CONTACT_INFORMATION),
+							email.get(PersonContactDetail.CONTACT_INFORMATION),
+							person.get(Person.CHANGE_DATE),
+							JurisdictionHelper.booleanSelector(cb, service.inJurisdictionOrOwned(personQueryContext))),
+						// add sort properties to the selection
+						sortBy(sortProperties, personQueryContext).stream())
+					.collect(Collectors.toList()));
+
+			Predicate filter = person.get(Person.ID).in(batchedIds);
+
+			Predicate indexListFilter = createIndexListFilter(criteria, personQueryContext);
+			if (indexListFilter != null) {
+				filter = cb.and(filter, indexListFilter);
 			}
-			cq.orderBy(order);
-		} else {
-			cq.orderBy(cb.desc(person.get(Person.CHANGE_DATE)));
-		}
 
-		List<PersonIndexDto> persons = QueryHelper.getResultList(em, cq, first, max);
+			cq.where(filter);
+			cq.distinct(true);
 
-		Pseudonymizer pseudonymizer = Pseudonymizer.getDefault(userService::hasRight, I18nProperties.getCaption(Captions.inaccessibleValue));
-		pseudonymizer.pseudonymizeDtoCollection(
-				PersonIndexDto.class,
-				persons,
-				p -> p.getInJurisdiction(),
-				(p, isInJurisdiction) -> pseudonymizer.pseudonymizeDto(AgeAndBirthDateDto.class, p.getAgeAndBirthDate(), isInJurisdiction, null));
+			persons.addAll(QueryHelper.getResultList(em, cq, new PersonIndexDtoResultTransformer(), null, null));
+		});
+
+		Pseudonymizer<PersonIndexDto> pseudonymizer = createGenericPlaceholderPseudonymizer(createSpecialAccessChecker(persons));
+		pseudonymizer.pseudonymizeDtoCollection(PersonIndexDto.class, persons, PersonIndexDto::getInJurisdiction, null);
 
 		logger.debug(
-				"getIndexList() finished. association={}, count={}, {}ms",
-				Optional.ofNullable(criteria).orElse(new PersonCriteria()).getPersonAssociation().name(),
-				persons.size(),
-				DateHelper.durationMillies(startTime));
+			"getIndexList() finished. association={}, count={}, {}ms",
+			Optional.ofNullable(criteria).orElse(new PersonCriteria()).getPersonAssociation().name(),
+			persons.size(),
+			DateHelper.durationMillies(startTime));
 		return persons;
 	}
 
@@ -1716,10 +1724,13 @@ public class PersonFacadeEjb extends AbstractBaseEjb<Person, PersonDto, PersonIn
 				Expression<?> expression;
 				switch (sortProperty.propertyName) {
 				case PersonIndexDto.UUID:
-				case PersonIndexDto.FIRST_NAME:
-				case PersonIndexDto.LAST_NAME:
 				case PersonIndexDto.SEX:
 					expression = personQueryContext.getRoot().get(sortProperty.propertyName);
+					break;
+				case PersonIndexDto.FIRST_NAME:
+				case PersonIndexDto.LAST_NAME:
+				case PersonIndexDto.OTHER_NAME:
+					expression = cb.lower(personQueryContext.getRoot().get(sortProperty.propertyName));
 					break;
 				case PersonIndexDto.PHONE:
 					Join<Person, PersonContactDetail> phone = personQueryContext.getPhoneJoin();
@@ -1727,21 +1738,21 @@ public class PersonFacadeEjb extends AbstractBaseEjb<Person, PersonDto, PersonIn
 					break;
 				case PersonIndexDto.EMAIL_ADDRESS:
 					Join<Person, PersonContactDetail> email = personQueryContext.getEmailAddressJoin();
-					expression = email.get(PersonContactDetail.CONTACT_INFORMATION);
+					expression = cb.lower(email.get(PersonContactDetail.CONTACT_INFORMATION));
 					break;
 				case PersonIndexDto.AGE_AND_BIRTH_DATE:
 					expression = personQueryContext.getRoot().get(Person.APPROXIMATE_AGE);
 					break;
 				case PersonIndexDto.DISTRICT:
 					Join<Location, District> district = personQueryContext.getJoins().getAddressJoins().getDistrict();
-					expression = district.get(District.NAME);
+					expression = cb.lower(district.get(District.NAME));
 					break;
 				case PersonIndexDto.STREET:
 				case PersonIndexDto.HOUSE_NUMBER:
 				case PersonIndexDto.POSTAL_CODE:
 				case PersonIndexDto.CITY:
 					Join<Person, Location> location = personQueryContext.getJoins().getAddress();
-					expression = location.get(sortProperty.propertyName);
+					expression = CriteriaBuilderHelper.lowerAndEmptyToNull(cb, location.get(sortProperty.propertyName));
 					break;
 				default:
 					throw new IllegalArgumentException(sortProperty.propertyName);
@@ -1816,7 +1827,7 @@ public class PersonFacadeEjb extends AbstractBaseEjb<Person, PersonDto, PersonIn
 
 			person.get(Person.EDUCATION_TYPE),
 			person.get(Person.EDUCATION_DETAILS),
-			person.get(Person.OCCUPATION_TYPE),
+			person.get(Person.OCCUPATION_TYPE_VALUE),
 			person.get(Person.OCCUPATION_DETAILS),
 			person.get(Person.ARMED_FORCES_RELATION_TYPE),
 
@@ -1850,12 +1861,8 @@ public class PersonFacadeEjb extends AbstractBaseEjb<Person, PersonDto, PersonIn
 
 		List<PersonExportDto> persons = QueryHelper.getResultList(em, cq, first, max);
 
-		Pseudonymizer pseudonymizer = Pseudonymizer.getDefault(userService::hasRight, I18nProperties.getCaption(Captions.inaccessibleValue));
-		pseudonymizer.pseudonymizeDtoCollection(
-			PersonExportDto.class,
-			persons,
-			PersonExportDto::getInJurisdiction,
-			(p, isInJurisdiction) -> pseudonymizer.pseudonymizeDto(BirthDateDto.class, p.getBirthdate(), isInJurisdiction, null));
+		Pseudonymizer<PersonExportDto> pseudonymizer = createGenericPlaceholderPseudonymizer(createSpecialAccessChecker(persons));
+		pseudonymizer.pseudonymizeDtoCollection(PersonExportDto.class, persons, PersonExportDto::getInJurisdiction, null);
 
 		logger.debug(
 			"getExportList() finished. association={}, count={}, {}ms",
@@ -1886,50 +1893,61 @@ public class PersonFacadeEjb extends AbstractBaseEjb<Person, PersonDto, PersonIn
 	}
 
 	@Override
-	protected void pseudonymizeDto(Person source, PersonDto dto, Pseudonymizer pseudonymizer, boolean isInJurisdiction) {
+	protected Pseudonymizer<PersonDto> createPseudonymizer(List<Person> persons) {
+		return Pseudonymizer.getDefault(userService, createSpecialAccessChecker(persons), configFacade.getCountryCode());
+	}
+
+	private <T extends IsPerson> SpecialAccessCheck<T> createSpecialAccessChecker(Collection<? extends IsPerson> persons) {
+		List<String> withSpecialAccess = specialCaseAccessService.getPersonUuidsWithSpecialAccess(persons);
+
+		return p -> withSpecialAccess.contains(p.getUuid());
+	}
+
+	@Override
+	protected void pseudonymizeDto(Person source, PersonDto dto, Pseudonymizer<PersonDto> pseudonymizer, boolean isInJurisdiction) {
 		if (dto != null) {
 			pseudonymizer.pseudonymizeDto(PersonDto.class, dto, isInJurisdiction, p -> {
-				pseudonymizer.pseudonymizeDto(LocationDto.class, p.getAddress(), isInJurisdiction, null);
-				p.getAddresses().forEach(l -> pseudonymizer.pseudonymizeDto(LocationDto.class, l, isInJurisdiction, null));
-				p.getPersonContactDetails().forEach(pcd -> pseudonymizer.pseudonymizeDto(PersonContactDetailDto.class, pcd, isInJurisdiction, null));
+				pseudonymizer.pseudonymizeEmbeddedDtoCollection(LocationDto.class, p.getAddresses(), isInJurisdiction, p);
+				pseudonymizer.pseudonymizeEmbeddedDtoCollection(PersonContactDetailDto.class, p.getPersonContactDetails(), isInJurisdiction, p);
 			});
 		}
 	}
 
-	private void pseudonymizeDto(PersonDto dto, Pseudonymizer pseudonymizer, boolean isInJurisdiction) {
+	private void pseudonymizeDto(PersonDto dto, Pseudonymizer<PersonDto> pseudonymizer, boolean isInJurisdiction) {
 		if (dto != null) {
 			pseudonymizer.pseudonymizeDto(PersonDto.class, dto, isInJurisdiction, p -> {
-				pseudonymizer.pseudonymizeDto(LocationDto.class, p.getAddress(), isInJurisdiction, null);
-				p.getAddresses().forEach(l -> pseudonymizer.pseudonymizeDto(LocationDto.class, l, isInJurisdiction, null));
-				p.getPersonContactDetails().forEach(pcd -> pseudonymizer.pseudonymizeDto(PersonContactDetailDto.class, pcd, isInJurisdiction, null));
+				pseudonymizer.pseudonymizeEmbeddedDto(LocationDto.class, p.getAddress(), isInJurisdiction, p);
+				p.getAddresses().forEach(l -> pseudonymizer.pseudonymizeEmbeddedDto(LocationDto.class, l, isInJurisdiction, p));
+				p.getPersonContactDetails().forEach(pcd -> pseudonymizer.pseudonymizeEmbeddedDto(PersonContactDetailDto.class, pcd, isInJurisdiction, p));
 			});
 		}
 	}
 	@Override
-	protected void restorePseudonymizedDto(PersonDto source, PersonDto existingPerson, Person person, Pseudonymizer pseudonymizer) {
+	protected void restorePseudonymizedDto(PersonDto source, PersonDto existingPerson, Person person, Pseudonymizer<PersonDto> pseudonymizer) {
 		if (person != null && existingPerson != null) {
 			boolean isInJurisdiction = isAdoInJurisdiction(person);
 			pseudonymizer.restorePseudonymizedValues(PersonDto.class, source, existingPerson, isInJurisdiction);
-			pseudonymizer.restorePseudonymizedValues(LocationDto.class, source.getAddress(), existingPerson.getAddress(), isInJurisdiction);
 			source.getAddresses()
 				.forEach(
-					l -> pseudonymizer.restorePseudonymizedValues(
+					l -> pseudonymizer.restoreEmbeddedPseudonymizedValues(
 						LocationDto.class,
 						l,
 						existingPerson.getAddresses().stream().filter(a -> a.getUuid().equals(l.getUuid())).findFirst().orElse(null),
+						existingPerson,
 						isInJurisdiction));
 			source.getPersonContactDetails()
 				.forEach(
-					pcd -> pseudonymizer.restorePseudonymizedValues(
+					pcd -> pseudonymizer.restoreEmbeddedPseudonymizedValues(
 						PersonContactDetailDto.class,
 						pcd,
 						existingPerson.getPersonContactDetails().stream().filter(a -> a.getUuid().equals(pcd.getUuid())).findFirst().orElse(null),
+						existingPerson,
 						isInJurisdiction));
 		}
 	}
 
 	@Override
-	public PersonReferenceDto toRefDto(Person person) {
+	protected PersonReferenceDto toRefDto(Person person) {
 		return toReferenceDto(person);
 	}
 
@@ -2051,6 +2069,9 @@ public class PersonFacadeEjb extends AbstractBaseEjb<Person, PersonDto, PersonIn
 		target.setPlaceOfBirthFacilityDetails(source.getPlaceOfBirthFacilityDetails());
 		target.setGestationAgeAtBirth(source.getGestationAgeAtBirth());
 		target.setBirthWeight(source.getBirthWeight());
+		target.setGestationalAgeCategory(source.getGestationalAgeCategory());
+		target.setBirthWeightCategory(source.getBirthWeightCategory());
+		target.setMultipleBirth(source.getMultipleBirth());
 
 		target.setPassportNumber(source.getPassportNumber());
 		target.setNationalHealthId(source.getNationalHealthId());
@@ -2119,7 +2140,12 @@ public class PersonFacadeEjb extends AbstractBaseEjb<Person, PersonDto, PersonIn
 		target.setService(source.getService());
 		target.setQualification(source.getQualification());
 		target.setOtherId(source.getOtherId());
-
+		target.setIncapacitated(source.isIncapacitated());
+		target.setEmancipated(source.isEmancipated());
+		target.setEntryDate(source.getEntryDate());
+		target.setLivingStatus(source.getLivingStatus());
+		target.setWorkPlace(source.getWorkPlace());
+		target.setWorkPlaceText(source.getWorkPlaceText());
 		return target;
 	}
 
@@ -2171,7 +2197,7 @@ public class PersonFacadeEjb extends AbstractBaseEjb<Person, PersonDto, PersonIn
 			}
 		}
 
-		DtoHelper.copyDtoValues(leadPerson, otherPerson, false, PersonDto.ADDRESS);
+		DtoCopyHelper.copyDtoValues(leadPerson, otherPerson, false, PersonDto.ADDRESS);
 		processPersonAddressMerge(leadPerson, otherPerson);
 
 		save(leadPerson);
@@ -2207,7 +2233,7 @@ public class PersonFacadeEjb extends AbstractBaseEjb<Person, PersonDto, PersonIn
 				}
 			}
 
-			DtoHelper.copyDtoValues(leadPersonDto, otherPersonDto, false, PersonDto.ADDRESS);
+			DtoCopyHelper.copyDtoValues(leadPersonDto, otherPersonDto, false, PersonDto.ADDRESS);
 			processPersonAddressMerge(leadPersonDto, otherPersonDto);
 			save(leadPersonDto);
 		}
@@ -2311,6 +2337,7 @@ public class PersonFacadeEjb extends AbstractBaseEjb<Person, PersonDto, PersonIn
 							}
 							if (leadEventParticipant.getVaccinationStatus() == null && otherEventParticipant.getVaccinationStatus() != null) {
 								leadEventParticipant.setVaccinationStatus(otherEventParticipant.getVaccinationStatus());
+								leadEventParticipant.setVaccinationStatusDetails(otherEventParticipant.getVaccinationStatusDetails());
 							}
 
 							otherEventParticipant.getSamples().forEach(sample -> {
@@ -2346,12 +2373,12 @@ public class PersonFacadeEjb extends AbstractBaseEjb<Person, PersonDto, PersonIn
 	private void processPersonAddressMerge(PersonDto leadPersonDto, PersonDto otherPersonDto) {
 		if (locationFacade.areDifferentLocation(leadPersonDto.getAddress(), otherPersonDto.getAddress())) {
 			LocationDto newAddress = LocationDto.build();
-			DtoHelper.copyDtoValues(newAddress, otherPersonDto.getAddress(), true);
+			DtoCopyHelper.copyDtoValues(newAddress, otherPersonDto.getAddress(), true);
 			newAddress.setAddressType(PersonAddressType.OTHER_ADDRESS);
 			newAddress.setAddressTypeDetails(I18nProperties.getString(Strings.messagePersonMergedAddressDescription));
 			leadPersonDto.addAddress(newAddress);
 		} else {
-			DtoHelper.copyDtoValues(leadPersonDto.getAddress(), otherPersonDto.getAddress(), false);
+			DtoCopyHelper.copyDtoValues(leadPersonDto.getAddress(), otherPersonDto.getAddress(), false);
 		}
 	}
 
@@ -2366,7 +2393,7 @@ public class PersonFacadeEjb extends AbstractBaseEjb<Person, PersonDto, PersonIn
 		LocationDto sourceAddress = getByUuid(source.getUuid()).getAddress();
 		PersonDto targetPerson = getByUuid(target.getUuid());
 		LocationDto targetAddress = targetPerson.getAddress();
-		targetAddress = DtoHelper.copyDtoValues(targetAddress, sourceAddress, true);
+		targetAddress = DtoCopyHelper.copyDtoValues(targetAddress, sourceAddress, true);
 		targetPerson.setAddress(targetAddress);
 		save(targetPerson);
 	}
@@ -2552,6 +2579,13 @@ public class PersonFacadeEjb extends AbstractBaseEjb<Person, PersonDto, PersonIn
 	}
 
 
+
+	public List<PersonDto> getByNationalHealthId(String nationalHealthId) {
+		return service.getByPredicate((cb, root, cq) -> cb.equal(root.get(Person.NATIONAL_HEALTH_ID), nationalHealthId))
+			.stream()
+			.map(this::toPseudonymizedDto)
+			.collect(Collectors.toList());
+	}
 
 	@LocalBean
 	@Stateless

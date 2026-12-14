@@ -34,6 +34,7 @@ import de.symeda.sormas.api.infrastructure.district.DistrictReferenceDto;
 import de.symeda.sormas.api.infrastructure.region.RegionReferenceDto;
 import de.symeda.sormas.api.person.PersonReferenceDto;
 import de.symeda.sormas.api.person.SymptomJournalStatus;
+import de.symeda.sormas.api.therapy.Drug;
 import de.symeda.sormas.api.user.UserReferenceDto;
 import de.symeda.sormas.api.user.UserRoleReferenceDto;
 import de.symeda.sormas.api.utils.DateFilterOption;
@@ -136,6 +137,9 @@ public class ContactCriteria extends BaseCriteria implements Serializable {
 	private Boolean onlyContactsFromOtherInstances;
 	private Date creationDateFrom;
 	private Date creationDateTo;
+	private Date birthdateFrom;
+	private Date birthdateTo;
+	private boolean includePartialMatch;
 	private String reportingUserLike;
 	private String personLike;
 	private boolean excludeLimitedSyncRestrictions;
@@ -148,6 +152,11 @@ public class ContactCriteria extends BaseCriteria implements Serializable {
 	private Set<String> contactUuidsForMerge;
 
 	private String viewMode;
+	private String caseReferenceNumber;
+	private Boolean withCase;
+	private Boolean prophylaxisPrescribed;
+	private Drug prescribedDrug;
+	private String prescribedDrugText;
 
 	public UserRoleReferenceDto getReportingUserRole() {
 		return reportingUserRole;
@@ -671,6 +680,31 @@ public class ContactCriteria extends BaseCriteria implements Serializable {
 		return this;
 	}
 
+	public Date getBirthdateFrom() {
+		return birthdateFrom;
+	}
+
+	public void setBirthdateFrom(Date birthdateFrom) {
+		this.birthdateFrom = birthdateFrom;
+	}
+
+	public Date getBirthdateTo() {
+		return birthdateTo;
+	}
+
+	public void setBirthdateTo(Date birthdateTo) {
+		this.birthdateTo = birthdateTo;
+	}
+
+	@IgnoreForUrl
+	public boolean isIncludePartialMatch() {
+		return includePartialMatch;
+	}
+
+	public void setIncludePartialMatch(boolean includePartialMatch) {
+		this.includePartialMatch = includePartialMatch;
+	}
+
 	public String getReportingUserLike() {
 		return reportingUserLike;
 	}
@@ -760,5 +794,48 @@ public class ContactCriteria extends BaseCriteria implements Serializable {
 		this.contactUuidsForMerge = contactUuidsForMerge;
 
 		return this;
+	}
+
+	@IgnoreForUrl
+	public String getCaseReferenceNumber() {
+		return caseReferenceNumber;
+	}
+
+	public ContactCriteria caseReferenceNumber(String caseReferenceNumber) {
+		this.caseReferenceNumber = caseReferenceNumber;
+		return this;
+	}
+
+	public Boolean getWithCase() {
+		return withCase;
+	}
+
+	public ContactCriteria withCase(Boolean withNoCase) {
+		this.withCase = withNoCase;
+		return this;
+	}
+
+	public Boolean getProphylaxisPrescribed() {
+		return prophylaxisPrescribed;
+	}
+
+	public void setProphylaxisPrescribed(Boolean prophylaxisPrescribed) {
+		this.prophylaxisPrescribed = prophylaxisPrescribed;
+	}
+
+	public String getPrescribedDrugText() {
+		return prescribedDrugText;
+	}
+
+	public void setPrescribedDrugText(String prescribedDrugText) {
+		this.prescribedDrugText = prescribedDrugText;
+	}
+
+	public Drug getPrescribedDrug() {
+		return prescribedDrug;
+	}
+
+	public void setPrescribedDrug(Drug prescribedDrug) {
+		this.prescribedDrug = prescribedDrug;
 	}
 }

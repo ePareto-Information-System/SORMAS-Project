@@ -21,12 +21,12 @@ import com.vaadin.ui.CustomLayout;
 import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.FacadeProvider;
 import de.symeda.sormas.api.caze.CaseDataDto;
-import de.symeda.sormas.api.common.CoreEntityType;
+import de.symeda.sormas.api.common.DeletableEntityType;
 import de.symeda.sormas.api.person.PersonContext;
 import de.symeda.sormas.api.person.PersonDto;
 import de.symeda.sormas.api.user.UserRight;
 import de.symeda.sormas.ui.ControllerProvider;
-import de.symeda.sormas.ui.UserProvider;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.person.PersonEditForm;
 import de.symeda.sormas.ui.person.PersonSideComponentsElement;
 import de.symeda.sormas.ui.utils.CommitDiscardWrapperComponent;
@@ -49,6 +49,7 @@ public class CasePersonView extends AbstractCaseView implements PersonSideCompon
 
 		CaseDataDto caseData = FacadeProvider.getCaseFacade().getCaseDataByUuid(getCaseRef().getUuid());
 		person = FacadeProvider.getPersonFacade().getByUuid(caseData.getPerson().getUuid());
+		boolean isEditAllowed = isEditAllowed();
 		CommitDiscardWrapperComponent<PersonEditForm> editComponent = ControllerProvider.getPersonController()
 				.getPersonEditComponent(
 						PersonContext.CASE,
@@ -58,16 +59,21 @@ public class CasePersonView extends AbstractCaseView implements PersonSideCompon
 						UserRight.CASE_EDIT,
 						getViewMode(),
 						caseData.getCaseOrigin(),
-						isEditAllowed());
+						isEditAllowed);
 		DetailSubComponentWrapper componentWrapper = addComponentWrapper(editComponent);
 		CustomLayout layout = addPageLayout(componentWrapper, editComponent);
 		setSubComponent(componentWrapper);
-		addSideComponents(layout, CoreEntityType.CASE, caseData.getUuid(), person.toReference(), this::showUnsavedChangesPopup, isEditAllowed());
-		setEditPermission(
-				editComponent,
-				UserProvider.getCurrent().hasUserRight(UserRight.PERSON_EDIT),
-				PersonDto.ADDRESSES,
-				PersonDto.PERSON_CONTACT_DETAILS);
+		addSideComponents(
+			layout,
+			DeletableEntityType.CASE,
+			caseData.getUuid(),
+			person.toReference(),
+			caseData.getDisease(),
+			caseData.getDiseaseDetails(),
+			this::showUnsavedChangesPopup,
+			isEditAllowed);
+		setEditPermission(editComponent, UiUtil.permitted(UserRight.PERSON_EDIT), PersonDto.ADDRESSES, PersonDto.PERSON_CONTACT_DETAILS);
+
 	}
 
 	@Override

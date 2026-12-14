@@ -17,14 +17,13 @@ package de.symeda.sormas.backend.docgeneration;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.util.Arrays;
-import java.util.Collections;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.FormatStyle;
 import java.util.List;
+import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -35,26 +34,33 @@ import javax.annotation.security.PermitAll;
 import javax.ejb.EJB;
 import javax.ejb.LocalBean;
 import javax.ejb.Stateless;
+import javax.persistence.criteria.JoinType;
+import javax.persistence.criteria.Predicate;
 
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
 
+import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.EntityDtoAccessHelper;
-import de.symeda.sormas.api.uuid.HasUuid;
 import de.symeda.sormas.api.ReferenceDto;
 import de.symeda.sormas.api.caze.CaseReferenceDto;
 import de.symeda.sormas.api.contact.ContactReferenceDto;
+import de.symeda.sormas.api.docgeneneration.DocumentTemplateCriteria;
+import de.symeda.sormas.api.docgeneneration.DocumentTemplateDto;
 import de.symeda.sormas.api.docgeneneration.DocumentTemplateEntities;
 import de.symeda.sormas.api.docgeneneration.DocumentTemplateException;
 import de.symeda.sormas.api.docgeneneration.DocumentTemplateFacade;
+import de.symeda.sormas.api.docgeneneration.DocumentTemplateReferenceDto;
 import de.symeda.sormas.api.docgeneneration.DocumentVariables;
 import de.symeda.sormas.api.docgeneneration.DocumentWorkflow;
+import de.symeda.sormas.api.docgeneneration.DocumentWorkflowType;
 import de.symeda.sormas.api.docgeneneration.RootEntityType;
 import de.symeda.sormas.api.event.EventParticipantReferenceDto;
 import de.symeda.sormas.api.event.EventReferenceDto;
 import de.symeda.sormas.api.i18n.I18nProperties;
 import de.symeda.sormas.api.i18n.Strings;
+import de.symeda.sormas.api.i18n.Validations;
 import de.symeda.sormas.api.infrastructure.community.CommunityReferenceDto;
 import de.symeda.sormas.api.infrastructure.district.DistrictReferenceDto;
 import de.symeda.sormas.api.infrastructure.facility.FacilityReferenceDto;
@@ -65,8 +71,12 @@ import de.symeda.sormas.api.sample.SampleReferenceDto;
 import de.symeda.sormas.api.travelentry.TravelEntryReferenceDto;
 import de.symeda.sormas.api.user.UserReferenceDto;
 import de.symeda.sormas.api.user.UserRight;
+import de.symeda.sormas.api.utils.AccessDeniedException;
+import de.symeda.sormas.api.utils.ValidationRuntimeException;
+import de.symeda.sormas.api.uuid.HasUuid;
 import de.symeda.sormas.backend.caze.CaseFacadeEjb.CaseFacadeEjbLocal;
 import de.symeda.sormas.backend.common.ConfigFacadeEjb.ConfigFacadeEjbLocal;
+import de.symeda.sormas.backend.common.CriteriaBuilderHelper;
 import de.symeda.sormas.backend.contact.ContactFacadeEjb.ContactFacadeEjbLocal;
 import de.symeda.sormas.backend.event.EventFacadeEjb.EventFacadeEjbLocal;
 import de.symeda.sormas.backend.event.EventParticipantFacadeEjb.EventParticipantFacadeEjbLocal;
@@ -77,14 +87,22 @@ import de.symeda.sormas.backend.infrastructure.pointofentry.PointOfEntryFacadeEj
 import de.symeda.sormas.backend.infrastructure.region.RegionFacadeEjb.RegionFacadeEjbLocal;
 import de.symeda.sormas.backend.person.PersonFacadeEjb.PersonFacadeEjbLocal;
 import de.symeda.sormas.backend.sample.SampleFacadeEjb.SampleFacadeEjbLocal;
+import de.symeda.sormas.backend.survey.Survey;
 import de.symeda.sormas.backend.travelentry.TravelEntryFacadeEjb.TravelEntryFacadeEjbLocal;
 import de.symeda.sormas.backend.user.UserFacadeEjb.UserFacadeEjbLocal;
+import de.symeda.sormas.backend.user.UserService;
+import de.symeda.sormas.backend.util.DtoHelper;
 import de.symeda.sormas.backend.util.RightsAllowed;
 
 @Stateless(name = "DocumentTemplateFacade")
 public class DocumentTemplateFacadeEjb implements DocumentTemplateFacade {
 
 	private static final Pattern BASENAME_PATTERN = Pattern.compile("^([^_.]+)([_.].*)?");
+	public static final int EMAIL_SUBJECT_MAX_LENGTH = 50;
+	public static final String EMAIL_TEMPLATE_SUBJECT_PREFIX = "#";
+
+	@EJB
+	private DocumentTemplateService documentTemplateService;
 
 	@EJB
 	private ConfigFacadeEjbLocal configFacade;
@@ -97,6 +115,9 @@ public class DocumentTemplateFacadeEjb implements DocumentTemplateFacade {
 
 	@EJB
 	private ContactFacadeEjbLocal contactFacade;
+
+	@EJB
+	private UserService userService;
 
 	@EJB
 	private UserFacadeEjbLocal userFacade;
@@ -133,18 +154,20 @@ public class DocumentTemplateFacadeEjb implements DocumentTemplateFacade {
 	@Override
 	@PermitAll
 	public byte[] generateDocumentDocxFromEntities(
-		DocumentWorkflow documentWorkflow,
-		String templateName,
+		DocumentTemplateReferenceDto templateReference,
 		DocumentTemplateEntities entities,
 		Properties extraProperties)
 		throws DocumentTemplateException {
+		DocumentTemplate template = documentTemplateService.getByReferenceDto(templateReference);
+		DocumentWorkflow documentWorkflow = template.getWorkflow();
+
 		if (!documentWorkflow.isDocx()) {
 			throw new DocumentTemplateException(
 				String.format(I18nProperties.getString(Strings.messageWrongTemplateFileType), documentWorkflow, documentWorkflow.getFileExtension()));
 		}
 
 		// 1. Read template from custom directory
-		File templateFile = getTemplateFile(documentWorkflow, templateName);
+		File templateFile = documentTemplateService.getTemplateFile(template);
 
 		// 2. Extract document variables
 		DocumentVariables documentVariables = getTemplateVariablesDocx(templateFile);
@@ -159,24 +182,27 @@ public class DocumentTemplateFacadeEjb implements DocumentTemplateFacade {
 	@Override
 	@PermitAll
 	public String generateDocumentTxtFromEntities(
-		DocumentWorkflow documentWorkflow,
-		String templateName,
+		DocumentTemplateReferenceDto templateReference,
 		DocumentTemplateEntities entities,
 		Properties extraProperties)
 		throws DocumentTemplateException {
-		if (documentWorkflow.isDocx()) {
+		DocumentTemplate template = documentTemplateService.getByReferenceDto(templateReference);
+		if (template.getWorkflow().isDocx()) {
 			throw new DocumentTemplateException(
-				String.format(I18nProperties.getString(Strings.messageWrongTemplateFileType), documentWorkflow, documentWorkflow.getFileExtension()));
+				String.format(
+					I18nProperties.getString(Strings.messageWrongTemplateFileType),
+					template.getWorkflow(),
+					template.getWorkflow().getFileExtension()));
 		}
 
 		// 1. Read template from custom directory
-		File templateFile = getTemplateFile(documentWorkflow, templateName);
+		File templateFile = documentTemplateService.getTemplateFile(template);
 
 		// 2. Extract document variables
 		DocumentVariables documentVariables = getTemplateVariablesTxt(templateFile);
 
 		// 3. prepare properties
-		Properties properties = prepareProperties(documentWorkflow, entities, extraProperties, documentVariables);
+		Properties properties = prepareProperties(template.getWorkflow(), entities, extraProperties, documentVariables);
 
 		// 4. generate document
 		return generateDocumentTxt(templateFile, properties);
@@ -205,6 +231,12 @@ public class DocumentTemplateFacadeEjb implements DocumentTemplateFacade {
 
 				if (rootEntityType == null) {
 					continue;
+				}
+
+				// check if the entity is from a general.
+				// General entities are used for common and dynamic data that can be referenced across different entities.
+				if (rootEntityType == RootEntityType.ROOT_GENERAL) {
+					fillGeneralValues(documentVariables, properties, propertyKey);
 				}
 
 				Object entity = entities.getEntity(rootEntityType);
@@ -262,6 +294,49 @@ public class DocumentTemplateFacadeEjb implements DocumentTemplateFacade {
 		return properties;
 	}
 
+	/**
+	 * Fills general values into the properties based on the provided document variables and properties.
+	 * 
+	 * @param documentVariables
+	 *            The document variables to use for filling general values.
+	 * @param properties
+	 *            The properties to fill with general values.
+	 * @param propertyKey
+	 *            The property key to use for general value retrieval.
+	 */
+	private void fillGeneralValues(DocumentVariables documentVariables, Properties properties, String propertyKey) {
+		// finding the general property key. Based on the type, formatStyle is deciding.
+		// general properties are allowed only doc-formatted files.
+		Optional<String> generalPropertyOpt = documentVariables.getVariables()
+			.stream()
+			.filter(e -> e.startsWith(RootEntityType.ROOT_GENERAL.getEntityName() + "."))
+			.filter(e -> e.equals(propertyKey))
+			.findAny();
+
+		if (generalPropertyOpt.isPresent()) {
+			String generalProperty = generalPropertyOpt.get();
+			String dateType = generalProperty.substring(generalProperty.lastIndexOf('.') + 1);
+			FormatStyle formatStyle;
+			switch (dateType) {
+			case "long":
+				formatStyle = FormatStyle.LONG;
+				break;
+			case "full":
+				formatStyle = FormatStyle.FULL;
+				break;
+			case "medium":
+				formatStyle = FormatStyle.MEDIUM;
+				break;
+			case "short":
+			default:
+				formatStyle = FormatStyle.SHORT;
+			}
+			String propertyValue =
+				LocalDate.now().format(DateTimeFormatter.ofLocalizedDate(formatStyle).withLocale(I18nProperties.getUserLanguage().getLocale()));
+			properties.setProperty(generalProperty, propertyValue);
+		}
+	}
+
 	private byte[] generateDocumentDocx(File templateFile, Properties properties) throws DocumentTemplateException {
 		return templateEngine.generateDocumentDocx(properties, templateFile);
 	}
@@ -272,30 +347,58 @@ public class DocumentTemplateFacadeEjb implements DocumentTemplateFacade {
 
 	@Override
 	@PermitAll
-	public List<String> getAvailableTemplates(DocumentWorkflow documentWorkflow) {
-		File workflowTemplateDir = new File(getWorkflowTemplateDirPath(documentWorkflow).toUri());
-		if (!workflowTemplateDir.exists() || !workflowTemplateDir.isDirectory()) {
-			return Collections.emptyList();
-		}
-		File[] availableTemplates =
-			workflowTemplateDir.listFiles((d, name) -> name.toLowerCase().endsWith("." + documentWorkflow.getFileExtension()));
-		if (availableTemplates == null) {
-			return Collections.emptyList();
-		}
-		return Arrays.stream(availableTemplates).map(File::getName).sorted(String::compareTo).collect(Collectors.toList());
+	public List<DocumentTemplateDto> getAvailableTemplates(DocumentTemplateCriteria criteria) {
+		List<DocumentTemplate> templates = documentTemplateService.getByPredicate((cb, root, cq) -> {
+			Predicate filter = null;
+
+			if (criteria.getDisease() != null) {
+				filter = CriteriaBuilderHelper.and(
+					cb,
+					filter,
+					cb.or(cb.isNull(root.get(DocumentTemplate.DISEASE)), cb.equal(root.get(DocumentTemplate.DISEASE), criteria.getDisease())));
+			}
+
+			if (criteria.getSurveyReference() != null) {
+				filter = CriteriaBuilderHelper.and(
+					cb,
+					filter,
+					cb.or(
+						cb.equal(
+							root.join(DocumentTemplate.SURVEY_DOC_TEMPLATE, JoinType.LEFT).get(Survey.UUID),
+							criteria.getSurveyReference().getUuid()),
+						cb.equal(
+							root.join(DocumentTemplate.SURVEY_EMAIL_TEMPLATE, JoinType.LEFT).get(Survey.UUID),
+							criteria.getSurveyReference().getUuid())));
+			}
+
+			if (criteria.getDocumentWorkflow() != null) {
+				filter = CriteriaBuilderHelper.and(cb, filter, cb.equal(root.get(DocumentTemplate.WORKFLOW), criteria.getDocumentWorkflow()));
+			}
+
+			return filter;
+		});
+
+		return templates.stream().map(DocumentTemplateFacadeEjb::toDto).collect(Collectors.toList());
 	}
 
 	@Override
-	@RightsAllowed(UserRight._DOCUMENT_TEMPLATE_MANAGEMENT)
-	public boolean isExistingTemplate(DocumentWorkflow documentWorkflow, String templateName) {
-		File templateFile = new File(getWorkflowTemplateDirPath(documentWorkflow).resolve(templateName).toUri());
-		return templateFile.exists();
+	@RightsAllowed({
+		UserRight._DOCUMENT_TEMPLATE_MANAGEMENT,
+		UserRight._EMAIL_TEMPLATE_MANAGEMENT })
+	public boolean isExistingTemplateFile(DocumentWorkflow documentWorkflow, Disease disease, String templateName) {
+		assertRequredUserRight(documentWorkflow);
+
+		return documentTemplateService.existsFile(documentWorkflow, disease, templateName);
+
 	}
 
 	@Override
 	@PermitAll
-	public DocumentVariables getDocumentVariables(DocumentWorkflow documentWorkflow, String templateName) throws DocumentTemplateException {
-		File templateFile = getTemplateFile(documentWorkflow, templateName);
+	public DocumentVariables getDocumentVariables(DocumentTemplateReferenceDto templateReference) throws DocumentTemplateException {
+		DocumentTemplate template = documentTemplateService.getByReferenceDto(templateReference);
+		DocumentWorkflow documentWorkflow = template.getWorkflow();
+
+		File templateFile = documentTemplateService.getTemplateFile(template);
 		DocumentVariables documentVariables =
 			documentWorkflow.isDocx() ? getTemplateVariablesDocx(templateFile) : getTemplateVariablesTxt(templateFile);
 		Set<String> propertyKeys = documentVariables.getVariables();
@@ -308,14 +411,21 @@ public class DocumentTemplateFacadeEjb implements DocumentTemplateFacade {
 	}
 
 	@Override
-	@RightsAllowed(UserRight._DOCUMENT_TEMPLATE_MANAGEMENT)
-	public void writeDocumentTemplate(DocumentWorkflow documentWorkflow, String templateName, byte[] document) throws DocumentTemplateException {
-		if (!documentWorkflow.getFileExtension().equalsIgnoreCase(FilenameUtils.getExtension(templateName))) {
-			throw new DocumentTemplateException(I18nProperties.getString(Strings.headingWrongFileType));
+	@RightsAllowed({
+		UserRight._DOCUMENT_TEMPLATE_MANAGEMENT,
+		UserRight._EMAIL_TEMPLATE_MANAGEMENT })
+	public DocumentTemplateDto saveDocumentTemplate(DocumentTemplateDto template, byte[] document) throws DocumentTemplateException {
+		DocumentWorkflow documentWorkflow = template.getWorkflow();
+		assertRequredUserRight(documentWorkflow);
+
+		String fileName = template.getFileName();
+		if (!documentWorkflow.getFileExtension().equalsIgnoreCase(FilenameUtils.getExtension(fileName))) {
+			throw new ValidationRuntimeException(I18nProperties.getString(Strings.headingWrongFileType));
 		}
-		String path = FilenameUtils.getPath(templateName);
+
+		String path = FilenameUtils.getPath(fileName);
 		if (StringUtils.isNotBlank(path)) {
-			throw new DocumentTemplateException(String.format(I18nProperties.getString(Strings.errorIllegalFilename), templateName));
+			throw new ValidationRuntimeException(String.format(I18nProperties.getString(Strings.errorIllegalFilename), fileName));
 		}
 
 		ByteArrayInputStream templateInputStream = new ByteArrayInputStream(document);
@@ -325,48 +435,52 @@ public class DocumentTemplateFacadeEjb implements DocumentTemplateFacade {
 			templateEngine.validateTemplateTxt(templateInputStream);
 		}
 
-		Path workflowTemplateDirPath = getWorkflowTemplateDirPath(documentWorkflow);
-		try {
-			Files.createDirectories(workflowTemplateDirPath);
-		} catch (IOException e) {
-			throw new DocumentTemplateException(I18nProperties.getString(Strings.errorCreatingTemplateDirectory));
+		if (documentWorkflow.getType() == DocumentWorkflowType.EMAIL) {
+			validateEmailTemplate(document);
 		}
-		try (FileOutputStream fileOutputStream =
-			new FileOutputStream(new File(workflowTemplateDirPath.resolve(FilenameUtils.getName(templateName)).toUri()))) {
-			fileOutputStream.write(document);
-		} catch (IOException e) {
-			throw new DocumentTemplateException(I18nProperties.getString(Strings.errorWritingTemplate));
+
+		DocumentTemplate existingTemplate = documentTemplateService.getByReferenceDto(template.toReference());
+		if (existingTemplate != null) {
+			if (existingTemplate.getWorkflow() != template.getWorkflow()) {
+				throw new ValidationRuntimeException(I18nProperties.getString(Strings.errorDocumentTemplateWorkflowChangeNotAllowed));
+			}
+			if (existingTemplate.getDisease() != template.getDisease() || existingTemplate.getFileName() != template.getFileName()) {
+				documentTemplateService.deleteTemplateFile(existingTemplate);
+			}
 		}
+
+		DocumentTemplate documentTemplate = fillOrBuildEntity(template, existingTemplate);
+		documentTemplateService.ensurePersisted(documentTemplate, document);
+
+		return toDto(documentTemplate);
 	}
 
 	@Override
-	@RightsAllowed(UserRight._DOCUMENT_TEMPLATE_MANAGEMENT)
-	public boolean deleteDocumentTemplate(DocumentWorkflow documentWorkflow, String fileName) throws DocumentTemplateException {
-		File templateFile = new File(getWorkflowTemplateDirPath(documentWorkflow).resolve(fileName).toUri());
-		if (templateFile.exists() && templateFile.isFile()) {
-			return templateFile.delete();
-		} else {
-			throw new DocumentTemplateException(String.format(I18nProperties.getString(Strings.errorFileNotFound), fileName));
-		}
+	@RightsAllowed({
+		UserRight._DOCUMENT_TEMPLATE_MANAGEMENT,
+		UserRight._EMAIL_TEMPLATE_MANAGEMENT })
+	public boolean deleteDocumentTemplate(DocumentTemplateReferenceDto templateReference, DocumentWorkflow documentWorkflow) {
+		DocumentTemplate template = documentTemplateService.getByReferenceDto(templateReference);
+		template.setWorkflow(documentWorkflow);
+
+		assertRequredUserRight(template.getWorkflow());
+
+		return documentTemplateService.deletePermanent(template);
 	}
 
 	@Override
-	@RightsAllowed(UserRight._DOCUMENT_TEMPLATE_MANAGEMENT)
-	public byte[] getDocumentTemplate(DocumentWorkflow documentWorkflow, String templateName) throws DocumentTemplateException {
+	@RightsAllowed({
+		UserRight._DOCUMENT_TEMPLATE_MANAGEMENT,
+		UserRight._EMAIL_TEMPLATE_MANAGEMENT })
+	public byte[] getDocumentTemplateContent(DocumentTemplateReferenceDto templateReference) throws DocumentTemplateException {
+		DocumentTemplate template = documentTemplateService.getByReferenceDto(templateReference);
+		assertRequredUserRight(template.getWorkflow());
+
 		try {
-			return FileUtils.readFileToByteArray(getTemplateFile(documentWorkflow, templateName));
+			return FileUtils.readFileToByteArray(documentTemplateService.getTemplateFile(template));
 		} catch (IOException e) {
-			throw new DocumentTemplateException(String.format(I18nProperties.getString(Strings.errorReadingTemplate), templateName));
+			throw new DocumentTemplateException(String.format(I18nProperties.getString(Strings.errorReadingTemplate), template.getFileName()));
 		}
-	}
-
-	private File getTemplateFile(DocumentWorkflow documentWorkflow, String templateName) throws DocumentTemplateException {
-		File templateFile = new File(getWorkflowTemplateDirPath(documentWorkflow).resolve(templateName).toString());
-
-		if (!templateFile.exists()) {
-			throw new DocumentTemplateException(String.format(I18nProperties.getString(Strings.errorFileNotFound), templateName));
-		}
-		return templateFile;
 	}
 
 	private DocumentVariables getTemplateVariablesDocx(File templateFile) throws DocumentTemplateException {
@@ -382,17 +496,13 @@ public class DocumentTemplateFacadeEjb implements DocumentTemplateFacade {
 			return false;
 		}
 		String basename = getVariableBaseName(propertyKey);
-		return documentWorkflow.getRootEntityNames().contains(basename);
+		return documentWorkflow.getRootEntityTypes().stream().map(RootEntityType::getEntityName).anyMatch(basename::equalsIgnoreCase);
 	}
 
 	private String getVariableBaseName(String propertyKey) {
 		String propertyKeyLowerCase = propertyKey.toLowerCase();
 		Matcher matcher = BASENAME_PATTERN.matcher(propertyKeyLowerCase);
 		return matcher.matches() ? matcher.group(1) : "";
-	}
-
-	private Path getWorkflowTemplateDirPath(DocumentWorkflow documentWorkflow) {
-		return Paths.get(configFacade.getCustomFilesPath()).resolve("docgeneration").resolve(documentWorkflow.getTemplateDirectory());
 	}
 
 	private EntityDtoAccessHelper.IReferenceDtoResolver getReferenceDtoResolver() {
@@ -434,7 +544,97 @@ public class DocumentTemplateFacadeEjb implements DocumentTemplateFacade {
 		return new EntityDtoAccessHelper.CachedReferenceDtoResolver(referenceDtoResolver);
 	}
 
-	public class ObjectFormatter {
+	private void assertRequredUserRight(DocumentWorkflow documentWorkflow) {
+		if (!userService.hasRight(documentWorkflow.getManagementUserRight())) {
+			throw new AccessDeniedException(I18nProperties.getString(Strings.errorForbidden));
+		}
+	}
+
+	private static void validateEmailTemplate(byte[] document) {
+		EmailTemplateTexts emailTemplateTexts = splitTemplateContent(new String(document, StandardCharsets.UTF_8), false);
+		if (StringUtils.isEmpty(emailTemplateTexts.subject)
+			|| !emailTemplateTexts.subject.startsWith(EMAIL_TEMPLATE_SUBJECT_PREFIX)
+			|| emailTemplateTexts.subject.length() <= EMAIL_TEMPLATE_SUBJECT_PREFIX.length()
+			|| emailTemplateTexts.subject.length() > EMAIL_SUBJECT_MAX_LENGTH + EMAIL_TEMPLATE_SUBJECT_PREFIX.length()) {
+			throw new ValidationRuntimeException(I18nProperties.getValidationError(Validations.emailTemplateSubjectInvalid));
+		}
+	}
+
+	public static DocumentTemplateDto toDto(DocumentTemplate source) {
+		if (source == null) {
+			return null;
+		}
+
+		DocumentTemplateDto target = new DocumentTemplateDto();
+		DtoHelper.fillDto(target, source);
+
+		target.setWorkflow(source.getWorkflow());
+		target.setDisease(source.getDisease());
+		target.setFileName(source.getFileName());
+
+		return target;
+	}
+
+	private DocumentTemplate fillOrBuildEntity(DocumentTemplateDto source, DocumentTemplate target) {
+		target = DtoHelper.fillOrBuildEntity(source, target, DocumentTemplate::new, true);
+
+		target.setWorkflow(source.getWorkflow());
+		target.setDisease(source.getDisease());
+		target.setFileName(source.getFileName());
+
+		return target;
+	}
+
+	public static EmailTemplateTexts splitTemplateContent(String content) {
+		return splitTemplateContent(content, true);
+	}
+
+	private static EmailTemplateTexts splitTemplateContent(String templateString, boolean cleanupSubject) {
+		String[] split = templateString.split("\n", 2);
+
+		if (split.length != 2) {
+			return new EmailTemplateTexts(null, templateString);
+		}
+
+		String subjectLine = split[0].trim();
+		String content = split[1].trim();
+
+		return new EmailTemplateTexts(cleanupSubject ? subjectLine.substring(1).trim() : subjectLine, content);
+	}
+
+	@PermitAll
+	public DocumentTemplateDto getByUuid(String uuid) {
+		return toDto(documentTemplateService.getByUuid(uuid));
+	}
+
+	public static DocumentTemplateReferenceDto toReferenceDto(DocumentTemplate documentTemplate) {
+		if (documentTemplate == null) {
+			return null;
+		}
+
+		return new DocumentTemplateReferenceDto(documentTemplate.getUuid(), documentTemplate.getFileName());
+	}
+
+	public static final class EmailTemplateTexts {
+
+		private final String subject;
+		private final String content;
+
+		private EmailTemplateTexts(String subject, String content) {
+			this.subject = subject;
+			this.content = content;
+		}
+
+		public String getSubject() {
+			return subject;
+		}
+
+		public String getContent() {
+			return content;
+		}
+	}
+
+	public static class ObjectFormatter {
 
 		public Object format(Object value) {
 			return EntityDtoAccessHelper.formatObject(value);

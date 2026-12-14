@@ -32,7 +32,7 @@ import javax.persistence.OrderBy;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 
-import de.symeda.sormas.backend.common.InfrastructureAdo;
+import de.symeda.sormas.backend.infrastructure.InfrastructureAdoWithDefault;
 import de.symeda.sormas.backend.infrastructure.area.Area;
 import de.symeda.sormas.backend.infrastructure.country.Country;
 import de.symeda.sormas.backend.infrastructure.district.District;
@@ -40,7 +40,7 @@ import de.symeda.sormas.backend.infrastructure.district.District;
 @Entity
 @Cacheable
 @Cache(usage = CacheConcurrencyStrategy.NONSTRICT_READ_WRITE)
-public class Region extends InfrastructureAdo {
+public class Region extends InfrastructureAdoWithDefault {
 
 	private static final long serialVersionUID = -2958216667876104358L;
 
@@ -53,6 +53,7 @@ public class Region extends InfrastructureAdo {
 	public static final String EXTERNAL_ID = "externalID";
 	public static final String AREA = "area";
 	public static final String COUNTRY = "country";
+	public static final String NUTS_CODE = "nutsCode";
 
 	private String name;
 	private String epidCode;
@@ -61,6 +62,7 @@ public class Region extends InfrastructureAdo {
 	private String externalID;
 	private Area area;
 	private Country country;
+	private String nutsCode;
 
 	public String getName() {
 		return name;
@@ -122,5 +124,13 @@ public class Region extends InfrastructureAdo {
 
 	public void setCountry(Country country) {
 		this.country = country;
+	}
+
+	public String getNutsCode() {
+		return nutsCode;
+	}
+
+	public void setNutsCode(String nutsCode) {
+		this.nutsCode = nutsCode;
 	}
 }

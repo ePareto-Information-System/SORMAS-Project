@@ -1,10 +1,17 @@
 package de.symeda.sormas.ui.person;
 
+import static de.symeda.sormas.ui.utils.LayoutUtil.loc;
+
+import java.util.Date;
+
+import com.vaadin.ui.CustomLayout;
+import com.vaadin.ui.HorizontalLayout;
 import com.vaadin.v7.data.Property;
 import com.vaadin.v7.ui.ComboBox;
 import com.vaadin.v7.ui.TextField;
 
 import de.symeda.sormas.api.FacadeProvider;
+import de.symeda.sormas.api.i18n.Captions;
 import de.symeda.sormas.api.i18n.Descriptions;
 import de.symeda.sormas.api.i18n.I18nProperties;
 import de.symeda.sormas.api.i18n.Strings;
@@ -16,15 +23,23 @@ import de.symeda.sormas.api.person.PersonDto;
 import de.symeda.sormas.api.user.JurisdictionLevel;
 import de.symeda.sormas.api.user.UserDto;
 import de.symeda.sormas.api.utils.DateHelper;
-import de.symeda.sormas.ui.UserProvider;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.utils.AbstractFilterForm;
+import de.symeda.sormas.ui.utils.BirthdateRangeFilterComponent;
 import de.symeda.sormas.ui.utils.FieldConfiguration;
 import de.symeda.sormas.ui.utils.FieldHelper;
 
 public class PersonFilterForm extends AbstractFilterForm<PersonCriteria> {
 
+	private static final String BIRTHDATE_RANGE_FILTER = "birthdateRangeFilter";
+
+	private static final String MORE_FILTERS_HTML_LAYOUT = loc(BIRTHDATE_RANGE_FILTER);
+
 	protected PersonFilterForm() {
-		super(PersonCriteria.class, PersonDto.I18N_PREFIX);
+		super(
+			PersonCriteria.class,
+			PersonDto.I18N_PREFIX,
+			JurisdictionFieldConfig.withNoPrefillOnHide(PersonCriteria.REGION, PersonCriteria.DISTRICT, PersonCriteria.COMMUNITY));
 	}
 
 	@Override
@@ -38,6 +53,11 @@ public class PersonFilterForm extends AbstractFilterForm<PersonCriteria> {
 			PersonCriteria.REGION,
 			PersonCriteria.DISTRICT,
 			PersonCriteria.COMMUNITY };
+	}
+
+	@Override
+	protected String createMoreFiltersHtmlLayout() {
+		return MORE_FILTERS_HTML_LAYOUT;
 	}
 
 	@Override
@@ -58,14 +78,51 @@ public class PersonFilterForm extends AbstractFilterForm<PersonCriteria> {
 		UserDto user = currentUserDto();
 		ComboBox regionField = null;
 		if (user.getRegion() == null) {
-			regionField = addField(getContent(), FieldConfiguration.pixelSized(PersonCriteria.REGION, 140));
+			regionField = addField(
+				getContent(),
+				FieldConfiguration.withCaptionAndPixelSized(PersonCriteria.REGION, I18nProperties.getCaption(Captions.personRegionPrompt), 140));
 			regionField.addItems(FacadeProvider.getRegionFacade().getAllActiveByServerCountry());
 		}
 
-		final ComboBox districtFilter = addField(getContent(), FieldConfiguration.pixelSized(PersonCriteria.DISTRICT, 140));
+		final ComboBox districtFilter = addField(
+			getContent(),
+			FieldConfiguration.withCaptionAndPixelSized(PersonCriteria.DISTRICT, I18nProperties.getCaption(Captions.personDistrictPrompt), 140));
 		districtFilter.setDescription(I18nProperties.getDescription(Descriptions.descDistrictFilter));
 
-		addField(getContent(), FieldConfiguration.pixelSized(PersonCriteria.COMMUNITY, 140));
+		addField(
+			getContent(),
+			FieldConfiguration.withCaptionAndPixelSized(PersonCriteria.COMMUNITY, I18nProperties.getCaption(Captions.personCommunityPrompt), 140));
+	}
+
+	@Override
+	public void addMoreFilters(CustomLayout moreFiltersContainer) {
+
+		moreFiltersContainer.addComponent(buildBirthdayRangeFilter(), BIRTHDATE_RANGE_FILTER);
+	}
+
+	private HorizontalLayout buildBirthdayRangeFilter() {
+		BirthdateRangeFilterComponent birthdateRangeFilterComponent = new BirthdateRangeFilterComponent(false, this);
+		addApplyHandler(e -> onApplyClick(birthdateRangeFilterComponent));
+
+		HorizontalLayout dateFilterRowLayout = new HorizontalLayout();
+		dateFilterRowLayout.setSpacing(true);
+		dateFilterRowLayout.setSizeUndefined();
+
+		dateFilterRowLayout.addComponent(birthdateRangeFilterComponent);
+
+		return dateFilterRowLayout;
+	}
+
+	private void onApplyClick(BirthdateRangeFilterComponent birthdateRangeFilter) {
+		Date birthdateFrom, birthdateTo;
+		Date dateFrom = birthdateRangeFilter.getDateFromFilter().getValue();
+		birthdateFrom = dateFrom != null ? DateHelper.getStartOfDay(dateFrom) : null;
+		Date dateTo = birthdateRangeFilter.getDateToFilter().getValue();
+		birthdateTo = dateTo != null ? DateHelper.getEndOfDay(dateTo) : null;
+		PersonCriteria criteria = getValue();
+		criteria.setBirthdateFrom(birthdateFrom);
+		criteria.setBirthdateTo(birthdateTo);
+		criteria.setIncludePartialMatch(birthdateRangeFilter.getIncludePartialMatch().getValue());
 	}
 
 	@Override
@@ -120,7 +177,7 @@ public class PersonFilterForm extends AbstractFilterForm<PersonCriteria> {
 	protected void applyDependenciesOnNewValue(PersonCriteria criteria) {
 
 		final UserDto user = currentUserDto();
-		final JurisdictionLevel userJurisdictionLevel = UserProvider.getCurrent().getJurisdictionLevel();
+		final JurisdictionLevel userJurisdictionLevel = UiUtil.getJurisdictionLevel();
 
 		final ComboBox districtFilter = getField(PersonCriteria.DISTRICT);
 		final ComboBox communityFilter = getField(PersonCriteria.COMMUNITY);
@@ -151,11 +208,11 @@ public class PersonFilterForm extends AbstractFilterForm<PersonCriteria> {
 
 		// Disable fields according to user & jurisdiction
 		if (userJurisdictionLevel == JurisdictionLevel.DISTRICT) {
-			clearAndDisableFields(districtFilter);
+			disableFields(districtFilter);
 		} else if (userJurisdictionLevel == JurisdictionLevel.COMMUNITY) {
-			clearAndDisableFields(districtFilter, communityFilter);
+			disableFields(districtFilter, communityFilter);
 		} else if (userJurisdictionLevel == JurisdictionLevel.HEALTH_FACILITY) {
-			clearAndDisableFields(districtFilter, communityFilter);
+			disableFields(districtFilter, communityFilter);
 		}
 
 		ComboBox birthDateDD = getField(PersonCriteria.BIRTHDATE_DD);
@@ -169,5 +226,12 @@ public class PersonFilterForm extends AbstractFilterForm<PersonCriteria> {
 			birthDateDD.clear();
 			birthDateDD.setEnabled(false);
 		}
+
+		//Birthdate Filter
+		HorizontalLayout birthdateFilterForm = (HorizontalLayout) getMoreFiltersContainer().getComponent(BIRTHDATE_RANGE_FILTER);
+		BirthdateRangeFilterComponent birtdateFilter = (BirthdateRangeFilterComponent) birthdateFilterForm.getComponent(0);
+		birtdateFilter.getDateFromFilter().setValue(criteria.getBirthdateFrom());
+		birtdateFilter.getDateToFilter().setValue(criteria.getBirthdateTo());
+		birtdateFilter.getIncludePartialMatch().setValue(criteria.isIncludePartialMatch());
 	}
 }

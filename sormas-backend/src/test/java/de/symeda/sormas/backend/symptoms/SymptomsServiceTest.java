@@ -11,8 +11,9 @@ import org.apache.commons.lang3.time.DateUtils;
 import org.junit.jupiter.api.Test;
 
 import de.symeda.sormas.api.caze.CaseDataDto;
-import de.symeda.sormas.api.common.CoreEntityType;
+import de.symeda.sormas.api.common.DeletableEntityType;
 import de.symeda.sormas.api.person.PersonDto;
+import de.symeda.sormas.api.person.Sex;
 import de.symeda.sormas.api.symptoms.SymptomState;
 import de.symeda.sormas.api.symptoms.SymptomsDto;
 import de.symeda.sormas.api.user.DefaultUserRole;
@@ -29,12 +30,12 @@ public class SymptomsServiceTest extends AbstractBeanTest {
 	public void testCaseVisitAutomaticDeletion() {
 
 		createDeletionConfigurations();
-		DeletionConfiguration coreEntityTypeConfig = getDeletionConfigurationService().getCoreEntityTypeConfig(CoreEntityType.CASE);
+		DeletionConfiguration coreEntityTypeConfig = getDeletionConfigurationService().getEntityTypeConfig(DeletableEntityType.CASE);
 
 		TestDataCreator.RDCF rdcf = creator.createRDCF();
 		UserDto user = creator
 			.createUser(rdcf, creator.getUserRoleReference(DefaultUserRole.ADMIN), creator.getUserRoleReference(DefaultUserRole.NATIONAL_USER));
-		PersonDto person1 = creator.createPerson();
+		PersonDto person1 = creator.createPerson("FirstName", "LastName", Sex.UNKNOWN, 1990, 1, 1);
 		CaseDataDto caze1 = creator.createCase(user.toReference(), person1.toReference(), rdcf);
 
 		creator.createClinicalVisit(caze1, v -> {
@@ -51,7 +52,7 @@ public class SymptomsServiceTest extends AbstractBeanTest {
 		visit1.getSymptoms().setAnorexiaAppetiteLoss(SymptomState.YES);
 		getVisitFacade().save(visit1);
 
-		PersonDto person2 = creator.createPerson();
+		PersonDto person2 = creator.createPerson("FirstName", "LastName", Sex.UNKNOWN, 1990, 1, 1);
 		CaseDataDto caze2 = creator.createCase(user.toReference(), person2.toReference(), rdcf);
 
 		creator.createClinicalVisit(caze2, v -> {

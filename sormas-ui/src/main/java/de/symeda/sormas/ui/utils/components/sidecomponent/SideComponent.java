@@ -14,6 +14,7 @@ import com.vaadin.ui.themes.ValoTheme;
 
 import de.symeda.sormas.api.user.UserRight;
 import de.symeda.sormas.ui.UserProvider;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.utils.ButtonHelper;
 import de.symeda.sormas.ui.utils.CssStyles;
 
@@ -22,8 +23,10 @@ public class SideComponent extends VerticalLayout {
 	private final HorizontalLayout componentHeader;
 	private final Consumer<Runnable> actionCallback;
 
+	protected Button createButton;
+
 	public SideComponent(String heading) {
-		this(heading, null);
+		this(heading, Runnable::run);
 	}
 
 	public SideComponent(String heading, Consumer<Runnable> actionCallback) {
@@ -65,7 +68,6 @@ public class SideComponent extends VerticalLayout {
 	}
 
 	private boolean userHasRight(UserRight... userRights) {
-		UserProvider currentUser = UserProvider.getCurrent();
-		return Arrays.stream(userRights).anyMatch(currentUser::hasUserRight);
+		return Arrays.stream(userRights).anyMatch(UiUtil::permitted);
 	}
 }

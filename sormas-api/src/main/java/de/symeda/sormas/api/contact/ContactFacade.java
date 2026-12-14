@@ -36,10 +36,12 @@ import de.symeda.sormas.api.caze.CoreAndPersonDto;
 import de.symeda.sormas.api.common.DeletionDetails;
 import de.symeda.sormas.api.caze.CaseClassification;
 import de.symeda.sormas.api.common.Page;
+import de.symeda.sormas.api.common.progress.ProcessedEntity;
 import de.symeda.sormas.api.dashboard.DashboardContactDto;
 import de.symeda.sormas.api.externaldata.ExternalDataDto;
 import de.symeda.sormas.api.externaldata.ExternalDataUpdateException;
 import de.symeda.sormas.api.followup.FollowUpPeriodDto;
+import de.symeda.sormas.api.immunization.ImmunizationReferenceDto;
 import de.symeda.sormas.api.importexport.ExportConfigurationDto;
 import de.symeda.sormas.api.infrastructure.district.DistrictReferenceDto;
 import de.symeda.sormas.api.infrastructure.region.RegionReferenceDto;
@@ -55,6 +57,8 @@ public interface ContactFacade extends CoreFacade<ContactDto, ContactIndexDto, C
 	CoreAndPersonDto<ContactDto> save(@Valid @NotNull CoreAndPersonDto<ContactDto> coreAndPersonDto) throws ValidationRuntimeException;
 
 	List<String> getAllActiveUuids();
+
+	ContactDto getContactByUuid(String uuid);
 
 	void generateContactFollowUpTasks();
 
@@ -155,10 +159,13 @@ public interface ContactFacade extends CoreFacade<ContactDto, ContactIndexDto, C
 	void updateCompleteness(String uuid);
 
 	List<MapContactDto> getIndexListForMap(ContactCriteria contactCriteria, Integer first, Integer max, List<SortProperty> sortProperties);
+	void updateVaccinationStatuses(ContactReferenceDto contactRef);
+
+	void deleteVaccinationStatuses(@NotNull ImmunizationReferenceDto immunizationRef);
 
 	void updateExternalData(@Valid List<ExternalDataDto> externalData) throws ExternalDataUpdateException;
 
-	Integer saveBulkContacts(
+	List<ProcessedEntity> saveBulkContacts(
 		List<String> contactUuidlist,
 		@Valid ContactBulkEditData updatedContacBulkEditData,
 		boolean classificationChange,
@@ -166,11 +173,11 @@ public interface ContactFacade extends CoreFacade<ContactDto, ContactIndexDto, C
 
 	long getContactCount(CaseReferenceDto caze);
 
-	ContactDto getContactByUuid(String uuid);
-
 	Date getOldestContactCreationDate();
 
 	Date getOldestContactReportDate();
 
 	Date getOldestContactLastContactDate();
+
+	void linkContactToCase(ContactReferenceDto contactRef, CaseReferenceDto caseRef);
 }

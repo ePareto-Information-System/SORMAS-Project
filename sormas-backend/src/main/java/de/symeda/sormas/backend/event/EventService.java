@@ -40,14 +40,17 @@ import javax.persistence.criteria.Root;
 import javax.persistence.criteria.Subquery;
 import javax.transaction.Transactional;
 
-import org.apache.commons.collections.CollectionUtils;
+import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 
 import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.EditPermissionType;
 import de.symeda.sormas.api.EntityRelevanceStatus;
 import de.symeda.sormas.api.RequestContextHolder;
+import de.symeda.sormas.api.common.DeletableEntityType;
 import de.symeda.sormas.api.common.DeletionDetails;
+import de.symeda.sormas.api.common.progress.ProcessedEntity;
+import de.symeda.sormas.api.deletionconfiguration.DeletionReference;
 import de.symeda.sormas.api.document.DocumentRelatedEntityType;
 import de.symeda.sormas.api.event.EventCriteria;
 import de.symeda.sormas.api.event.EventCriteriaDateType;
@@ -136,7 +139,7 @@ public class EventService extends AbstractCoreAdoService<Event, EventJoins> {
 	private ExternalSurveillanceToolGatewayFacadeEjb.ExternalSurveillanceToolGatewayFacadeEjbLocal externalSurveillanceToolGatewayFacade;
 
 	public EventService() {
-		super(Event.class);
+		super(Event.class, DeletableEntityType.EVENT);
 	}
 
 	@Override
@@ -235,7 +238,7 @@ public class EventService extends AbstractCoreAdoService<Event, EventJoins> {
 		CriteriaBuilder cb = em.getCriteriaBuilder();
 		CriteriaQuery<Object[]> cq = cb.createQuery(Object[].class);
 		Root<Event> eventRoot = cq.from(Event.class);
-		Join<Event, EventParticipant> eventParticipantJoin = eventRoot.join(Event.EVENT_PERSONS, JoinType.INNER);
+		Join<Event, EventParticipant> eventParticipantJoin = eventRoot.join(Event.EVENT_PARTICIPANTS, JoinType.INNER);
 		Join<EventParticipant, Person> personJoin = eventParticipantJoin.join(EventParticipant.PERSON, JoinType.INNER);
 		Join<Event, User> responsibleUserJoin = eventRoot.join(Event.RESPONSIBLE_USER, JoinType.LEFT);
 
@@ -293,34 +296,55 @@ public class EventService extends AbstractCoreAdoService<Event, EventJoins> {
 	}
 
 	@Override
-	public void archive(String entityUuid, Date endOfProcessingDate) {
-		super.archive(entityUuid, endOfProcessingDate);
-		setArchiveInExternalSurveillanceToolForEntity(entityUuid, true);
+	public ProcessedEntity archive(String entityUuid, Date endOfProcessingDate) {
+		return archive(Collections.singletonList(entityUuid)).get(0);
 	}
 
 	@Override
-	public void archive(List<String> entityUuids) {
-		super.archive(entityUuids);
-		setArchiveInExternalSurveillanceToolForEntities(entityUuids, true);
-	}
+	public List<ProcessedEntity> archive(List<String> entityUuids) {
 
-	@Override
-	public void dearchive(List<String> entityUuids, String dearchiveReason) {
-		super.dearchive(entityUuids, dearchiveReason);
-		setArchiveInExternalSurveillanceToolForEntities(entityUuids, false);
-	}
+		List<ProcessedEntity> updatedInExternalSurveillanceTool = updateArchiveFlagInExternalSurveillanceTool(entityUuids, true);
+		List<String> uuidsWithoutFailure = getEntitiesWithoutFailure(entityUuids, updatedInExternalSurveillanceTool).stream()
+			.map(AbstractDomainObject::getUuid)
+			.collect(Collectors.toList());
 
-	public void setArchiveInExternalSurveillanceToolForEntities(List<String> entityUuids, boolean archived) {
-		if (externalSurveillanceToolGatewayFacade.isFeatureEnabled()) {
-			List<String> sharedEventUuids = getSharedEventUuids(entityUuids);
-			if (!sharedEventUuids.isEmpty()) {
-				try {
-					externalSurveillanceToolGatewayFacade.sendEventsInternal(sharedEventUuids, archived);
-				} catch (ExternalSurveillanceToolException e) {
-					throw new ExternalSurveillanceToolRuntimeException(e.getMessage(), e.getErrorCode());
-				}
-			}
+		List<ProcessedEntity> resultList =
+			updatedInExternalSurveillanceTool.stream().filter(e -> !uuidsWithoutFailure.contains(e.getEntityUuid())).collect(Collectors.toList());
+
+		if (uuidsWithoutFailure.size() > 0) {
+			resultList.addAll(super.archive(uuidsWithoutFailure));
 		}
+
+		return resultList;
+	}
+
+	@Override
+	public List<ProcessedEntity> dearchive(List<String> entityUuids, String dearchiveReason) {
+
+		List<ProcessedEntity> updatedInExternalSurveillanceTool = updateArchiveFlagInExternalSurveillanceTool(entityUuids, false);
+		List<String> uuidsWithoutFailure = getEntitiesWithoutFailure(entityUuids, updatedInExternalSurveillanceTool).stream()
+			.map(AbstractDomainObject::getUuid)
+			.collect(Collectors.toList());
+
+		List<ProcessedEntity> resultList =
+			updatedInExternalSurveillanceTool.stream().filter(e -> !uuidsWithoutFailure.contains(e.getEntityUuid())).collect(Collectors.toList());
+
+		if (uuidsWithoutFailure.size() > 0) {
+			resultList.addAll(super.dearchive(uuidsWithoutFailure, dearchiveReason));
+		}
+
+		return resultList;
+	}
+
+	private List<ProcessedEntity> updateArchiveFlagInExternalSurveillanceTool(List<String> entityUuids, boolean archived) {
+		List<ProcessedEntity> processedEntities = new ArrayList<>();
+
+		List<String> sharedEventUuids = getSharedEventUuids(entityUuids);
+		if (!sharedEventUuids.isEmpty()) {
+			processedEntities = externalSurveillanceToolGatewayFacade.sendEventsInternal(sharedEventUuids, archived);
+		}
+
+		return processedEntities;
 	}
 
 	public List<String> getSharedEventUuids(List<String> entityUuids) {
@@ -341,10 +365,6 @@ public class EventService extends AbstractCoreAdoService<Event, EventJoins> {
 		List<Long> eventIds = new ArrayList<>();
 		entityUuids.forEach(uuid -> eventIds.add(this.getByUuid(uuid).getId()));
 		return eventIds;
-	}
-
-	public void setArchiveInExternalSurveillanceToolForEntity(String eventUuid, boolean archived) {
-		setArchiveInExternalSurveillanceToolForEntities(Collections.singletonList(eventUuid), archived);
 	}
 
 	public List<String> getArchivedUuidsSince(Date since) {
@@ -446,71 +466,74 @@ public class EventService extends AbstractCoreAdoService<Event, EventJoins> {
 		final EventJoins eventJoins = queryContext.getJoins();
 		final From<?, Event> eventJoin = queryContext.getRoot();
 
-		if (jurisdictionLevel != JurisdictionLevel.NATION) {
-			switch (jurisdictionLevel) {
-			case REGION:
-				if (currentUser.getRegion() != null) {
+		if (isRestrictedToAssignedEntities()) {
+			filter = CriteriaBuilderHelper.and(cb, filter, cb.equal(eventJoin.get(Event.RESPONSIBLE_USER).get(User.ID), currentUser.getId()));
+		} else {
+			if (jurisdictionLevel != JurisdictionLevel.NATION) {
+				switch (jurisdictionLevel) {
+				case REGION:
+					if (currentUser.getRegion() != null) {
+						filter =
+							CriteriaBuilderHelper.or(cb, filter, cb.equal(eventJoins.getLocation().get(Location.REGION), currentUser.getRegion()));
+					}
+					break;
+				case DISTRICT:
+					if (currentUser.getDistrict() != null) {
+						filter = CriteriaBuilderHelper
+							.or(cb, filter, cb.equal(eventJoins.getLocation().get(Location.DISTRICT), currentUser.getDistrict()));
+					}
+					break;
+				case COMMUNITY:
+					if (currentUser.getCommunity() != null) {
+						filter = CriteriaBuilderHelper
+							.or(cb, filter, cb.equal(eventJoins.getLocation().get(Location.COMMUNITY), currentUser.getCommunity()));
+					}
+					break;
+				case HEALTH_FACILITY:
+					if (currentUser.getHealthFacility() != null && currentUser.getHealthFacility().getDistrict() != null) {
+						filter = CriteriaBuilderHelper
+							.or(cb, filter, cb.equal(eventJoins.getLocation().get(Location.DISTRICT), currentUser.getHealthFacility().getDistrict()));
+					}
+					break;
+				case LABORATORY:
+					final Subquery<Long> sampleSubQuery = cq.subquery(Long.class);
+					final Root<Sample> sampleRoot = sampleSubQuery.from(Sample.class);
+					final SampleJoins sampleJoins = new SampleJoins(sampleRoot);
+					final Join eventParticipant = sampleJoins.getEventParticipant();
+					final From<?, EventParticipant> eventParticipantJoin = eventJoins.getEventParticipants();
+					SampleJurisdictionPredicateValidator sampleJurisdictionPredicateValidator =
+						SampleJurisdictionPredicateValidator.withoutAssociations(cb, sampleJoins, currentUser);
+					sampleSubQuery.where(
+						cb.and(cb.equal(eventParticipant, eventParticipantJoin), sampleJurisdictionPredicateValidator.inJurisdictionOrOwned()));
+					sampleSubQuery.select(sampleRoot.get(Sample.ID));
+					filter = CriteriaBuilderHelper.or(cb, cb.exists(sampleSubQuery));
+					break;
+				default:
+				}
+
+				Predicate filterResponsible = cb.equal(eventJoins.getRoot().get(Event.REPORTING_USER), currentUser);
+				filterResponsible = cb.or(filterResponsible, cb.equal(eventJoins.getRoot().get(Event.RESPONSIBLE_USER), currentUser));
+
+				if (eventUserFilterCriteria != null && eventUserFilterCriteria.isIncludeUserCaseAndEventParticipantFilter()) {
+					filter = CriteriaBuilderHelper.or(cb, filter, createCaseAndEventParticipantFilter(queryContext));
+				}
+
+				if (eventUserFilterCriteria != null && eventUserFilterCriteria.isForceRegionJurisdiction()) {
 					filter = CriteriaBuilderHelper.or(cb, filter, cb.equal(eventJoins.getLocation().get(Location.REGION), currentUser.getRegion()));
 				}
-				break;
-			case DISTRICT:
-				if (currentUser.getDistrict() != null) {
-					filter =
-						CriteriaBuilderHelper.or(cb, filter, cb.equal(eventJoins.getLocation().get(Location.DISTRICT), currentUser.getDistrict()));
+
+				if (filter != null) {
+					filter = CriteriaBuilderHelper.or(cb, filter, filterResponsible);
+				} else {
+					filter = filterResponsible;
 				}
-				break;
-			case COMMUNITY:
-				if (currentUser.getCommunity() != null) {
-					filter =
-						CriteriaBuilderHelper.or(cb, filter, cb.equal(eventJoins.getLocation().get(Location.COMMUNITY), currentUser.getCommunity()));
-				}
-				break;
-			case HEALTH_FACILITY:
-				if (currentUser.getHealthFacility() != null && currentUser.getHealthFacility().getDistrict() != null) {
-					filter = CriteriaBuilderHelper
-						.or(cb, filter, cb.equal(eventJoins.getLocation().get(Location.DISTRICT), currentUser.getHealthFacility().getDistrict()));
-				}
-				break;
-			case LABORATORY:
-				final Subquery<Long> sampleSubQuery = cq.subquery(Long.class);
-				final Root<Sample> sampleRoot = sampleSubQuery.from(Sample.class);
-				final SampleJoins sampleJoins = new SampleJoins(sampleRoot);
-				final Join eventParticipant = sampleJoins.getEventParticipant();
-				final From<?, EventParticipant> eventParticipantJoin = eventJoins.getEventParticipants();
-				SampleJurisdictionPredicateValidator sampleJurisdictionPredicateValidator =
-					SampleJurisdictionPredicateValidator.withoutAssociations(cb, sampleJoins, currentUser);
-				sampleSubQuery
-					.where(cb.and(cb.equal(eventParticipant, eventParticipantJoin), sampleJurisdictionPredicateValidator.inJurisdictionOrOwned()));
-				sampleSubQuery.select(sampleRoot.get(Sample.ID));
-				filter = CriteriaBuilderHelper.or(cb, cb.exists(sampleSubQuery));
-				break;
-			default:
-			}
-
-			Predicate filterResponsible = cb.equal(eventJoins.getRoot().get(Event.REPORTING_USER), currentUser);
-			filterResponsible = cb.or(filterResponsible, cb.equal(eventJoins.getRoot().get(Event.RESPONSIBLE_USER), currentUser));
-
-			if (eventUserFilterCriteria != null && eventUserFilterCriteria.isIncludeUserCaseAndEventParticipantFilter()) {
-				filter = CriteriaBuilderHelper.or(cb, filter, createCaseAndEventParticipantFilter(queryContext));
-			}
-
-			if (eventUserFilterCriteria != null && eventUserFilterCriteria.isForceRegionJurisdiction()) {
-				filter = CriteriaBuilderHelper.or(cb, filter, cb.equal(eventJoins.getLocation().get(Location.REGION), currentUser.getRegion()));
-			}
-
-			if (filter != null) {
-				filter = CriteriaBuilderHelper.or(cb, filter, filterResponsible);
-			} else {
-				filter = filterResponsible;
 			}
 		}
 
-		if (currentUser.getLimitedDisease() != null) {
-			filter = CriteriaBuilderHelper.and(
-				cb,
-				filter,
-				cb.or(cb.equal(eventJoin.get(Event.DISEASE), currentUser.getLimitedDisease()), cb.isNull(eventJoin.get(Event.DISEASE))));
-		}
+		filter = CriteriaBuilderHelper.and(
+			cb,
+			filter,
+			CriteriaBuilderHelper.limitedDiseasePredicate(cb, currentUser, eventJoin.get(Event.DISEASE), cb.isNull(eventJoin.get(Event.DISEASE))));
 
 		if (RequestContextHolder.isMobileSync()) {
 			Predicate limitedChangeDatePredicate = CriteriaBuilderHelper.and(cb, createLimitedChangeDateFilter(cb, eventJoin));
@@ -615,7 +638,7 @@ public class EventService extends AbstractCoreAdoService<Event, EventJoins> {
 	}
 
 	@Override
-	public void deletePermanent(Event event) {
+	public boolean deletePermanent(Event event) {
 
 		// Delete all tasks associated with this event
 		List<Task> tasks = taskService.findBy(new TaskCriteria().event(new EventReferenceDto(event.getUuid())), true);
@@ -629,7 +652,7 @@ public class EventService extends AbstractCoreAdoService<Event, EventJoins> {
 			actionService.deletePermanent(action);
 		}
 
-		event.getEventPersons().forEach(eventParticipant -> eventParticipantService.deletePermanent(eventParticipant));
+		event.getEventParticipants().forEach(eventParticipant -> eventParticipantService.deletePermanent(eventParticipant));
 
 		sormasToSormasShareInfoService.getByAssociatedEntity(SormasToSormasShareInfo.EVENT, event.getUuid()).forEach(s -> {
 			s.setEvent(null);
@@ -654,6 +677,7 @@ public class EventService extends AbstractCoreAdoService<Event, EventJoins> {
 		removeFromSubordinateEvents(event);
 
 		super.deletePermanent(event);
+		return false;
 	}
 
 	private void removeFromSubordinateEvents(Event event) {
@@ -698,7 +722,7 @@ public class EventService extends AbstractCoreAdoService<Event, EventJoins> {
 			filter = CriteriaBuilderHelper.and(cb, filter, cb.equal(from.get(Event.DISEASE), eventCriteria.getDisease()));
 		}
 		if (eventCriteria.getDiseaseVariant() != null) {
-			filter = CriteriaBuilderHelper.and(cb, filter, cb.equal(from.get(Event.DISEASE_VARIANT), eventCriteria.getDiseaseVariant()));
+			filter = CriteriaBuilderHelper.and(cb, filter, cb.equal(from.get(Event.DISEASE_VARIANT_VALUE), eventCriteria.getDiseaseVariant().getValue()));
 		}
 		if (eventCriteria.getEventStatus() != null) {
 			filter = CriteriaBuilderHelper.and(cb, filter, cb.equal(from.get(Event.EVENT_STATUS), eventCriteria.getEventStatus()));
@@ -707,7 +731,7 @@ public class EventService extends AbstractCoreAdoService<Event, EventJoins> {
 			filter = CriteriaBuilderHelper.and(cb, filter, cb.equal(from.get(Event.RISK_LEVEL), eventCriteria.getRiskLevel()));
 		}
 		if (eventCriteria.getSpecificRisk() != null) {
-			filter = CriteriaBuilderHelper.and(cb, filter, cb.equal(from.get(Event.SPECIFIC_RISK), eventCriteria.getSpecificRisk()));
+			filter = CriteriaBuilderHelper.and(cb, filter, cb.equal(from.get(Event.SPECIFIC_RISK_VALUE), eventCriteria.getSpecificRisk().getValue()));
 		}
 		if (eventCriteria.getEventInvestigationStatus() != null) {
 			filter = CriteriaBuilderHelper
@@ -804,7 +828,8 @@ public class EventService extends AbstractCoreAdoService<Event, EventJoins> {
 					CriteriaBuilderHelper.unaccentedIlike(cb, personJoin.get(Person.FIRST_NAME), textFilter),
 					CriteriaBuilderHelper.unaccentedIlike(cb, personJoin.get(Person.LAST_NAME), textFilter),
 					CriteriaBuilderHelper.ilike(cb, personQueryContext.getSubqueryExpression(PersonQueryContext.PERSON_PHONE_SUBQUERY), textFilter),
-					CriteriaBuilderHelper.ilike(cb, personQueryContext.getSubqueryExpression(PersonQueryContext.PERSON_EMAIL_SUBQUERY), textFilter));
+					CriteriaBuilderHelper.ilike(cb, personQueryContext.getSubqueryExpression(PersonQueryContext.PERSON_EMAIL_SUBQUERY), textFilter),
+					CriteriaBuilderHelper.ilike(cb, personJoin.get(Person.NATIONAL_HEALTH_ID), textFilter));
 				filter = CriteriaBuilderHelper.and(cb, filter, likeFilters);
 			}
 			filter = CriteriaBuilderHelper.and(cb, filter, cb.isFalse(eventParticipantJoin.get(EventParticipant.DELETED)));
@@ -1152,4 +1177,12 @@ public class EventService extends AbstractCoreAdoService<Event, EventJoins> {
 		return true;
 	}
 
+	@Override
+	protected String getDeleteReferenceField(DeletionReference deletionReference) {
+		if (deletionReference == DeletionReference.REPORT) {
+			return Event.REPORT_DATE_TIME;
+		}
+
+		return super.getDeleteReferenceField(deletionReference);
+	}
 }

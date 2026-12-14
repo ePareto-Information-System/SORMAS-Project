@@ -16,6 +16,7 @@
 package de.symeda.sormas.backend.immunization;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -23,15 +24,24 @@ import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
 
+import de.symeda.sormas.api.CountryHelper;
 import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.EntityDto;
+import de.symeda.sormas.api.caze.CaseDataDto;
+import de.symeda.sormas.api.caze.VaccinationInfoSource;
+import de.symeda.sormas.api.caze.VaccinationStatus;
 import de.symeda.sormas.api.clinicalcourse.HealthConditionsDto;
+import de.symeda.sormas.api.common.DeletionDetails;
+import de.symeda.sormas.api.contact.ContactDto;
+import de.symeda.sormas.api.event.EventDto;
+import de.symeda.sormas.api.event.EventParticipantDto;
 import de.symeda.sormas.api.immunization.ImmunizationCriteria;
 import de.symeda.sormas.api.immunization.ImmunizationDto;
 import de.symeda.sormas.api.immunization.ImmunizationIndexDto;
@@ -42,13 +52,19 @@ import de.symeda.sormas.api.immunization.MeansOfImmunization;
 import de.symeda.sormas.api.person.PersonContactDetailDto;
 import de.symeda.sormas.api.person.PersonContactDetailType;
 import de.symeda.sormas.api.person.PersonDto;
+import de.symeda.sormas.api.person.PersonReferenceDto;
 import de.symeda.sormas.api.user.DefaultUserRole;
+import de.symeda.sormas.api.user.JurisdictionLevel;
 import de.symeda.sormas.api.user.UserDto;
+import de.symeda.sormas.api.user.UserRight;
+import de.symeda.sormas.api.utils.AccessDeniedException;
 import de.symeda.sormas.api.utils.DateHelper;
 import de.symeda.sormas.api.utils.UtilDate;
 import de.symeda.sormas.api.utils.ValidationRuntimeException;
 import de.symeda.sormas.backend.AbstractBeanTest;
+import de.symeda.sormas.backend.MockProducer;
 import de.symeda.sormas.backend.TestDataCreator;
+import de.symeda.sormas.backend.common.ConfigFacadeEjb;
 import de.symeda.sormas.backend.immunization.entity.Immunization;
 
 public class ImmunizationFacadeEjbTest extends AbstractBeanTest {
@@ -98,8 +114,179 @@ public class ImmunizationFacadeEjbTest extends AbstractBeanTest {
 			"Surv",
 			"OffCovid",
 			creator.getUserRoleReference(DefaultUserRole.SURVEILLANCE_OFFICER));
-		covidLimitedDistrictUser.setLimitedDisease(Disease.CORONAVIRUS);
+		covidLimitedDistrictUser.setLimitedDiseases(Collections.singleton(Disease.CORONAVIRUS));
 		getUserFacade().saveUser(covidLimitedDistrictUser, false);
+	}
+
+	@Test
+	public void testSuggestValidFromAndValidUntilUseCountrySpecificCalculator() {
+		loginWith(nationalUser);
+
+		String originalLocale = MockProducer.getProperties().getProperty(ConfigFacadeEjb.COUNTRY_LOCALE);
+		try {
+			MockProducer.getProperties().setProperty(ConfigFacadeEjb.COUNTRY_LOCALE, CountryHelper.COUNTRY_CODE_LUXEMBOURG);
+			Date validFrom = getImmunizationFacade()
+				.getSuggestedValidFrom(Disease.MEASLES, MeansOfImmunization.VACCINATION, UtilDate.from(LocalDate.of(2026, 1, 1)), 2);
+			assertEquals(UtilDate.from(LocalDate.of(2026, 1, 15)), validFrom);
+			assertEquals(
+				UtilDate.from(LocalDate.of(9999, 12, 31)),
+				getImmunizationFacade().getSuggestedValidUntil(Disease.MEASLES, MeansOfImmunization.VACCINATION, validFrom, 2));
+		} finally {
+			if (originalLocale != null) {
+				MockProducer.getProperties().setProperty(ConfigFacadeEjb.COUNTRY_LOCALE, originalLocale);
+			} else {
+				MockProducer.getProperties().remove(ConfigFacadeEjb.COUNTRY_LOCALE);
+			}
+		}
+
+		String originalLocale2 = MockProducer.getProperties().getProperty(ConfigFacadeEjb.COUNTRY_LOCALE);
+		try {
+			MockProducer.getProperties().setProperty(ConfigFacadeEjb.COUNTRY_LOCALE, CountryHelper.COUNTRY_CODE_GERMANY);
+			Date defaultValidFrom = getImmunizationFacade()
+				.getSuggestedValidFrom(Disease.MEASLES, MeansOfImmunization.VACCINATION, UtilDate.from(LocalDate.of(2026, 1, 1)), 2);
+			assertEquals(UtilDate.from(LocalDate.of(2026, 1, 1)), defaultValidFrom);
+			assertEquals(
+				UtilDate.from(LocalDate.of(9999, 12, 31)),
+				getImmunizationFacade().getSuggestedValidUntil(Disease.MEASLES, MeansOfImmunization.VACCINATION, defaultValidFrom, 2));
+		} finally {
+			if (originalLocale2 != null) {
+				MockProducer.getProperties().setProperty(ConfigFacadeEjb.COUNTRY_LOCALE, originalLocale2);
+			} else {
+				MockProducer.getProperties().remove(ConfigFacadeEjb.COUNTRY_LOCALE);
+			}
+		}
+	}
+
+	@Test
+	public void testSaveQuickImmunizationAutoFillsMissingValidityDates() {
+		loginWith(nationalUser);
+
+		String originalLocale = MockProducer.getProperties().getProperty(ConfigFacadeEjb.COUNTRY_LOCALE);
+		try {
+			MockProducer.getProperties().setProperty(ConfigFacadeEjb.COUNTRY_LOCALE, CountryHelper.COUNTRY_CODE_LUXEMBOURG);
+
+			PersonDto person = creator.createPerson("Quick", "Immunization");
+			ImmunizationDto dto = ImmunizationDto.build(person.toReference());
+			dto.setDisease(Disease.MEASLES);
+			dto.setReportingUser(nationalUser.toReference());
+			dto.setResponsibleRegion(rdcf1.region);
+			dto.setResponsibleDistrict(rdcf1.district);
+			dto.setReportDate(UtilDate.from(LocalDate.of(2026, 1, 1)));
+			dto.setMeansOfImmunization(MeansOfImmunization.VACCINATION);
+			dto.setNumberOfDoses(2);
+
+			ImmunizationDto saved =
+				getImmunizationFacade().saveQuickImmunization(dto, VaccinationInfoSource.VACCINATION_CARD, UtilDate.from(LocalDate.of(2026, 1, 1)));
+
+			assertEquals(UtilDate.from(LocalDate.of(2026, 1, 15)), saved.getValidFrom());
+			assertEquals(UtilDate.from(LocalDate.of(9999, 12, 31)), saved.getValidUntil());
+			assertNotNull(saved.getUuid());
+		} finally {
+			if (originalLocale != null) {
+				MockProducer.getProperties().setProperty(ConfigFacadeEjb.COUNTRY_LOCALE, originalLocale);
+			} else {
+				MockProducer.getProperties().remove(ConfigFacadeEjb.COUNTRY_LOCALE);
+			}
+		}
+	}
+
+	@Test
+	public void testDeleteImmunizationRecalculatesDependentVaccinationStatuses() {
+		loginWith(nationalUser);
+
+		Date matchingDate = new Date();
+		PersonDto person = creator.createPerson("Delete", "Immunization");
+		CaseDataDto caze = creator.createCase(nationalUser.toReference(), person.toReference(), rdcf1, c -> {
+			c.setDisease(Disease.EVD);
+			c.setReportDate(matchingDate);
+		});
+		ContactDto contact = creator.createContact(nationalUser.toReference(), person.toReference(), Disease.EVD, c -> {
+			c.setFirstContactDate(matchingDate);
+			c.setLastContactDate(matchingDate);
+			c.setReportDateTime(matchingDate);
+		});
+		EventDto event = creator.createEvent(nationalUser.toReference(), Disease.EVD, e -> {
+			e.setStartDate(matchingDate);
+			e.setEndDate(matchingDate);
+		});
+		EventParticipantDto eventParticipant = creator.createEventParticipant(event.toReference(), person, nationalUser.toReference());
+
+		ImmunizationDto immunization = creator.createImmunization(
+			Disease.EVD,
+			person.toReference(),
+			nationalUser.toReference(),
+			ImmunizationStatus.ACQUIRED,
+			MeansOfImmunization.VACCINATION,
+			ImmunizationManagementStatus.COMPLETED,
+			rdcf1);
+		immunization.setValidFrom(DateHelper.subtractDays(matchingDate, 2));
+		immunization.setValidUntil(DateHelper.addDays(matchingDate, 30));
+		immunization = getImmunizationFacade().save(immunization);
+
+		assertEquals(VaccinationStatus.VACCINATED, getCaseFacade().getByUuid(caze.getUuid()).getVaccinationStatus());
+		assertEquals(VaccinationStatus.VACCINATED, getContactFacade().getByUuid(contact.getUuid()).getVaccinationStatus());
+		assertEquals(VaccinationStatus.VACCINATED, getEventParticipantFacade().getByUuid(eventParticipant.getUuid()).getVaccinationStatus());
+
+		getImmunizationFacade().delete(immunization.getUuid(), new DeletionDetails());
+
+		assertEquals(VaccinationStatus.UNVACCINATED, getCaseFacade().getByUuid(caze.getUuid()).getVaccinationStatus());
+		assertEquals(VaccinationStatus.UNVACCINATED, getContactFacade().getByUuid(contact.getUuid()).getVaccinationStatus());
+		assertEquals(VaccinationStatus.UNVACCINATED, getEventParticipantFacade().getByUuid(eventParticipant.getUuid()).getVaccinationStatus());
+	}
+
+	@Test
+	public void testGetImmunizationByUuidForArchivedImmunization() {
+		UserDto user1 = creator.createUser(
+			null,
+			null,
+			null,
+			"User1",
+			"User1",
+			"User1",
+			JurisdictionLevel.NATION,
+			UserRight.CASE_VIEW,
+			UserRight.PERSON_VIEW,
+			UserRight.PERSON_EDIT,
+			UserRight.CONTACT_VIEW,
+			UserRight.CONTACT_EDIT,
+			UserRight.IMMUNIZATION_VIEW,
+			UserRight.IMMUNIZATION_VIEW_ARCHIVED);
+
+		UserDto user2 = creator.createUser(
+			null,
+			null,
+			null,
+			"User",
+			"User",
+			"User",
+			JurisdictionLevel.NATION,
+			UserRight.CASE_VIEW,
+			UserRight.PERSON_VIEW,
+			UserRight.PERSON_EDIT,
+			UserRight.CONTACT_VIEW,
+			UserRight.CONTACT_EDIT,
+			UserRight.IMMUNIZATION_VIEW);
+
+		PersonDto person = creator.createPerson("John", "Doe");
+		ImmunizationDto immunizationDto = creator.createImmunization(
+			Disease.CORONAVIRUS,
+			person.toReference(),
+			user1.toReference(),
+			ImmunizationStatus.ACQUIRED,
+			MeansOfImmunization.VACCINATION,
+			ImmunizationManagementStatus.COMPLETED,
+			rdcf1);
+
+		ImmunizationFacadeEjb.ImmunizationFacadeEjbLocal cut = getBean(ImmunizationFacadeEjb.ImmunizationFacadeEjbLocal.class);
+		cut.archive(immunizationDto.getUuid(), null);
+
+		//user1 has IMMUNIZATION_VIEW_ARCHIVED right
+		loginWith(user1);
+		assertEquals(getImmunizationFacade().getImmunizationByUuid(immunizationDto.getUuid()).getUuid(), immunizationDto.getUuid());
+
+		//user2 does not have IMMUNIZATION_VIEW_ARCHIVED right
+		loginWith(user2);
+		assertThrows(AccessDeniedException.class, () -> getImmunizationFacade().getImmunizationByUuid(immunizationDto.getUuid()));
 	}
 
 	@Test
@@ -132,7 +319,7 @@ public class ImmunizationFacadeEjbTest extends AbstractBeanTest {
 			MeansOfImmunization.VACCINATION,
 			ImmunizationManagementStatus.COMPLETED,
 			rdcf1);
-		ImmunizationDto actual = getImmunizationFacade().getByUuid(immunizationDto.getUuid());
+		ImmunizationDto actual = getImmunizationFacade().getImmunizationByUuid(immunizationDto.getUuid());
 		assertEquals(immunizationDto.getUuid(), actual.getUuid());
 		assertEquals(immunizationDto.getPerson(), actual.getPerson());
 	}
@@ -259,7 +446,7 @@ public class ImmunizationFacadeEjbTest extends AbstractBeanTest {
 		assertEquals(seenImmunization.getPerson().getLastName(), immunizationDto.getPerson().getLastName());
 
 		// assert getting non seen immunization in grid is pseudonymized
-		ImmunizationDto byUuid = getImmunizationFacade().getByUuid(nonSeenImmunization.getUuid());
+		ImmunizationDto byUuid = getImmunizationFacade().getImmunizationByUuid(nonSeenImmunization.getUuid());
 		assertEquals(nonSeenImmunization.getUuid(), byUuid.getUuid());
 		assertEquals("", byUuid.getPerson().getLastName());
 		assertEquals("", byUuid.getPerson().getFirstName());
@@ -424,29 +611,41 @@ public class ImmunizationFacadeEjbTest extends AbstractBeanTest {
 
 		// immunizations before status automation update
 		assertEquals(5, getImmunizationFacade().getAllAfter(UtilDate.from(LocalDate.now().minusDays(2))).size());
-		assertEquals(ImmunizationStatus.NOT_ACQUIRED, getImmunizationFacade().getByUuid(nonAcquiredImmunization.getUuid()).getImmunizationStatus());
-		assertEquals(ImmunizationStatus.PENDING, getImmunizationFacade().getByUuid(pendingImmunization.getUuid()).getImmunizationStatus());
-		assertEquals(ImmunizationStatus.EXPIRED, getImmunizationFacade().getByUuid(expiredImmunization.getUuid()).getImmunizationStatus());
+		assertEquals(
+			ImmunizationStatus.NOT_ACQUIRED,
+			getImmunizationFacade().getImmunizationByUuid(nonAcquiredImmunization.getUuid()).getImmunizationStatus());
+		assertEquals(
+			ImmunizationStatus.PENDING,
+			getImmunizationFacade().getImmunizationByUuid(pendingImmunization.getUuid()).getImmunizationStatus());
+		assertEquals(
+			ImmunizationStatus.EXPIRED,
+			getImmunizationFacade().getImmunizationByUuid(expiredImmunization.getUuid()).getImmunizationStatus());
 		assertEquals(
 			ImmunizationStatus.ACQUIRED,
-			getImmunizationFacade().getByUuid(acquiredImmunizationStillValid.getUuid()).getImmunizationStatus());
+			getImmunizationFacade().getImmunizationByUuid(acquiredImmunizationStillValid.getUuid()).getImmunizationStatus());
 		assertEquals(
 			ImmunizationStatus.ACQUIRED,
-			getImmunizationFacade().getByUuid(acquiredImmunizationNoLongerValid.getUuid()).getImmunizationStatus());
+			getImmunizationFacade().getImmunizationByUuid(acquiredImmunizationNoLongerValid.getUuid()).getImmunizationStatus());
 
 		getImmunizationFacade().updateImmunizationStatuses();
 
 		// immunizations after status automation update
 		assertEquals(5, getImmunizationFacade().getAllAfter(UtilDate.from(LocalDate.now().minusDays(2))).size());
-		assertEquals(ImmunizationStatus.NOT_ACQUIRED, getImmunizationFacade().getByUuid(nonAcquiredImmunization.getUuid()).getImmunizationStatus());
-		assertEquals(ImmunizationStatus.PENDING, getImmunizationFacade().getByUuid(pendingImmunization.getUuid()).getImmunizationStatus());
-		assertEquals(ImmunizationStatus.EXPIRED, getImmunizationFacade().getByUuid(expiredImmunization.getUuid()).getImmunizationStatus());
 		assertEquals(
-			ImmunizationStatus.ACQUIRED,
-			getImmunizationFacade().getByUuid(acquiredImmunizationStillValid.getUuid()).getImmunizationStatus());
+			ImmunizationStatus.NOT_ACQUIRED,
+			getImmunizationFacade().getImmunizationByUuid(nonAcquiredImmunization.getUuid()).getImmunizationStatus());
+		assertEquals(
+			ImmunizationStatus.PENDING,
+			getImmunizationFacade().getImmunizationByUuid(pendingImmunization.getUuid()).getImmunizationStatus());
 		assertEquals(
 			ImmunizationStatus.EXPIRED,
-			getImmunizationFacade().getByUuid(acquiredImmunizationNoLongerValid.getUuid()).getImmunizationStatus());
+			getImmunizationFacade().getImmunizationByUuid(expiredImmunization.getUuid()).getImmunizationStatus());
+		assertEquals(
+			ImmunizationStatus.ACQUIRED,
+			getImmunizationFacade().getImmunizationByUuid(acquiredImmunizationStillValid.getUuid()).getImmunizationStatus());
+		assertEquals(
+			ImmunizationStatus.EXPIRED,
+			getImmunizationFacade().getImmunizationByUuid(acquiredImmunizationNoLongerValid.getUuid()).getImmunizationStatus());
 	}
 
 	@Test
@@ -572,7 +771,7 @@ public class ImmunizationFacadeEjbTest extends AbstractBeanTest {
 			Arrays.asList(creator.createVaccinationDto(nationalUser.toReference(), immunization.toReference(), new HealthConditionsDto())));
 		getImmunizationFacade().save(immunization);
 
-		final ImmunizationDto immWithOneVac = getImmunizationFacade().getByUuid(immunization.getUuid());
+		final ImmunizationDto immWithOneVac = getImmunizationFacade().getImmunizationByUuid(immunization.getUuid());
 		assertEquals(1, immWithOneVac.getVaccinations().size());
 		assertEquals(ImmunizationManagementStatus.ONGOING, immWithOneVac.getImmunizationManagementStatus());
 		assertEquals(ImmunizationStatus.PENDING, immWithOneVac.getImmunizationStatus());
@@ -602,7 +801,7 @@ public class ImmunizationFacadeEjbTest extends AbstractBeanTest {
 				creator.createVaccinationDto(nationalUser.toReference(), immunization.toReference(), new HealthConditionsDto())));
 		getImmunizationFacade().save(immunization);
 
-		final ImmunizationDto immWithTwoVac = getImmunizationFacade().getByUuid(immunization.getUuid());
+		final ImmunizationDto immWithTwoVac = getImmunizationFacade().getImmunizationByUuid(immunization.getUuid());
 		assertEquals(2, immWithTwoVac.getVaccinations().size());
 		assertEquals(ImmunizationManagementStatus.COMPLETED, immWithTwoVac.getImmunizationManagementStatus());
 		assertEquals(ImmunizationStatus.ACQUIRED, immWithTwoVac.getImmunizationStatus());
@@ -631,7 +830,7 @@ public class ImmunizationFacadeEjbTest extends AbstractBeanTest {
 				creator.createVaccinationDto(nationalUser.toReference(), immunization.toReference(), new HealthConditionsDto())));
 		getImmunizationFacade().save(immunization);
 
-		final ImmunizationDto immWithTwoVac = getImmunizationFacade().getByUuid(immunization.getUuid());
+		final ImmunizationDto immWithTwoVac = getImmunizationFacade().getImmunizationByUuid(immunization.getUuid());
 		assertEquals(2, immWithTwoVac.getVaccinations().size());
 		assertEquals(ImmunizationManagementStatus.SCHEDULED, immWithTwoVac.getImmunizationManagementStatus());
 		assertEquals(ImmunizationStatus.EXPIRED, immWithTwoVac.getImmunizationStatus());
@@ -660,7 +859,7 @@ public class ImmunizationFacadeEjbTest extends AbstractBeanTest {
 				creator.createVaccinationDto(nationalUser.toReference(), immunization.toReference(), new HealthConditionsDto())));
 		getImmunizationFacade().save(immunization);
 
-		final ImmunizationDto immWithTwoVac = getImmunizationFacade().getByUuid(immunization.getUuid());
+		final ImmunizationDto immWithTwoVac = getImmunizationFacade().getImmunizationByUuid(immunization.getUuid());
 		assertEquals(2, immWithTwoVac.getVaccinations().size());
 		assertEquals(ImmunizationManagementStatus.SCHEDULED, immWithTwoVac.getImmunizationManagementStatus());
 		assertEquals(ImmunizationStatus.NOT_ACQUIRED, immWithTwoVac.getImmunizationStatus());
@@ -775,5 +974,53 @@ public class ImmunizationFacadeEjbTest extends AbstractBeanTest {
 		immunizationIndexDtos = getImmunizationFacade().getIndexList(immunizationCriteria, 0, 100, null);
 		assertEquals(1, immunizationIndexDtos.size());
 		assertEquals(immunizationDto2.getUuid(), immunizationIndexDtos.get(0).getUuid());
+	}
+
+	@Test
+	public void testGetCasesByPersonNationalHealthId() {
+
+		String originalLocale = MockProducer.getProperties().getProperty(ConfigFacadeEjb.COUNTRY_LOCALE);
+		try {
+			MockProducer.getProperties().setProperty(ConfigFacadeEjb.COUNTRY_LOCALE, CountryHelper.COUNTRY_CODE_LUXEMBOURG);
+			PersonReferenceDto person1 = creator.createPerson().toReference();
+			PersonDto personDto1 = getPersonFacade().getByUuid(person1.getUuid());
+			personDto1.setNationalHealthId("firstNationalId");
+			getPersonFacade().save(personDto1);
+			final ImmunizationDto immunization1 =
+				getImmunizationFacade().save(creator.createImmunization(Disease.CORONAVIRUS, person1, districtUser1.toReference(), rdcf1));
+
+			PersonReferenceDto person2 = creator.createPerson().toReference();
+			PersonDto personDto2 = getPersonFacade().getByUuid(person2.getUuid());
+			personDto2.setNationalHealthId("secondNationalId");
+			getPersonFacade().save(personDto2);
+			getImmunizationFacade().save(creator.createImmunization(Disease.CORONAVIRUS, person2, districtUser1.toReference(), rdcf1));
+
+			PersonReferenceDto person3 = creator.createPerson().toReference();
+			PersonDto personDto3 = getPersonFacade().getByUuid(person3.getUuid());
+			personDto3.setNationalHealthId("third");
+			getPersonFacade().save(personDto3);
+			getImmunizationFacade().save(creator.createImmunization(Disease.CORONAVIRUS, person3, districtUser1.toReference(), rdcf1));
+
+			ImmunizationCriteria immunizationCriteria = new ImmunizationCriteria();
+			immunizationCriteria.setNameAddressPhoneEmailLike("firstNationalId");
+
+			List<ImmunizationIndexDto> immunizationIndexDtos1 = getImmunizationFacade().getIndexList(immunizationCriteria, 0, 100, null);
+			assertEquals(1, immunizationIndexDtos1.size());
+			assertEquals(immunization1.getUuid(), immunizationIndexDtos1.get(0).getUuid());
+
+			immunizationCriteria.setNameAddressPhoneEmailLike("National");
+			List<ImmunizationIndexDto> immunizationIndexDtosNational = getImmunizationFacade().getIndexList(immunizationCriteria, 0, 100, null);
+			assertEquals(2, immunizationIndexDtosNational.size());
+
+			immunizationCriteria.setNameAddressPhoneEmailLike(null);
+			List<ImmunizationIndexDto> immunizationIndexDtosAll = getImmunizationFacade().getIndexList(immunizationCriteria, 0, 100, null);
+			assertEquals(3, immunizationIndexDtosAll.size());
+		} finally {
+			if (originalLocale != null) {
+				MockProducer.getProperties().setProperty(ConfigFacadeEjb.COUNTRY_LOCALE, originalLocale);
+			} else {
+				MockProducer.getProperties().remove(ConfigFacadeEjb.COUNTRY_LOCALE);
+			}
+		}
 	}
 }

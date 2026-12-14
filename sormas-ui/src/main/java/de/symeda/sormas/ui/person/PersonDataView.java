@@ -12,7 +12,7 @@ import de.symeda.sormas.api.person.PersonReferenceDto;
 import de.symeda.sormas.api.user.UserRight;
 import de.symeda.sormas.ui.ControllerProvider;
 import de.symeda.sormas.ui.SubMenu;
-import de.symeda.sormas.ui.UserProvider;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.utils.AbstractEditAllowedDetailView;
 import de.symeda.sormas.ui.utils.CommitDiscardWrapperComponent;
 import de.symeda.sormas.ui.utils.DetailSubComponentWrapper;
@@ -53,13 +53,9 @@ public class PersonDataView extends AbstractEditAllowedDetailView<PersonReferenc
 		CustomLayout layout = addPageLayout(container, editComponent);
 		setSubComponent(container);
 
-		addSideComponents(layout, null, null, getReference(), this::showUnsavedChangesPopup, isEditAllowed);
+		addSideComponents(layout, null, null, getReference(), null, null, this::showUnsavedChangesPopup, isEditAllowed);
 
-		setEditPermission(
-			editComponent,
-			UserProvider.getCurrent().hasUserRight(UserRight.PERSON_EDIT),
-			PersonDto.ADDRESSES,
-			PersonDto.PERSON_CONTACT_DETAILS);
+		setEditPermission(editComponent, UiUtil.permitted(UserRight.PERSON_EDIT), PersonDto.ADDRESSES, PersonDto.PERSON_CONTACT_DETAILS);
 	}
 
 	@Override

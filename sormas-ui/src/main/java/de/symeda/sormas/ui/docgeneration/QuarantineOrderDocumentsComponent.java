@@ -17,13 +17,15 @@ package de.symeda.sormas.ui.docgeneration;
 
 import static de.symeda.sormas.ui.docgeneration.DocGenerationHelper.isDocGenerationAllowed;
 
+import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.ReferenceDto;
 import de.symeda.sormas.api.caze.CaseDataDto;
 import de.symeda.sormas.api.contact.ContactDto;
 import de.symeda.sormas.api.docgeneneration.DocumentWorkflow;
+import de.symeda.sormas.api.docgeneneration.RootEntityType;
 import de.symeda.sormas.api.i18n.Captions;
 import de.symeda.sormas.api.sample.SampleCriteria;
-import de.symeda.sormas.api.travelentry.TravelEntryReferenceDto;
+import de.symeda.sormas.api.travelentry.TravelEntryDto;
 import de.symeda.sormas.api.vaccination.VaccinationCriteria;
 import de.symeda.sormas.ui.ControllerProvider;
 import de.symeda.sormas.ui.document.DocumentListComponent;
@@ -32,17 +34,21 @@ import de.symeda.sormas.ui.utils.LayoutWithSidePanel;
 
 public class QuarantineOrderDocumentsComponent extends AbstractDocumentGenerationComponent {
 
+	private static final long serialVersionUID = 85800761803338225L;
+
 	public static final String QUARANTINE_LOC = "quarantine";
 
-	public QuarantineOrderDocumentsComponent(
+	private QuarantineOrderDocumentsComponent(
+		RootEntityType rootEntityType,
 		ReferenceDto referenceDto,
 		DocumentWorkflow workflow,
+		Disease defaultDisease,
 		SampleCriteria sampleCriteria,
 		VaccinationCriteria vaccinationCriteria) {
 		super();
 		addDocumentBar(
 			() -> ControllerProvider.getDocGenerationController()
-				.showQuarantineOrderDocumentDialog(referenceDto, workflow, sampleCriteria, vaccinationCriteria, null),
+				.showQuarantineOrderDocumentDialog(rootEntityType, referenceDto, workflow, defaultDisease, sampleCriteria, vaccinationCriteria, null),
 			Captions.DocumentTemplate_QuarantineOrder);
 	}
 
@@ -51,73 +57,104 @@ public class QuarantineOrderDocumentsComponent extends AbstractDocumentGeneratio
 		VaccinationCriteria vaccinationCriteria = new VaccinationCriteria.Builder(caze.getPerson()).withDisease(caze.getDisease()).build();
 		addComponentToLayout(
 			targetLayout,
+			RootEntityType.ROOT_CASE,
 			caze.toReference(),
 			DocumentWorkflow.QUARANTINE_ORDER_CASE,
+			caze.getDisease(),
 			sampleCriteria,
 			vaccinationCriteria,
 			documentList);
 	}
 
-	public static void addComponentToLayout(LayoutWithSidePanel targetLayout, ContactDto contact, DocumentListComponent documentList) {
-		VaccinationCriteria vaccinationCriteria =
-			new VaccinationCriteria.Builder(contact.getPerson()).withDisease(contact.getDisease()).build();
+	public static void addComponentToLayout(
+		LayoutWithSidePanel targetLayout,
+		ContactDto contact,
+		Disease defaultDisease,
+		DocumentListComponent documentList) {
+		VaccinationCriteria vaccinationCriteria = new VaccinationCriteria.Builder(contact.getPerson()).withDisease(contact.getDisease()).build();
 		SampleCriteria sampleCriteria = new SampleCriteria().contact(contact.toReference());
 
 		addComponentToLayout(
 			targetLayout,
+			RootEntityType.ROOT_CONTACT,
 			contact.toReference(),
 			DocumentWorkflow.QUARANTINE_ORDER_CONTACT,
+			defaultDisease,
 			sampleCriteria,
 			vaccinationCriteria,
 			documentList);
 	}
 
-	public static void addComponentToLayout(
-		LayoutWithSidePanel targetLayout,
-		TravelEntryReferenceDto travelEntry,
-		DocumentListComponent documentList) {
-		addComponentToLayout(targetLayout, travelEntry, DocumentWorkflow.QUARANTINE_ORDER_TRAVEL_ENTRY, null, null, documentList);
+	public static void addComponentToLayout(LayoutWithSidePanel targetLayout, TravelEntryDto travelEntry, DocumentListComponent documentList) {
+		addComponentToLayout(
+			targetLayout,
+			RootEntityType.ROOT_TRAVEL_ENTRY,
+			travelEntry.toReference(),
+			DocumentWorkflow.QUARANTINE_ORDER_TRAVEL_ENTRY,
+			travelEntry.getDisease(),
+			null,
+			null,
+			documentList);
 	}
 
 	public static void addComponentToLayout(
 		LayoutWithSidePanel targetLayout,
+		RootEntityType rootEntityType,
 		ReferenceDto referenceDto,
 		DocumentWorkflow workflow,
+		Disease defaultDisease,
 		SampleCriteria sampleCriteria,
 		VaccinationCriteria vaccinationCriteria) {
 		if (isDocGenerationAllowed()) {
 			QuarantineOrderDocumentsComponent docGenerationComponent =
-				new QuarantineOrderDocumentsComponent(referenceDto, workflow, sampleCriteria, vaccinationCriteria);
+				new QuarantineOrderDocumentsComponent(rootEntityType, referenceDto, workflow, defaultDisease, sampleCriteria, vaccinationCriteria);
 			docGenerationComponent.addStyleName(CssStyles.SIDE_COMPONENT);
 			targetLayout.addSidePanelComponent(docGenerationComponent, QUARANTINE_LOC);
 		}
 	}
 
-	public static void addComponentToLayout(
+	private static void addComponentToLayout(
 		LayoutWithSidePanel targetLayout,
+		RootEntityType rootEntityType,
 		ReferenceDto referenceDto,
 		DocumentWorkflow workflow,
+		Disease defaultDisease,
 		SampleCriteria sampleCriteria,
 		VaccinationCriteria vaccinationCriteria,
 		DocumentListComponent documentListComponent) {
 		if (isDocGenerationAllowed()) {
-			QuarantineOrderDocumentsComponent docGenerationComponent =
-				new QuarantineOrderDocumentsComponent(referenceDto, workflow, sampleCriteria, vaccinationCriteria, documentListComponent);
+			QuarantineOrderDocumentsComponent docGenerationComponent = new QuarantineOrderDocumentsComponent(
+				rootEntityType,
+				referenceDto,
+				workflow,
+				defaultDisease,
+				sampleCriteria,
+				vaccinationCriteria,
+				documentListComponent);
 			docGenerationComponent.addStyleName(CssStyles.SIDE_COMPONENT);
 			targetLayout.addSidePanelComponent(docGenerationComponent, QUARANTINE_LOC);
 		}
 	}
 
-	public QuarantineOrderDocumentsComponent(
+	private QuarantineOrderDocumentsComponent(
+		RootEntityType rootEntityType,
 		ReferenceDto referenceDto,
 		DocumentWorkflow workflow,
+		Disease defaultDisease,
 		SampleCriteria sampleCriteria,
 		VaccinationCriteria vaccinationCriteria,
 		DocumentListComponent documentListComponent) {
 		super();
 		addDocumentBar(
 			() -> ControllerProvider.getDocGenerationController()
-				.showQuarantineOrderDocumentDialog(referenceDto, workflow, sampleCriteria, vaccinationCriteria, documentListComponent),
+				.showQuarantineOrderDocumentDialog(
+					rootEntityType,
+					referenceDto,
+					workflow,
+					defaultDisease,
+					sampleCriteria,
+					vaccinationCriteria,
+					documentListComponent),
 			Captions.DocumentTemplate_QuarantineOrder);
 	}
 }

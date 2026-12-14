@@ -14,10 +14,11 @@ import de.symeda.sormas.api.task.TaskContext;
 import de.symeda.sormas.api.travelentry.TravelEntryDto;
 import de.symeda.sormas.api.user.UserRight;
 import de.symeda.sormas.ui.ControllerProvider;
-import de.symeda.sormas.ui.UserProvider;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.caze.CaseInfoLayout;
 import de.symeda.sormas.ui.docgeneration.QuarantineOrderDocumentsComponent;
 import de.symeda.sormas.ui.document.DocumentListComponent;
+import de.symeda.sormas.ui.email.ExternalEmailSideComponent;
 import de.symeda.sormas.ui.task.TaskListComponent;
 import de.symeda.sormas.ui.utils.ButtonHelper;
 import de.symeda.sormas.ui.utils.CommitDiscardWrapperComponent;
@@ -33,6 +34,7 @@ public class TravelEntryDataView extends AbstractTravelEntryView {
 	public static final String CASE_LOC = "case";
 	public static final String DOCUMENTS_LOC = "documents";
 	public static final String TASKS_LOC = "tasks";
+	public static final String EXTERNAL_EMAILS_LOC = "externalEmails";
 
 	private CommitDiscardWrapperComponent<TravelEntryDataForm> editComponent;
 
@@ -59,14 +61,17 @@ public class TravelEntryDataView extends AbstractTravelEntryView {
 		setSubComponent(container);
 		container.setEnabled(true);
 
-		LayoutWithSidePanel layout =
-			new LayoutWithSidePanel(editComponent, CASE_LOC, DOCUMENTS_LOC, QuarantineOrderDocumentsComponent.QUARANTINE_LOC, TASKS_LOC);
+		LayoutWithSidePanel layout = new LayoutWithSidePanel(
+			editComponent,
+			CASE_LOC,
+			DOCUMENTS_LOC,
+			QuarantineOrderDocumentsComponent.QUARANTINE_LOC,
+			TASKS_LOC,
+			EXTERNAL_EMAILS_LOC);
 
 		container.addComponent(layout);
 
-		UserProvider currentUser = UserProvider.getCurrent();
-		boolean caseButtonVisible = currentUser != null && currentUser.hasUserRight(UserRight.CASE_CREATE);
-
+		boolean caseButtonVisible = UiUtil.permitted(FeatureType.CASE_SURVEILANCE, UserRight.CASE_CREATE);
 		CaseReferenceDto resultingCase = travelEntryDto.getResultingCase();
 		if (resultingCase == null && caseButtonVisible) {
 			Button createCaseButton = ButtonHelper.createButton(Captions.travelEntryCreateCase, e -> showUnsavedChangesPopup(() -> {
@@ -84,8 +89,7 @@ public class TravelEntryDataView extends AbstractTravelEntryView {
 		boolean editAllowed = isEditAllowed();
 		DocumentListComponent documentList = null;
 
-		if (FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.DOCUMENTS)
-			&& UserProvider.getCurrent().hasUserRight(UserRight.DOCUMENT_VIEW)) {
+		if (UiUtil.permitted(FeatureType.DOCUMENTS, UserRight.DOCUMENT_VIEW)) {
 			documentList = new DocumentListComponent(
 				DocumentRelatedEntityType.TRAVEL_ENTRY,
 				getReference(),
@@ -96,10 +100,9 @@ public class TravelEntryDataView extends AbstractTravelEntryView {
 			layout.addSidePanelComponent(new SideComponentLayout(documentList), DOCUMENTS_LOC);
 		}
 
-		QuarantineOrderDocumentsComponent.addComponentToLayout(layout, getTravelEntryRef(), documentList);
+		QuarantineOrderDocumentsComponent.addComponentToLayout(layout, travelEntryDto, documentList);
 
-		if (FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.TASK_MANAGEMENT)
-			&& UserProvider.getCurrent().hasUserRight(UserRight.TASK_VIEW)) {
+		if (UiUtil.permitted(FeatureType.TASK_MANAGEMENT, UserRight.TASK_VIEW)) {
 			TaskListComponent taskList = new TaskListComponent(
 				TaskContext.TRAVEL_ENTRY,
 				getTravelEntryRef(),
@@ -108,6 +111,12 @@ public class TravelEntryDataView extends AbstractTravelEntryView {
 				editAllowed);
 			taskList.addStyleName(CssStyles.SIDE_COMPONENT);
 			layout.addSidePanelComponent(taskList, TASKS_LOC);
+		}
+
+		if (UiUtil.permitted(FeatureType.EXTERNAL_EMAILS, UserRight.EXTERNAL_EMAIL_SEND)) {
+			ExternalEmailSideComponent externalEmailSideComponent =
+				ExternalEmailSideComponent.forTravelEntry(travelEntryDto, editAllowed, this::showUnsavedChangesPopup);
+			layout.addSidePanelComponent(new SideComponentLayout(externalEmailSideComponent), EXTERNAL_EMAILS_LOC);
 		}
 
 		final boolean deleted = FacadeProvider.getTravelEntryFacade().isDeleted(uuid);

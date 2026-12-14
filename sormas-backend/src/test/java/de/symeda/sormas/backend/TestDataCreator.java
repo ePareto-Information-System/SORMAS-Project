@@ -28,6 +28,8 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import javax.annotation.Nullable;
+
 import org.jetbrains.annotations.NotNull;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -62,9 +64,15 @@ import de.symeda.sormas.api.customizableenum.CustomizableEnumType;
 import de.symeda.sormas.api.disease.DiseaseConfigurationDto;
 import de.symeda.sormas.api.disease.DiseaseVariant;
 import de.symeda.sormas.api.document.DocumentDto;
+import de.symeda.sormas.api.document.DocumentRelatedEntityDto;
 import de.symeda.sormas.api.document.DocumentRelatedEntityType;
 import de.symeda.sormas.api.environment.EnvironmentDto;
 import de.symeda.sormas.api.environment.EnvironmentMedia;
+import de.symeda.sormas.api.environment.EnvironmentReferenceDto;
+import de.symeda.sormas.api.environment.environmentsample.EnvironmentSampleDto;
+import de.symeda.sormas.api.environment.environmentsample.EnvironmentSampleMaterial;
+import de.symeda.sormas.api.environment.environmentsample.EnvironmentSampleReferenceDto;
+import de.symeda.sormas.api.environment.environmentsample.Pathogen;
 import de.symeda.sormas.api.epidata.EpiDataDto;
 import de.symeda.sormas.api.event.EventDto;
 import de.symeda.sormas.api.event.EventInvestigationStatus;
@@ -105,6 +113,7 @@ import de.symeda.sormas.api.person.PersonContactDetailType;
 import de.symeda.sormas.api.person.PersonDto;
 import de.symeda.sormas.api.person.PersonReferenceDto;
 import de.symeda.sormas.api.person.Sex;
+import de.symeda.sormas.api.person.notifier.NotifierDto;
 import de.symeda.sormas.api.sample.AdditionalTestDto;
 import de.symeda.sormas.api.sample.PathogenTestDto;
 import de.symeda.sormas.api.sample.PathogenTestResultType;
@@ -117,6 +126,9 @@ import de.symeda.sormas.api.share.ExternalShareStatus;
 import de.symeda.sormas.api.sormastosormas.SormasToSormasOriginInfoDto;
 import de.symeda.sormas.api.sormastosormas.share.incoming.ShareRequestDataType;
 import de.symeda.sormas.api.sormastosormas.share.incoming.ShareRequestStatus;
+import de.symeda.sormas.api.specialcaseaccess.SpecialCaseAccessDto;
+import de.symeda.sormas.api.survey.SurveyDto;
+import de.symeda.sormas.api.survey.SurveyTokenDto;
 import de.symeda.sormas.api.systemevents.SystemEventDto;
 import de.symeda.sormas.api.systemevents.SystemEventStatus;
 import de.symeda.sormas.api.systemevents.SystemEventType;
@@ -191,6 +203,15 @@ public class TestDataCreator {
 		return userRoleDtoMap.get(userRole);
 	}
 
+	public UserRoleReferenceDto createUserRoleWithRestrictedAccessToAssignedEntitiesUsingTemplate(DefaultUserRole templateUserRole) {
+		UserRoleDto userRole = new UserRoleDto();
+		userRole.setCaption(templateUserRole.toString() + "Restricted");
+		userRole.setJurisdictionLevel(templateUserRole.getJurisdictionLevel());
+		userRole.setUserRights(Arrays.stream(templateUserRole.getDefaultUserRights().toArray(new UserRight[0])).collect(Collectors.toSet()));
+		userRole.setRestrictAccessToAssignedEntities(true);
+		return beanTest.getUserRoleFacade().saveUserRole(userRole).toReference();
+	}
+
 	public UserRole getUserRole(DefaultUserRole userRole) {
 		if (userRoleMap.isEmpty()) {
 			createUserRoles();
@@ -222,6 +243,22 @@ public class TestDataCreator {
 			"Surv",
 			"Off",
 			getUserRoleReference(DefaultUserRole.SURVEILLANCE_OFFICER));
+	}
+
+	public UserDto createSurveillanceOfficerWithRestrictedAccessToAssignedEntities(RDCF rdcf) {
+		if (rdcf == null) {
+			rdcf = createRDCF("Region", "District", "Community", "Facility");
+		}
+
+		final UserDto user = createUser(
+			rdcf.region.getUuid(),
+			rdcf.district.getUuid(),
+			rdcf.facility.getUuid(),
+			"SurvOff",
+			"RestrictedAccess",
+			createUserRoleWithRestrictedAccessToAssignedEntitiesUsingTemplate(DefaultUserRole.SURVEILLANCE_OFFICER));
+
+		return user;
 	}
 
 	public UserDto createContactOfficer(RDCF rdcf) {
@@ -267,8 +304,24 @@ public class TestDataCreator {
 			roles);
 	}
 
+	public UserDto createUser(RDCF rdcf, DefaultUserRole defaultUserRole) {
+		return createUser(rdcf, "User", defaultUserRole);
+	}
+
+	public UserDto createUser(RDCF rdcf, String lastName, DefaultUserRole defaultUserRole) {
+		UserRoleReferenceDto userRole = getUserRoleReference(defaultUserRole);
+		return createUser(rdcf.region.getUuid(), rdcf.district.getUuid(), rdcf.facility.getUuid(), userRole.getCaption(), lastName, userRole);
+	}
+
 	public UserDto createUser(RDCF rdcf, String firstName, String lastName, UserRoleReferenceDto... roles) {
-		return createUser(rdcf.region.getUuid(), rdcf.district.getUuid(), rdcf.facility.getUuid(), firstName, lastName, roles);
+		return createUser(
+			rdcf.region.getUuid(),
+			rdcf.district.getUuid(),
+			rdcf.community.getUuid(),
+			rdcf.facility.getUuid(),
+			firstName,
+			lastName,
+			roles);
 	}
 
 	public UserDto createUser(
@@ -324,7 +377,9 @@ public class TestDataCreator {
 		user.setLastName(lastName);
 		user.setUserName(firstName + lastName);
 		user.setUserRoles(new HashSet<>(Arrays.asList(roles)));
-		user.setLimitedDisease(limitedDisease);
+		if (limitedDisease != null) {
+			user.setLimitedDiseases(Collections.singleton(limitedDisease));
+		}
 		user.setRegion(beanTest.getRegionFacade().getReferenceByUuid(regionUuid));
 		user.setDistrict(beanTest.getDistrictFacade().getReferenceByUuid(districtUuid));
 		user.setCommunity(beanTest.getCommunityFacade().getReferenceByUuid(communityUuid));
@@ -489,7 +544,7 @@ public class TestDataCreator {
 			user = createSurveillanceSupervisor(rdcf);
 		}
 
-		PersonDto cazePerson = createPerson("Case", "Person", Sex.UNKNOWN);
+		PersonDto cazePerson = createPerson("Case", "Person", Sex.UNKNOWN, 1980, 1, 1);
 		return createCase(
 			user.toReference(),
 			cazePerson.toReference(),
@@ -542,7 +597,7 @@ public class TestDataCreator {
 		RDCF rdcf,
 		Consumer<CaseDataDto> setCustomFields) {
 
-		CaseDataDto caze = CaseDataDto.build(cazePerson, disease);
+		CaseDataDto caze = CaseDataDto.build(cazePerson, disease, HealthConditionsDto.build(), null);
 		caze.setReportDate(reportAndOnsetDate);
 		caze.setReportingUser(user);
 		caze.getSymptoms().setOnsetDate(reportAndOnsetDate);
@@ -915,7 +970,7 @@ public class TestDataCreator {
 	}
 
 	public TaskDto createTask(UserReferenceDto assigneeUser) {
-		return createTask(TaskContext.GENERAL, TaskType.OTHER, TaskStatus.PENDING, null, null, null, new Date(), assigneeUser);
+		return createTask(TaskContext.GENERAL, TaskType.OTHER, TaskStatus.PENDING, null, null, null, null, new Date(), assigneeUser);
 	}
 
 	public TaskDto createTask(TaskContext context, ReferenceDto entityRef, Consumer<TaskDto> customConfig) {
@@ -938,6 +993,7 @@ public class TestDataCreator {
 		CaseReferenceDto caze,
 		ContactReferenceDto contact,
 		EventReferenceDto event,
+		EnvironmentReferenceDto environment,
 		Date dueDate,
 		UserReferenceDto assigneeUser) {
 
@@ -951,6 +1007,9 @@ public class TestDataCreator {
 			break;
 		case EVENT:
 			entityRef = event;
+			break;
+		case ENVIRONMENT:
+			entityRef = environment;
 			break;
 		case GENERAL:
 			entityRef = null;
@@ -1236,7 +1295,7 @@ public class TestDataCreator {
 		FacilityReferenceDto lab,
 		Consumer<SampleDto> customSettings) {
 
-		SampleDto sample = SampleDto.build(reportingUser, associatedCase);
+		SampleDto sample = SampleDto.build(reportingUser, associatedCase, beanTest.getFacilityFacade().getReferenceByUuid(lab.getUuid()));
 		sample.setSampleDateTime(new Date());
 		sample.setReportDateTime(new Date());
 		sample.setSampleMaterial(SampleMaterial.BLOOD);
@@ -1270,7 +1329,7 @@ public class TestDataCreator {
 		SampleMaterial sampleMaterial,
 		Facility lab,
 		Consumer<SampleDto> customConfig) {
-		SampleDto sample = SampleDto.build(reportingUser, associatedCase);
+		SampleDto sample = SampleDto.build(reportingUser, associatedCase, beanTest.getFacilityFacade().getReferenceByUuid(lab.getUuid()));
 		sample.setSampleDateTime(sampleDateTime);
 		sample.setReportDateTime(reportDateTime);
 		sample.setSampleMaterial(sampleMaterial);
@@ -1294,7 +1353,7 @@ public class TestDataCreator {
 		SampleMaterial sampleMaterial,
 		FacilityReferenceDto lab) {
 
-		SampleDto sample = SampleDto.build(reportingUser, associatedCase);
+		SampleDto sample = SampleDto.build(reportingUser, associatedCase, lab);
 		sample.setSampleDateTime(sampleDateTime);
 		sample.setReportDateTime(reportDateTime);
 		sample.setSampleMaterial(sampleMaterial);
@@ -1437,7 +1496,7 @@ public class TestDataCreator {
 	public PathogenTestDto createPathogenTest(SampleReferenceDto sample, UserReferenceDto labUser, Consumer<PathogenTestDto> extraConfig) {
 		return createPathogenTest(
 			sample,
-			PathogenTestType.ANTIGEN_DETECTION,
+			PathogenTestType.LATERAL_FLOW_ASSAY,
 			null,
 			new Date(),
 			(FacilityReferenceDto) null,
@@ -1478,6 +1537,31 @@ public class TestDataCreator {
 	}
 
 	public PathogenTestDto createPathogenTest(
+		EnvironmentSampleReferenceDto sample,
+		PathogenTestType testType,
+		Pathogen testedPathogen,
+		FacilityReferenceDto lab,
+		UserReferenceDto labUser,
+		PathogenTestResultType testResult,
+		Consumer<PathogenTestDto> extraConfig) {
+
+		PathogenTestDto sampleTest = PathogenTestDto.build(sample, labUser);
+		sampleTest.setTestType(testType);
+		sampleTest.setLab(lab);
+		sampleTest.setTestedPathogen(testedPathogen);
+		sampleTest.setTestResult(testResult);
+		sampleTest.setTestResultVerified(true);
+		sampleTest.setTestDateTime(new Date());
+
+		if (extraConfig != null) {
+			extraConfig.accept(sampleTest);
+		}
+
+		sampleTest = beanTest.getPathogenTestFacade().savePathogenTest(sampleTest);
+		return sampleTest;
+	}
+
+	public PathogenTestDto createPathogenTest(
 		SampleReferenceDto sample,
 		PathogenTestType testType,
 		Disease testedDisease,
@@ -1507,7 +1591,7 @@ public class TestDataCreator {
 	}
 
 	public PathogenTestDto createPathogenTest(CaseDataDto associatedCase, PathogenTestType testType, PathogenTestResultType resultType) {
-		return createPathogenTest(associatedCase, null, testType, resultType);
+		return createPathogenTest(associatedCase, Disease.CORONAVIRUS, testType, resultType);
 	}
 
 	public PathogenTestDto createPathogenTest(SampleReferenceDto sample, CaseDataDto associatedCase) {
@@ -1515,7 +1599,7 @@ public class TestDataCreator {
 
 		return createPathogenTest(
 			sample,
-			PathogenTestType.ANTIGEN_DETECTION,
+			PathogenTestType.LATERAL_FLOW_ASSAY,
 			associatedCase.getDisease(),
 			new Date(),
 			rdcf.facility,
@@ -1671,19 +1755,47 @@ public class TestDataCreator {
 	}
 
 	public RDCF createRDCF() {
-		return createRDCF("Region", "District", "Community", "Facility", "PointOfEntry");
+		return createRDCF("Region", "District", "Community", "Facility", FacilityType.HOSPITAL, "PointOfEntry", false);
+	}
+
+	public RDCF createRDCF(boolean deafultRdcf) {
+		return createRDCF("Region", "District", "Community", "Facility", FacilityType.HOSPITAL, "PointOfEntry", false, deafultRdcf);
 	}
 
 	public RDCF createRDCF(String regionName, String districtName, String communityName, String facilityName) {
-		return createRDCF(regionName, districtName, communityName, facilityName, null);
+		return createRDCF(regionName, districtName, communityName, facilityName, FacilityType.HOSPITAL, null, false);
 	}
 
 	public RDCF createRDCF(String regionName, String districtName, String communityName, String facilityName, String pointOfEntryName) {
+		return createRDCF(regionName, districtName, communityName, facilityName, FacilityType.HOSPITAL, pointOfEntryName, false);
+	}
 
-		Region region = createRegion(regionName);
-		District district = createDistrict(districtName, region);
-		Community community = createCommunity(communityName, district);
-		Facility facility = createFacility(facilityName, region, district, community);
+	public RDCF createRDCF(
+		String regionName,
+		String districtName,
+		String communityName,
+		String facilityName,
+		FacilityType facilityType,
+		String pointOfEntryName,
+		boolean withExternalIds) {
+		return createRDCF(regionName, districtName, communityName, facilityName, facilityType, pointOfEntryName, withExternalIds, false);
+	}
+
+	public RDCF createRDCF(
+		String regionName,
+		String districtName,
+		String communityName,
+		String facilityName,
+		FacilityType facilityType,
+		String pointOfEntryName,
+		boolean withExternalIds,
+		boolean defaultRdcf) {
+
+		Region region = createRegion(regionName, withExternalIds ? regionName + "_externalId" : null, defaultRdcf);
+		District district = createDistrict(districtName, region, withExternalIds ? districtName + "_externalId" : null, defaultRdcf);
+		Community community = createCommunity(communityName, district, withExternalIds ? communityName + "_externalId" : null, defaultRdcf);
+		Facility facility =
+			createFacility(facilityName, facilityType, region, district, community, withExternalIds ? facilityName + "_externalId" : null);
 
 		PointOfEntry pointOfEntry = null;
 		if (pointOfEntryName != null) {
@@ -1755,11 +1867,12 @@ public class TestDataCreator {
 	}
 
 	public Region createRegion(String regionName) {
-		return createRegion(regionName, null);
+		return createRegion(regionName, null, false);
 	}
 
-	public Region createRegion(String regionName, String externalId) {
+	public Region createRegion(String regionName, String externalId, boolean deafultRegion) {
 		Region region = getRegion(regionName, externalId);
+		region.setDefaultInfrastructure(deafultRegion);
 		beanTest.getRegionService().persist(region);
 		return region;
 	}
@@ -1782,11 +1895,12 @@ public class TestDataCreator {
 	}
 
 	public District createDistrict(String districtName, Region region) {
-		return createDistrict(districtName, region, null);
+		return createDistrict(districtName, region, null, false);
 	}
 
-	public District createDistrict(String districtName, Region region, String externalId) {
+	public District createDistrict(String districtName, Region region, String externalId, boolean defaultDistrict) {
 		District district = getDistrict(districtName, region, externalId);
+		district.setDefaultInfrastructure(defaultDistrict);
 		beanTest.getDistrictService().persist(district);
 		return district;
 	}
@@ -1810,11 +1924,12 @@ public class TestDataCreator {
 	}
 
 	public Community createCommunity(String communityName, District district) {
-		return createCommunity(communityName, district, null);
+		return createCommunity(communityName, district, null, false);
 	}
 
-	public Community createCommunity(String communityName, District district, String externalId) {
+	public Community createCommunity(String communityName, District district, String externalId, boolean defaultCommunity) {
 		Community community = getCommunity(communityName, district, externalId);
+		community.setDefaultInfrastructure(defaultCommunity);
 		beanTest.getCommunityService().persist(community);
 		return community;
 	}
@@ -1893,6 +2008,26 @@ public class TestDataCreator {
 		return facility;
 	}
 
+	public FacilityDto createFacility(
+		String facilityName,
+		RegionReferenceDto region,
+		DistrictReferenceDto district,
+		Consumer<FacilityDto> extraConfig) {
+
+		FacilityDto facility = FacilityDto.build();
+		facility.setName(facilityName);
+		facility.setRegion(region);
+		facility.setDistrict(district);
+		facility.setType(FacilityType.HOSPITAL);
+
+		if (extraConfig != null) {
+			extraConfig.accept(facility);
+		}
+
+		beanTest.getFacilityFacade().save(facility);
+		return facility;
+	}
+
 	public PointOfEntry createPointOfEntry(String pointOfEntryName, Region region, District district) {
 		return createPointOfEntry(pointOfEntryName, region, district, null);
 	}
@@ -1938,7 +2073,34 @@ public class TestDataCreator {
 		Boolean primary,
 		Boolean caseSurveillance,
 		Boolean aggregateReporting,
-		List<String> ageGroups) {
+		List<String> ageGroups,
+		Boolean incubationPeriodEnabled,
+		int minIncubationPeriod,
+		int maxIncubationPeriod) {
+		updateDiseaseConfiguration(
+			disease,
+			active,
+			primary,
+			caseSurveillance,
+			aggregateReporting,
+			ageGroups,
+			null,
+			incubationPeriodEnabled,
+			minIncubationPeriod,
+			maxIncubationPeriod);
+	}
+
+	public void updateDiseaseConfiguration(
+		Disease disease,
+		Boolean active,
+		Boolean primary,
+		Boolean caseSurveillance,
+		Boolean aggregateReporting,
+		List<String> ageGroups,
+		Integer automaticSampleAssignmentThreshold,
+		Boolean incubationPeriodEnabled,
+		int minIncubationPeriod,
+		int maxIncubationPeriod) {
 		DiseaseConfigurationDto config =
 			DiseaseConfigurationFacadeEjbLocal.toDto(beanTest.getDiseaseConfigurationService().getDiseaseConfiguration(disease));
 		config.setActive(active);
@@ -1946,6 +2108,10 @@ public class TestDataCreator {
 		config.setCaseSurveillanceEnabled(caseSurveillance);
 		config.setAggregateReportingEnabled(aggregateReporting);
 		config.setAgeGroups(ageGroups);
+		config.setMaxIncubationPeriod(maxIncubationPeriod);
+		config.setMinIncubationPeriod(minIncubationPeriod);
+		config.setIncubationPeriodEnabled(incubationPeriodEnabled);
+		config.setAutomaticSampleAssignmentThreshold(automaticSampleAssignmentThreshold);
 		beanTest.getDiseaseConfigurationFacade().saveDiseaseConfiguration(config);
 	}
 
@@ -1974,10 +2140,9 @@ public class TestDataCreator {
 		document.setName(name);
 		document.setMimeType(contentType);
 		document.setSize(size);
-		document.setRelatedEntityType(relatedEntityType);
-		document.setRelatedEntityUuid(relatedEntityUuid);
+		DocumentRelatedEntityDto documentRelatedEntities = DocumentRelatedEntityDto.build(relatedEntityType, relatedEntityUuid);
 
-		return beanTest.getDocumentFacade().saveDocument(document, content);
+		return beanTest.getDocumentFacade().saveDocument(document, content, Collections.singletonList(documentRelatedEntities));
 	}
 
 	public ExportConfigurationDto createExportConfiguration(String name, ExportType exportType, Set<String> properites, UserReferenceDto user) {
@@ -2085,12 +2250,30 @@ public class TestDataCreator {
 		CustomizableEnumValue diseaseVariant = new CustomizableEnumValue();
 		diseaseVariant.setDataType(CustomizableEnumType.DISEASE_VARIANT);
 		diseaseVariant.setValue("BF.1.2");
-		diseaseVariant.setDiseases(Collections.singletonList(disease));
+		Set<Disease> diseases = new HashSet<>();
+		diseases.add(disease);
+		diseaseVariant.setDiseases(diseases);
 		diseaseVariant.setCaption(name + " variant");
+		diseaseVariant.setActive(true);
 
 		beanTest.getCustomizableEnumValueService().ensurePersisted(diseaseVariant);
 
-		return beanTest.getCustomizableEnumFacade().getEnumValue(CustomizableEnumType.DISEASE_VARIANT, name);
+		return beanTest.getCustomizableEnumFacade().getEnumValue(CustomizableEnumType.DISEASE_VARIANT, disease, name);
+	}
+
+	public Pathogen createPathogen(String value, String caption) {
+
+		CustomizableEnumValue pathogen = new CustomizableEnumValue();
+		pathogen.setDataType(CustomizableEnumType.PATHOGEN);
+		pathogen.setValue(value);
+		pathogen.setCaption(caption);
+		pathogen.setActive(true);
+
+		beanTest.getCustomizableEnumValueService().ensurePersisted(pathogen);
+
+		beanTest.getCustomizableEnumFacade().loadData();
+
+		return beanTest.getCustomizableEnumFacade().getEnumValue(CustomizableEnumType.PATHOGEN, null, value);
 	}
 
 	public ExternalShareInfo createExternalShareInfo(
@@ -2237,22 +2420,104 @@ public class TestDataCreator {
 		return requestInfo;
 	}
 
-	public EnvironmentDto createEnvironment(String name, EnvironmentMedia environmentMedia, UserReferenceDto reportingUser, RDCF rdcf) {
-
+	public EnvironmentDto createEnvironment(
+		String name,
+		EnvironmentMedia environmentMedia,
+		UserReferenceDto reportingUser,
+		RDCF rdcf,
+		Consumer<EnvironmentDto> extraConfig) {
 		EnvironmentDto environment = EnvironmentDto.build();
 		environment.setEnvironmentName(name);
 		environment.setEnvironmentMedia(environmentMedia);
 		environment.setReportDate(new Date());
 		environment.setReportingUser(reportingUser);
-		LocationDto location = LocationDto.build();
-		location.setRegion(rdcf.region);
-		location.setDistrict(rdcf.district);
-		location.setCommunity(rdcf.community);
-		environment.setLocation(location);
+
+		LocationDto location = environment.getLocation();
+		location.setLongitude(1.0);
+		location.setLatitude(1.0);
+		if (rdcf != null) {
+			location.setRegion(rdcf.region);
+			location.setDistrict(rdcf.district);
+			location.setCommunity(rdcf.community);
+		}
+
+		if (extraConfig != null) {
+			extraConfig.accept(environment);
+		}
 
 		environment = beanTest.getEnvironmentFacade().save(environment);
 
 		return environment;
+
+	}
+
+	public EnvironmentDto createEnvironment(String name, EnvironmentMedia environmentMedia, UserReferenceDto reportingUser, RDCF rdcf) {
+		return createEnvironment(name, environmentMedia, reportingUser, rdcf, null);
+	}
+
+	public EnvironmentSampleDto createEnvironmentSample(
+		EnvironmentReferenceDto environment,
+		UserReferenceDto reportingUser,
+		RDCF rdcf,
+		FacilityReferenceDto lab,
+		@Nullable Consumer<EnvironmentSampleDto> extraConfig) {
+		EnvironmentSampleDto sample = EnvironmentSampleDto.build(environment, reportingUser);
+		sample.setSampleMaterial(EnvironmentSampleMaterial.WATER);
+		sample.getLocation().setRegion(rdcf.region);
+		sample.getLocation().setDistrict(rdcf.district);
+		sample.getLocation().setLatitude(1.0);
+		sample.getLocation().setLongitude(1.0);
+		sample.setLaboratory(lab);
+
+		if (extraConfig != null) {
+			extraConfig.accept(sample);
+		}
+
+		return beanTest.getEnvironmentSampleFacade().save(sample);
+	}
+
+	public SpecialCaseAccessDto createSpecialCaseAccess(
+		CaseReferenceDto caze,
+		UserReferenceDto assignedBy,
+		UserReferenceDto assignedTo,
+		Date endDateTime) {
+		SpecialCaseAccessDto specialCaseAccess = SpecialCaseAccessDto.build(caze, assignedBy);
+		specialCaseAccess.setAssignedTo(assignedTo);
+		specialCaseAccess.setEndDateTime(endDateTime);
+
+		return beanTest.getSpecialCaseAccessFacade().save(specialCaseAccess);
+	}
+
+	public SurveyDto createSurvey(String name, Disease disease) {
+		SurveyDto survey = SurveyDto.build();
+		survey.setName(name);
+		survey.setDisease(disease);
+
+		return beanTest.getSurveyFacade().save(survey);
+	}
+
+	/**
+	 * 
+	 * @param caze
+	 * @return
+	 */
+	public SurveyTokenDto createSurveyToken(CaseReferenceDto caze) {
+		SurveyDto survey = this.createSurvey("Malaria-Survey", Disease.MALARIA);
+		SurveyTokenDto token = SurveyTokenDto.build(survey.toReference());
+		token.setToken("MALA01");
+		token.setCaseAssignedTo(caze);
+		return beanTest.getSurveyTokenFacade().save(token);
+	}
+
+	public NotifierDto createNotifier(String firstName, String lastName, String email, String phone, String address, String registrationNumber) {
+		NotifierDto notifier = new NotifierDto();
+		notifier.setFirstName(firstName);
+		notifier.setLastName(lastName);
+		notifier.setEmail(email);
+		notifier.setPhone(phone);
+		notifier.setAddress(address);
+		notifier.setRegistrationNumber(registrationNumber);
+		return notifier;
 	}
 
 	/**

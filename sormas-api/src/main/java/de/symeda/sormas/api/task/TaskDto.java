@@ -29,6 +29,7 @@ import de.symeda.sormas.api.EntityDto;
 import de.symeda.sormas.api.ReferenceDto;
 import de.symeda.sormas.api.caze.CaseReferenceDto;
 import de.symeda.sormas.api.contact.ContactReferenceDto;
+import de.symeda.sormas.api.environment.EnvironmentReferenceDto;
 import de.symeda.sormas.api.event.EventReferenceDto;
 import de.symeda.sormas.api.feature.FeatureType;
 import de.symeda.sormas.api.i18n.Validations;
@@ -41,7 +42,7 @@ import de.symeda.sormas.api.utils.EmbeddedSensitiveData;
 import de.symeda.sormas.api.utils.FieldConstraints;
 
 @DependingOnFeatureType(featureType = FeatureType.TASK_MANAGEMENT)
-public class TaskDto extends EntityDto {
+public class TaskDto extends EntityDto implements IsTask {
 
 	private static final long serialVersionUID = 2439546041916003653L;
 
@@ -69,6 +70,7 @@ public class TaskDto extends EntityDto {
 	public static final String CLOSED_LAT = "closedLat";
 	public static final String CLOSED_LON = "closedLon";
 	public static final String TRAVEL_ENTRY = "travelEntry";
+	public static final String ENVIRONMENT = "environment";
 	public static final String OBSERVER_USERS = "observerUsers";
 
 	@NotNull(message = Validations.requiredField)
@@ -86,6 +88,10 @@ public class TaskDto extends EntityDto {
 	@EmbeddedPersonalData
 	@EmbeddedSensitiveData
 	private TravelEntryReferenceDto travelEntry;
+
+	@EmbeddedPersonalData
+	@EmbeddedSensitiveData
+	private EnvironmentReferenceDto environment;
 
 	@NotNull(message = Validations.requiredField)
 	private TaskType taskType;
@@ -138,6 +144,9 @@ public class TaskDto extends EntityDto {
 			break;
 		case TRAVEL_ENTRY:
 			task.setTravelEntry((TravelEntryReferenceDto) entityRef);
+			break;
+		case ENVIRONMENT:
+			task.setEnvironment((EnvironmentReferenceDto) entityRef);
 			break;
 		}
 		return task;
@@ -304,6 +313,8 @@ public class TaskDto extends EntityDto {
 			return getContact();
 		case EVENT:
 			return getEvent();
+		case ENVIRONMENT:
+			return getEnvironment();
 		case GENERAL:
 			return null;
 		case TRAVEL_ENTRY:
@@ -327,5 +338,13 @@ public class TaskDto extends EntityDto {
 
 	public void setTravelEntry(TravelEntryReferenceDto travelEntry) {
 		this.travelEntry = travelEntry;
+	}
+
+	public EnvironmentReferenceDto getEnvironment() {
+		return environment;
+	}
+
+	public void setEnvironment(EnvironmentReferenceDto environment) {
+		this.environment = environment;
 	}
 }

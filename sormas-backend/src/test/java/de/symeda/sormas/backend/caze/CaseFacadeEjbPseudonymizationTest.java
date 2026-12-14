@@ -30,6 +30,7 @@ import java.util.Calendar;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
@@ -44,6 +45,8 @@ import de.symeda.sormas.api.caze.CaseFollowUpDto;
 import de.symeda.sormas.api.caze.CaseIndexDto;
 import de.symeda.sormas.api.caze.InvestigationStatus;
 import de.symeda.sormas.api.contact.ContactDto;
+import de.symeda.sormas.api.feature.FeatureType;
+import de.symeda.sormas.api.feature.FeatureTypeProperty;
 import de.symeda.sormas.api.infrastructure.area.AreaType;
 import de.symeda.sormas.api.infrastructure.community.CommunityDto;
 import de.symeda.sormas.api.infrastructure.facility.FacilityDto;
@@ -60,6 +63,7 @@ import de.symeda.sormas.api.user.JurisdictionLevel;
 import de.symeda.sormas.api.user.UserDto;
 import de.symeda.sormas.api.user.UserRight;
 import de.symeda.sormas.api.user.UserRoleReferenceDto;
+import de.symeda.sormas.api.utils.DateHelper;
 import de.symeda.sormas.backend.AbstractBeanTest;
 import de.symeda.sormas.backend.TestDataCreator;
 
@@ -127,6 +131,60 @@ public class CaseFacadeEjbPseudonymizationTest extends AbstractBeanTest {
 
 		CaseDataDto caze = createCase(rdcf1, user1);
 		assertPseudonymized(getCaseFacade().getCaseDataByUuid(caze.getUuid()));
+	}
+
+	@Test
+	public void testPseudonymizedGetByUuidWithLimitedUser() {
+		// deactivate AUTOMATIC_RESPONSIBILITY_ASSIGNMENT in order to assign the limited user to a case from outside jurisdiction
+		createFeatureConfiguration(FeatureType.CASE_SURVEILANCE, true, Map.of(FeatureTypeProperty.AUTOMATIC_RESPONSIBILITY_ASSIGNMENT, false));
+
+		loginWith(nationalAdmin);
+
+		//case with same jurisdiction as limitedUser's
+		CaseDataDto caze1 = createCase(rdcf1, user1);
+
+		//case with different jurisdiction from limited User's
+		CaseDataDto caze2 = createCase(rdcf2, user2);
+
+		loginWith(nationalAdmin);
+		UserDto surveillanceOfficerWithRestrictedAccessToAssignedEntities =
+			creator.createSurveillanceOfficerWithRestrictedAccessToAssignedEntities(rdcf1);
+
+		loginWith(surveillanceOfficerWithRestrictedAccessToAssignedEntities);
+		CaseDataDto testCase = getCaseFacade().getCaseDataByUuid(caze1.getUuid());
+		assertThat(testCase.isPseudonymized(), is(true));
+		assertThat(testCase.getPerson().getFirstName(), is(emptyString()));
+		CaseDataDto testCase2 = getCaseFacade().getCaseDataByUuid(caze2.getUuid());
+		assertThat(testCase2.isPseudonymized(), is(true));
+		assertThat(testCase2.getPerson().getFirstName(), is(emptyString()));
+
+		//case created by limited user in the same jurisdiction
+		CaseDataDto caze3 = createCase(rdcf1, surveillanceOfficerWithRestrictedAccessToAssignedEntities);
+		//case created by limited user outside limited user's jurisdiction
+		CaseDataDto caze4 = createCase(rdcf2, surveillanceOfficerWithRestrictedAccessToAssignedEntities);
+
+		loginWith(nationalAdmin);
+		caze1.setSurveillanceOfficer(surveillanceOfficerWithRestrictedAccessToAssignedEntities.toReference());
+		getCaseFacade().save(caze1);
+		caze2.setSurveillanceOfficer(surveillanceOfficerWithRestrictedAccessToAssignedEntities.toReference());
+		getCaseFacade().save(caze2);
+
+		loginWith(surveillanceOfficerWithRestrictedAccessToAssignedEntities);
+		CaseDataDto testForCase1 = getCaseFacade().getCaseDataByUuid(caze1.getUuid());
+		assertThat(testForCase1.isPseudonymized(), is(false));
+		assertThat(testForCase1.getPerson().getFirstName(), is("James"));
+
+		CaseDataDto testForCase2 = getCaseFacade().getCaseDataByUuid(caze2.getUuid());
+		assertThat(testForCase2.isPseudonymized(), is(false));
+		assertThat(testForCase2.getPerson().getFirstName(), is("James"));
+
+		CaseDataDto testForCase3 = getCaseFacade().getCaseDataByUuid(caze3.getUuid());
+		assertThat(testForCase3.isPseudonymized(), is(false));
+		assertThat(testForCase3.getPerson().getFirstName(), is("James"));
+
+		CaseDataDto testForCase4 = getCaseFacade().getCaseDataByUuid(caze4.getUuid());
+		assertThat(testForCase4.isPseudonymized(), is(false));
+		assertThat(testForCase4.getPerson().getFirstName(), is("James"));
 	}
 
 	@Test
@@ -378,13 +436,76 @@ public class CaseFacadeEjbPseudonymizationTest extends AbstractBeanTest {
 		/**
 		 * Expected to save the updated data because, it is a really rare edge case that is not handled at the moment.
 		 * Probably won't be a need to handle it.
-		 * 
+		 *
 		 * @see de.symeda.sormas.api.utils.pseudonymization.valuepseudonymizers.LongitudePseudonymizer#isValuePseudonymized(Double)
 		 *      and
 		 * @see de.symeda.sormas.api.utils.pseudonymization.valuepseudonymizers.LatitudePseudonymizer#isValuePseudonymized(Double)
 		 */
 		assertThat(savedCase.getReportLat(), is(44.432));
 		assertThat(savedCase.getReportLon(), is(22.234));
+	}
+
+	@Test
+	public void testOtherConditionsHiddenWithoutSensitiveDataRight() {
+		// A user without SEE_SENSITIVE_DATA_IN_JURISDICTION must not see otherConditions,
+		// regardless of jurisdiction — it is @SensitiveData and pseudonymized on the backend.
+		loginWith(nationalAdmin);
+		UserRoleReferenceDto noSensitiveDataRole = creator.createUserRoleWithRequiredRights(
+			"ContactPersonNoSensitive",
+			JurisdictionLevel.DISTRICT,
+			UserRight.CASE_VIEW,
+			UserRight.PERSON_VIEW,
+			UserRight.CLINICAL_COURSE_VIEW,
+			UserRight.SEE_PERSONAL_DATA_IN_JURISDICTION);
+
+		UserDto contactPerson =
+			creator.createUser(rdcf1.region.getUuid(), rdcf1.district.getUuid(), rdcf1.facility.getUuid(), "Contact", "Person", noSensitiveDataRole);
+
+		// Create case with otherConditions set at creation time
+		CaseDataDto caze = creator.createCase(
+			user1.toReference(),
+			createPerson().toReference(),
+			Disease.CORONAVIRUS,
+			CaseClassification.NOT_CLASSIFIED,
+			InvestigationStatus.PENDING,
+			new Date(),
+			rdcf1,
+			c -> {
+				c.setRegion(rdcf1.region);
+				c.setDistrict(rdcf1.district);
+				c.setCommunity(rdcf1.community);
+				c.setReportingUser(user1.toReference());
+				c.getHealthConditions().setOtherConditions("Sensitive pre-existing condition");
+			});
+
+		// user without sensitive data right: healthConditions is @SensitiveData so the entire field is pseudonymized (null),
+		// and isPseudonymized=true because sensitive data was hidden
+		loginWith(contactPerson);
+		CaseDataDto result = getCaseFacade().getCaseDataByUuid(caze.getUuid());
+		assertThat(result.isPseudonymized(), is(true));
+		assertThat(result.getHealthConditions(), is(nullValue()));
+
+		// nationalAdmin has all rights including SEE_SENSITIVE_DATA: otherConditions must be visible
+		loginWith(nationalAdmin);
+		CaseDataDto resultWithRight = getCaseFacade().getCaseDataByUuid(caze.getUuid());
+		assertThat(resultWithRight.isPseudonymized(), is(false));
+		assertThat(resultWithRight.getHealthConditions().getOtherConditions(), is("Sensitive pre-existing condition"));
+	}
+
+	@Test
+	public void testSpecialCaseAccessOutsideJurisdiction() {
+
+		CaseDataDto caze = createCase(rdcf1, user1);
+		creator.createSpecialCaseAccess(caze.toReference(), user1.toReference(), user2.toReference(), DateHelper.addDays(new Date(), 1));
+
+		assertNotPseudonymized(getCaseFacade().getCaseDataByUuid(caze.getUuid()), rdcf1, user1);
+		assertNotPseudonymized(getCaseFacade().getByUuid(caze.getUuid()), rdcf1, user1);
+		assertNotPseudonymized(getCaseFacade().getByUuids(Collections.singletonList(caze.getUuid())).get(0), rdcf1, user1);
+		assertNotPseudonymized(getCaseFacade().getAllAfter(new Date(0)).get(0), rdcf1, user1);
+		assertThat(getCaseFacade().getIndexList(new CaseCriteria(), null, null, null).get(0).isPseudonymized(), is(false));
+		assertThat(
+			getCaseFacade().getExportList(new CaseCriteria(), null, null, 0, Integer.MAX_VALUE, null, Language.EN).get(0).getHealthFacilityDetails(),
+			is("Test Facility details"));
 	}
 
 	private CaseDataDto createCase(TestDataCreator.RDCF rdcf, UserDto reportingUser) {
@@ -460,24 +581,28 @@ public class CaseFacadeEjbPseudonymizationTest extends AbstractBeanTest {
 	}
 
 	private void assertNotPseudonymized(CaseDataDto caze) {
+		assertNotPseudonymized(caze, rdcf2, user2);
+	}
+
+	private void assertNotPseudonymized(CaseDataDto caze, TestDataCreator.RDCF rdfc, UserDto user) {
 		assertThat(caze.isPseudonymized(), is(false));
-		assertThat(caze.getResponsibleRegion(), is(rdcf2.region));
-		assertThat(caze.getResponsibleDistrict(), is(rdcf2.district));
-		assertThat(caze.getResponsibleCommunity(), is(rdcf2.community));
-		assertThat(caze.getRegion(), is(rdcf2.region));
-		assertThat(caze.getDistrict(), is(rdcf2.district));
-		assertThat(caze.getCommunity(), is(rdcf2.community));
-		assertThat(caze.getHealthFacility(), is(rdcf2.facility));
+		assertThat(caze.getResponsibleRegion(), is(rdfc.region));
+		assertThat(caze.getResponsibleDistrict(), is(rdfc.district));
+		assertThat(caze.getResponsibleCommunity(), is(rdfc.community));
+		assertThat(caze.getRegion(), is(rdfc.region));
+		assertThat(caze.getDistrict(), is(rdfc.district));
+		assertThat(caze.getCommunity(), is(rdfc.community));
+		assertThat(caze.getHealthFacility(), is(rdfc.facility));
 		assertThat(caze.getHealthFacilityDetails(), is("Test Facility details"));
-		assertThat(caze.getPointOfEntry(), is(rdcf2.pointOfEntry));
+		assertThat(caze.getPointOfEntry(), is(rdfc.pointOfEntry));
 		assertThat(caze.getPointOfEntryDetails(), is("Test point of entry details"));
 		assertThat(caze.getPerson().getFirstName(), is("James"));
 		assertThat(caze.getPerson().getLastName(), is("Smith"));
 
 		//sensitive data
-		assertThat(caze.getReportingUser().getUuid(), is(user2.getUuid()));
-		assertThat(caze.getSurveillanceOfficer().getUuid(), is(user2.getUuid()));
-		assertThat(caze.getClassificationUser().getUuid(), is(user2.getUuid()));
+		assertThat(caze.getReportingUser().getUuid(), is(user.getUuid()));
+		assertThat(caze.getSurveillanceOfficer().getUuid(), is(user.getUuid()));
+		assertThat(caze.getClassificationUser().getUuid(), is(user.getUuid()));
 
 		assertThat(caze.getFollowUpComment(), is("Test comment"));
 //		assertThat(caze.getReportLat(), is(46.432));

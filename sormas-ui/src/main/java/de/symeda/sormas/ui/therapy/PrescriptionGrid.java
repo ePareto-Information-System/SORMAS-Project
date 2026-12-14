@@ -21,7 +21,7 @@ import de.symeda.sormas.api.therapy.TherapyDto;
 import de.symeda.sormas.api.user.UserRight;
 import de.symeda.sormas.api.utils.fieldaccess.UiFieldAccessCheckers;
 import de.symeda.sormas.ui.ControllerProvider;
-import de.symeda.sormas.ui.UserProvider;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.utils.DateFormatHelper;
 import de.symeda.sormas.ui.utils.FieldAccessCellStyleGenerator;
 import de.symeda.sormas.ui.utils.GridButtonRenderer;
@@ -33,16 +33,17 @@ import de.symeda.sormas.ui.utils.VaadinUiUtil;
 public class PrescriptionGrid extends Grid implements V7AbstractGrid<PrescriptionCriteria> {
 
 	private static final String ACTION_BTN_ID = "edit";
-	private static final String VIEW_BTN_ID = "view";
 	private static final String DOCUMENT_TREATMENT_BTN_ID = "documentTreatment";
+
+	public static final String MIN_ROW_HEIGHT_STYLE_NAME = "min-row-height";
 
 	private PrescriptionCriteria prescriptionCriteria = new PrescriptionCriteria();
 
-	public PrescriptionGrid(TherapyView parentView, boolean isPseudonymized, boolean isEditAllowed, boolean isDeleteAllowed) {
+	public PrescriptionGrid(TherapyForm parentView, boolean isPseudonymized, boolean isEditAllowed, boolean isDeleteAllowed) {
 
 		setSizeFull();
 
-		if (isEditAllowed && UserProvider.getCurrent().hasUserRight(UserRight.PERFORM_BULK_OPERATIONS)) {
+		if (UiUtil.permitted(isEditAllowed, UserRight.PERFORM_BULK_OPERATIONS)) {
 			setSelectionMode(SelectionMode.MULTI);
 		} else {
 			setSelectionMode(SelectionMode.NONE);
@@ -86,8 +87,7 @@ public class PrescriptionGrid extends Grid implements V7AbstractGrid<Prescriptio
 			getColumn(DOCUMENT_TREATMENT_BTN_ID).setHeaderCaption("");
 		}
 
-		getColumn(DOCUMENT_TREATMENT_BTN_ID)
-			.setHidden(isPseudonymized || !isEditAllowed || !UserProvider.getCurrent().hasUserRight(UserRight.TREATMENT_CREATE));
+		getColumn(DOCUMENT_TREATMENT_BTN_ID).setHidden(isPseudonymized || !isEditAllowed || !UiUtil.permitted(UserRight.TREATMENT_CREATE));
 
 		getColumn(PrescriptionIndexDto.PRESCRIPTION_DATE).setRenderer(new DateRenderer(DateFormatHelper.getDateFormat()));
 		getColumn(PrescriptionIndexDto.PRESCRIPTION_PERIOD).setConverter(new PeriodDtoConverter());
@@ -97,8 +97,9 @@ public class PrescriptionGrid extends Grid implements V7AbstractGrid<Prescriptio
 				I18nProperties.getPrefixCaption(PrescriptionIndexDto.I18N_PREFIX, column.getPropertyId().toString(), column.getHeaderCaption()));
 
 			setCellStyleGenerator(
-				FieldAccessCellStyleGenerator
-					.withFieldAccessCheckers(PrescriptionIndexDto.class, UiFieldAccessCheckers.forSensitiveData(isPseudonymized)));
+				FieldAccessCellStyleGenerator.withFieldAccessCheckers(
+					PrescriptionIndexDto.class,
+					UiFieldAccessCheckers.forSensitiveData(isPseudonymized, FacadeProvider.getConfigFacade().getCountryLocale())));
 		}
 
 		addItemClickListener(e -> {
@@ -115,6 +116,9 @@ public class PrescriptionGrid extends Grid implements V7AbstractGrid<Prescriptio
 					.openPrescriptionEditForm((PrescriptionIndexDto) e.getItemId(), this::reload, isEditAllowed, isDeleteAllowed);
 			}
 		});
+
+		// without this, the first time new elements are added they will not be correctly displayed as the row is not high enough.
+		setStyleName(MIN_ROW_HEIGHT_STYLE_NAME);
 	}
 
 	@SuppressWarnings("unchecked")

@@ -19,6 +19,7 @@ import java.util.function.Function;
 
 import com.vaadin.ui.StyleGenerator;
 
+import de.symeda.sormas.api.FacadeProvider;
 import de.symeda.sormas.api.utils.fieldaccess.UiFieldAccessCheckers;
 import de.symeda.sormas.api.utils.pseudonymization.Pseudonymizable;
 
@@ -28,20 +29,26 @@ public class FieldAccessColumnStyleGenerator<T> implements StyleGenerator<T> {
 
 	public static <T extends Pseudonymizable> FieldAccessColumnStyleGenerator<T> getDefault(Class<T> beanType, String columnId) {
 
-		return forFieldAccessCheckers(beanType, columnId, UiFieldAccessCheckers.getDefault(true));
+		return forFieldAccessCheckers(
+			beanType,
+			columnId,
+			UiFieldAccessCheckers.getDefault(true, FacadeProvider.getConfigFacade().getCountryLocale()));
 	}
 
 	public static <T extends Pseudonymizable> FieldAccessColumnStyleGenerator<T> forSensitiveData(Class<T> beanType, String columnId) {
 
-		return forFieldAccessCheckers(beanType, columnId, UiFieldAccessCheckers.forSensitiveData(true));
+		return forFieldAccessCheckers(
+			beanType,
+			columnId,
+			UiFieldAccessCheckers.forSensitiveData(true, FacadeProvider.getConfigFacade().getCountryLocale()));
 	}
 
 	private static <T extends Pseudonymizable> FieldAccessColumnStyleGenerator<T> forFieldAccessCheckers(
 		Class<T> beanType,
 		String columnId,
-		UiFieldAccessCheckers psuedonymizedDataFieldChecker) {
+		UiFieldAccessCheckers<T> psuedonymizedDataFieldChecker) {
 
-		return new FieldAccessColumnStyleGenerator<>((t) -> {
+		return new FieldAccessColumnStyleGenerator<>(t -> {
 			if (t.isPseudonymized()) {
 				return psuedonymizedDataFieldChecker.isEmbedded(beanType, columnId)
 					? psuedonymizedDataFieldChecker.hasRight()
@@ -52,7 +59,7 @@ public class FieldAccessColumnStyleGenerator<T> implements StyleGenerator<T> {
 		});
 	}
 
-	private Function<T, Boolean> accessCheck;
+	private final Function<T, Boolean> accessCheck;
 
 	public FieldAccessColumnStyleGenerator(Function<T, Boolean> accessCheck) {
 		this.accessCheck = accessCheck;
@@ -60,7 +67,7 @@ public class FieldAccessColumnStyleGenerator<T> implements StyleGenerator<T> {
 
 	@Override
 	public String apply(T dto) {
-		if (!accessCheck.apply(dto)) {
+		if (Boolean.FALSE.equals(accessCheck.apply(dto))) {
 			return CssStyles.INACCESSIBLE_COLUMN;
 		}
 

@@ -35,8 +35,9 @@ import javax.persistence.criteria.Predicate;
 import javax.persistence.criteria.Root;
 import javax.validation.constraints.NotNull;
 
-import de.symeda.sormas.backend.common.InfrastructureAdo;
-import org.apache.commons.collections.CollectionUtils;
+import de.symeda.sormas.backend.infrastructure.InfrastructureAdo;
+import org.apache.commons.collections4.CollectionUtils;
+
 
 import de.symeda.sormas.api.common.Page;
 import de.symeda.sormas.api.i18n.Strings;
@@ -53,6 +54,7 @@ import de.symeda.sormas.backend.common.AbstractDomainObject;
 import de.symeda.sormas.backend.common.CriteriaBuilderHelper;
 import de.symeda.sormas.backend.feature.FeatureConfigurationFacadeEjb.FeatureConfigurationFacadeEjbLocal;
 import de.symeda.sormas.backend.infrastructure.AbstractInfrastructureFacadeEjb;
+import de.symeda.sormas.backend.infrastructure.DefaultInfrastructureCache;
 import de.symeda.sormas.backend.infrastructure.PopulationDataFacadeEjb.PopulationDataFacadeEjbLocal;
 import de.symeda.sormas.backend.infrastructure.area.Area;
 import de.symeda.sormas.backend.infrastructure.area.AreaFacadeEjb;
@@ -62,6 +64,7 @@ import de.symeda.sormas.backend.infrastructure.country.CountryFacadeEjb;
 import de.symeda.sormas.backend.infrastructure.country.CountryFacadeEjb.CountryFacadeEjbLocal;
 import de.symeda.sormas.backend.infrastructure.country.CountryService;
 import de.symeda.sormas.backend.infrastructure.district.District;
+import de.symeda.sormas.backend.infrastructure.district.DistrictFacadeEjb.DistrictFacadeEjbLocal;
 import de.symeda.sormas.backend.infrastructure.facility.Facility;
 import de.symeda.sormas.backend.infrastructure.pointofentry.PointOfEntry;
 import de.symeda.sormas.backend.util.DtoHelper;
@@ -79,12 +82,16 @@ public class RegionFacadeEjb
 	@EJB
 	private AreaService areaService;
 	@EJB
+	private DistrictFacadeEjbLocal districtFacade;
+	@EJB
 	private CountryService countryService;
 	@EJB
 	private CountryFacadeEjbLocal countryFacade;
 	
 	@EJB
 	private RegionService regionService;
+	@EJB
+	private DefaultInfrastructureCache defaultInfrastructureCache;
 
 	public RegionFacadeEjb() {
 	}
@@ -182,15 +189,19 @@ public class RegionFacadeEjb
 				switch (sortProperty.propertyName) {
 				case Region.NAME:
 				case Region.EPID_CODE:
-				case Region.GROWTH_RATE:
 				case Region.EXTERNAL_ID:
+				case Region.NUTS_CODE:
+					expression = cb.lower(region.get(sortProperty.propertyName));
+					break;
+				case Region.GROWTH_RATE:
+				case Region.DEFAULT_INFRASTRUCTURE:
 					expression = region.get(sortProperty.propertyName);
 					break;
 				case Region.AREA:
-					expression = area.get(Area.NAME);
+					expression = cb.lower(area.get(Area.NAME));
 					break;
 				case RegionIndexDto.COUNTRY:
-					expression = country.get(Country.DEFAULT_NAME);
+					expression = cb.lower(country.get(Country.DEFAULT_NAME));
 					break;
 				default:
 					throw new IllegalArgumentException(sortProperty.propertyName);
@@ -199,7 +210,7 @@ public class RegionFacadeEjb
 			}
 			cq.orderBy(order);
 		} else {
-			cq.orderBy(cb.asc(region.get(Region.NAME)));
+			cq.orderBy(cb.asc(cb.lower(region.get(Region.NAME))));
 		}
 
 		cq.select(region);
@@ -261,6 +272,8 @@ public class RegionFacadeEjb
 		dto.setArea(AreaFacadeEjb.toReferenceDto(entity.getArea()));
 		dto.setCountry(CountryFacadeEjb.toReferenceDto(entity.getCountry()));
 		dto.setCentrallyManaged(entity.isCentrallyManaged());
+		dto.setDefaultInfrastructure(entity.isDefaultInfrastructure());
+		dto.setNutsCode(entity.getNutsCode());
 
 		return dto;
 	}
@@ -284,6 +297,8 @@ public class RegionFacadeEjb
 		dto.setExternalID(entity.getExternalID());
 		dto.setArea(AreaFacadeEjb.toReferenceDto(entity.getArea()));
 		dto.setCountry(CountryFacadeEjb.toReferenceDto(entity.getCountry()));
+		dto.setDefaultInfrastructure(entity.isDefaultInfrastructure());
+		dto.setNutsCode(entity.getNutsCode());
 
 		return dto;
 	}
@@ -335,8 +350,25 @@ public class RegionFacadeEjb
 		target.setArea(areaService.getByReferenceDto(source.getArea()));
 		target.setCountry(countryService.getByReferenceDto(source.getCountry()));
 		target.setCentrallyManaged(source.isCentrallyManaged());
+		target.setDefaultInfrastructure(source.isDefaultInfrastructure());
+		target.setNutsCode(source.getNutsCode());
 
 		return target;
+	}
+
+	@Override
+	protected boolean checkDefaultRemovalAllowed(RegionDto dto) {
+		return districtFacade.getDefaultInfrastructureReference() == null;
+	}
+
+	@Override
+	protected Region getDefaultInfrastructure() {
+		return defaultInfrastructureCache.getDefaultRegion();
+	}
+
+	@Override
+	protected void resetDefaultInfrastructure() {
+		defaultInfrastructureCache.resetDefaultRegion();
 	}
 
 	@LocalBean

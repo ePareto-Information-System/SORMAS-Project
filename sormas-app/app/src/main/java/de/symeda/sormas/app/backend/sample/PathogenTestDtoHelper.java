@@ -21,6 +21,8 @@ import de.symeda.sormas.api.PostResponse;
 import de.symeda.sormas.api.sample.PathogenTestDto;
 import de.symeda.sormas.app.backend.common.AdoDtoHelper;
 import de.symeda.sormas.app.backend.common.DatabaseHelper;
+import de.symeda.sormas.app.backend.environment.environmentsample.EnvironmentSample;
+import de.symeda.sormas.app.backend.environment.environmentsample.EnvironmentSampleDtoHelper;
 import de.symeda.sormas.app.backend.facility.Facility;
 import de.symeda.sormas.app.backend.facility.FacilityDtoHelper;
 import de.symeda.sormas.app.backend.user.User;
@@ -42,7 +44,7 @@ public class PathogenTestDtoHelper extends AdoDtoHelper<PathogenTest, PathogenTe
 	}
 
 	@Override
-	protected Call<List<PathogenTestDto>> pullAllSince(long since, Integer size, String lastSynchronizedUuid)  throws NoConnectionException {
+	protected Call<List<PathogenTestDto>> pullAllSince(long since, Integer size, String lastSynchronizedUuid) throws NoConnectionException {
 		return RetroProvider.getSampleTestFacade().pullAllSince(since, size, lastSynchronizedUuid);
 	}
 
@@ -60,6 +62,7 @@ public class PathogenTestDtoHelper extends AdoDtoHelper<PathogenTest, PathogenTe
 	protected void fillInnerFromDto(PathogenTest target, PathogenTestDto source) {
 
 		target.setSample(DatabaseHelper.getSampleDao().getByReferenceDto(source.getSample()));
+		target.setEnvironmentSample(DatabaseHelper.getEnvironmentSampleDao().getByReferenceDto(source.getEnvironmentSample()));
 		target.setTestDateTime(source.getTestDateTime());
 		target.setTestResult(source.getTestResult());
 		target.setTestType(source.getTestType());
@@ -70,6 +73,8 @@ public class PathogenTestDtoHelper extends AdoDtoHelper<PathogenTest, PathogenTe
 		target.setTestedDiseaseDetails(source.getTestedDiseaseDetails());
 		target.setTestedDiseaseVariantDetails(source.getTestedDiseaseVariantDetails());
 		target.setVirusDetectionGenotype(source.getVirusDetectionGenotype());
+		target.setTestedPathogen(source.getTestedPathogen());
+		target.setTestedPathogenDetails(source.getTestedPathogenDetails());
 		target.setTypingId(source.getTypingId());
 		target.setTestResultVerified(source.getTestResultVerified());
 		target.setTestResultText(source.getTestResultText());
@@ -151,6 +156,12 @@ public class PathogenTestDtoHelper extends AdoDtoHelper<PathogenTest, PathogenTe
 		} else {
 			target.setSample(null);
 		}
+		if (source.getEnvironmentSample() != null) {
+			EnvironmentSample environmentSample = DatabaseHelper.getEnvironmentSampleDao().queryForId(source.getEnvironmentSample().getId());
+			target.setEnvironmentSample(EnvironmentSampleDtoHelper.toReferenceDto(environmentSample));
+		} else {
+			target.setEnvironmentSample(null);
+		}
 		target.setTestDateTime(source.getTestDateTime());
 		target.setTestResult(source.getTestResult());
 		target.setTestType(source.getTestType());
@@ -161,6 +172,8 @@ public class PathogenTestDtoHelper extends AdoDtoHelper<PathogenTest, PathogenTe
 		target.setTestedDiseaseDetails(source.getTestedDiseaseDetails());
 		target.setTestedDiseaseVariantDetails(source.getTestedDiseaseVariantDetails());
 		target.setVirusDetectionGenotype(source.getVirusDetectionGenotype());
+		target.setTestedPathogen(source.getTestedPathogen());
+		target.setTestedPathogenDetails(source.getTestedPathogenDetails());
 		target.setTypingId(source.getTypingId());
 		target.setSecondTestedDisease(source.getSecondTestedDisease());
 		target.setTestResultForSecondDisease(source.getTestResultForSecondDisease());
@@ -248,8 +261,8 @@ public class PathogenTestDtoHelper extends AdoDtoHelper<PathogenTest, PathogenTe
 		target.setPseudonymized(source.isPseudonymized());
 	}
 
-    @Override
-    protected long getApproximateJsonSizeInBytes() {
-        return PathogenTestDto.APPROXIMATE_JSON_SIZE_IN_BYTES;
-    }
+	@Override
+	protected long getApproximateJsonSizeInBytes() {
+		return PathogenTestDto.APPROXIMATE_JSON_SIZE_IN_BYTES;
+	}
 }

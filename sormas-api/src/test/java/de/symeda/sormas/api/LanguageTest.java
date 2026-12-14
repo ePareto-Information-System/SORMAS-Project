@@ -40,11 +40,20 @@ public class LanguageTest {
 		assertThat(Language.fromLocaleString("it-CH"), is(Language.IT_CH));
 		assertThat(Language.fromLocaleString("IT_ch"), is(Language.IT_CH));
 
+		assertThat(Language.fromLocaleString("ar-EG"), is(Language.AR));
+		assertThat(Language.fromLocaleString("AR_eg"), is(Language.AR));
+
+		assertThat(Language.fromLocaleString("ka-GE"), is(Language.KA));
+		assertThat(Language.fromLocaleString("KA_ge"), is(Language.KA));
+
+		assertThat(Language.fromLocaleString("ru-RU"), is(Language.RU));
+		assertThat(Language.fromLocaleString("RU_ru"), is(Language.RU));
+
 		// at the moment only defined fallbacks are supported
 		assertThat(Language.fromLocaleString("de"), is(Language.DE));
 		assertThat(Language.fromLocaleString("DE"), is(Language.DE));
 		assertThat(Language.fromLocaleString("fi"), is(Language.FI));
-		assertThat(Language.fromLocaleString("es"), is(Language.ES_EC));
+		assertThat(Language.fromLocaleString("es"), is(Language.ES_BO));
 		assertThat(Language.fromLocaleString("fr"), is(Language.FR));
 		assertThat(Language.fromLocaleString("it"), is(Language.IT));
 

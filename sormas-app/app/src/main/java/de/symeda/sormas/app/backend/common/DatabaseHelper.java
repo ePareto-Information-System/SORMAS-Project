@@ -26,6 +26,8 @@ import android.util.Base64;
 import java.security.KeyStore;
 import java.security.PrivateKey;
 import javax.crypto.Cipher;
+import static de.symeda.sormas.api.utils.FieldConstraints.CHARACTER_LIMIT_TEXT;
+
 import java.lang.reflect.Array;
 import java.math.BigInteger;
 import java.sql.SQLException;
@@ -135,6 +137,8 @@ import de.symeda.sormas.app.backend.ebs.triaging.Triaging;
 import de.symeda.sormas.app.backend.ebs.triaging.TriagingDao;
 import de.symeda.sormas.app.backend.environment.Environment;
 import de.symeda.sormas.app.backend.environment.EnvironmentDao;
+import de.symeda.sormas.app.backend.environment.environmentsample.EnvironmentSample;
+import de.symeda.sormas.app.backend.environment.environmentsample.EnvironmentSampleDao;
 import de.symeda.sormas.app.backend.epidata.EpiData;
 import de.symeda.sormas.app.backend.epidata.EpiDataDao;
 import de.symeda.sormas.app.backend.event.Event;
@@ -160,8 +164,6 @@ import de.symeda.sormas.app.backend.hospitalization.PreviousHospitalization;
 import de.symeda.sormas.app.backend.hospitalization.PreviousHospitalizationDao;
 import de.symeda.sormas.app.backend.immunization.Immunization;
 import de.symeda.sormas.app.backend.immunization.ImmunizationDao;
-import de.symeda.sormas.app.backend.infrastructure.PointOfEntry;
-import de.symeda.sormas.app.backend.infrastructure.PointOfEntryDao;
 import de.symeda.sormas.app.backend.investigationnotes.InvestigationNotes;
 import de.symeda.sormas.app.backend.investigationnotes.InvestigationNotesDao;
 import de.symeda.sormas.app.backend.lbds.LbdsSync;
@@ -182,6 +184,8 @@ import de.symeda.sormas.app.backend.person.PersonContactDetailDao;
 import de.symeda.sormas.app.backend.person.PersonDao;
 import de.symeda.sormas.app.backend.persontravelhistory.PersonTravelHistory;
 import de.symeda.sormas.app.backend.persontravelhistory.PersonTravelHistoryDao;
+import de.symeda.sormas.app.backend.pointofentry.PointOfEntry;
+import de.symeda.sormas.app.backend.pointofentry.PointOfEntryDao;
 import de.symeda.sormas.app.backend.region.Area;
 import de.symeda.sormas.app.backend.region.AreaDao;
 import de.symeda.sormas.app.backend.region.Community;
@@ -251,7 +255,7 @@ public class DatabaseHelper extends OrmLiteSqliteOpenHelper {
 	public static final String DATABASE_NAME = "sormas.db";
 	// any time you make changes to your database objects, you may have to increase the database version
 
-	public static final int DATABASE_VERSION = 411;
+public static final int DATABASE_VERSION = 426;
 
 	private static DatabaseHelper instance = null;
 	private final Context context;
@@ -342,6 +346,7 @@ public class DatabaseHelper extends OrmLiteSqliteOpenHelper {
 			TableUtils.clearTable(connectionSource, PatientSymptomsPrecedence.class);
 			TableUtils.clearTable(connectionSource, PatientTravelDetailsDuring.class);
 			TableUtils.clearTable(connectionSource, PatientTravelDetailsPrior.class);
+			TableUtils.clearTable(connectionSource, EnvironmentSample.class);
 
 			if (clearInfrastructure) {
 				TableUtils.clearTable(connectionSource, UserUserRole.class);
@@ -718,6 +723,10 @@ public class DatabaseHelper extends OrmLiteSqliteOpenHelper {
 		return (EnvironmentDao) getAdoDao(Environment.class);
 	}
 
+	public static EnvironmentSampleDao getEnvironmentSampleDao() {
+		return (EnvironmentSampleDao) getAdoDao(EnvironmentSample.class);
+	}
+
 	public static PersonTravelHistoryDao getPersonTravelHistoryDao() {
 		return (PersonTravelHistoryDao) getAdoDao(PersonTravelHistory.class);
 	}
@@ -835,7 +844,7 @@ public class DatabaseHelper extends OrmLiteSqliteOpenHelper {
 			TableUtils.createTable(connectionSource, PatientTravelDetailsPrior.class);
 			TableUtils.createTable(connectionSource, PatientTravelDetailsDuring.class);
 			TableUtils.createTable(connectionSource, DiseaseFacility.class);
-
+			TableUtils.createTable(connectionSource, EnvironmentSample.class);
 		} catch (SQLException e) {
 			Log.e(DatabaseHelper.class.getName(), "Can't build database", e);
 			throw new RuntimeException(e);
@@ -848,7 +857,6 @@ public class DatabaseHelper extends OrmLiteSqliteOpenHelper {
 	 */
 	@Override
 	public void onUpgrade(SQLiteDatabase db, ConnectionSource connectionSource, int oldVersion, int newVersion) {
-
 		if (oldVersion < 91) {
 			upgradeFromUnupgradableVersion(db, connectionSource, oldVersion);
 			return;
@@ -4896,14 +4904,200 @@ public class DatabaseHelper extends OrmLiteSqliteOpenHelper {
 				migrateLegacyAhfDisease(db);
 				break;
 
+			// Upstream 1.88 case 347 is equivalent to Ghana case 351 and is not repeated.
+			// Port original upstream 348 above Ghana 411 without changing deployed upgrade cases.
+			case 411:
+				currentVersion = 411;
+				addEnvironmentPseudonymizedColumn(db);
+			// Port original upstream 349; use the existing environments table name.
+			case 412:
+				currentVersion = 412;
+				addTaskEnvironmentColumn(db);
+			// Port original upstream 350: environmental samples.
+			case 413:
+				currentVersion = 413;
+				createEnvironmentSamplesTable(db);
+				break;
+
+			// Port upstream 1.89 case 351 above Ghana 414.
+			case 414:
+				currentVersion = 414;
+				addEnvironmentSampleReportDateColumn(db);
+			// Port upstream 1.89 case 352 above Ghana 415.
+			case 415:
+				currentVersion = 415;
+				addPathogenTestEnvironmentSampleColumn(db);
+				break;
+			// Port upstream 1.90 case 353 after Ghana version 416.
+			case 416:
+				currentVersion = 416;
+				addPathogenTestTestedPathogenColumn(db);
+				break;
+			// Port upstream 1.91 case 354 after Ghana version 417.
+			case 417:
+				currentVersion = 417;
+				addDefaultInfrastructureColumns(db);
+			// Port upstream 1.92 case 355 after Ghana version 418.
+            case 418:
+                currentVersion = 418;
+
+                getDao(User.class).executeRaw("ALTER TABLE users RENAME TO tmp_users;");
+                getDao(User.class).executeRaw("CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, active BOOLEAN, address_id BIGINT REFERENCES location(id), associatedOfficer_id BIGINT REFERENCES users(id), community_id BIGINT REFERENCES community(id), district_id BIGINT REFERENCES district(id), firstName TEXT, healthFacility_id BIGINT REFERENCES facility(id), " +
+						"jurisdictionLevel VARCHAR(255), language VARCHAR(255), lastName TEXT, limitedDiseases TEXT, phone TEXT, pointOfEntry_id BIGINT REFERENCES pointOfEntry(id), region_id BIGINT REFERENCES region(id), userEmail TEXT, userName TEXT, " +
+						"changeDate TIMESTAMP NOT NULL, creationDate TIMESTAMP NOT NULL, lastOpenedDate TIMESTAMP, localChangeDate TIMESTAMP NOT NULL, modified BOOLEAN, snapshot BOOLEAN, uuid VARCHAR(36) NOT NULL, UNIQUE(snapshot, uuid));");
+                getDao(User.class).executeRaw(
+                        "INSERT INTO users (active, address_id, associatedOfficer_id, community_id, district_id, firstName, healthFacility_id, " +
+                                "jurisdictionLevel, language, lastName, limitedDiseases, phone, pointOfEntry_id, region_id, userEmail, userName, " +
+                                "changeDate, creationDate, id, lastOpenedDate, localChangeDate, modified, snapshot, uuid) "
+                                + "SELECT  active, address_id, associatedOfficer_id, community_id, district_id, firstName, healthFacility_id, " +
+                                "jurisdictionLevel, language, lastName, limitedDisease, phone, pointOfEntry_id, region_id, userEmail, userName, " +
+                                "changeDate, creationDate, id, lastOpenedDate, localChangeDate, modified, snapshot, uuid FROM tmp_users;");
+				getDao(User.class).executeRaw("UPDATE users set limitedDiseases = '[\"' || limitedDiseases || '\"]' where limitedDiseases IS NOT NULL and limitedDiseases <> '';");
+                getDao(User.class).executeRaw("DROP TABLE tmp_users;");
+			// Port upstream 1.93 case 356 after Ghana case 418.
+			case 419:
+				currentVersion = 419;
+				getDao(PathogenTest.class).executeRaw("ALTER TABLE pathogenTest ADD COLUMN testedPathogenDetails varchar(512);");
+
+// Port upstream 1.94 cases 357-358 after Ghana case 419.
+			case 420:
+				currentVersion = 420;
+				getDao(CustomizableEnumValue.class).executeRaw("ALTER TABLE customizableEnumValue ADD COLUMN active boolean default true;");
+
+			case 421:
+				currentVersion = 421;
+				getDao(UserRole.class).executeRaw("ALTER TABLE userroles ADD COLUMN restrictAccessToAssignedEntities boolean NOT NULL DEFAULT false;");
+
+			// Port upstream v1.102 case 359 after Ghana case 421.
+			case 422:
+				currentVersion = 422;
+				getDao(Symptoms.class).executeRaw("ALTER TABLE symptoms ADD COLUMN apnoea varchar(255);");
+				getDao(Symptoms.class).executeRaw("ALTER TABLE symptoms ADD COLUMN arthritis varchar(255);");
+				getDao(Symptoms.class).executeRaw("ALTER TABLE symptoms ADD COLUMN asymptomatic varchar(255);");
+				getDao(Symptoms.class).executeRaw("ALTER TABLE symptoms ADD COLUMN clinicalpresentationstatus varchar(255);");
+				getDao(Symptoms.class).executeRaw("ALTER TABLE symptoms ADD COLUMN coughingbouts varchar(255);");
+				getDao(Symptoms.class).executeRaw("ALTER TABLE symptoms ADD COLUMN coughsprovokevomiting varchar(255);");
+				getDao(Symptoms.class).executeRaw("ALTER TABLE symptoms ADD COLUMN dateofonsetknown varchar(255);");
+				getDao(Symptoms.class).executeRaw("ALTER TABLE symptoms ADD COLUMN diagnosis varchar(255);");
+				getDao(Symptoms.class).executeRaw("ALTER TABLE symptoms ADD COLUMN hemorrhagicrash varchar(255);");
+				getDao(Symptoms.class).executeRaw("ALTER TABLE symptoms ADD COLUMN majorsite varchar(255);");
+				getDao(Symptoms.class).executeRaw("ALTER TABLE symptoms ADD COLUMN meningitis varchar(255);");
+				getDao(Symptoms.class).executeRaw("ALTER TABLE symptoms ADD COLUMN minorsite varchar(255);");
+				getDao(Symptoms.class).executeRaw("ALTER TABLE symptoms ADD COLUMN nocturnalcough varchar(255);");
+				getDao(Symptoms.class).executeRaw("ALTER TABLE symptoms ADD COLUMN otherclinicalpresentation varchar(255);");
+				getDao(Symptoms.class).executeRaw("ALTER TABLE symptoms ADD COLUMN otherclinicalpresentationtext varchar(255);");
+				getDao(Symptoms.class).executeRaw("ALTER TABLE symptoms ADD COLUMN othermajorsitedetails varchar(255);");
+				getDao(Symptoms.class).executeRaw("ALTER TABLE symptoms ADD COLUMN otherminorsitedetails varchar(255);");
+				getDao(Symptoms.class).executeRaw("ALTER TABLE symptoms ADD COLUMN septicaemia varchar(255);");
+				getDao(Symptoms.class).executeRaw("ALTER TABLE symptoms ADD COLUMN whoopsound varchar(255);");
+
+				
+
+			// Port upstream v1.103 case 360 after Ghana case 422.
+			case 423:
+				currentVersion = 423;
+                getDao(Symptoms.class).executeRaw("ALTER TABLE symptoms ADD COLUMN acuteEncephalitis varchar(255);");
+                getDao(Symptoms.class).executeRaw("ALTER TABLE symptoms ADD COLUMN eggyBurps varchar(255);");
+                getDao(Symptoms.class).executeRaw("ALTER TABLE symptoms ADD COLUMN weightLoss varchar(255);");
+                getDao(Symptoms.class).executeRaw("ALTER TABLE symptoms ADD COLUMN weightLossAmount float8;");
+                getDao(Symptoms.class).executeRaw("ALTER TABLE symptoms ADD COLUMN reoccurrence varchar(255);");
+                getDao(Symptoms.class).executeRaw("ALTER TABLE symptoms ADD COLUMN symptomCurrentStatus varchar(255);");
+                getDao(Symptoms.class).executeRaw("ALTER TABLE symptoms ADD COLUMN durationOfSymptoms int;");
+                getDao(Symptoms.class).executeRaw("ALTER TABLE symptoms ADD COLUMN overnightStayRequired varchar(255);");
+                getDao(Symptoms.class).executeRaw("ALTER TABLE symptoms ADD COLUMN bloating varchar(255);");
+                getDao(Symptoms.class).executeRaw("ALTER TABLE symptoms ADD COLUMN difficultyBreathingDuringMeals varchar(255);");
+                getDao(Symptoms.class).executeRaw("ALTER TABLE symptoms ADD COLUMN paradoxicalBreathing varchar(255);");
+                getDao(Symptoms.class).executeRaw("ALTER TABLE symptoms ADD COLUMN respiratoryFatigue varchar(255);");
+                getDao(Symptoms.class).executeRaw("ALTER TABLE symptoms ADD COLUMN parentTimeOffWork varchar(255);");
+                getDao(Symptoms.class).executeRaw("ALTER TABLE symptoms ADD COLUMN timeOffWorkDays float8;");
+                getDao(Symptoms.class).executeRaw("ALTER TABLE symptoms ADD COLUMN unknownSymptom varchar(255);");
+                getDao(Symptoms.class).executeRaw("ALTER TABLE symptoms ADD COLUMN skinRashOnsetDate timestamp;");
+
+
+            // Port upstream v1.104 case 361 after Ghana case 423.
+            case 424:
+                currentVersion = 424;
+                migrateContactProximities();
+
+            // Upstream case 362 retires lab choices that Ghana still uses.
+            // Keep their stored codes and source fields; the shared enum and UI retain them.
+            case 425:
+                currentVersion = 425;
+                break;
+
 			default:
+				// The switch follows oldVersion and falls through each forward case.
 				throw new IllegalStateException("onUpgrade() with unknown oldVersion " + oldVersion);
+			}
+			// Preserve Ghana case 410 exactly; continue its completed upgrade with new versions.
+			if (oldVersion <= 410) {
+				currentVersion = 411;
+				addEnvironmentPseudonymizedColumn(db);
+				currentVersion = 412;
+				addTaskEnvironmentColumn(db);
+				currentVersion = 413;
+				createEnvironmentSamplesTable(db);
+			}
+			// Preserve all deployed Ghana switch cases and continue with the 1.89 additions.
+			if (oldVersion <= 413) {
+				currentVersion = 414;
+				addEnvironmentSampleReportDateColumn(db);
+				currentVersion = 415;
+				addPathogenTestEnvironmentSampleColumn(db);
+			}
+			if (oldVersion <= 415) {
+				currentVersion = 416;
+				addPathogenTestTestedPathogenColumn(db);
+			}
+			if (oldVersion <= 416) {
+				currentVersion = 417;
+				addDefaultInfrastructureColumns(db);
 			}
 		} catch (
 
 		Exception ex) {
 			throw new RuntimeException("Database upgrade failed for version " + currentVersion + ": " + ex.getMessage(), ex);
 		}
+	}
+
+	private void addEnvironmentPseudonymizedColumn(SQLiteDatabase db) {
+		db.execSQL("ALTER TABLE environments ADD COLUMN pseudonymized boolean;");
+	}
+
+	private void addTaskEnvironmentColumn(SQLiteDatabase db) {
+		db.execSQL("ALTER TABLE tasks ADD COLUMN environment_id BIGINT REFERENCES environments(id);");
+	}
+
+	private void createEnvironmentSamplesTable(SQLiteDatabase db) {
+		db.execSQL(
+			"CREATE TABLE environmentSamples(id integer primary key autoincrement, uuid VARCHAR(36) NOT NULL, changeDate TIMESTAMP NOT NULL, "
+				+ "creationDate TIMESTAMP NOT NULL, lastOpenedDate TIMESTAMP, localChangeDate TIMESTAMP NOT NULL, modified INTEGER, snapshot INTEGER, "
+				+ "environment_id BIGINT NOT NULL, reportingUser_id BIGINT NOT NULL, sampleDateTime TIMESTAMP NOT NULL, sampleMaterial varchar(255) NOT NULL, otherSampleMaterial text, "
+				+ "sampleVolume float, fieldSampleId varchar(255), turbidity int, phValue int, sampleTemperature int, chlorineResiduals float, "
+				+ "laboratory_id BIGINT, laboratoryDetails text, requestedPathogenTests text, otherRequestedPathogenTests text, "
+				+ "weatherConditions text, heavyRain varchar(255), dispatched boolean, dispatchDate TIMESTAMP, dispatchDetails text, "
+				+ "received boolean, receivalDate TIMESTAMP, labSampleId text, specimenCondition varchar(255), location_id BIGINT NOT NULL, generalComment text, "
+				+ "pseudonymized boolean, "
+				+ "UNIQUE(snapshot, uuid));");
+	}
+
+
+	private void addEnvironmentSampleReportDateColumn(SQLiteDatabase db) {
+		db.execSQL("ALTER TABLE environmentSamples ADD COLUMN reportDate TIMESTAMP;");
+	}
+
+	private void addPathogenTestEnvironmentSampleColumn(SQLiteDatabase db) {
+		db.execSQL("ALTER TABLE pathogentest ADD COLUMN environmentSample_id BIGINT REFERENCES environmentSamples(id);");
+	}
+
+	private void addPathogenTestTestedPathogenColumn(SQLiteDatabase db) {
+		db.execSQL("ALTER TABLE pathogentest ADD COLUMN testedPathogen varchar(255);");
+	}
+
+	private void addDefaultInfrastructureColumns(SQLiteDatabase db) {
+		db.execSQL("ALTER TABLE region ADD COLUMN defaultInfrastructure boolean default false;");
+		db.execSQL("ALTER TABLE district ADD COLUMN defaultInfrastructure boolean default false;");
+		db.execSQL("ALTER TABLE community ADD COLUMN defaultInfrastructure boolean default false;");
 	}
 
 	/**
@@ -5005,6 +5199,17 @@ public class DatabaseHelper extends OrmLiteSqliteOpenHelper {
 		}
 
 		return laboratoryJurisdictionPresent ? JurisdictionLevel.LABORATORY : JurisdictionLevel.NONE;
+	}
+
+	/** Idempotent, so the newest onUpgrade case can re-apply it for a device that never reached case 361. */
+	private void migrateContactProximities() throws SQLException {
+
+		if (columnDoesNotExist("contacts", "contactProximities")) {
+			getDao(Contact.class).executeRaw("ALTER TABLE contacts ADD COLUMN contactProximities varchar(512);");
+		}
+		getDao(Contact.class).executeRaw(
+			"UPDATE contacts SET contactProximities = '[\"' || contactProximity || '\"]' "
+				+ "WHERE (contactProximities IS NULL OR contactProximities = '') " + "AND contactProximity IS NOT NULL AND contactProximity != '';");
 	}
 
 	private boolean columnDoesNotExist(String tableName, String columnName) throws SQLException {
@@ -6488,6 +6693,12 @@ public class DatabaseHelper extends OrmLiteSqliteOpenHelper {
 			TableUtils.dropTable(connectionSource, PatientTravelDetailsPrior.class, true);
 			TableUtils.dropTable(connectionSource, SixtyDay.class, true);
 			TableUtils.dropTable(connectionSource, PatientSymptomsPrecedence.class, true);
+			TableUtils.dropTable(connectionSource, EnvironmentSample.class, true);
+			// Introduced after this method was written (cases 234 and 335) but re-created by onCreate, which uses the
+			// strict createTable. Without dropping them the rebuild fails with "table userRoles already exists".
+			TableUtils.dropTable(connectionSource, SormasToSormasOriginInfo.class, true);
+			TableUtils.dropTable(connectionSource, UserUserRole.class, true);
+			TableUtils.dropTable(connectionSource, UserRole.class, true);
 
 			if (oldVersion < 30) {
 				TableUtils.dropTable(connectionSource, Config.class, true);
@@ -6659,6 +6870,8 @@ public class DatabaseHelper extends OrmLiteSqliteOpenHelper {
 					dao = (AbstractAdoDao<ADO>) new PatientTravelDetailsDuringDao((Dao<PatientTravelDetailsDuring, Long>) innerDao);
 				} else if (type.equals(PatientTravelDetailsPrior.class)) {
 					dao = (AbstractAdoDao<ADO>) new PatientTravelDetailsPriorDao((Dao<PatientTravelDetailsPrior, Long>) innerDao);
+				} else if (type.equals(EnvironmentSample.class)) {
+					dao = (AbstractAdoDao<ADO>) new EnvironmentSampleDao((Dao<EnvironmentSample, Long>) innerDao);
 				} else {
 					throw new UnsupportedOperationException(type.toString());
 				}
@@ -6673,6 +6886,7 @@ public class DatabaseHelper extends OrmLiteSqliteOpenHelper {
 
 		return (AbstractAdoDao<ADO>) adoDaos.get(type);
 	}
+
 
 	/**
 	 * Close the database connections and clear any cached DAOs.

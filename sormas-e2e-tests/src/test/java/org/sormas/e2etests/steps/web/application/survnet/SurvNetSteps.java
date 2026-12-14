@@ -1,7 +1,42 @@
 package org.sormas.e2etests.steps.web.application.survnet;
 
+import static org.sormas.e2etests.helpers.SchemaValidator.XMLSchemaValidator.validateXMLSchema;
+import static org.sormas.e2etests.helpers.comparison.XMLComparison.compareXMLFiles;
+import static org.sormas.e2etests.helpers.comparison.XMLComparison.extractDiffNodes;
+import static org.sormas.e2etests.pages.application.AboutPage.SORMAS_VERSION_LINK;
+import static org.sormas.e2etests.steps.web.application.cases.CaseReinfectionSteps.CovidGenomeCopyNumber;
+import static org.sormas.e2etests.steps.web.application.cases.CaseReinfectionSteps.CurrentCovidInfectionDoNotMatchValue;
+import static org.sormas.e2etests.steps.web.application.cases.CaseReinfectionSteps.CurrentCovidInfectionIsKnownValue;
+import static org.sormas.e2etests.steps.web.application.cases.CaseReinfectionSteps.IndividualTestedPositiveForCovidByPCR;
+import static org.sormas.e2etests.steps.web.application.cases.CaseReinfectionSteps.PersonHadAnAsymptomaticCovidInfection;
+import static org.sormas.e2etests.steps.web.application.cases.CaseReinfectionSteps.PersonHasOvercomeAcuteRespiratory;
+import static org.sormas.e2etests.steps.web.application.cases.CaseReinfectionSteps.PersonTestedConclusivelyNegativeByPCR;
+import static org.sormas.e2etests.steps.web.application.cases.CaseReinfectionSteps.PreviousCovidInfectionIsKnownValue;
+import static org.sormas.e2etests.steps.web.application.cases.CaseReinfectionSteps.TheLastPositivePCRDetectionWasMoreThan3MonthsAgo;
+import static org.sormas.e2etests.steps.web.application.cases.CreateNewCaseSteps.survnetCase;
+import static org.sormas.e2etests.steps.web.application.cases.EditCaseSteps.dateOfDeath;
+import static org.sormas.e2etests.steps.web.application.cases.EditCaseSteps.externalUUID;
+import static org.sormas.e2etests.steps.web.application.cases.HospitalizationTabSteps.*;
+import static org.sormas.e2etests.steps.web.application.cases.PreviousHospitalizationSteps.previousHospitalization;
+import static org.sormas.e2etests.steps.web.application.cases.PreviousHospitalizationSteps.reasonForPreviousHospitalization;
+import static org.sormas.e2etests.steps.web.application.cases.SymptomsTabSteps.symptoms;
+import static org.sormas.e2etests.steps.web.application.messages.MessagesDirectorySteps.diagnosedAt;
+import static org.sormas.e2etests.steps.web.application.samples.CreateNewSampleSteps.CheckboxViaDemisValue;
+import static org.sormas.e2etests.steps.web.application.samples.CreateNewSampleSteps.reportDate;
+import static org.sormas.e2etests.steps.web.application.samples.EditSampleSteps.dateOfSampleCollected;
+import static org.sormas.e2etests.steps.web.application.vaccination.CreateNewVaccinationSteps.randomVaccinationName;
+import static org.sormas.e2etests.steps.web.application.vaccination.CreateNewVaccinationSteps.vaccination;
+
 import cucumber.api.java8.En;
+import java.io.File;
+import java.time.LocalDate;
+import java.time.Period;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+import javax.inject.Inject;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.io.FileUtils;
 import org.jdom2.Attribute;
 import org.jdom2.DataConversionException;
 import org.jdom2.Document;
@@ -14,35 +49,6 @@ import org.sormas.e2etests.steps.web.application.cases.CreateNewCaseSteps;
 import org.sormas.e2etests.steps.web.application.events.EditEventSteps;
 import org.sormas.e2etests.steps.web.application.persons.EditPersonSteps;
 import org.testng.asserts.SoftAssert;
-
-import javax.inject.Inject;
-import java.time.LocalDate;
-import java.time.Period;
-import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.List;
-
-import static org.sormas.e2etests.helpers.SchemaValidator.XMLSchemaValidator.validateXMLSchema;
-import static org.sormas.e2etests.helpers.comparison.XMLComparison.compareXMLFiles;
-import static org.sormas.e2etests.helpers.comparison.XMLComparison.extractDiffNodes;
-import static org.sormas.e2etests.pages.application.AboutPage.SORMAS_VERSION_LINK;
-import static org.sormas.e2etests.steps.web.application.cases.CreateNewCaseSteps.survnetCase;
-import static org.sormas.e2etests.steps.web.application.cases.EditCaseSteps.externalUUID;
-import static org.sormas.e2etests.steps.web.application.cases.SymptomsTabSteps.symptoms;
-import static org.sormas.e2etests.steps.web.application.vaccination.CreateNewVaccinationSteps.randomVaccinationName;
-import static org.sormas.e2etests.steps.web.application.vaccination.CreateNewVaccinationSteps.vaccination;
-import static org.sormas.e2etests.steps.web.application.cases.CaseReinfectionSteps.CovidGenomeCopyNumber;
-import static org.sormas.e2etests.steps.web.application.cases.CaseReinfectionSteps.CurrentCovidInfectionDoNotMatchValue;
-import static org.sormas.e2etests.steps.web.application.cases.CaseReinfectionSteps.CurrentCovidInfectionIsKnownValue;
-import static org.sormas.e2etests.steps.web.application.cases.CaseReinfectionSteps.IndividualTestedPositiveForCovidByPCR;
-import static org.sormas.e2etests.steps.web.application.cases.CaseReinfectionSteps.PersonHadAnAsymptomaticCovidInfection;
-import static org.sormas.e2etests.steps.web.application.cases.CaseReinfectionSteps.PersonHasOvercomeAcuteRespiratory;
-import static org.sormas.e2etests.steps.web.application.cases.CaseReinfectionSteps.PersonTestedConclusivelyNegativeByPCR;
-import static org.sormas.e2etests.steps.web.application.cases.CaseReinfectionSteps.PreviousCovidInfectionIsKnownValue;
-import static org.sormas.e2etests.steps.web.application.cases.CaseReinfectionSteps.TheLastPositivePCRDetectionWasMoreThan3MonthsAgo;
-import static org.sormas.e2etests.steps.web.application.cases.HospitalizationTabSteps.*;
-import static org.sormas.e2etests.steps.web.application.cases.PreviousHospitalizationSteps.previousHospitalization;
-import static org.sormas.e2etests.steps.web.application.cases.PreviousHospitalizationSteps.reasonForPreviousHospitalization;
 
 @Slf4j
 public class SurvNetSteps implements En {
@@ -61,7 +67,6 @@ public class SurvNetSteps implements En {
         "I check if {string} in SORMAS generated XML file is correct",
         (String typeOfDate) -> {
           LocalDate expectedDate = LocalDate.now();
-
           switch (typeOfDate) {
             case "date of report":
               LocalDate dateOfReport = getReportingDate(singleXmlFile, 0);
@@ -91,48 +96,78 @@ public class SurvNetSteps implements En {
                   vaccinationDate, expectedVaccinationDate, "Vaccination date is incorrect!");
               softly.assertAll();
               break;
+            case "date of death":
+              softly.assertEquals(
+                  getDateValueFromSpecificChildNodeFieldByName(singleXmlFile, "DeceasedDate"),
+                  dateOfDeath,
+                  "Date of Death is incorrect!");
+              softly.assertAll();
+              break;
+            case "diagnose at date":
+              softly.assertEquals(
+                  getValueFromNotificationDateChildrenSpecificFieldByName(
+                      singleXmlFile, "DiagnosedAt"),
+                  diagnosedAt,
+                  "Diagnose at date is incorrect!");
+              softly.assertAll();
+              break;
+            case "date of sample collected":
+              softly.assertEquals(
+                  getValueFromNotificationDateChildrenSpecificFieldByName(
+                      singleXmlFile, "SpecimenCollectedAt"),
+                  dateOfSampleCollected,
+                  "Date of sample collected is incorrect!");
+              softly.assertAll();
+              break;
+            case "date of report for pathogen":
+              softly.assertEquals(
+                  getValueFromNotificationDateChildrenSpecificFieldByName(
+                      singleXmlFile, "NotifiedAt"),
+                  reportDate,
+                  "Notified at date is incorrect!");
+              softly.assertAll();
+              break;
           }
         });
 
     Then(
-            "I check if {string} for Current Hospitalization in SORMAS generated XML file is correct",
-            (String typeOfDate) -> {
-              switch (typeOfDate) {
-                case "date of visit or admission":
-                  LocalDate expectedStayFromDate = hospitalization.getDateOfVisitOrAdmission();
-                  softly.assertEquals(
-                          getValueFromLowChildrenDateSpecificFieldByName(singleXmlFile, "StayFrom"),
-                          expectedStayFromDate,
-                          "Date of visit or admission is incorrect!");
-                  softly.assertAll();
-                  break;
-                case "date of discharge or transfer":
-                  LocalDate expectedStayUntilDate =
-                          hospitalization.getDateOfDischargeOrTransfer();
-                  softly.assertEquals(
-                          getValueFromLowChildrenDateSpecificFieldByName(singleXmlFile, "StayUntil"),
-                          expectedStayUntilDate,
-                          "Date of discharge or transfer is incorrect!");
-                  softly.assertAll();
-                  break;
-                case "start of the stay":
-                  LocalDate expectedStartOfTheStay = hospitalization.getStartOfStayDate();
-                  softly.assertEquals(
-                          getValueFromLowChildrenDateSpecificFieldByName(singleXmlFile, "ITSStayFrom"),
-                          expectedStartOfTheStay,
-                          "Start of the stay date is incorrect!");
-                  softly.assertAll();
-                  break;
-                case "end of the stay":
-                  LocalDate expectedEndOfTheStay = hospitalization.getEndOfStayDate();
-                  softly.assertEquals(
-                          getValueFromLowChildrenDateSpecificFieldByName(singleXmlFile, "ITSStayUntil"),
-                          expectedEndOfTheStay,
-                          "End of the stay date is incorrect!");
-                  softly.assertAll();
-                  break;
-              }
-            });
+        "I check if {string} for Current Hospitalization in SORMAS generated XML file is correct",
+        (String typeOfDate) -> {
+          switch (typeOfDate) {
+            case "date of visit or admission":
+              LocalDate expectedStayFromDate = hospitalization.getDateOfVisitOrAdmission();
+              softly.assertEquals(
+                  getValueFromLowChildrenDateSpecificFieldByName(singleXmlFile, "StayFrom"),
+                  expectedStayFromDate,
+                  "Date of visit or admission is incorrect!");
+              softly.assertAll();
+              break;
+            case "date of discharge or transfer":
+              LocalDate expectedStayUntilDate = hospitalization.getDateOfDischargeOrTransfer();
+              softly.assertEquals(
+                  getValueFromLowChildrenDateSpecificFieldByName(singleXmlFile, "StayUntil"),
+                  expectedStayUntilDate,
+                  "Date of discharge or transfer is incorrect!");
+              softly.assertAll();
+              break;
+            case "start of the stay":
+              LocalDate expectedStartOfTheStay = hospitalization.getStartOfStayDate();
+              softly.assertEquals(
+                  getValueFromLowChildrenDateSpecificFieldByName(singleXmlFile, "ITSStayFrom"),
+                  expectedStartOfTheStay,
+                  "Start of the stay date is incorrect!");
+              softly.assertAll();
+              break;
+            case "end of the stay":
+              LocalDate expectedEndOfTheStay = hospitalization.getEndOfStayDate();
+              softly.assertEquals(
+                  getValueFromLowChildrenDateSpecificFieldByName(singleXmlFile, "ITSStayUntil"),
+                  expectedEndOfTheStay,
+                  "End of the stay date is incorrect!");
+              softly.assertAll();
+              break;
+          }
+        });
 
     Then(
         "I check if {string} for Previous Hospitalization in SORMAS generated XML file is correct",
@@ -298,6 +333,24 @@ public class SurvNetSteps implements En {
               getValueFromSpecificFieldByName(singleXmlFile, "LabInfoAvailable"),
               "20",
               "LabInfoAvailable has incorrect value");
+          softly.assertAll();
+        });
+
+    And(
+        "I check that Patientrole is change in SORMAS generated single XML file is {string}",
+        (String expectedValue) -> {
+          String xmlValue =
+              singleXmlFile
+                  .getRootElement()
+                  .getChildren()
+                  .get(0)
+                  .getChildren()
+                  .get(1)
+                  .getChildren()
+                  .get(0)
+                  .getAttribute("Value")
+                  .getValue();
+          softly.assertEquals(xmlValue, expectedValue, "Patientrole value is wrong");
           softly.assertAll();
         });
 
@@ -660,6 +713,16 @@ public class SurvNetSteps implements En {
         });
 
     And(
+        "I check if Notification Via DEMIS checkbox value has correctly mapped in SORMAS generated singleXmlFile XML file",
+        () -> {
+          softly.assertEquals(
+              getValueFromSpecificNotificationFieldByName(singleXmlFile, "NotificationViaDEMIS"),
+              CheckboxViaDemisValue,
+              "checkbox has incorrect value!");
+          softly.assertAll();
+        });
+
+    And(
         "^I compare the SORMAS generated XML file with the example one$",
         () -> {
           List<String> diffs =
@@ -773,11 +836,19 @@ public class SurvNetSteps implements En {
     And(
         "^I open SORMAS generated XML file for single case message$",
         () -> {
+          String uuid = externalUUID.get(0).substring(1, 37);
+          System.out.println("Searching for UUID -> " + uuid);
           singleXmlFile =
               XMLParser.getDocument(
                   "/srv/dockerdata/jenkins_new/sormas-files/case_"
                       + externalUUID.get(0).substring(1, 37)
                       + ".xml");
+          FileUtils.copyFile(
+              new File(
+                  "/srv/dockerdata/jenkins_new/sormas-files/case_"
+                      + externalUUID.get(0).substring(1, 37)
+                      + ".xml"),
+              new File("sormas-e2e-tests/target"));
         });
 
     And(
@@ -861,6 +932,16 @@ public class SurvNetSteps implements En {
               getGuidRecord(singleXmlFile, 0),
               EditEventSteps.externalEventUUID.get(0).substring(1, 37),
               "External event UUID is incorrect!");
+          softly.assertAll();
+        });
+
+    And(
+        "^I check if Cause of Death status is correctly setting in SORMAS generated XML file is correct$",
+        () -> {
+          softly.assertEquals(
+              getValueFromSpecificFieldByName(singleXmlFile, "DeceasedReason"),
+              "1",
+              "Deceased reason is not set correct!");
           softly.assertAll();
         });
 
@@ -976,7 +1057,8 @@ public class SurvNetSteps implements En {
     And(
         "^I check if Current Hospitalization Was Patient Admitted has correct value mapped in SORMAS generated single XML file$$",
         () -> {
-          String wasPatientHospitalized = hospitalization.getWasPatientAdmittedAtTheFacilityAsAnInpatient();
+          String wasPatientHospitalized =
+              hospitalization.getWasPatientAdmittedAtTheFacilityAsAnInpatient();
           String StatusHospitalizationValue = null;
           switch (wasPatientHospitalized) {
             case "JA":
@@ -1053,17 +1135,38 @@ public class SurvNetSteps implements En {
         });
 
     Then(
+        "^I check if the present condition status \"([^\"]*)\" is correctly mapped in SORMAS generated single XML file$",
+        (String presentConditionOption) -> {
+          switch (presentConditionOption) {
+            case "Lebendig":
+              softly.assertEquals(
+                  getValueFromSpecificFieldByName(singleXmlFile, "StatusDeceased"),
+                  "10",
+                  "Mapped value for Present condition is incorrect");
+              softly.assertAll();
+              break;
+            case "Verstorben":
+              softly.assertEquals(
+                  getValueFromSpecificFieldByName(singleXmlFile, "StatusDeceased"),
+                  "20",
+                  "Mapped value for Present condition is incorrect");
+              softly.assertAll();
+              break;
+          }
+        });
+
+    Then(
         "^I check if the exposure settings are correctly mapped in SORMAS generated single XML file$",
         () -> {
           softly.assertEquals(
-                  getValueFromSpecificFieldByName(singleXmlFile, "StatusInfectionEnvironmentCVD"),
-                  "-1",
-                  "Status Infection Environment CVD is incorrect!");
+              getValueFromSpecificFieldByName(singleXmlFile, "StatusInfectionEnvironmentCVD"),
+              "-1",
+              "Status Infection Environment CVD is incorrect!");
           softly.assertAll();
           softly.assertEquals(
-                  getValueFromSpecificFieldByName(singleXmlFile, "StatusPlaceOfInf"),
-                  "20",
-                  "Status Place Of Inf is incorrect!");
+              getValueFromSpecificFieldByName(singleXmlFile, "StatusPlaceOfInf"),
+              "20",
+              "Status Place Of Inf is incorrect!");
           softly.assertAll();
         });
   }
@@ -1287,5 +1390,60 @@ public class SurvNetSteps implements En {
       }
     }
     return LocalDate.parse(value, DATE_FORMATTER);
+  }
+
+  private LocalDate getValueFromNotificationDateChildrenSpecificFieldByName(
+      Document xmlFile, String name) {
+    Element rootElement = xmlFile.getRootElement();
+    Namespace ns = rootElement.getNamespace();
+    String value = null;
+
+    Element field =
+        xmlFile
+            .getRootElement()
+            .getChildren()
+            .get(0)
+            .getChildren("Group", ns)
+            .get(1)
+            .getChildren("Field", ns)
+            .stream()
+            .filter(e -> e.getAttributeValue("Name").equals(name))
+            .findFirst()
+            .orElse(null);
+
+    if (field != null) {
+      Attribute valueAttribute = field.getAttribute("Value");
+      if (valueAttribute != null) {
+        value = valueAttribute.getValue().substring(0, 10);
+      }
+    }
+    return LocalDate.parse(value, DATE_FORMATTER);
+  }
+
+  private String getValueFromSpecificNotificationFieldByName(Document xmlFile, String name) {
+    Element rootElement = xmlFile.getRootElement();
+    Namespace ns = rootElement.getNamespace();
+    String value = null;
+
+    Element field =
+        xmlFile
+            .getRootElement()
+            .getChildren()
+            .get(0)
+            .getChildren("Group", ns)
+            .get(1)
+            .getChildren("Field", ns)
+            .stream()
+            .filter(e -> e.getAttributeValue("Name").equals(name))
+            .findFirst()
+            .orElse(null);
+
+    if (field != null) {
+      Attribute valueAttribute = field.getAttribute("Value");
+      if (valueAttribute != null) {
+        value = valueAttribute.getValue();
+      }
+    }
+    return value;
   }
 }

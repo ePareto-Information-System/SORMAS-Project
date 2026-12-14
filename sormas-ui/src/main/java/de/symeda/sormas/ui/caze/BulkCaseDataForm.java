@@ -33,7 +33,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import org.apache.commons.collections.CollectionUtils;
+import org.apache.commons.collections4.CollectionUtils;
 
 import com.vaadin.ui.HorizontalLayout;
 import com.vaadin.ui.themes.ValoTheme;
@@ -52,6 +52,7 @@ import de.symeda.sormas.api.caze.CaseIndexDto;
 import de.symeda.sormas.api.customizableenum.CustomizableEnumType;
 import de.symeda.sormas.api.disease.DiseaseVariant;
 import de.symeda.sormas.api.event.TypeOfPlace;
+import de.symeda.sormas.api.feature.FeatureType;
 import de.symeda.sormas.api.i18n.Captions;
 import de.symeda.sormas.api.i18n.I18nProperties;
 import de.symeda.sormas.api.i18n.Strings;
@@ -61,6 +62,7 @@ import de.symeda.sormas.api.infrastructure.facility.*;
 import de.symeda.sormas.api.infrastructure.region.RegionReferenceDto;
 import de.symeda.sormas.api.user.UserReferenceDto;
 import de.symeda.sormas.api.user.UserRight;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.utils.AbstractEditForm;
 import de.symeda.sormas.ui.utils.ComboBoxHelper;
 import de.symeda.sormas.ui.utils.ComboBoxWithPlaceholder;
@@ -139,6 +141,10 @@ public class BulkCaseDataForm extends AbstractEditForm<CaseBulkEditData> {
 	private OptionGroup facilityOrHome;
 	private HorizontalLayout warningLayout;
 
+	private ComboBox region;
+	private ComboBox district;
+	private ComboBox community;
+
 	public BulkCaseDataForm(DistrictReferenceDto singleSelectedDistrict, Collection<? extends CaseIndexDto> selectedCases) {
 		super(CaseBulkEditData.class, CaseDataDto.I18N_PREFIX);
 		this.singleSelectedDistrict = singleSelectedDistrict;
@@ -158,8 +164,9 @@ public class BulkCaseDataForm extends AbstractEditForm<CaseBulkEditData> {
 
 		// Disease
 		diseaseCheckBox = new CheckBox(I18nProperties.getCaption(Captions.bulkDisease));
+		diseaseCheckBox.setReadOnly(!UiUtil.permitted(UserRight.CASE_CHANGE_DISEASE));
 		getContent().addComponent(diseaseCheckBox, DISEASE_CHECKBOX);
-		ComboBox diseaseField = addDiseaseField(CaseBulkEditData.DISEASE, false);
+		ComboBox diseaseField = addDiseaseField(CaseBulkEditData.DISEASE, false, false);
 		diseaseField.setEnabled(false);
 		addField(CaseBulkEditData.DISEASE_DETAILS, TextField.class);
 		addField(CaseBulkEditData.PLAGUE_TYPE, NullableOptionGroup.class);
@@ -234,10 +241,13 @@ public class BulkCaseDataForm extends AbstractEditForm<CaseBulkEditData> {
 
 		// Classification
 		classificationCheckBox = new CheckBox(I18nProperties.getCaption(Captions.bulkCaseClassification));
+		classificationCheckBox.setReadOnly(!UiUtil.permitted(UserRight.CASE_CLASSIFY));
 		getContent().addComponent(classificationCheckBox, CLASSIFICATION_CHECKBOX);
 		investigationStatusCheckBox = new CheckBox(I18nProperties.getCaption(Captions.bulkInvestigationStatus));
+		investigationStatusCheckBox.setReadOnly(!UiUtil.permitted(UserRight.CASE_INVESTIGATE));
 		getContent().addComponent(investigationStatusCheckBox, INVESTIGATION_STATUS_CHECKBOX);
 		outcomeCheckBox = new CheckBox(I18nProperties.getCaption(Captions.bulkCaseOutcome));
+		outcomeCheckBox.setReadOnly(!UiUtil.permitted(UserRight.CASE_CLASSIFY));
 		getContent().addComponent(outcomeCheckBox, OUTCOME_CHECKBOX);
 		NullableOptionGroup caseClassification = addField(CaseBulkEditData.CASE_CLASSIFICATION, NullableOptionGroup.class);
 		caseClassification.setEnabled(false);
@@ -255,12 +265,6 @@ public class BulkCaseDataForm extends AbstractEditForm<CaseBulkEditData> {
 			getContent().addComponent(surveillanceOfficerCheckBox, SURVEILLANCE_OFFICER_CHECKBOX);
 			ComboBox surveillanceOfficer = addField(CaseBulkEditData.SURVEILLANCE_OFFICER, ComboBox.class);
 			surveillanceOfficer.setEnabled(false);
-			FieldHelper.addSoftRequiredStyleWhen(
-				getFieldGroup(),
-				surveillanceOfficerCheckBox,
-				Arrays.asList(CaseBulkEditData.SURVEILLANCE_OFFICER),
-				Arrays.asList(true),
-				null);
 			Set<Disease> selectedDiseases = this.selectedCases.stream().map(c -> c.getDisease()).collect(Collectors.toSet());
 			List<UserReferenceDto> assignableCaseResponsibles = null;
 
@@ -281,13 +285,14 @@ public class BulkCaseDataForm extends AbstractEditForm<CaseBulkEditData> {
 		}
 
 		healthFacilityCheckbox = new CheckBox(I18nProperties.getCaption(Captions.bulkFacility));
+		healthFacilityCheckbox.setReadOnly(!UiUtil.permitted(UserRight.CASE_TRANSFER));
 		getContent().addComponent(healthFacilityCheckbox, HEALTH_FACILITY_CHECKBOX);
 
-		ComboBox region = addInfrastructureField(CaseBulkEditData.REGION);
+		region = addInfrastructureField(CaseBulkEditData.REGION);
 		region.setEnabled(false);
-		ComboBox district = addInfrastructureField(CaseBulkEditData.DISTRICT);
+		district = addInfrastructureField(CaseBulkEditData.DISTRICT);
 		district.setEnabled(false);
-		ComboBox community = addInfrastructureField(CaseBulkEditData.COMMUNITY);
+		community = addInfrastructureField(CaseBulkEditData.COMMUNITY);
 		community.setNullSelectionAllowed(true);
 		community.setEnabled(false);
 		facilityOrHome = new OptionGroup(I18nProperties.getCaption(Captions.casePlaceOfStay), TypeOfPlace.FOR_CASES);
@@ -318,36 +323,42 @@ public class BulkCaseDataForm extends AbstractEditForm<CaseBulkEditData> {
 			updateFacilityFields(facility, healthFacilityDetails);
 		});
 		district.addValueChangeListener(e -> {
-			FieldHelper.removeItems(facility);
-			FieldHelper.removeItems(community);
 			DistrictReferenceDto districtDto = (DistrictReferenceDto) e.getProperty().getValue();
+			FieldHelper.removeItems(community);
 			FieldHelper.updateItems(
 				community,
 				districtDto != null ? FacadeProvider.getCommunityFacade().getAllActiveByDistrict(districtDto.getUuid()) : null);
-			if (districtDto != null && facilityType.getValue() != null) {
-				FieldHelper.updateItems(
-					facility,
-					FacadeProvider.getFacilityFacade()
-						.getActiveFacilitiesByDistrictAndType(districtDto, (FacilityType) facilityType.getValue(), true, false, true, true));
+
+			if (!TypeOfPlace.HOME.equals(facilityOrHome.getValue())) {
+				FieldHelper.removeItems(facility);
+				if (districtDto != null && facilityType.getValue() != null) {
+					FieldHelper.updateItems(
+						facility,
+						FacadeProvider.getFacilityFacade()
+							.getActiveFacilitiesByDistrictAndType(districtDto, (FacilityType) facilityType.getValue(), true, false, true, true));
+				}
 			}
 		});
 		community.addValueChangeListener(e -> {
-			FieldHelper.removeItems(facility);
-			CommunityReferenceDto communityDto = (CommunityReferenceDto) e.getProperty().getValue();
-			if (facilityType.getValue() != null) {
-				FieldHelper.updateItems(
-					facility,
-					communityDto != null
-						? FacadeProvider.getFacilityFacade()
-							.getActiveFacilitiesByCommunityAndType(communityDto, (FacilityType) facilityType.getValue(),true, false, true, true)
-						: district.getValue() != null
+			if (!TypeOfPlace.HOME.equals(facilityOrHome.getValue())) {
+				FieldHelper.removeItems(facility);
+
+				CommunityReferenceDto communityDto = (CommunityReferenceDto) e.getProperty().getValue();
+				if (facilityType.getValue() != null) {
+					FieldHelper.updateItems(
+						facility,
+						communityDto != null
 							? FacadeProvider.getFacilityFacade()
-								.getActiveFacilitiesByDistrictAndType(
-									(DistrictReferenceDto) district.getValue(),
-									(FacilityType) facilityType.getValue(),
-									true,
-									false, true, true)
-							: null);
+								.getActiveFacilitiesByCommunityAndType(communityDto, (FacilityType) facilityType.getValue(), true, false, true, true)
+							: district.getValue() != null
+								? FacadeProvider.getFacilityFacade()
+									.getActiveFacilitiesByDistrictAndType(
+										(DistrictReferenceDto) district.getValue(),
+										(FacilityType) facilityType.getValue(),
+										true,
+										false, true, true)
+								: null);
+				}
 			}
 		});
 		facilityTypeGroup.addValueChangeListener(e -> {
@@ -438,12 +449,6 @@ public class BulkCaseDataForm extends AbstractEditForm<CaseBulkEditData> {
 		}
 
 		FieldHelper.setRequiredWhen(getFieldGroup(), diseaseCheckBox, Arrays.asList(CaseBulkEditData.DISEASE), Arrays.asList(true));
-		FieldHelper.addSoftRequiredStyleWhen(
-			getFieldGroup(),
-			diseaseVariantCheckBox,
-			Arrays.asList(CaseBulkEditData.DISEASE_VARIANT),
-			Arrays.asList(true),
-			null);
 		FieldHelper
 			.setRequiredWhen(getFieldGroup(), classificationCheckBox, Arrays.asList(CaseBulkEditData.CASE_CLASSIFICATION), Arrays.asList(true));
 		FieldHelper
@@ -507,12 +512,11 @@ public class BulkCaseDataForm extends AbstractEditForm<CaseBulkEditData> {
 			healthFacilityDetails.setEnabled((boolean) e.getProperty().getValue());
 			facilityType.setEnabled((boolean) e.getProperty().getValue());
 			facility.setEnabled((boolean) e.getProperty().getValue());
-			if ((boolean) e.getProperty().getValue()) {
-				FieldHelper.addSoftRequiredStyle(community);
-			} else {
-				FieldHelper.removeSoftRequiredStyle(community);
-			}
 		});
+
+		if (UiUtil.enabled(FeatureType.HIDE_JURISDICTION_FIELDS)) {
+			hideAndFillJurisdictionFields();
+		}
 	}
 
 	@Override
@@ -602,5 +606,14 @@ public class BulkCaseDataForm extends AbstractEditForm<CaseBulkEditData> {
 		if (!visible) {
 			diseaseVariantCheckBox.setValue(false);
 		}
+	}
+
+	private void hideAndFillJurisdictionFields() {
+		region.setVisible(false);
+		region.setValue(FacadeProvider.getRegionFacade().getDefaultInfrastructureReference());
+		district.setVisible(false);
+		district.setValue(FacadeProvider.getDistrictFacade().getDefaultInfrastructureReference());
+		community.setVisible(false);
+		community.setValue(FacadeProvider.getCommunityFacade().getDefaultInfrastructureReference());
 	}
 }

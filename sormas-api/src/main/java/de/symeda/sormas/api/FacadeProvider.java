@@ -20,7 +20,8 @@ import javax.naming.InitialContext;
 import javax.naming.NamingException;
 
 import de.symeda.sormas.api.action.ActionFacade;
-import de.symeda.sormas.api.auditlog.AuditLogEntryFacade;
+import de.symeda.sormas.api.adverseeventsfollowingimmunization.AefiFacade;
+import de.symeda.sormas.api.adverseeventsfollowingimmunization.AefiInvestigationFacade;
 import de.symeda.sormas.api.audit.AuditLoggerFacade;
 import de.symeda.sormas.api.auditlog.AuditLogEntryFacade;
 import de.symeda.sormas.api.bagexport.BAGExportFacade;
@@ -41,9 +42,12 @@ import de.symeda.sormas.api.clinicalcourse.ClinicalCourseFacade;
 import de.symeda.sormas.api.clinicalcourse.ClinicalVisitFacade;
 import de.symeda.sormas.api.contact.ContactFacade;
 import de.symeda.sormas.api.customizableenum.CustomizableEnumFacade;
+import de.symeda.sormas.api.customizablefield.CustomizableFieldMetadataFacade;
+import de.symeda.sormas.api.customizablefield.CustomizableFieldValueFacade;
 import de.symeda.sormas.api.dashboard.DashboardFacade;
 import de.symeda.sormas.api.contact.ContactStatisticsFacade;
 import de.symeda.sormas.api.disease.DiseaseBurdenDto;
+import de.symeda.sormas.api.dashboard.adverseeventsfollowingimmunization.AefiDashboardFacade;
 import de.symeda.sormas.api.dashboard.sample.SampleDashboardFacade;
 import de.symeda.sormas.api.deletionconfiguration.DeletionConfigurationFacade;
 import de.symeda.sormas.api.disease.DiseaseConfigurationFacade;
@@ -57,11 +61,15 @@ import de.symeda.sormas.api.ebs.EbsFacade;
 import de.symeda.sormas.api.ebs.EbsGroupFacade;
 import de.symeda.sormas.api.ebs.RiskAssessmentFacade;
 import de.symeda.sormas.api.environment.EnvironmentFacade;
+import de.symeda.sormas.api.environment.EnvironmentImportFacade;
+import de.symeda.sormas.api.environment.environmentsample.EnvironmentSampleFacade;
 import de.symeda.sormas.api.epidata.EpiDataFacade;
+import de.symeda.sormas.api.epipulse.EpipulseExportFacade;
 import de.symeda.sormas.api.event.EventFacade;
 import de.symeda.sormas.api.event.EventGroupFacade;
 import de.symeda.sormas.api.event.EventParticipantFacade;
 import de.symeda.sormas.api.event.eventimport.EventImportFacade;
+import de.symeda.sormas.api.externalemail.ExternalEmailFacade;
 import de.symeda.sormas.api.externaljournal.ExternalJournalFacade;
 import de.symeda.sormas.api.externalmessage.ExternalMessageAdapterFacade;
 import de.symeda.sormas.api.externalmessage.ExternalMessageFacade;
@@ -92,13 +100,17 @@ import de.symeda.sormas.api.infrastructure.forms.FormBuilderFacade;
 import de.symeda.sormas.api.infrastructure.pointofentry.PointOfEntryFacade;
 import de.symeda.sormas.api.infrastructure.region.RegionFacade;
 import de.symeda.sormas.api.infrastructure.subcontinent.SubcontinentFacade;
+import de.symeda.sormas.api.manualmessagelog.ManualMessageLogFacade;
 import de.symeda.sormas.api.outbreak.OutbreakFacade;
 import de.symeda.sormas.api.person.PersonFacade;
+import de.symeda.sormas.api.person.notifier.NotifierFacade;
 import de.symeda.sormas.api.report.AggregateReportFacade;
 import de.symeda.sormas.api.report.WeeklyReportFacade;
 import de.symeda.sormas.api.sample.AdditionalTestFacade;
 import de.symeda.sormas.api.sample.PathogenTestFacade;
 import de.symeda.sormas.api.sample.SampleFacade;
+import de.symeda.sormas.api.selfreport.SelfReportFacade;
+import de.symeda.sormas.api.selfreport.SelfReportImportFacade;
 import de.symeda.sormas.api.share.ExternalShareInfoFacade;
 import de.symeda.sormas.api.sixtyday.SixtyDayFacade;
 import de.symeda.sormas.api.sormastosormas.SormasToSormasEncryptionFacade;
@@ -118,7 +130,13 @@ import de.symeda.sormas.api.sormastosormas.share.outgoing.SormasToSormasShareInf
 //import de.symeda.sormas.api.sormastosormas.shareinfo.SormasToSormasShareInfoFacade;
 //import de.symeda.sormas.api.sormastosormas.sharerequest.SormasToSormasShareRequestFacade;
 //import de.symeda.sormas.api.sormastosormas.entities.ebs.SormasToSormasEbsFacade;
+import de.symeda.sormas.api.specialcaseaccess.SpecialCaseAccessFacade;
+import de.symeda.sormas.api.survey.SurveyFacade;
+import de.symeda.sormas.api.survey.SurveyTokenFacade;
+import de.symeda.sormas.api.survey.alias.PathAliasFacade;
 import de.symeda.sormas.api.symptoms.SymptomsFacade;
+import de.symeda.sormas.api.systemconfiguration.SystemConfigurationCategoryFacade;
+import de.symeda.sormas.api.systemconfiguration.SystemConfigurationValueFacade;
 import de.symeda.sormas.api.systemevents.SystemEventFacade;
 import de.symeda.sormas.api.systemevents.sync.SyncFacade;
 import de.symeda.sormas.api.task.TaskFacade;
@@ -164,6 +182,14 @@ public class FacadeProvider {
 
 	public static ImmunizationFacade getImmunizationFacade() {
 		return get().lookupEjbRemote(ImmunizationFacade.class);
+	}
+
+	public static AefiFacade getAefiFacade() {
+		return get().lookupEjbRemote(AefiFacade.class);
+	}
+
+	public static AefiInvestigationFacade getAefiInvestigationFacade() {
+		return get().lookupEjbRemote(AefiInvestigationFacade.class);
 	}
 
 	public static VaccinationFacade getVaccinationFacade() {
@@ -341,6 +367,10 @@ public class FacadeProvider {
 		return get().lookupEjbRemote(PrescriptionFacade.class);
 	}
 
+	public static PathAliasFacade getPathAliasFacade() {
+		return get().lookupEjbRemote(PathAliasFacade.class);
+	}
+
 	public static TreatmentFacade getTreatmentFacade() {
 		return get().lookupEjbRemote(TreatmentFacade.class);
 	}
@@ -363,6 +393,10 @@ public class FacadeProvider {
 
 	public static SampleDashboardFacade getSampleDashboardFacade() {
 		return get().lookupEjbRemote(SampleDashboardFacade.class);
+	}
+
+	public static AefiDashboardFacade getAefiDashboardFacade() {
+		return get().lookupEjbRemote(AefiDashboardFacade.class);
 	}
 
 	public static DiseaseConfigurationFacade getDiseaseConfigurationFacade() {
@@ -556,6 +590,14 @@ public class FacadeProvider {
 		return get().lookupEjbRemote(CustomizableEnumFacade.class);
 	}
 
+	public static CustomizableFieldMetadataFacade getCustomizableFieldMetadataFacade() {
+		return get().lookupEjbRemote(CustomizableFieldMetadataFacade.class);
+	}
+
+	public static CustomizableFieldValueFacade getCustomizableFieldValueFacade() {
+		return get().lookupEjbRemote(CustomizableFieldValueFacade.class);
+	}
+
 	public static InfoFacade getInfoFacade() {
 		return get().lookupEjbRemote(InfoFacade.class);
 	}
@@ -586,7 +628,57 @@ public class FacadeProvider {
 	public static EbsEventFacade getEbsEventFacade() {
 		return get().lookupEjbRemote(EbsEventFacade.class);
 	}
+	public static EnvironmentSampleFacade getEnvironmentSampleFacade() {
+		return get().lookupEjbRemote(EnvironmentSampleFacade.class);
+	}
 
+	public static EnvironmentImportFacade getEnvironmentImportFacade() {
+		return get().lookupEjbRemote(EnvironmentImportFacade.class);
+	}
+
+	public static ExternalEmailFacade getExternalEmailFacade() {
+		return get().lookupEjbRemote(ExternalEmailFacade.class);
+	}
+
+	public static ManualMessageLogFacade getManualMessageLogFacade() {
+		return get().lookupEjbRemote(ManualMessageLogFacade.class);
+	}
+
+	public static SpecialCaseAccessFacade getSpecialCaseAccessFacade() {
+		return get().lookupEjbRemote(SpecialCaseAccessFacade.class);
+	}
+
+	public static SelfReportFacade getSelfReportFacade() {
+		return get().lookupEjbRemote(SelfReportFacade.class);
+	}
+
+	public static SelfReportImportFacade getSelfReportImportFacade() {
+		return get().lookupEjbRemote(SelfReportImportFacade.class);
+	}
+
+	public static SurveyFacade getSurveyFacade() {
+		return get().lookupEjbRemote(SurveyFacade.class);
+	}
+
+	public static SurveyTokenFacade getSurveyTokenFacade() {
+		return get().lookupEjbRemote(SurveyTokenFacade.class);
+	}
+
+	public static SystemConfigurationValueFacade getSystemConfigurationValueFacade() {
+		return get().lookupEjbRemote(SystemConfigurationValueFacade.class);
+	}
+
+	public static SystemConfigurationCategoryFacade getSystemConfigurationCategoryFacade() {
+		return get().lookupEjbRemote(SystemConfigurationCategoryFacade.class);
+	}
+
+	public static NotifierFacade getNotifierFacade() {
+		return get().lookupEjbRemote(NotifierFacade.class);
+	}
+
+	public static EpipulseExportFacade getEpipulseExportFacade() {
+		return get().lookupEjbRemote(EpipulseExportFacade.class);
+	}
 
 	@SuppressWarnings("unchecked")
 	public <P> P lookupEjbRemote(Class<P> clazz) {

@@ -19,13 +19,13 @@ import static android.view.View.GONE;
 
 import android.os.Bundle;
 import android.view.View;
-
 import de.symeda.sormas.api.event.EventDto;
 import de.symeda.sormas.api.utils.fieldaccess.UiFieldAccessCheckers;
 import de.symeda.sormas.api.utils.fieldvisibility.FieldVisibilityCheckers;
 import de.symeda.sormas.app.BaseReadFragment;
 import de.symeda.sormas.app.R;
 import de.symeda.sormas.app.backend.common.DatabaseHelper;
+import de.symeda.sormas.app.backend.config.ConfigProvider;
 import de.symeda.sormas.app.backend.event.EventParticipant;
 import de.symeda.sormas.app.caze.read.CaseReadActivity;
 import de.symeda.sormas.app.databinding.FragmentEventParticipantReadLayoutBinding;
@@ -42,7 +42,7 @@ public class EventParticipantReadFragment extends BaseReadFragment<FragmentEvent
 			null,
 			activityRootData,
 			FieldVisibilityCheckers.withDisease(activityRootData.getEvent().getDisease()),
-			UiFieldAccessCheckers.getDefault(activityRootData.isPseudonymized()));
+			UiFieldAccessCheckers.getDefault(activityRootData.isPseudonymized(), ConfigProvider.getServerCountryCode()));
 	}
 
 	// Instance methods
@@ -56,7 +56,7 @@ public class EventParticipantReadFragment extends BaseReadFragment<FragmentEvent
 	}
 
 	private void setUpControlListeners(FragmentEventParticipantReadLayoutBinding contentBinding) {
-		contentBinding.openEventPersonCase.setOnClickListener(new View.OnClickListener() {
+		contentBinding.openEventParticipantCase.setOnClickListener(new View.OnClickListener() {
 
 			@Override
 			public void onClick(View v) {
@@ -86,7 +86,7 @@ public class EventParticipantReadFragment extends BaseReadFragment<FragmentEvent
 
 	@Override
 	protected String getSubHeadingTitle() {
-		return getResources().getString(R.string.caption_person_involved);
+		return getResources().getString(R.string.caption_event_participant);
 	}
 
 	@Override

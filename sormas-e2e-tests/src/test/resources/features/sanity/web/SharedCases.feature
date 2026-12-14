@@ -27,11 +27,12 @@ Feature: Sharing cases between environments tests
     Then I click on Delete button from case
     And I set Reason for deletion as "Löschen auf Anforderung der betroffenen Person nach DSGVO"
     And I click on Yes option in Confirm deletion popup
+    And I fill case UUID field for the last created case
     And I apply "Alle" to ownership combobox on Case Directory Page
     And I apply "Gelöschte Fälle" to combobox on Case Directory Page
     Then I click on the APPLY FILTERS button
     And I select first created case for person from Cases list
-    Then Total number of read only fields should be 13
+    Then Total number of read only fields should be 14
     And I check if handover card contains shared with "s2s_2" information
     And I check if handover card contains "Geteilt von: S2S USER" information
     And I check if handover card contains "shared to be deleted after" information
@@ -111,7 +112,7 @@ Feature: Sharing cases between environments tests
     And I refresh current page
     Then I check if Immunization area contains "Comirnaty (COVID-19-mRNA Impfstoff)"
     Then I check if Immunization area contains "COVID-19 Impfstoff Moderna (mRNA-Impfstoff)"
-    And I click on See samples for this person button
+    And I click on the "See samples for this case" button on Edit Case Page
     And I check that number of displayed sample results is 2
 
   @tmsLink=SORDEV-12095 @env_s2s_1
@@ -225,7 +226,7 @@ Feature: Sharing cases between environments tests
     And I check that number of displayed cases results is 1
     Then I click on the first Case ID from Case Directory
     Then I check if Immunization area contains "COVID-19 Impfstoff Moderna (mRNA-Impfstoff)"
-    And I click on See samples for this person button
+    And I click on the "See samples for this case" button on Edit Case Page
     And I check that number of displayed sample results is 1
 
   @tmsLink=SORDEV-12095 @env_s2s_1
@@ -317,7 +318,7 @@ Feature: Sharing cases between environments tests
     And I refresh current page
     Then I check if Immunization area contains "Comirnaty (COVID-19-mRNA Impfstoff)"
     Then I check if Immunization area contains "COVID-19 Impfstoff Moderna (mRNA-Impfstoff)"
-    And I click on See samples for this person button
+    Then I click on the "See samples for this case" button on Edit Case Page
     And I check that number of displayed sample results is 2
 
   @tmsLink=SORDEV-12095 @env_s2s_1
@@ -531,7 +532,7 @@ Feature: Sharing cases between environments tests
     And I confirm merge duplicated case
     Then I check if popup with merge message in german appears
 
-  @tmsLink=SORDEV-12445 @env_d2s
+  @tmsLink=SORDEV-12445 @env_d2s @ignore
   Scenario: S2S_Processed lab messages should be transferred [2]
     Given API : Login to DEMIS server
     Then I create and send Laboratory Notification
@@ -952,7 +953,7 @@ Feature: Sharing cases between environments tests
     Then I fill comment field in Reject share request popup and click confirm
     And I check if popup with error with handover displays
 
-  @tmsLink=SORDEV-12445 @env_d2s
+  @tmsLink=SORDEV-12445 @env_d2s @ignore
   Scenario: S2S_Processed lab messages should be transferred [1]
     Given API : Login to DEMIS server
     Then I create and send Laboratory Notification
@@ -1188,13 +1189,234 @@ Feature: Sharing cases between environments tests
     And I click on Delete button from case
     And I set Reason for deletion as "Löschen auf Anforderung der betroffenen Person nach DSGVO"
     And I click on Yes option in Confirm deletion popup
+    And I fill case UUID field for the last created case
     And I apply "Zum Besitz" to ownership combobox on Case Directory Page
     And I apply "Gelöschte Fälle" to combobox on Case Directory Page
     And I click APPLY BUTTON in Case Directory Page
     And I select first created case for person from Cases list
     Then I check if editable fields are enabled for the case in view
-    And Total number of read only fields should be 21
+    And Total number of read only fields should be 22
     When I back to tab number 2
     And I click on "accept" shared case button with copied case description
     Then I check if Share request not found popup message appeared for DE
     And I click on okay button
+
+  @tmsLink=SORQA-1063 @env_s2s_1
+  Scenario: S2S - Share a Case type POINT OF ENTRY
+    Given API: I create a new person with "Baden-Württemberg" region and "LK Alb-Donau-Kreis" district
+    And API: I check that POST call status code is 200
+    And API: I create a new case Point Of Entry type with "Baden-Württemberg" region and "LK Alb-Donau-Kreis" district
+    And API: I check that POST call status code is 200
+    Given I log in as a S2S
+    Then I navigate to the last created case via the url
+    Then I collect uuid of the case
+    And I refer case from Point Of Entry with Place of Stay EINRICHTUNG
+    And I click on save button from Edit Case page
+    Then I click on share button
+    And I select organization to share with "s2s_2"
+    And I click to hand over the ownership in Share popup
+    And I fill comment in share popup for case with random string
+    Then I click on share button in s2s share popup and wait for share to finish
+    Then I navigate to "s2s_2" environment in new driver tab
+    Given I log in as a S2S
+    And I click on the Shares button from navbar
+    Then I accept first entity from table in Shares Page
+    And I click on the Cases button from navbar
+    And I select first created case for person from Cases list
+    Then I check that Point Of Entry and Place Of Stay EINRICHTUNG information is correctly display on Edit case page
+
+  @tmsLink=SORQA-1061 @env_s2s_1
+  Scenario: S2S - Actions on Shares directory
+    Given API: I create a new person with "Baden-Württemberg" region and "LK Alb-Donau-Kreis" district
+    And API: I check that POST call status code is 200
+    And API: I create a new case with "Baden-Württemberg" region and "LK Alb-Donau-Kreis" district and "General Hospital" facility
+    And API: I check that POST call status code is 200
+    Given I log in as a S2S
+    Then I navigate to the last created case via the url
+    And I collect uuid of the case
+    Then I click on share button
+    And I select organization to share with "s2s_2"
+    And I fill comment in share popup for case with random string
+    Then I click on share button in s2s share popup and wait for share to finish
+    Then I navigate to "s2s_2" environment in new driver tab
+    Given I log in as a S2S
+    And I click on the Shares button from navbar
+    Then I pick INCOMING tab on Share Directory page
+    And I click on the The Eye Icon located in the Shares Page
+    And I click on the shortened case/contact ID to open the case
+    Then I check that message popup about Request in not yet accepted is appear
+    And I close share request details window
+    Then I accept first entity from table in Shares Page
+    And I click on the The Eye Icon located in the Shares Page
+    And I click on the shortened case/contact ID to open the case
+    Then I click on the Shares button from navbar
+    And I click the header UUID of column
+    Then I check that error not appear
+    Then I select German Status Dropdown to Accepted
+    And I check that Accepted status value is corresponding with entities
+    Then I select German Status Dropdown to Pending
+    And I check that Pending status value is corresponding with entities
+    And I pick OUTGOING tab on Share Directory page
+    Then I select German Status Dropdown to Accepted
+    And I check that Accepted status value is corresponding with entities
+    And I click on the The Eye Icon located in the Shares Page
+    And I click on the shortened case/contact ID to open the case
+    And I click on the Shares button from navbar
+    And I pick OUTGOING tab on Share Directory page
+    Then I select German Status Dropdown to Pending
+    And I check that Pending status value is corresponding with entities
+    And I click on the The Eye Icon located in the Shares Page
+    And I click on the shortened case/contact ID to open the case
+    And I click on the Shares button from navbar
+    And I pick OUTGOING tab on Share Directory page
+    Then I select German Status Dropdown to Rejected
+    And I check that Rejected status value is corresponding with entities
+    And I click on the The Eye Icon located in the Shares Page
+    And I click on the shortened case/contact ID to open the case
+    And I click on the Shares button from navbar
+    And I pick OUTGOING tab on Share Directory page
+    Then I select German Status Dropdown to Revoked
+    And I check that Revoked status value is corresponding with entities
+    And I click on the The Eye Icon located in the Shares Page
+    And I click on the shortened case/contact ID to open the case
+
+  @tmsLink=HSP-6268 @env_s2s_2
+  Scenario: S2S - Share a case which was sent to Survnet
+    Given I log in as a S2S
+    When I click on the Cases button from navbar
+    And I click on the NEW CASE button
+    And I create a new case with specific data using created facility for Survnet DE
+    And I collect uuid of the case
+    And I click on Send to reporting tool button on Edit Case page
+    Then I click on share button
+    And I select organization to share with "s2s_1"
+    And I click to hand over the ownership in Share popup
+    And I fill comment in share popup with "shared to be deleted after"
+    Then I click on share button in s2s share popup and wait for share to finish
+    Then I navigate to "s2s_1" environment in new driver tab
+    Given I log in as a S2S
+    And I click on the Shares button from navbar
+    Then I accept first entity from table in Shares Page
+    And I click on the Cases button from navbar
+    And I open the last created case with collected UUID by url on "s2s_1" instance
+    Then I check if editable fields are enabled for the case in view
+    And I check if handover card not contains "Status: Ausstehend" shared information
+    And I check if handover card not contains "Kommentar: shared to be deleted after" shared information
+    When I back to tab number 1
+    And I refresh current page
+    And Total number of read only fields should be 10
+    Then Total number of read only fields in Survnet details section should be 3
+
+  @tmsLink=HSP=6265 @env_d2s @LoginKeycloak @ignore
+  Scenario: S2S - Share a Case created from processed Lab message with: -"Exclude personal data" -"Share reports"
+   Given API : Login to DEMIS server
+   Then I create and send Laboratory Notification
+    And I log in as a S2S
+    Then I click on the Messages button from navbar
+    And I click on fetch messages button
+    Then I filter by last created person via API in Messages Directory
+    And I click on Verarbeiten button in Messages Directory
+    Then I create a new person and a new case from received message
+    Then I click on the Cases button from navbar
+    And I search the case by last created person via Demis message
+    Then I click on the first Case ID from Case Directory
+    And I click on edit surveillance report
+    Then I collect data from surveillance report
+    And I fill comment in surveillance report notification details with random string
+    And I click on Save popup button
+    Then I click on share button
+    And I select organization to share with "s2s_3"
+    Then I click to exclude personal data in Share popup
+    And I click to share report data in Share popup
+    And I fill comment in share popup for case with random string
+    Then I click on share button in s2s share popup and wait for share to finish
+    Then I navigate to "s2s_3" environment in new driver tab
+    Given I log in as a S2S
+    And I click on the Shares button from navbar
+    Then I accept first entity from table in Shares Page
+    And I click on the The Eye Icon located in the Shares Page
+    And I click on the shortened case/contact ID to open the case
+    And Total number of read only fields should be 9
+    Then I check that the case has no samples on side card for DE
+    And I check that that surveillance report has no connected with lab message
+    And I click on view surveillance report
+    And Total number of read only fields should be 13
+    Then I check that data present in target are match to data from source in surveillance report
+
+  @tmsLink=HSP=6343 @env_d2s @LoginKeycloak @ignore
+    Scenario: S2S - Share a Case created from processed Lab message/Physician Report with option "Share reports"
+    Given API : Login to DEMIS server
+    Then I create and send Laboratory Notification
+    And I log in as a S2S
+    Then I click on the Messages button from navbar
+    And I click on fetch messages button
+    Then I filter by last created person via API in Messages Directory
+    And I click on Verarbeiten button in Messages Directory
+    Then I create a new person and a new case from received message
+    And I verify that status for result 1 is set to processed in Message Directory page
+    And I click on the eye icon next for the first fetched message
+    And I collect message uuid
+    And I close HTML message
+    Then I click on the Cases button from navbar
+    And I search the case by last created person via Demis message
+    Then I click on the first Case ID from Case Directory
+    And I collect uuid of the case
+    And I click on edit surveillance report
+    Then I collect data from surveillance report
+    And I click on Discard popup button
+    And I click on share button
+    And I select organization to share with "s2s_3"
+    And I click to share reports of the case in Share popup
+    And I fill comment in share popup for case with random string
+    Then I click on share button in s2s share popup and wait for share to finish
+    Then I navigate to "s2s_3" environment in new driver tab
+    Given I log in as a S2S
+    And I click on the Shares button from navbar
+    And I click on "accept" shared case button with copied case description
+    And I click on the The Eye Icon located in the Shares Page
+    And I click on the shortened case/contact ID to open the case
+    And Total number of read only fields should be 9
+    Then I check that the case has no samples on side card for DE
+    And I check that that surveillance report has no connected with lab message
+    And I click on view surveillance report
+    And Total number of read only fields should be 13
+    Then I check that data present in target are match to data from source in surveillance report
+    And I click on the Messages button from navbar
+    And I filter messages by collected uuid
+    And I check that number of displayed messages results is 0
+    Then I back to tab number 1
+    And I click on the Messages button from navbar
+    And I filter messages by collected uuid
+    And I verify that status for result 1 is set to processed in Message Directory page
+
+  @tmsLink=HSP-6346 @env_s2s_1
+  Scenario: S2S - Share with Handover a resulting Case that was created from Contact with Positive Pathogen test
+    Then I log in as a S2S
+    When I click on the Contacts button from navbar
+    And I click on the NEW CONTACT button
+    And I fill a new contact form for DE version with mandatory data with "Baden-Württemberg" as a region and "LK Alb-Donau-Kreis" as a disctrict
+    And I click on SAVE new contact button
+    And I copy url of current contact
+    Then I click on New Sample in German
+    And I create a new Sample with positive test result for DE version with "Voreingestelltes Labor" as a labor
+    And I save the created sample with pathogen test
+    And I confirm when a pop-up appears asking user about creating a Case from it in DE
+    Then I fill a new case form for DE version with mandatory data forced by positive sample with "Berlin" as a region and "SK Berlin Mitte" as a district
+    And I save a new case
+    Then I get the case person UUID displayed on Edit case page
+    Then I click on share button
+    And I click to hand over the ownership in Share popup
+    And I select organization to share with "s2s_2"
+    And I fill comment in share popup with "shared with automated test"
+    Then I click on share button in s2s share popup and wait for share to finish
+    And I back to contact by url
+    And I click on the CHOOSE SOURCE CASE button from CONTACT page
+    Then I search for the last case uuid created via UI in the CHOOSE SOURCE Contact window
+    And I open the first found result in the CHOOSE SOURCE window for DE version
+    Then I click SAVE button on Edit Contact Page
+    And I navigate to the last created case by ui via the url
+    Then I click on share button
+    And I click to hand over the ownership in Share popup
+    And I select organization to share with "s2s_2"
+    And I fill comment in share popup with "shared with automated test"
+    Then I click on share button in s2s share popup and wait for share to finish

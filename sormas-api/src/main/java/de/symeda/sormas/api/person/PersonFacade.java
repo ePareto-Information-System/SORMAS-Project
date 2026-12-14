@@ -58,6 +58,7 @@ public interface PersonFacade extends BaseFacade<PersonDto, PersonIndexDto, Pers
 	List<SimilarPersonDto> getSimilarPersonDtos(PersonSimilarityCriteria criteria);
 
 	List<PersonNameDto> getMatchingNameDtos(UserReferenceDto userRef, PersonSimilarityCriteria criteria);
+	List<PersonDto> getByNationalHealthId(String nationalHealthId);
 
 	boolean checkMatchingNameInDatabase(UserReferenceDto userRef, PersonSimilarityCriteria criteria);
 

@@ -20,10 +20,11 @@ import javax.persistence.Table;
 
 import de.symeda.sormas.api.immunization.ImmunizationManagementStatus;
 import de.symeda.sormas.api.immunization.ImmunizationStatus;
+import de.symeda.sormas.api.immunization.IsImmunization;
 
 @Entity(name = "immunization")
 @Table(name = "immunization")
-public class Immunization extends BaseImmunization {
+public class Immunization extends BaseImmunization implements IsImmunization {
 
 	public static final String TABLE_NAME = "immunization";
 
@@ -34,6 +35,8 @@ public class Immunization extends BaseImmunization {
 	public static final String REPORTING_USER = "reportingUser";
 	public static final String IMMUNIZATION_STATUS = "immunizationStatus";
 	public static final String MEANS_OF_IMMUNIZATION = "meansOfImmunization";
+	public static final String INJECTION_FACILITY = "injectionFacility";
+	public static final String VACCINATION_INFO_SOURCE = "vaccinationInfoSource";
 	public static final String IMMUNIZATION_MANAGEMENT_STATUS = "immunizationManagementStatus";
 	public static final String EXTERNAL_ID = "externalId";
 	public static final String RESPONSIBLE_REGION = "responsibleRegion";

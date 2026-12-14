@@ -32,6 +32,9 @@ public class CreateNewUserPage {
       By.xpath(
           "//div[@tabindex='-1']/div/div/div/div[@location='region']//div[@id='region']/div[@class='v-filterselect-button']");
   public static final By DISTRICT_COMBOBOX = By.cssSelector(".v-window #district div");
+  public static final By SECOND_DISTRICT_COMBOBOX =
+      By.xpath(
+          "//div[@tabindex='-1']/div/div/div/div[@location='district']//div[@id='district']/div[@class='v-filterselect-button']\n");
   public static final By COMMUNITY_COMBOBOX = By.cssSelector("#community div");
   public static final By FACILITY_CATEGORY_COMBOBOX = By.cssSelector("#typeGroup div");
   public static final By FACILITY_TYPE_COMBOBOX = By.cssSelector("#facilityType div");
@@ -50,7 +53,10 @@ public class CreateNewUserPage {
   public static final By ACTIVE_CHECKBOX = By.cssSelector(".v-window #active label");
   public static final By USER_NAME_INPUT = By.id("userName");
   public static final By USER_ROLE_CHECKBOX = By.cssSelector("#userRoles label");
-  public static final By LIMITED_DISEASE_COMBOBOX = By.cssSelector("#limitedDisease > div");
+  public static final By RESTRICT_DISEASES_CHECKBOX =
+      By.cssSelector("#restrictDiseasesCheckboxLoc label");
+  public static final By LIMITED_DISEASE_CHECKBOX = By.cssSelector("#limitedDiseases label");
+
   public static final By DISCARD_BUTTON = By.id("discard");
   public static final By SAVE_BUTTON = By.id("commit");
   public static final By PASSWORD_FIELD =
@@ -61,12 +67,17 @@ public class CreateNewUserPage {
   public static final By ENABLE_BULK_ACTIONS_VALUES = By.id("bulkActions-3");
   public static final By DISABLE_BULK_ACTIONS_VALUES = By.id("bulkActions-4");
   public static final By CONFIRM_POP_UP = By.id("actionConfirm");
+  public static final By CLOSE_POP_UP = By.id("actionClose");
   public static final By AMOUNT_OF_CHOSEN_USERS =
       By.xpath(
           "//div[@class='v-label v-widget v-label-undef-w bold v-label-bold vspace-top-none v-label-vspace-top-none align-right v-label-align-right']");
   public static final By AMOUNT_ACTIVE_INACTIVE_USERS =
       By.xpath(
           "//div[@class='v-label v-widget bold v-label-bold vspace-top-none v-label-vspace-top-none align-right v-label-align-right v-label-undef-w']");
+  public static final By ENABLE_DISABLE_CONFIRMATION_POPUP =
+      By.xpath("//div[@class='popupContent']/div[@class='gwt-HTML']");
+  public static final By USERS_COUNTER =
+      By.xpath("//div[text()='No. of users:']//following::div/div[contains(@class,'bold')]");
   public static final By ACTIVE_USER_COMBOBOX =
       By.cssSelector("[id='active'] [class='v-filterselect-button']");
   public static final By SURVEILLANCE_REGION =
@@ -76,4 +87,9 @@ public class CreateNewUserPage {
   public static final By USER_ROLE_COMBOBOX = By.cssSelector("[id='userRoles'] div");
   public static final By REGION_FILTER_COMBOBOX = By.cssSelector("#region div");
   public static final By TABLE_USER_NAME = By.xpath("//table//td[5]");
+
+  public static By getTableRowByIndex(int index) {
+    return By.xpath(
+        String.format("//label[text()='Selects row number %s.']//parent::span/input", index));
+  }
 }

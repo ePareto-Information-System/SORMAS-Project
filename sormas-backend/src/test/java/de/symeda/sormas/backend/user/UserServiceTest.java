@@ -16,6 +16,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -208,16 +209,24 @@ public class UserServiceTest extends AbstractBeanTest {
 		poeSup1.setPointOfEntry(rdcf1.pointOfEntry);
 		getUserFacade().saveUser(poeSup1, false);
 
+		UserDto envSurv1 = creator.createUser(
+			rdcf1.region.getUuid(),
+			rdcf1.district.getUuid(),
+			null,
+			"ES",
+			"1",
+			creator.getUserRoleReference(DefaultUserRole.ENVIRONMENTAL_SURVEILLANCE_USER));
+
 		assertThat(
 			getUserService().getUserRefsByInfrastructure(rdcf1.district.getUuid(), JurisdictionLevel.DISTRICT, JurisdictionLevel.DISTRICT, null),
-			hasSize(2));
+			hasSize(3));
 		assertThat(
 			getUserService().getUserRefsByInfrastructure(rdcf1.region.getUuid(), JurisdictionLevel.REGION, JurisdictionLevel.REGION, null),
 			hasSize(1));
 		assertThat(
 			getUserService()
 				.getUserRefsByInfrastructure(rdcf1.facility.getUuid(), JurisdictionLevel.HEALTH_FACILITY, JurisdictionLevel.DISTRICT, null),
-			hasSize(4));
+			hasSize(5));
 		assertThat(
 			getUserService().getUserRefsByInfrastructure(rdcf2.district.getUuid(), JurisdictionLevel.DISTRICT, JurisdictionLevel.DISTRICT, null),
 			hasSize(1));
@@ -230,20 +239,28 @@ public class UserServiceTest extends AbstractBeanTest {
 			hasSize(1));
 		assertThat(
 			getUserService().getUserRefsByInfrastructure(rdcf1.community.getUuid(), JurisdictionLevel.COMMUNITY, JurisdictionLevel.REGION, null),
-			hasSize(4));
+			hasSize(5));
 		assertThat(getUserService().getUserRefsByInfrastructure(null, JurisdictionLevel.NATION, JurisdictionLevel.NATION, null), hasSize(1));
 		assertThat(
 			getUserService().getUserRefsByInfrastructure(rdcf1.region.getUuid(), JurisdictionLevel.REGION, JurisdictionLevel.NATION, null),
 			hasSize(2));
 
-		commOff1.setLimitedDisease(Disease.EVD);
+		commOff1.setLimitedDiseases(Collections.singleton(Disease.EVD));
 		getUserFacade().saveUser(commOff1, false);
-		survOff11.setLimitedDisease(Disease.CHOLERA);
+		survOff11.setLimitedDiseases(Collections.singleton(Disease.CHOLERA));
 		getUserFacade().saveUser(survOff11, false);
 		assertThat(
 			getUserService()
 				.getUserRefsByInfrastructure(rdcf1.community.getUuid(), JurisdictionLevel.COMMUNITY, JurisdictionLevel.REGION, Disease.CHOLERA),
-			hasSize(3));
+			hasSize(4));
 
+		assertThat(
+			getUserService().getUserRefsByInfrastructure(
+				rdcf1.district.getUuid(),
+				JurisdictionLevel.DISTRICT,
+				JurisdictionLevel.NATION,
+				null,
+				UserRight.ENVIRONMENT_EDIT),
+			hasSize(2));
 	}
 }

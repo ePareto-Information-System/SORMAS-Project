@@ -1,11 +1,14 @@
 package de.symeda.sormas.ui.therapy;
 
+import static de.symeda.sormas.ui.utils.AbstractView.buildNavigationState;
+
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
+import com.vaadin.navigator.Navigator;
 import com.vaadin.server.Page;
 import com.vaadin.ui.Alignment;
 import com.vaadin.ui.Button;
@@ -25,8 +28,9 @@ import de.symeda.sormas.api.therapy.TherapyReferenceDto;
 import de.symeda.sormas.api.therapy.TreatmentDto;
 import de.symeda.sormas.api.therapy.TreatmentIndexDto;
 import de.symeda.sormas.api.user.UserRight;
+import de.symeda.sormas.api.utils.criteria.BaseCriteria;
 import de.symeda.sormas.ui.SormasUI;
-import de.symeda.sormas.ui.UserProvider;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.utils.ButtonHelper;
 import de.symeda.sormas.ui.utils.CommitDiscardWrapperComponent;
 import de.symeda.sormas.ui.utils.CommitDiscardWrapperComponent.CommitListener;
@@ -39,11 +43,33 @@ public class TherapyController {
 
 	}
 
+	public boolean navigateTo(boolean applyingCriteria, boolean force, BaseCriteria... criteriaList) {
+		if (applyingCriteria) {
+			return false;
+		}
+		applyingCriteria = true;
+
+		Navigator navigator = SormasUI.get().getNavigator();
+
+		String state = navigator.getState();
+		String newState = buildNavigationState(state, criteriaList);
+
+		boolean didNavigate = false;
+		if (!newState.equals(state) || force) {
+			navigator.navigateTo(newState);
+
+			didNavigate = true;
+		}
+		applyingCriteria = false;
+
+		return didNavigate;
+	}
+
 	public void openPrescriptionCreateForm(TherapyReferenceDto therapy, Runnable callback) {
 		PrescriptionForm form = new PrescriptionForm(true, false, false, true); // Valid because jurisdiction doesn't matter for entities that are about to be created
 		form.setValue(PrescriptionDto.buildPrescription(therapy));
 		final CommitDiscardWrapperComponent<PrescriptionForm> view =
-			new CommitDiscardWrapperComponent<>(form, UserProvider.getCurrent().hasUserRight(UserRight.PRESCRIPTION_CREATE), form.getFieldGroup());
+			new CommitDiscardWrapperComponent<>(form, UiUtil.permitted(UserRight.PRESCRIPTION_CREATE), form.getFieldGroup());
 
 		view.addCommitListener(new CommitListener() {
 
@@ -163,7 +189,7 @@ public class TherapyController {
 		TreatmentForm form = new TreatmentForm(true, false, true); // Valid because jurisdiction doesn't matter for entities that are about to be created
 		form.setValue(TreatmentDto.build(therapy));
 		final CommitDiscardWrapperComponent<TreatmentForm> view =
-			new CommitDiscardWrapperComponent<>(form, UserProvider.getCurrent().hasUserRight(UserRight.TREATMENT_CREATE), form.getFieldGroup());
+			new CommitDiscardWrapperComponent<>(form, UiUtil.permitted(UserRight.TREATMENT_CREATE), form.getFieldGroup());
 
 		view.addCommitListener(new CommitListener() {
 
@@ -185,7 +211,7 @@ public class TherapyController {
 		TreatmentForm form = new TreatmentForm(true, false, true); // Valid because jurisdiction doesn't matter for entities that are about to be created
 		form.setValue(TreatmentDto.build(prescription));
 		final CommitDiscardWrapperComponent<TreatmentForm> view =
-			new CommitDiscardWrapperComponent<>(form, UserProvider.getCurrent().hasUserRight(UserRight.TREATMENT_CREATE), form.getFieldGroup());
+			new CommitDiscardWrapperComponent<>(form, UiUtil.permitted(UserRight.TREATMENT_CREATE), form.getFieldGroup());
 
 		view.addCommitListener(new CommitListener() {
 

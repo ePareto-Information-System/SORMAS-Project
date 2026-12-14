@@ -247,7 +247,7 @@ Feature: Contacts end to end tests
     And I click on Link to Event from Bulk Actions combobox on Contact Directory Page
     And I click on New Event option in Link to Event Form
     And I click on SAVE button in Link Event to group form
-    And I create a new event with status CLUSTER
+    And I create a new linked event with status CLUSTER for contacts
     And I navigate to the last created Event page via URL
     And I check that number of displayed Event Participants is 1
 
@@ -271,6 +271,7 @@ Feature: Contacts end to end tests
     And I fill Event Id filter in Link to Event form with last created via API Event uuid
     And I click first result in grid on Link to Event form
     And I click on SAVE button in Link Event to group form
+    And I click on success popup message for contacts that linked to selected event
     And I navigate to the last created through API Event page via URL
     And I check that number of displayed Event Participants is 1
 
@@ -1163,3 +1164,24 @@ Feature: Contacts end to end tests
         And I click on the Contacts button from navbar
         And I filter with last created contact using contact UUID
         And I check that number of displayed contact results is 1
+
+  @tmsLink=SOR-4713 @env_de
+  Scenario: Test Extend the follow-up until date calculation for Contacts
+    Given API: I create a new person
+    And API: I check that POST call status code is 200
+    Then API: I create a new contact
+    And API: I check that POST call status code is 200
+    Given I log in as a National User
+    Then I open the last created contact via API from "de"
+    And I check if Follow up until date is 14 days after last created API contact report date
+
+  @tmsLink=HSP-6646 @env_main
+  Scenario: Check that Contact tasks display the correct region and district in Task Management Directory
+    When API: I create a new person
+    And API: I check that POST call status code is 200
+    Then API: I create a new contact
+    And API: I check that POST call status code is 200
+    Given I log in as a National User
+    And I click on the Tasks button from navbar
+    Then I search last created task by API using Contact UUID
+    Then I check that region and district are correct displayed for contact entry by API in task management

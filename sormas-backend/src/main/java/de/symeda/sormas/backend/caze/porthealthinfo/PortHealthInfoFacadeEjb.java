@@ -7,8 +7,7 @@ import javax.validation.constraints.NotNull;
 
 import de.symeda.sormas.api.caze.porthealthinfo.PortHealthInfoDto;
 import de.symeda.sormas.api.caze.porthealthinfo.PortHealthInfoFacade;
-import de.symeda.sormas.api.i18n.Captions;
-import de.symeda.sormas.api.i18n.I18nProperties;
+import de.symeda.sormas.backend.common.ConfigFacadeEjb;
 import de.symeda.sormas.backend.user.UserService;
 import de.symeda.sormas.backend.util.DtoHelper;
 import de.symeda.sormas.backend.util.Pseudonymizer;
@@ -20,6 +19,8 @@ public class PortHealthInfoFacadeEjb implements PortHealthInfoFacade {
 	private PortHealthInfoService portHealthInfoService;
 	@EJB
 	private UserService userService;
+	@EJB
+	private ConfigFacadeEjb.ConfigFacadeEjbLocal configFacade;
 
 	public static PortHealthInfoDto toDto(PortHealthInfo source) {
 		if (source == null) {
@@ -91,14 +92,10 @@ public class PortHealthInfoFacadeEjb implements PortHealthInfoFacade {
 	}
 
 	private PortHealthInfoDto toPseudonymizedDto(PortHealthInfo portHealthInfo) {
-		Pseudonymizer pseudonymizer = createPseudonymizer();
+		Pseudonymizer<PortHealthInfoDto> pseudonymizer = Pseudonymizer.getDefaultWithPlaceHolder(userService, configFacade.getCountryCode());
 		PortHealthInfoDto portHealthInfoDto = toDto(portHealthInfo);
 		pseudonymizer.pseudonymizeDto(PortHealthInfoDto.class, portHealthInfoDto, portHealthInfoService.inJurisdictionOrOwned(portHealthInfo), null);
 		return portHealthInfoDto;
-	}
-
-	private Pseudonymizer createPseudonymizer() {
-		return Pseudonymizer.getDefault(userService::hasRight, I18nProperties.getCaption(Captions.inaccessibleValue));
 	}
 
 	@LocalBean

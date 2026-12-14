@@ -34,7 +34,7 @@ import javax.persistence.criteria.Predicate;
 import javax.persistence.criteria.Root;
 import javax.validation.constraints.NotNull;
 
-import org.apache.commons.collections.CollectionUtils;
+import org.apache.commons.collections4.CollectionUtils;
 
 import de.symeda.sormas.api.common.Page;
 import de.symeda.sormas.api.i18n.I18nProperties;
@@ -140,7 +140,7 @@ public class ContinentFacadeEjb
 		Predicate filter = service.buildCriteriaFilter(criteria, cb, continent);
 
 		if (filter != null) {
-			cq.where(filter).distinct(true);
+			cq.where(filter);
 		}
 
 		if (CollectionUtils.isNotEmpty(sortProperties)) {
@@ -149,10 +149,10 @@ public class ContinentFacadeEjb
 				Expression<?> expression;
 				switch (sortProperty.propertyName) {
 				case ContinentIndexDto.DISPLAY_NAME:
-					expression = continent.get(Continent.DEFAULT_NAME);
+					expression = cb.lower(continent.get(Continent.DEFAULT_NAME));
 					break;
 				case ContinentDto.EXTERNAL_ID:
-					expression = continent.get(sortProperty.propertyName);
+					expression = cb.lower(continent.get(sortProperty.propertyName));
 					break;
 				default:
 					throw new IllegalArgumentException(sortProperty.propertyName);
@@ -161,7 +161,7 @@ public class ContinentFacadeEjb
 			}
 			cq.orderBy(order);
 		} else {
-			cq.orderBy(cb.asc(continent.get(Continent.DEFAULT_NAME)));
+			cq.orderBy(cb.asc(cb.lower(continent.get(Continent.DEFAULT_NAME))));
 		}
 
 		cq.select(continent);
@@ -193,10 +193,9 @@ public class ContinentFacadeEjb
 		DtoHelper.fillDto(dto, entity);
 
 		dto.setDefaultName(entity.getDefaultName());
-		dto.setArchived(entity.isArchived());
 		dto.setExternalId(entity.getExternalId());
 		dto.setUuid(entity.getUuid());
-		dto.setCentrallyManaged(entity.isCentrallyManaged());
+		applyToDtoInheritance(dto, entity);
 
 		return dto;
 	}
@@ -237,9 +236,8 @@ public class ContinentFacadeEjb
 		target = DtoHelper.fillOrBuildEntity(source, target, Continent::new, checkChangeDate, allowUuidOverwrite);
 
 		target.setDefaultName(source.getDefaultName());
-		target.setArchived(source.isArchived());
 		target.setExternalId(source.getExternalId());
-		target.setCentrallyManaged(source.isCentrallyManaged());
+		applyFillOrBuildEntityInheritance(target, source);
 		return target;
 	}
 

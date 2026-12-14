@@ -23,6 +23,7 @@ import java.util.stream.Collectors;
 import de.symeda.sormas.api.caze.*;
 import de.symeda.sormas.backend.common.*;
 
+import javax.annotation.Nullable;
 import javax.ejb.EJB;
 import javax.ejb.LocalBean;
 import javax.ejb.Stateless;
@@ -50,7 +51,8 @@ import javax.validation.constraints.NotNull;
 import de.symeda.sormas.backend.afpimmunization.AfpImmunization;
 import de.symeda.sormas.backend.foodhistory.FoodHistory;
 import de.symeda.sormas.backend.sixtyday.SixtyDay;
-import org.apache.commons.collections.CollectionUtils;
+import org.apache.commons.collections4.CollectionUtils;
+
 import org.apache.commons.lang3.StringUtils;
 
 import de.symeda.sormas.api.Disease;
@@ -59,7 +61,6 @@ import de.symeda.sormas.api.EntityRelevanceStatus;
 import de.symeda.sormas.api.RequestContextHolder;
 import de.symeda.sormas.api.caze.CaseClassification;
 import de.symeda.sormas.api.caze.CaseCriteria;
-import de.symeda.sormas.api.caze.CaseDataDto;
 import de.symeda.sormas.api.caze.CaseListEntryDto;
 import de.symeda.sormas.api.caze.CaseLogic;
 import de.symeda.sormas.api.caze.CaseMergeIndexDto;
@@ -73,12 +74,15 @@ import de.symeda.sormas.api.caze.InvestigationStatus;
 import de.symeda.sormas.api.caze.MapCaseDto;
 import de.symeda.sormas.api.caze.NewCaseDateType;
 import de.symeda.sormas.api.caze.PreviousCaseDto;
-import de.symeda.sormas.api.caze.VaccinationStatus;
+import de.symeda.sormas.api.caze.SurveyResponseStatus;
 import de.symeda.sormas.api.clinicalcourse.ClinicalCourseReferenceDto;
 import de.symeda.sormas.api.clinicalcourse.ClinicalVisitCriteria;
+import de.symeda.sormas.api.common.DeletableEntityType;
 import de.symeda.sormas.api.common.DeletionDetails;
+import de.symeda.sormas.api.common.progress.ProcessedEntity;
 import de.symeda.sormas.api.contact.ContactStatus;
 import de.symeda.sormas.api.contact.FollowUpStatus;
+import de.symeda.sormas.api.deletionconfiguration.DeletionReference;
 import de.symeda.sormas.api.document.DocumentRelatedEntityType;
 import de.symeda.sormas.api.externaldata.ExternalDataDto;
 import de.symeda.sormas.api.externaldata.ExternalDataUpdateException;
@@ -87,6 +91,8 @@ import de.symeda.sormas.api.externalsurveillancetool.ExternalSurveillanceToolRun
 import de.symeda.sormas.api.feature.FeatureType;
 import de.symeda.sormas.api.feature.FeatureTypeProperty;
 import de.symeda.sormas.api.followup.FollowUpLogic;
+import de.symeda.sormas.api.immunization.ImmunizationReferenceDto;
+import de.symeda.sormas.api.immunization.VaccinationStatusData;
 import de.symeda.sormas.api.infrastructure.district.DistrictReferenceDto;
 import de.symeda.sormas.api.infrastructure.facility.FacilityType;
 import de.symeda.sormas.api.infrastructure.region.RegionReferenceDto;
@@ -127,6 +133,7 @@ import de.symeda.sormas.backend.externaljournal.ExternalJournalService;
 import de.symeda.sormas.backend.externalmessage.ExternalMessageService;
 import de.symeda.sormas.backend.externalsurveillancetool.ExternalSurveillanceToolGatewayFacadeEjb;
 import de.symeda.sormas.backend.hospitalization.Hospitalization;
+import de.symeda.sormas.backend.immunization.ImmunizationFacadeEjb;
 import de.symeda.sormas.backend.immunization.ImmunizationService;
 import de.symeda.sormas.backend.immunization.entity.Immunization;
 import de.symeda.sormas.backend.infrastructure.community.Community;
@@ -141,6 +148,7 @@ import de.symeda.sormas.backend.infrastructure.region.RegionService;
 import de.symeda.sormas.backend.location.Location;
 import de.symeda.sormas.backend.person.Person;
 import de.symeda.sormas.backend.person.PersonQueryContext;
+import de.symeda.sormas.backend.sample.PathogenTest;
 import de.symeda.sormas.backend.sample.Sample;
 import de.symeda.sormas.backend.sample.SampleJoins;
 import de.symeda.sormas.backend.sample.SampleService;
@@ -153,6 +161,9 @@ import de.symeda.sormas.backend.sormastosormas.share.outgoing.ShareRequestInfo;
 import de.symeda.sormas.backend.sormastosormas.share.outgoing.SormasToSormasShareInfo;
 import de.symeda.sormas.backend.sormastosormas.share.outgoing.SormasToSormasShareInfoFacadeEjb.SormasToSormasShareInfoFacadeEjbLocal;
 import de.symeda.sormas.backend.sormastosormas.share.outgoing.SormasToSormasShareInfoService;
+import de.symeda.sormas.backend.specialcaseaccess.SpecialCaseAccessService;
+import de.symeda.sormas.backend.survey.Survey;
+import de.symeda.sormas.backend.survey.SurveyToken;
 import de.symeda.sormas.backend.symptoms.Symptoms;
 import de.symeda.sormas.backend.task.TaskService;
 import de.symeda.sormas.backend.therapy.Prescription;
@@ -163,6 +174,7 @@ import de.symeda.sormas.backend.travelentry.services.TravelEntryService;
 import de.symeda.sormas.backend.user.User;
 import de.symeda.sormas.backend.user.UserRole;
 import de.symeda.sormas.backend.user.UserService;
+import de.symeda.sormas.backend.util.BirthdateRangeFilterPredicate;
 import de.symeda.sormas.backend.util.ExternalDataUtil;
 import de.symeda.sormas.backend.util.IterableHelper;
 import de.symeda.sormas.backend.util.JurisdictionHelper;
@@ -175,12 +187,11 @@ import de.symeda.sormas.backend.visit.VisitFacadeEjb;
 import de.symeda.sormas.backend.visit.VisitService;
 import de.symeda.sormas.backend.common.AbstractAdoService;
 
-
 @Stateless
 @LocalBean
 public class CaseService extends AbstractCoreAdoService<Case, CaseJoins> {
 
-	private static final Double SECONDS_30_DAYS = Long.valueOf(TimeUnit.DAYS.toSeconds(30L)).doubleValue();
+	private static final double SECONDS_30_DAYS = Long.valueOf(TimeUnit.DAYS.toSeconds(30L)).doubleValue();
 
 	@EJB
 	private CaseListCriteriaBuilder listQueryBuilder;
@@ -188,8 +199,6 @@ public class CaseService extends AbstractCoreAdoService<Case, CaseJoins> {
 	private ContactService contactService;
 	@EJB
 	private SampleService sampleService;
-	@EJB
-	private VisitService visitService;
 	@EJB
 	private EpiDataService epiDataService;
 	@EJB
@@ -238,12 +247,16 @@ public class CaseService extends AbstractCoreAdoService<Case, CaseJoins> {
 	private RegionService regionService;
 	@EJB
 	private DistrictService districtService;
+	@EJB
+	private SpecialCaseAccessService specialCaseAccessService;
+	@EJB
+	private ImmunizationFacadeEjb.ImmunizationFacadeEjbLocal immunizationFacade;
 
 	private ConfigFacadeEjb.ConfigFacadeEjbLocal configFacade;
 
 
 	public CaseService() {
-		super(Case.class);
+		super(Case.class, DeletableEntityType.CASE);
 	}
 
 	/**
@@ -324,7 +337,7 @@ public class CaseService extends AbstractCoreAdoService<Case, CaseJoins> {
 		return em.createQuery(cq).getResultList();
 	}
 
-	public Long countCasesForMap(Region region, District district, Disease disease, Date from, Date to, NewCaseDateType dateType) {
+	public Long countCasesForMap(Region region, District district, Disease disease, Date from, Date to, NewCaseDateType dateType, Sex sex) {
 
 		CriteriaBuilder cb = em.getCriteriaBuilder();
 		CriteriaQuery<Long> cq = cb.createQuery(Long.class);
@@ -332,7 +345,7 @@ public class CaseService extends AbstractCoreAdoService<Case, CaseJoins> {
 
 		CaseQueryContext caseQueryContext = new CaseQueryContext(cb, cq, caze);
 
-		Predicate filter = createMapCasesFilter(caseQueryContext, region, district, disease, from, to, dateType);
+		Predicate filter = createMapCasesFilter(caseQueryContext, region, district, disease, from, to, dateType, sex);
 
 		if (filter != null) {
 			cq.where(filter);
@@ -344,7 +357,7 @@ public class CaseService extends AbstractCoreAdoService<Case, CaseJoins> {
 		return 0L;
 	}
 
-	public List<MapCaseDto> getCasesForMap(Region region, District district, Disease disease, Date from, Date to, NewCaseDateType dateType) {
+	public List<MapCaseDto> getCasesForMap(Region region, District district, Disease disease, Date from, Date to, NewCaseDateType dateType, Sex sex) {
 
 		CriteriaBuilder cb = em.getCriteriaBuilder();
 		CriteriaQuery<MapCaseDto> cq = cb.createQuery(MapCaseDto.class);
@@ -353,7 +366,7 @@ public class CaseService extends AbstractCoreAdoService<Case, CaseJoins> {
 		CaseQueryContext caseQueryContext = new CaseQueryContext(cb, cq, caze);
 		CaseJoins joins = caseQueryContext.getJoins();
 
-		Predicate filter = createMapCasesFilter(caseQueryContext, region, district, disease, from, to, dateType);
+		Predicate filter = createMapCasesFilter(caseQueryContext, region, district, disease, from, to, dateType, sex);
 
 		List<MapCaseDto> result;
 		if (filter != null) {
@@ -385,13 +398,14 @@ public class CaseService extends AbstractCoreAdoService<Case, CaseJoins> {
 	}
 
 	private Predicate createMapCasesFilter(
-			CaseQueryContext caseQueryContext,
-			Region region,
-			District district,
-			Disease disease,
-			Date from,
-			Date to,
-			NewCaseDateType dateType) {
+		CaseQueryContext caseQueryContext,
+		Region region,
+		District district,
+		Disease disease,
+		Date from,
+		Date to,
+		NewCaseDateType dateType,
+		Sex sex) {
 
 		final CriteriaBuilder cb = caseQueryContext.getCriteriaBuilder();
 		final From<?, Case> root = caseQueryContext.getRoot();
@@ -464,6 +478,15 @@ public class CaseService extends AbstractCoreAdoService<Case, CaseJoins> {
 				filter = cb.and(filter, diseaseFilter);
 			} else {
 				filter = diseaseFilter;
+			}
+		}
+
+		if (sex != null) {
+			Predicate sexFilter = cb.equal(joins.getPerson().get(Person.SEX), sex);
+			if (filter != null) {
+				filter = cb.and(filter, sexFilter);
+			} else {
+				filter = sexFilter;
 			}
 		}
 
@@ -702,7 +725,30 @@ public class CaseService extends AbstractCoreAdoService<Case, CaseJoins> {
 			filter = CriteriaBuilderHelper.and(cb, filter, cb.equal(from.get(Case.DISEASE), caseCriteria.getDisease()));
 		}
 		if (caseCriteria.getDiseaseVariant() != null) {
-			filter = CriteriaBuilderHelper.and(cb, filter, cb.equal(from.get(Case.DISEASE_VARIANT), caseCriteria.getDiseaseVariant()));
+			filter =
+				CriteriaBuilderHelper.and(cb, filter, cb.equal(from.get(Case.DISEASE_VARIANT_VALUE), caseCriteria.getDiseaseVariant().getValue()));
+		}
+		if (caseCriteria.getPathogenTestResult() != null) {
+			Subquery<Long> resultSubquery = cq.subquery(Long.class);
+			Root<Sample> sampleRoot = resultSubquery.from(Sample.class);
+			resultSubquery.select(sampleRoot.get(AbstractDomainObject.ID));
+			resultSubquery.where(
+				cb.equal(sampleRoot.get(Sample.ASSOCIATED_CASE), from),
+				cb.equal(sampleRoot.get(Sample.PATHOGEN_TEST_RESULT), caseCriteria.getPathogenTestResult()),
+				cb.isFalse(sampleRoot.get(DeletableAdo.DELETED)));
+			filter = CriteriaBuilderHelper.and(cb, filter, cb.exists(resultSubquery));
+		}
+		if (StringUtils.isNotBlank(caseCriteria.getSerogroup())) {
+			Subquery<Long> serogroupSubquery = cq.subquery(Long.class);
+			Root<Sample> sampleRoot = serogroupSubquery.from(Sample.class);
+			Join<Sample, PathogenTest> pathogenTestJoin = sampleRoot.join(Sample.PATHOGENTESTS, JoinType.INNER);
+			serogroupSubquery.select(sampleRoot.get(AbstractDomainObject.ID));
+			serogroupSubquery.where(
+				cb.equal(sampleRoot.get(Sample.ASSOCIATED_CASE), from),
+				CriteriaBuilderHelper.unaccentedIlike(cb, pathogenTestJoin.get(PathogenTest.SEROTYPE_TEXT), caseCriteria.getSerogroup().trim()),
+				cb.isFalse(sampleRoot.get(DeletableAdo.DELETED)),
+				cb.isFalse(pathogenTestJoin.get(DeletableAdo.DELETED)));
+			filter = CriteriaBuilderHelper.and(cb, filter, cb.exists(serogroupSubquery));
 		}
 		if (caseCriteria.getOutcome() != null) {
 			filter = CriteriaBuilderHelper.and(cb, filter, cb.equal(from.get(Case.OUTCOME), caseCriteria.getOutcome()));
@@ -873,35 +919,39 @@ public class CaseService extends AbstractCoreAdoService<Case, CaseJoins> {
 
 		if (!DataHelper.isNullOrEmpty(caseCriteria.getPersonLike())) {
 			Predicate likeFilters = CriteriaBuilderHelper.buildFreeTextSearchPredicate(
-					cb,
-					caseCriteria.getPersonLike(),
-					textFilter -> cb.or(
-							// We should allow short and long versions of the UUID so let's do a LIKE behaving like a "starts with"
-							CriteriaBuilderHelper.ilikePrecise(cb, joins.getPerson().get(Person.UUID), textFilter + "%"),
-							CriteriaBuilderHelper.unaccentedIlike(cb, joins.getPerson().get(Person.FIRST_NAME), textFilter),
-							CriteriaBuilderHelper.unaccentedIlike(cb, joins.getPerson().get(Person.LAST_NAME), textFilter),
-							phoneNumberPredicate(cb, personQueryContext.getSubqueryExpression(PersonQueryContext.PERSON_PHONE_SUBQUERY), textFilter),
-							CriteriaBuilderHelper
-									.unaccentedIlike(cb, personQueryContext.getSubqueryExpression(PersonQueryContext.PERSON_EMAIL_SUBQUERY), textFilter),
-							CriteriaBuilderHelper
-									.unaccentedIlike(cb, personQueryContext.getSubqueryExpression(PersonQueryContext.PERSON_PRIMARY_OTHER_SUBQUERY), textFilter),
-							CriteriaBuilderHelper.unaccentedIlike(cb, joins.getPersonAddress().get(Location.CITY), textFilter),
-							CriteriaBuilderHelper.ilike(cb, joins.getPersonAddress().get(Location.POSTAL_CODE), textFilter)));
+				cb,
+				caseCriteria.getPersonLike(),
+				textFilter -> cb.or(
+					// We should allow short and long versions of the UUID so let's do a LIKE behaving like a "starts with"
+					CriteriaBuilderHelper.ilikePrecise(cb, joins.getPerson().get(Person.UUID), textFilter + "%"),
+					CriteriaBuilderHelper.unaccentedIlike(cb, joins.getPerson().get(Person.FIRST_NAME), textFilter),
+					CriteriaBuilderHelper.unaccentedIlike(cb, joins.getPerson().get(Person.LAST_NAME), textFilter),
+					phoneNumberPredicate(cb, personQueryContext.getSubqueryExpression(PersonQueryContext.PERSON_PHONE_SUBQUERY), textFilter),
+					CriteriaBuilderHelper
+						.unaccentedIlike(cb, personQueryContext.getSubqueryExpression(PersonQueryContext.PERSON_EMAIL_SUBQUERY), textFilter),
+					CriteriaBuilderHelper
+						.unaccentedIlike(cb, personQueryContext.getSubqueryExpression(PersonQueryContext.PERSON_PRIMARY_OTHER_SUBQUERY), textFilter),
+					CriteriaBuilderHelper.unaccentedIlike(cb, joins.getPersonAddress().get(Location.CITY), textFilter),
+					CriteriaBuilderHelper.ilike(cb, joins.getPersonAddress().get(Location.POSTAL_CODE), textFilter),
+					CriteriaBuilderHelper.ilike(cb, joins.getPerson().get(Person.NATIONAL_HEALTH_ID), textFilter)));
 
 			filter = CriteriaBuilderHelper.and(cb, filter, likeFilters);
 		}
 		if (!DataHelper.isNullOrEmpty(caseCriteria.getCaseLike())) {
 			Predicate likeFilters = CriteriaBuilderHelper.buildFreeTextSearchPredicate(
-					cb,
-					caseCriteria.getCaseLike(),
-					textFilter -> cb.or(
-							CriteriaBuilderHelper.ilike(cb, from.get(Case.UUID), textFilter),
-							CriteriaBuilderHelper.ilike(cb, from.get(Case.EPID_NUMBER), textFilter),
-							CriteriaBuilderHelper.unaccentedIlike(cb, joins.getFacility().get(Facility.NAME), textFilter),
-							CriteriaBuilderHelper.ilike(cb, from.get(Case.EXTERNAL_ID), textFilter),
-							CriteriaBuilderHelper.ilike(cb, from.get(Case.EXTERNAL_TOKEN), textFilter),
-							CriteriaBuilderHelper.unaccentedIlike(cb, from.get(Case.HEALTH_FACILITY_DETAILS), textFilter),
-							CriteriaBuilderHelper.unaccentedIlike(cb, from.get(Case.INTERNAL_TOKEN), textFilter)));
+				cb,
+				caseCriteria.getCaseLike(),
+				textFilter -> cb.or(
+					CriteriaBuilderHelper.ilike(cb, from.get(Case.UUID), textFilter),
+					CriteriaBuilderHelper.ilike(cb, from.get(Case.EPID_NUMBER), textFilter),
+					CriteriaBuilderHelper.unaccentedIlike(cb, joins.getFacility().get(Facility.NAME), textFilter),
+					CriteriaBuilderHelper.ilike(cb, from.get(Case.EXTERNAL_ID), textFilter),
+					CriteriaBuilderHelper.ilike(cb, from.get(Case.EXTERNAL_TOKEN), textFilter),
+					CriteriaBuilderHelper.unaccentedIlike(cb, from.get(Case.HEALTH_FACILITY_DETAILS), textFilter),
+					CriteriaBuilderHelper.unaccentedIlike(cb, from.get(Case.INTERNAL_TOKEN), textFilter),
+					CriteriaBuilderHelper.unaccentedIlike(cb, from.get(Case.CASE_REFERENCE_NUMBER), textFilter),
+					//the below field is intentionally added to be available to be checked from two different filter fields
+					CriteriaBuilderHelper.ilike(cb, joins.getPerson().get(Person.NATIONAL_HEALTH_ID), textFilter)));
 
 			filter = CriteriaBuilderHelper.and(cb, filter, likeFilters);
 		}
@@ -940,6 +990,15 @@ public class CaseService extends AbstractCoreAdoService<Case, CaseJoins> {
 				filter = CriteriaBuilderHelper.and(cb, filter, likeFilters);
 			}
 		}
+
+		filter = BirthdateRangeFilterPredicate.createBirthdateRangeFilter(
+			caseCriteria.getBirthdateFrom(),
+			caseCriteria.getBirthdateTo(),
+			caseCriteria.isIncludePartialMatch(),
+			cb,
+			joins.getPerson(),
+			filter);
+
 		if (caseCriteria.getBirthdateYYYY() != null) {
 			filter = CriteriaBuilderHelper.and(cb, filter, cb.equal(joins.getPerson().get(Person.BIRTHDATE_YYYY), caseCriteria.getBirthdateYYYY()));
 		}
@@ -970,6 +1029,9 @@ public class CaseService extends AbstractCoreAdoService<Case, CaseJoins> {
 			filter =
 					CriteriaBuilderHelper.and(cb, filter, createOwnershipPredicate(Boolean.TRUE.equals(caseCriteria.getWithOwnership()), from, cb, cq));
 		}
+		if (StringUtils.isNotBlank(caseCriteria.getCaseReferenceNumber())) {
+			filter = CriteriaBuilderHelper.and(cb, filter, cb.equal(from.get(Case.CASE_REFERENCE_NUMBER), caseCriteria.getCaseReferenceNumber()));
+		}
 
 		filter = CriteriaBuilderHelper.and(
 				cb,
@@ -981,6 +1043,38 @@ public class CaseService extends AbstractCoreAdoService<Case, CaseJoins> {
 						from,
 						ExternalShareInfo.CAZE,
 						(latestShareDate) -> createChangeDateFilter(cq, cb, joins, latestShareDate, true, true)));
+
+		if (caseCriteria.getSurveyAssignedFrom() != null && caseCriteria.getSurveyAssignedTo() != null) {
+			filter = CriteriaBuilderHelper.and(
+				cb,
+				filter,
+				cb.between(
+					joins.getSurveyTokens().get(SurveyToken.ASSIGNMENT_DATE),
+					caseCriteria.getSurveyAssignedFrom(),
+					caseCriteria.getSurveyAssignedTo()));
+		} else if (caseCriteria.getSurveyAssignedFrom() != null) {
+			filter = CriteriaBuilderHelper.and(
+				cb,
+				filter,
+				cb.greaterThanOrEqualTo(joins.getSurveyTokens().get(SurveyToken.ASSIGNMENT_DATE), caseCriteria.getSurveyAssignedFrom()));
+		} else if (caseCriteria.getSurveyAssignedTo() != null) {
+			filter = CriteriaBuilderHelper
+				.and(cb, filter, cb.lessThanOrEqualTo(joins.getSurveyTokens().get(SurveyToken.ASSIGNMENT_DATE), caseCriteria.getSurveyAssignedTo()));
+		}
+
+		if (caseCriteria.getSurvey() != null) {
+			filter = CriteriaBuilderHelper
+				.and(cb, filter, cb.equal(joins.getSurveyTokenJoins().getSurvey().get(Survey.UUID), caseCriteria.getSurvey().getUuid()));
+		}
+
+		if (caseCriteria.getSurveyResponseStatus() != null) {
+			filter = CriteriaBuilderHelper.and(
+				cb,
+				filter,
+				cb.equal(
+					joins.getSurveyTokens().get(SurveyToken.RESPONSE_RECEIVED),
+					caseCriteria.getSurveyResponseStatus() == SurveyResponseStatus.RECEIVED));
+		}
 
 		return filter;
 	}
@@ -1058,7 +1152,7 @@ public class CaseService extends AbstractCoreAdoService<Case, CaseJoins> {
 	}
 
 	@Override
-	public void deletePermanent(Case caze) {
+	public boolean deletePermanent(Case caze) {
 
 		// Delete all tasks associated with this case
 		Optional.ofNullable(caze.getTasks()).ifPresent(tl -> tl.forEach(t -> taskService.deletePermanent(t)));
@@ -1136,6 +1230,7 @@ public class CaseService extends AbstractCoreAdoService<Case, CaseJoins> {
 		deleteCaseLinks(caze);
 
 		super.deletePermanent(caze);
+		return false;
 	}
 
 	private void initVisitSubqueryForDeletion(CriteriaBuilder cb, Root<Visit> visitRoot, Subquery<Long> contactVisitsSubquery) {
@@ -1146,42 +1241,68 @@ public class CaseService extends AbstractCoreAdoService<Case, CaseJoins> {
 	}
 
 	@Override
-	public void archive(String entityUuid, Date endOfProcessingDate) {
-		super.archive(entityUuid, endOfProcessingDate);
-		setArchiveInExternalSurveillanceToolForEntity(entityUuid, true);
+	public ProcessedEntity archive(String entityUuid, Date endOfProcessingDate) {
+		return archive(Collections.singletonList(entityUuid)).get(0);
 	}
 
 	@Override
-	public void archive(List<String> entityUuids) {
-		super.archive(entityUuids);
-		setArchiveInExternalSurveillanceToolForEntities(entityUuids, true);
-	}
+	public List<ProcessedEntity> archive(List<String> entityUuids) {
 
-	@Override
-	public void dearchive(List<String> entityUuids, String dearchiveReason) {
-		super.dearchive(entityUuids, dearchiveReason);
-		setArchiveInExternalSurveillanceToolForEntities(entityUuids, false);
-	}
+		List<ProcessedEntity> updatedInExternalSurveillanceTool = updateArchiveFlagInExternalSurveillanceTool(entityUuids, true);
+		List<String> uuidsWithoutFailure = getEntitiesWithoutFailure(entityUuids, updatedInExternalSurveillanceTool).stream()
+			.map(AbstractDomainObject::getUuid)
+			.collect(Collectors.toList());
 
-	public void setArchiveInExternalSurveillanceToolForEntities(List<String> entityUuids, boolean archived) {
-		if (externalSurveillanceToolGatewayFacade.isFeatureEnabled()) {
-			List<String> uuidsAllowedToBeShared = getEntityUuidsAllowedToBeShared(entityUuids);
-			if (!uuidsAllowedToBeShared.isEmpty()) {
+		List<ProcessedEntity> resultList =
+			updatedInExternalSurveillanceTool.stream().filter(e -> !uuidsWithoutFailure.contains(e.getEntityUuid())).collect(Collectors.toList());
 
-				List<String> sharedCaseUuids = getSharedCaseUuids(uuidsAllowedToBeShared);
-				if (!sharedCaseUuids.isEmpty()) {
-					try {
-						externalSurveillanceToolGatewayFacade.sendCasesInternal(entityUuids, archived);
-					} catch (ExternalSurveillanceToolException e) {
-						throw new ExternalSurveillanceToolRuntimeException(e.getMessage(), e.getErrorCode());
-					}
-				}
-			}
+		if (uuidsWithoutFailure.size() > 0) {
+			resultList.addAll(super.archive(uuidsWithoutFailure));
 		}
+
+		return resultList;
 	}
 
-	public List<String> getSharedCaseUuids(List<String> entityUuids) {
-		List<Long> caseIds = getCaseIds(entityUuids);
+	@Override
+	public List<ProcessedEntity> dearchive(List<String> entityUuids, String dearchiveReason) {
+
+		List<ProcessedEntity> updatedInExternalSurveillanceTool = updateArchiveFlagInExternalSurveillanceTool(entityUuids, false);
+		List<String> uuidsWithoutFailure = getEntitiesWithoutFailure(entityUuids, updatedInExternalSurveillanceTool).stream()
+			.map(AbstractDomainObject::getUuid)
+			.collect(Collectors.toList());
+
+		List<ProcessedEntity> resultList =
+			updatedInExternalSurveillanceTool.stream().filter(e -> !uuidsWithoutFailure.contains(e.getEntityUuid())).collect(Collectors.toList());
+
+		if (uuidsWithoutFailure.size() > 0) {
+			resultList.addAll(super.dearchive(uuidsWithoutFailure, dearchiveReason));
+		}
+
+		return resultList;
+	}
+
+	private List<ProcessedEntity> updateArchiveFlagInExternalSurveillanceTool(List<String> entityUuids, boolean archived) {
+		List<ProcessedEntity> processedEntities = new ArrayList<>();
+
+		List<String> sharedCaseUuids = getUuidsForSharingWithExternalSurvTool(entityUuids);
+		if (!sharedCaseUuids.isEmpty()) {
+			processedEntities = externalSurveillanceToolGatewayFacade.sendCasesInternal(sharedCaseUuids, archived);
+		}
+
+		return processedEntities;
+	}
+
+	private List<String> getUuidsForSharingWithExternalSurvTool(List<String> entityUuids) {
+		List<String> sharedCaseUuids = new ArrayList<>();
+		List<Long> idsAllowedToBeShared = getEntityIdsAllowedToBeShared(entityUuids);
+		if (!idsAllowedToBeShared.isEmpty()) {
+			sharedCaseUuids = getSharedCaseUuids(idsAllowedToBeShared);
+		}
+
+		return sharedCaseUuids;
+	}
+
+	private List<String> getSharedCaseUuids(List<Long> caseIds) {
 		List<String> sharedCaseUuids = new ArrayList<>();
 		List<ExternalShareInfoCountAndLatestDate> caseShareInfos =
 				externalShareInfoService.getShareCountAndLatestDate(caseIds, ExternalShareInfo.CAZE);
@@ -1207,12 +1328,22 @@ public class CaseService extends AbstractCoreAdoService<Case, CaseJoins> {
 		return casesAllowedToBeShare.stream().map(CaseDataDto::getUuid).collect(Collectors.toList());
 	}
 
-	public void setArchiveInExternalSurveillanceToolForEntity(String entityUuid, boolean archived) {
-		setArchiveInExternalSurveillanceToolForEntities(Collections.singletonList(entityUuid), archived);
+	private List<Long> getEntityIdsAllowedToBeShared(List<String> entityUuids) {
+		if (entityUuids == null || entityUuids.isEmpty()) {
+			return Collections.emptyList();
+		}
+
+		CriteriaBuilder cb = em.getCriteriaBuilder();
+		CriteriaQuery<Long> cq = cb.createQuery(Long.class);
+		Root<Case> from = cq.from(Case.class);
+		cq.where(from.get(Case.UUID).in(entityUuids), cb.isFalse(from.get(Case.DONT_SHARE_WITH_REPORTING_TOOL)));
+		cq.select(from.get(Case.ID));
+
+		return em.createQuery(cq).getResultList();
 	}
 
 	@Override
-	public void delete(Case caze, DeletionDetails deletionDetails) {
+	public void delete(Case caze, DeletionDetails deletionDetails) throws ExternalSurveillanceToolRuntimeException {
 
 		// Soft-delete all samples that are only associated with this case
 		caze.getSamples()
@@ -1407,11 +1538,18 @@ public class CaseService extends AbstractCoreAdoService<Case, CaseJoins> {
 		final CriteriaQuery<?> cq = caseQueryContext.getQuery();
 		final CriteriaBuilder cb = caseQueryContext.getCriteriaBuilder();
 		final From<?, Case> casePath = caseQueryContext.getRoot();
+		CaseJoins joins = caseQueryContext.getJoins();
 
 		Predicate filterResponsible = null;
 		Predicate filter = null;
 
 		final JurisdictionLevel jurisdictionLevel = currentUser.getJurisdictionLevel();
+
+		final boolean restrictedToAssignedEntities = isRestrictedToAssignedEntities();
+		if (restrictedToAssignedEntities) {
+			filter = CriteriaBuilderHelper.and(cb, filter, cb.equal(casePath.get(Case.SURVEILLANCE_OFFICER).get(User.ID), currentUser.getId()));
+		}
+
 		if (jurisdictionLevel != JurisdictionLevel.NATION) {
 			// whoever created the case or is assigned to it is allowed to access it
 			if (userFilterCriteria == null || (userFilterCriteria.getIncludeCasesFromOtherJurisdictions())) {
@@ -1423,69 +1561,73 @@ public class CaseService extends AbstractCoreAdoService<Case, CaseJoins> {
 				filterResponsible = cb.disjunction();
 			}
 
-			switch (jurisdictionLevel) {
+			if (!restrictedToAssignedEntities) {
+				switch (jurisdictionLevel) {
 				case REGION:
 					final Region region = currentUser.getRegion();
 					if (region != null) {
 						filter = CriteriaBuilderHelper.or(
-								cb,
-								filter,
-								cb.equal(casePath.get(Case.REGION).get(Region.ID), region.getId()),
-								cb.equal(casePath.get(Case.RESPONSIBLE_REGION).get(Region.ID), region.getId()));
+							cb,
+							filter,
+							cb.equal(casePath.get(Case.REGION).get(Region.ID), region.getId()),
+							cb.equal(casePath.get(Case.RESPONSIBLE_REGION).get(Region.ID), region.getId()));
 					}
 					break;
 				case DISTRICT:
 					final District district = currentUser.getDistrict();
 					if (district != null) {
 						filter = CriteriaBuilderHelper.or(
-								cb,
-								filter,
-								cb.equal(casePath.get(Case.DISTRICT).get(District.ID), district.getId()),
-								cb.equal(casePath.get(Case.RESPONSIBLE_DISTRICT).get(District.ID), district.getId()));
+							cb,
+							filter,
+							cb.equal(casePath.get(Case.DISTRICT).get(District.ID), district.getId()),
+							cb.equal(casePath.get(Case.RESPONSIBLE_DISTRICT).get(District.ID), district.getId()));
 					}
 					break;
 				case HEALTH_FACILITY:
 					final Facility healthFacility = currentUser.getHealthFacility();
 					if (healthFacility != null) {
-						filter =
-								CriteriaBuilderHelper.or(cb, filter, cb.equal(casePath.get(Case.HEALTH_FACILITY).get(Facility.ID), healthFacility.getId()));
+						filter = CriteriaBuilderHelper
+							.or(cb, filter, cb.equal(casePath.get(Case.HEALTH_FACILITY).get(Facility.ID), healthFacility.getId()));
 					}
 					break;
 				case COMMUNITY:
 					final Community community = currentUser.getCommunity();
 					if (community != null) {
 						filter = CriteriaBuilderHelper.or(
-								cb,
-								filter,
-								cb.equal(casePath.get(Case.COMMUNITY).get(Community.ID), community.getId()),
-								cb.equal(casePath.get(Case.RESPONSIBLE_COMMUNITY).get(Community.ID), community.getId()));
+							cb,
+							filter,
+							cb.equal(casePath.get(Case.COMMUNITY).get(Community.ID), community.getId()),
+							cb.equal(casePath.get(Case.RESPONSIBLE_COMMUNITY).get(Community.ID), community.getId()));
 					}
 					break;
 				case POINT_OF_ENTRY:
 					final PointOfEntry pointOfEntry = currentUser.getPointOfEntry();
 					if (pointOfEntry != null) {
-						filter =
-								CriteriaBuilderHelper.or(cb, filter, cb.equal(casePath.get(Case.POINT_OF_ENTRY).get(PointOfEntry.ID), pointOfEntry.getId()));
+						filter = CriteriaBuilderHelper
+							.or(cb, filter, cb.equal(casePath.get(Case.POINT_OF_ENTRY).get(PointOfEntry.ID), pointOfEntry.getId()));
 					}
 					break;
 				case LABORATORY:
 					final Subquery<Long> sampleSubQuery = cq.subquery(Long.class);
 					final Root<Sample> sampleRoot = sampleSubQuery.from(Sample.class);
-					final SampleJoins joins = new SampleJoins(sampleRoot);
-					final Join cazeJoin = joins.getCaze();
-					sampleSubQuery.where(cb.and(cb.equal(cazeJoin, casePath), sampleService.createUserFilterWithoutAssociations(cb, joins)));
+					final SampleJoins sampleJoins = new SampleJoins(sampleRoot);
+					final Join cazeJoin = sampleJoins.getCaze();
+					sampleSubQuery.where(cb.and(cb.equal(cazeJoin, casePath), sampleService.createUserFilterWithoutAssociations(cb, sampleJoins)));
 					sampleSubQuery.select(sampleRoot.get(Sample.ID));
 					filter = CriteriaBuilderHelper.or(cb, filter, cb.exists(sampleSubQuery));
 					break;
 				default:
+				}
+
+				filter =
+					CriteriaBuilderHelper.or(cb, filter, specialCaseAccessService.createSpecialCaseAccessFilter(cb, joins.getSpecialCaseAccesses()));
 			}
 
 			// get all cases based on the user's contact association
 			if (userFilterCriteria == null
 					|| (!userFilterCriteria.isExcludeCasesFromContacts()
 					&& Boolean.TRUE.equals(userFilterCriteria.getIncludeCasesFromOtherJurisdictions()))) {
-				ContactQueryContext contactQueryContext =
-						new ContactQueryContext(cb, cq, new ContactJoins(caseQueryContext.getJoins().getContacts()));
+				ContactQueryContext contactQueryContext = new ContactQueryContext(cb, cq, new ContactJoins(joins.getContacts()));
 				filter = CriteriaBuilderHelper.or(cb, filter, contactService.createUserFilterWithoutCase(contactQueryContext));
 			}
 
@@ -1501,9 +1643,14 @@ public class CaseService extends AbstractCoreAdoService<Case, CaseJoins> {
 		}
 
 		// only show cases of a specific disease if a limited disease is set
-		if (currentUser.getLimitedDisease() != null) {
-			filter = CriteriaBuilderHelper.and(cb, filter, cb.equal(casePath.get(Case.DISEASE), currentUser.getLimitedDisease()));
-		}
+		filter = CriteriaBuilderHelper.and(
+			cb,
+			filter,
+			CriteriaBuilderHelper.limitedDiseasePredicate(
+				cb,
+				currentUser,
+				casePath.get(Case.DISEASE),
+				cb.equal(casePath.get(Case.REPORTING_USER).get(User.ID), currentUser.getId())));
 
 		// port health users can only see port health cases
 		if (currentUser.getUserRoles().stream().anyMatch(userRole -> userRole.isPortHealthUser())) {
@@ -1739,6 +1886,10 @@ public class CaseService extends AbstractCoreAdoService<Case, CaseJoins> {
 	@Override
 	public EditPermissionType getEditPermissionType(Case caze) {
 
+		if (getCurrentUser() != null && getCurrentUser().getUserRoles().stream().anyMatch(role -> role.isRestrictAccessToAssignedEntities()) && !DataHelper.equal(caze.getSurveillanceOfficer(), getCurrentUser())) {
+			return EditPermissionType.REFUSED;
+		}
+
 		if (caze.getDisease() == Disease.DENGUE) {
 			return EditPermissionType.REFUSED;
 		}
@@ -1832,7 +1983,7 @@ public class CaseService extends AbstractCoreAdoService<Case, CaseJoins> {
 
 	public List<CaseSelectionDto> getCaseSelectionList(CaseCriteria caseCriteria) {
 		final CriteriaBuilder cb = em.getCriteriaBuilder();
-		final CriteriaQuery<Object[]> cq = cb.createQuery(Object[].class);
+		final CriteriaQuery<Tuple> cq = cb.createQuery(Tuple.class);
 		final Root<Case> root = cq.from(Case.class);
 
 		CaseQueryContext caseQueryContext = new CaseQueryContext(cb, cq, root);
@@ -1894,10 +2045,7 @@ public class CaseService extends AbstractCoreAdoService<Case, CaseJoins> {
 			cq.where(filter);
 		}
 
-		return em.createQuery(cq)
-				.unwrap(org.hibernate.query.Query.class)
-				.setResultTransformer(new CaseSelectionDtoResultTransformer())
-				.getResultList();
+		return QueryHelper.getResultList(em, cq, new CaseSelectionDtoResultTransformer(), null, null);
 	}
 
 	public List<CaseListEntryDto> getEntriesList(Long personId, Integer first, Integer max) {
@@ -1906,7 +2054,7 @@ public class CaseService extends AbstractCoreAdoService<Case, CaseJoins> {
 		}
 
 		final CriteriaBuilder cb = em.getCriteriaBuilder();
-		final CriteriaQuery<Object[]> cq = cb.createQuery(Object[].class);
+		final CriteriaQuery<Tuple> cq = cb.createQuery(Tuple.class);
 		final Root<Case> caze = cq.from(Case.class);
 
 		CaseQueryContext caseQueryContext = new CaseQueryContext(cb, cq, caze);
@@ -1922,16 +2070,14 @@ public class CaseService extends AbstractCoreAdoService<Case, CaseJoins> {
 				caze.get(Case.CHANGE_DATE));
 
 		Predicate filter = cb.equal(caze.get(Case.PERSON_ID), personId);
-		filter = CriteriaBuilderHelper.and(cb, filter, cb.isFalse(caze.get(Case.DELETED)));
+		filter = CriteriaBuilderHelper.and(cb, filter, cb.isFalse(caze.get(Case.DELETED)), cb.isFalse(caze.get(Case.ARCHIVED)));
 		cq.where(filter);
 
 		cq.orderBy(cb.desc(caze.get(Case.CHANGE_DATE)));
 
 		cq.distinct(true);
 
-		return createQuery(cq, first, max).unwrap(org.hibernate.query.Query.class)
-				.setResultTransformer(new CaseListEntryDtoResultTransformer())
-				.getResultList();
+		return QueryHelper.getResultList(em, cq, new CaseListEntryDtoResultTransformer(), first, max);
 	}
 
 	public Long getIdByUuid(@NotNull String uuid) {
@@ -1954,7 +2100,7 @@ public class CaseService extends AbstractCoreAdoService<Case, CaseJoins> {
 
 	public List<CaseSelectionDto> getSimilarCases(CaseSimilarityCriteria criteria) {
 		CriteriaBuilder cb = em.getCriteriaBuilder();
-		CriteriaQuery<Object[]> cq = cb.createQuery(Object[].class);
+		CriteriaQuery<Tuple> cq = cb.createQuery(Tuple.class);
 		Root<Case> root = cq.from(Case.class);
 		CaseQueryContext queryContext = new CaseQueryContext(cb, cq, root);
 		CaseJoins joins = queryContext.getJoins();
@@ -1988,10 +2134,7 @@ public class CaseService extends AbstractCoreAdoService<Case, CaseJoins> {
 
 		cq.where(filter);
 
-		return em.createQuery(cq)
-				.unwrap(org.hibernate.query.Query.class)
-				.setResultTransformer(new CaseSelectionDtoResultTransformer())
-				.getResultList();
+		return QueryHelper.getResultList(em, cq, new CaseSelectionDtoResultTransformer(), null, null);
 	}
 
 	public boolean hasSimilarCases(CaseSimilarityCriteria criteria) {
@@ -2098,12 +2241,8 @@ return filter;
 		Predicate nameSimilarityFilter =
 				cb.gt(cb.function("similarity", double.class, nameSimilarityExpr, nameSimilarityExpr2), nameSimilarityThreshold);
 		Predicate diseaseFilter = cb.equal(root.get(Case.DISEASE), root2.get(Case.DISEASE));
-		Predicate reportDateFilter = cb.lessThanOrEqualTo(
-				cb.abs(
-						cb.diff(
-								cb.function("date_part", Double.class, cb.parameter(String.class, "date_type"), root.get(Case.REPORT_DATE)),
-								cb.function("date_part", Double.class, cb.parameter(String.class, "date_type"), root2.get(Case.REPORT_DATE)))),
-				SECONDS_30_DAYS);
+		Predicate reportDateFilter =
+			cb.lessThanOrEqualTo(CriteriaBuilderHelper.dateDiff(cb, root.get(Case.REPORT_DATE), root2.get(Case.REPORT_DATE)), SECONDS_30_DAYS);
 
 		// // todo this should use PersonService.buildSimilarityCriteriaFilter
 		// Sex filter: only when sex is filled in for both cases
@@ -2126,13 +2265,10 @@ return filter;
 						cb.equal(person.get(Person.BIRTHDATE_YYYY), person2.get(Person.BIRTHDATE_YYYY))));
 		// Onset date filter: only when onset date is filled in for both cases
 		Predicate onsetDateFilter = cb.or(
-				cb.or(cb.isNull(symptoms.get(Symptoms.ONSET_DATE)), cb.isNull(symptoms2.get(Symptoms.ONSET_DATE))),
-				cb.lessThanOrEqualTo(
-						cb.abs(
-								cb.diff(
-										cb.function("date_part", Double.class, cb.parameter(String.class, "date_type"), symptoms.get(Symptoms.ONSET_DATE)),
-										cb.function("date_part", Double.class, cb.parameter(String.class, "date_type"), symptoms2.get(Symptoms.ONSET_DATE)))),
-						SECONDS_30_DAYS));
+			cb.or(cb.isNull(symptoms.get(Symptoms.ONSET_DATE)), cb.isNull(symptoms2.get(Symptoms.ONSET_DATE))),
+			cb.lessThanOrEqualTo(
+				CriteriaBuilderHelper.dateDiff(cb, symptoms.get(Symptoms.ONSET_DATE), symptoms2.get(Symptoms.ONSET_DATE)),
+				SECONDS_30_DAYS));
 
 		Predicate filter = CriteriaBuilderHelper.and(cb, userFilter, criteriaFilter, relevanceStatusRoot2Filter, nameSimilarityFilter, diseaseFilter);
 
@@ -2162,7 +2298,7 @@ return filter;
 		cq.multiselect(root.get(Case.ID), root2.get(Case.ID), root.get(Case.CREATION_DATE));
 		cq.orderBy(cb.desc(root.get(Case.CREATION_DATE)));
 
-		TypedQuery<Object[]> typedQuery = em.createQuery(cq).setParameter("date_type", "epoch");
+		TypedQuery<Object[]> typedQuery = em.createQuery(cq);
 		if (limit != null) {
 			// Double the limit because the query result will contain each pair twice; since these duplicates will
 			// be removed, the final result list would only contain limit/2 entries otherwise
@@ -2440,6 +2576,28 @@ return filter;
 		em.createQuery(cu).executeUpdate();
 	}
 
+	public void clearVaccinationStatuses(ImmunizationReferenceDto immunizationRef) {
+		Immunization immunization = immunizationService.getByReferenceDto(immunizationRef);
+		if (immunization == null) {
+			return;
+		}
+
+		CriteriaBuilder cb = em.getCriteriaBuilder();
+		CriteriaUpdate<Case> cu = cb.createCriteriaUpdate(Case.class);
+		Root<Case> root = cu.from(Case.class);
+		cu.set(Case.VACCINATION_STATUS, null);
+		cu.set(Case.VACCINATION_STATUS_DETAILS, null);
+		cu.set(Case.VACCINATION_STATUS_LAST_UPDATED, null);
+		cu.set(Case.NUMBER_OF_DOSES, null);
+		cu.set(Case.INFORMATION_RELIABILITY, null);
+		cu.where(
+			CriteriaBuilderHelper.and(
+				cb,
+				cb.equal(root.get(Case.PERSON).get(Person.ID), immunization.getPerson().getId()),
+				cb.equal(root.get(Case.DISEASE), immunization.getDisease())));
+		em.createQuery(cu).executeUpdate();
+	}
+
 	public PreviousCaseDto getMostRecentPreviousCase(String personUuid, Disease disease, Date startDate) {
 
 		CriteriaBuilder cb = em.getCriteriaBuilder();
@@ -2449,11 +2607,12 @@ return filter;
 		Join<Case, Symptoms> symptomsJoin = root.join(Case.SYMPTOMS, JoinType.LEFT);
 
 		cq.multiselect(
-				root.get(AbstractDomainObject.UUID),
-				root.get(Case.REPORT_DATE),
-				root.get(Case.EXTERNAL_TOKEN),
-				root.get(Case.DISEASE_VARIANT),
-				symptomsJoin.get(Symptoms.ONSET_DATE));
+			root.get(AbstractDomainObject.UUID),
+			root.get(Case.REPORT_DATE),
+			root.get(Case.EXTERNAL_TOKEN),
+			root.get(Case.DISEASE),
+			root.get(Case.DISEASE_VARIANT_VALUE),
+			symptomsJoin.get(Symptoms.ONSET_DATE));
 
 		cq.where(
 				CriteriaBuilderHelper.and(
@@ -2499,32 +2658,90 @@ return filter;
 	}
 
 	/**
-	 * Sets the vaccination status of all cases of the specified person and disease with vaccination date <= case start date.
-	 * Vaccinations without a vaccination date are relevant for all cases.
+	 * Updates the vaccination status of all cases of the specified person and disease using
+	 * vaccination status data derived from immunization records.
 	 *
 	 * @param personId
-	 *            The ID of the case person
+	 *            The ID of the case person whose cases should be updated
 	 * @param disease
-	 *            The disease of the cases
+	 *            The disease for which to update case vaccination statuses
 	 * @param vaccination
-	 *            The created or updated vaccination
+	 *            The vaccination that triggered this update (can be null for bulk updates)
 	 */
 	public void updateVaccinationStatuses(Long personId, Disease disease, Vaccination vaccination) {
+		updateDeterminedVaccinationStatuses(personId, disease, vaccination);
+	}
+
+	/**
+	 * Updates vaccination statuses using the enhanced determination logic (determined mode).
+	 *
+	 * <p>
+	 * This method updates cases with sophisticated vaccination statuses derived from immunization data.
+	 * It uses {@link ImmunizationService#deriveVaccinationStatus} to compute statuses that reflect:
+	 * </p>
+	 * <ul>
+	 * <li>Disease-specific dose counts (e.g., VACCINATED_ONE_DOSE, VACCINATED_TWO_DOSE for MEASLES)</li>
+	 * <li>Recovery-based immunity (RECOVERED status)</li>
+	 * <li>Other immunity sources (OTHER status)</li>
+	 * <li>Immunization validity periods (validFrom/validUntil dates)</li>
+	 * </ul>
+	 *
+	 * <p>
+	 * The method only updates cases where the derived status differs from the current status,
+	 * and automatically updates the change date timestamp.
+	 * </p>
+	 *
+	 * @param personId
+	 *            The ID of the person whose cases should be updated
+	 * @param disease
+	 *            The disease for which to update vaccination statuses
+	 * @param vaccination
+	 *            The vaccination that triggered the update; if provided, additional date filtering is applied
+	 *            to only update cases relevant to this vaccination's date
+	 * @see ImmunizationService#deriveVaccinationStatus(String, Disease, Date)
+	 */
+	public void updateDeterminedVaccinationStatuses(Long personId, Disease disease, Vaccination vaccination) {
 
 		CriteriaBuilder cb = em.getCriteriaBuilder();
-		CriteriaUpdate<Case> cu = cb.createCriteriaUpdate(Case.class);
-		Root<Case> root = cu.from(Case.class);
+		CriteriaQuery<Case> cq = cb.createQuery(Case.class);
+		Root<Case> root = cq.from(Case.class);
 
-		cu.set(root.get(Case.VACCINATION_STATUS), VaccinationStatus.VACCINATED);
-		cu.set(root.get(AbstractDomainObject.CHANGE_DATE), new Date());
+		// Build base filter: person and disease must match
+		Predicate filter =
+			CriteriaBuilderHelper.and(cb, cb.equal(root.get(Case.PERSON).get(Person.ID), personId), cb.equal(root.get(Case.DISEASE), disease));
 
-		Predicate datePredicate = vaccinationService.getRelevantVaccinationPredicate(root, cu, cb, vaccination);
+		// If vaccination is provided, add additional date filtering to only update relevant cases
+		if (vaccination != null) {
+			Predicate datePredicate = vaccinationService.getRelevantVaccinationPredicate(root, cq, cb, vaccination);
+			filter = CriteriaBuilderHelper.and(cb, filter, datePredicate);
+		}
 
-		cu.where(
-				CriteriaBuilderHelper
-						.and(cb, cb.equal(root.get(Case.PERSON).get(Person.ID), personId), cb.equal(root.get(Case.DISEASE), disease), datePredicate));
+		cq.where(filter);
 
-		em.createQuery(cu).executeUpdate();
+		List<Case> cases = em.createQuery(cq).getResultList();
+
+		// Update each case with derived vaccination status from immunization data
+		for (Case caze : cases) {
+			VaccinationStatusData data =
+				immunizationService.deriveVaccinationStatus(caze.getPerson().getUuid(), caze.getDisease(), caze.getReportDate());
+
+			if (data != null) {
+				// Update if any field changed
+				boolean statusChanged = data.getVaccinationStatus() != caze.getVaccinationStatus();
+				boolean detailsChanged = !java.util.Objects.equals(data.getVaccinationStatusDetails(), caze.getVaccinationStatusDetails());
+				boolean dosesChanged = !java.util.Objects.equals(data.getNumberOfDoses(), caze.getVaccinationNumberOfDoses());
+				boolean reliabilityChanged = data.getInformationReliability() != caze.getInformationReliability();
+
+				if (statusChanged || detailsChanged || dosesChanged || reliabilityChanged) {
+					caze.setVaccinationStatus(data.getVaccinationStatus());
+					caze.setVaccinationStatusDetails(data.getVaccinationStatusDetails());
+					caze.setVaccinationNumberOfDoses(data.getNumberOfDoses());
+					caze.setInformationReliability(data.getInformationReliability());
+					caze.setVaccinationStatusLastUpdated(new Date());
+					caze.setChangeDate(new Timestamp(new Date().getTime()));
+				}
+			}
+		}
 	}
 
 	private float calculateCompleteness(Case caze) {
@@ -2921,10 +3138,8 @@ return filter;
 			}
 		}
 
-		// only show cases of a specific disease if a limited disease is set
-		if (currentUser.getLimitedDisease() != null) {
-			filter = AbstractAdoService.and(cb, filter, cb.equal(casePath.get(Case.DISEASE), currentUser.getLimitedDisease()));
-		}
+		// Restrict Ghana's additional user-filter path to every disease assigned to this user.
+		filter = AbstractAdoService.and(cb, filter, CriteriaBuilderHelper.limitedDiseasePredicate(cb, currentUser, casePath.get(Case.DISEASE)));
 
 		// port health users can only see port health cases
 		if (UserRole.isPortHealthUser(currentUser.getUserRoles())) {
@@ -3046,5 +3261,83 @@ return filter;
 	@Override
 	protected boolean hasLimitedChangeDateFilterImplementation() {
 		return true;
+	}
+
+	@Override
+	protected String getDeleteReferenceField(DeletionReference deletionReference) {
+		if (deletionReference == DeletionReference.REPORT) {
+			return Case.REPORT_DATE;
+		}
+
+		return super.getDeleteReferenceField(deletionReference);
+	}
+
+	public String getCaseUuidForAutomaticSampleAssignment(Set<String> uuids, Disease disease, @Nullable Date sampleDateTime, int threshold) {
+		Date dateToCompareTo = sampleDateTime != null ? sampleDateTime : new Date();
+
+		CriteriaBuilder cb = em.getCriteriaBuilder();
+		CriteriaQuery<String> cq = cb.createQuery(String.class);
+		Root<Case> caseRoot = cq.from(Case.class);
+
+		Subquery<Date> earliestSampleSq = cq.subquery(Date.class);
+		Root<Sample> sampleRoot = earliestSampleSq.from(Sample.class);
+		earliestSampleSq.select(cb.least(sampleRoot.<Date> get(Sample.SAMPLE_DATE_TIME)));
+		earliestSampleSq.where(cb.equal(sampleRoot.get(Sample.ASSOCIATED_CASE), caseRoot));
+
+		cq.select(caseRoot.get(Case.UUID));
+		cq.where(
+			cb.and(
+				caseRoot.get(Case.UUID).in(uuids),
+				cb.equal(caseRoot.get(Case.DISEASE), disease),
+				cb.lessThanOrEqualTo(
+					CriteriaBuilderHelper.dateDiff(
+						cb,
+						cb.function(
+							ExtendedPostgreSQL94Dialect.DATE,
+							Date.class,
+							CriteriaBuilderHelper.coalesce(cb, Date.class, earliestSampleSq, caseRoot.get(Case.REPORT_DATE))),
+						cb.function(ExtendedPostgreSQL94Dialect.DATE, Date.class, cb.literal(dateToCompareTo))),
+					Long.valueOf(TimeUnit.DAYS.toSeconds(threshold)).doubleValue())));
+		cq.orderBy(cb.desc(caseRoot.get(Case.REPORT_DATE)));
+
+		List<String> caseUuids = em.createQuery(cq).getResultList();
+		return caseUuids.isEmpty() ? null : caseUuids.get(0);
+	}
+
+	public List<String> getCaseUuidsForAutomaticSampleAssignment(
+		Set<String> uuids,
+		Set<Disease> diseases,
+		@Nullable Date sampleDateTime,
+		int threshold) {
+		Date dateToCompareTo = sampleDateTime != null ? sampleDateTime : new Date();
+
+		CriteriaBuilder cb = em.getCriteriaBuilder();
+		CriteriaQuery<String> cq = cb.createQuery(String.class);
+		Root<Case> caseRoot = cq.from(Case.class);
+
+		Subquery<Date> earliestSampleSq = cq.subquery(Date.class);
+		Root<Sample> sampleRoot = earliestSampleSq.from(Sample.class);
+		earliestSampleSq.select(cb.least(sampleRoot.<Date> get(Sample.SAMPLE_DATE_TIME)));
+		earliestSampleSq.where(cb.equal(sampleRoot.get(Sample.ASSOCIATED_CASE), caseRoot));
+
+		Predicate diseasePredicate = cb.or(diseases.stream().map(d -> cb.equal(caseRoot.get(Case.DISEASE), d)).toArray(Predicate[]::new));
+
+		cq.select(caseRoot.get(Case.UUID));
+		cq.where(
+			cb.and(
+				caseRoot.get(Case.UUID).in(uuids),
+				diseasePredicate,
+				cb.lessThanOrEqualTo(
+					CriteriaBuilderHelper.dateDiff(
+						cb,
+						cb.function(
+							ExtendedPostgreSQL94Dialect.DATE,
+							Date.class,
+							CriteriaBuilderHelper.coalesce(cb, Date.class, earliestSampleSq, caseRoot.get(Case.REPORT_DATE))),
+						cb.function(ExtendedPostgreSQL94Dialect.DATE, Date.class, cb.literal(dateToCompareTo))),
+					Long.valueOf(TimeUnit.DAYS.toSeconds(threshold)).doubleValue())));
+		cq.orderBy(cb.desc(caseRoot.get(Case.REPORT_DATE)));
+
+		return em.createQuery(cq).getResultList();
 	}
 }

@@ -36,6 +36,7 @@ import javax.persistence.criteria.Predicate;
 import javax.persistence.criteria.Root;
 
 import de.symeda.sormas.api.EditPermissionType;
+import de.symeda.sormas.api.common.DeletableEntityType;
 import de.symeda.sormas.api.feature.FeatureType;
 import de.symeda.sormas.backend.caze.Case;
 import de.symeda.sormas.backend.feature.FeatureConfigurationFacadeEjb.FeatureConfigurationFacadeEjbLocal;
@@ -49,7 +50,7 @@ public abstract class AbstractCoreAdoServiceOld<ADO extends CoreAdo> extends Abs
 	protected FeatureConfigurationFacadeEjbLocal featureConfigurationFacade;
 
 	protected AbstractCoreAdoServiceOld(Class<ADO> elementClass) {
-		super(elementClass);
+		super(elementClass, DeletableEntityType.CADRE);
 	}
 
 	/**

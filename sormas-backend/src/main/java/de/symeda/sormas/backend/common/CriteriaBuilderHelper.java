@@ -8,20 +8,23 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import javax.persistence.criteria.CriteriaBuilder;
 import javax.persistence.criteria.Expression;
 import javax.persistence.criteria.Join;
+import javax.persistence.criteria.Order;
 import javax.persistence.criteria.Path;
 import javax.persistence.criteria.Predicate;
 
-import org.apache.commons.collections.CollectionUtils;
+import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.collections4.ListUtils;
 
-import de.symeda.sormas.api.uuid.HasUuid;
 import de.symeda.sormas.api.utils.DataHelper;
+import de.symeda.sormas.api.uuid.HasUuid;
 import de.symeda.sormas.backend.ExtendedPostgreSQL94Dialect;
+import de.symeda.sormas.backend.user.User;
 import de.symeda.sormas.backend.util.ModelConstants;
 
 public class CriteriaBuilderHelper {
@@ -86,12 +89,7 @@ public class CriteriaBuilderHelper {
 	 *            The property on which to filter.
 	 * @return The original filter if {@code filterValue == null} or the amended filter combined with AND.
 	 */
-	public static Predicate andEquals(
-		CriteriaBuilder cb,
-		Path<?> entityPath,
-		Predicate filter,
-		Object filterValue,
-		String entityProperty) {
+	public static Predicate andEquals(CriteriaBuilder cb, Path<?> entityPath, Predicate filter, Object filterValue, String entityProperty) {
 
 		return filterValue == null ? filter : and(cb, filter, cb.equal(entityPath.get(entityProperty), filterValue));
 	}
@@ -107,13 +105,25 @@ public class CriteriaBuilderHelper {
 	 *            The entity or reference object on which to filter.
 	 * @return The original filter if {@code hasUuid == null} or the amended filter combined with AND.
 	 */
-	public static Predicate andEquals(
-		CriteriaBuilder cb,
-		Supplier<Join<?, ?>> joinSupplier,
-		Predicate filter,
-		HasUuid hasUuid) {
+	public static Predicate andEquals(CriteriaBuilder cb, Supplier<Join<?, ?>> joinSupplier, Predicate filter, HasUuid hasUuid) {
 
 		return hasUuid == null ? filter : andEquals(cb, joinSupplier.get(), filter, hasUuid.getUuid(), AbstractDomainObject.UUID);
+	}
+
+	/**
+	 * 
+	 * @param cb
+	 *            The builder of the query to filter.
+	 * @param expression
+	 *            string field to check for null and "empty-ness".
+	 * @return Predicate that results to true if field is not null and not empty.
+	 *         Example: "" -> false, null -> false, "SORMAS" -> true.
+	 */
+	public static Predicate notNullAndNotEmpty(CriteriaBuilder cb, Expression<String> expression) {
+		Predicate notNull = cb.isNotNull(expression);
+		Predicate notEmpty = cb.gt(cb.length(expression), 0);
+
+		return cb.and(notNull, notEmpty);
 	}
 
 	public static Predicate andInValues(Collection<?> values, Predicate filter, CriteriaBuilder cb, Path<Object> path) {
@@ -202,5 +212,50 @@ public class CriteriaBuilderHelper {
 			filter = and(cb, filter, cb.lessThanOrEqualTo(path, toDate));
 		}
 		return filter;
+	}
+
+	public static Predicate limitedDiseasePredicate(CriteriaBuilder cb, User currentUser, Expression<?> diseaseExpression) {
+		return limitedDiseasePredicate(cb, currentUser, diseaseExpression, null);
+	}
+
+	public static Predicate limitedDiseasePredicate(CriteriaBuilder cb, User currentUser, Expression<?> diseaseExpression, Predicate orElse) {
+		if (currentUser == null || CollectionUtils.isEmpty(currentUser.getLimitedDiseases())) {
+			return null;
+		}
+
+		return or(cb, diseaseExpression.in(currentUser.getLimitedDiseases()), orElse);
+	}
+
+	public static Expression<Double> dateDiff(CriteriaBuilder cb, Expression<?> date1, Expression<?> date2) {
+		return cb.abs(
+			cb.diff(
+				cb.function("date_part", Double.class, cb.literal("epoch"), date1),
+				cb.function("date_part", Double.class, cb.literal("epoch"), date2)));
+	}
+
+	/**
+	 * Useful for sorting purposes: to lower case and replace '' (empty string) by NULL.
+	 * 
+	 * @param cb
+	 *            CriteriaBuilder that used to create the expression.
+	 * @param expression
+	 *            field on which the expression will be applied.
+	 * @return changes expression to lower case and replace '' by null.
+	 */
+	public static Expression<String> lowerAndEmptyToNull(CriteriaBuilder cb, Expression<String> expression) {
+		return cb.lower(cb.function(ExtendedPostgreSQL94Dialect.EMPTY_TO_NULL, String.class, expression));
+	}
+
+	public static List<Order> orders(CriteriaBuilder cb, boolean ascending, Expression<?>... expressions) {
+		return Stream.of(expressions).map(e -> ascending ? cb.asc(e) : cb.desc(e)).collect(Collectors.toList());
+	}
+
+	public interface OrderBuilder {
+
+		List<Order> build(Expression<?>... expressions);
+	}
+
+	public static OrderBuilder createOrderBuilder(CriteriaBuilder cb, boolean ascending) {
+		return (Expression<?>... expressions) -> Stream.of(expressions).map(e -> ascending ? cb.asc(e) : cb.desc(e)).collect(Collectors.toList());
 	}
 }

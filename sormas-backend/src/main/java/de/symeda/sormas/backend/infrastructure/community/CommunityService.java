@@ -38,7 +38,7 @@ import javax.persistence.criteria.Path;
 import javax.persistence.criteria.Predicate;
 import javax.persistence.criteria.Root;
 
-import org.apache.commons.collections.CollectionUtils;
+import org.apache.commons.collections4.CollectionUtils;
 
 import de.symeda.sormas.api.EntityRelevanceStatus;
 import de.symeda.sormas.api.ReferenceDto;
@@ -49,9 +49,9 @@ import de.symeda.sormas.api.infrastructure.district.DistrictReferenceDto;
 import de.symeda.sormas.api.utils.DataHelper;
 import de.symeda.sormas.api.utils.SortProperty;
 import de.symeda.sormas.backend.common.AbstractDomainObject;
-import de.symeda.sormas.backend.common.AbstractInfrastructureAdoService;
 import de.symeda.sormas.backend.common.CriteriaBuilderHelper;
-import de.symeda.sormas.backend.common.InfrastructureAdo;
+import de.symeda.sormas.backend.infrastructure.AbstractInfrastructureAdoService;
+import de.symeda.sormas.backend.infrastructure.InfrastructureAdo;
 import de.symeda.sormas.backend.infrastructure.country.Country;
 import de.symeda.sormas.backend.infrastructure.country.CountryFacadeEjb.CountryFacadeEjbLocal;
 import de.symeda.sormas.backend.infrastructure.district.District;
@@ -187,15 +187,19 @@ public class CommunityService extends AbstractInfrastructureAdoService<Community
 				Expression<?> expression;
 				switch (sortProperty.propertyName) {
 				case Community.NAME:
-				case Community.GROWTH_RATE:
 				case Community.EXTERNAL_ID:
+				case Community.NUTS_CODE:
+					expression = cb.lower(community.get(sortProperty.propertyName));
+					break;
+				case Community.GROWTH_RATE:
+				case Community.DEFAULT_INFRASTRUCTURE:
 					expression = community.get(sortProperty.propertyName);
 					break;
 				case District.REGION:
-					expression = region.get(Region.NAME);
+					expression = cb.lower(region.get(Region.NAME));
 					break;
 				case Community.DISTRICT:
-					expression = district.get(District.NAME);
+					expression = cb.lower(district.get(District.NAME));
 					break;
 				default:
 					throw new IllegalArgumentException(sortProperty.propertyName);
@@ -204,7 +208,10 @@ public class CommunityService extends AbstractInfrastructureAdoService<Community
 			}
 			cq.orderBy(order);
 		} else {
-			cq.orderBy(cb.asc(region.get(Region.NAME)), cb.asc(district.get(District.NAME)), cb.asc(community.get(Community.NAME)));
+			cq.orderBy(
+				cb.asc(cb.lower(region.get(Region.NAME))),
+				cb.asc(cb.lower(district.get(District.NAME))),
+				cb.asc(cb.lower(community.get(Community.NAME))));
 		}
 
 		cq.select(community);
@@ -239,9 +246,9 @@ public class CommunityService extends AbstractInfrastructureAdoService<Community
 		Join<District, Region> regionJoin = districtJoin.join(District.REGION);
 
 		cq.where(
-				cb.and(
-						cb.or(cb.isTrue(districtJoin.get(InfrastructureAdo.ARCHIVED)), cb.isTrue(regionJoin.get(InfrastructureAdo.ARCHIVED))),
-						root.get(AbstractDomainObject.UUID).in(communityUuids)));
+			cb.and(
+				cb.or(cb.isTrue(districtJoin.get(InfrastructureAdo.ARCHIVED)), cb.isTrue(regionJoin.get(InfrastructureAdo.ARCHIVED))),
+				root.get(AbstractDomainObject.UUID).in(communityUuids)));
 
 		cq.select(root.get(AbstractDomainObject.ID));
 

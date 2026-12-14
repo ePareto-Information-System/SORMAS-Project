@@ -15,7 +15,9 @@
 
 package de.symeda.sormas.api.immunization;
 
+import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.i18n.I18nProperties;
+import de.symeda.sormas.api.utils.Diseases;
 
 public enum MeansOfImmunization {
 
@@ -23,10 +25,22 @@ public enum MeansOfImmunization {
 	RECOVERY,
 	VACCINATION_RECOVERY,
 	OTHER,
-	IMMUNIZATION;
+	IMMUNIZATION,
+
+	@Diseases(value = { Disease.RESPIRATORY_SYNCYTIAL_VIRUS })
+	MATERNAL_VACCINATION,
+
+	@Diseases(value = {
+		Disease.RESPIRATORY_SYNCYTIAL_VIRUS })
+	MONOCLONAL_ANTIBODY,
+
+	NOT_IMMUNIZED;
 
 	public static boolean isVaccination(MeansOfImmunization meansOfImmunization) {
-		return meansOfImmunization == VACCINATION || meansOfImmunization == VACCINATION_RECOVERY;
+		return meansOfImmunization == VACCINATION
+			|| meansOfImmunization == VACCINATION_RECOVERY
+			|| meansOfImmunization == MATERNAL_VACCINATION
+			|| meansOfImmunization == MONOCLONAL_ANTIBODY;
 	}
 
 	public static boolean isRecovery(MeansOfImmunization meansOfImmunization) {

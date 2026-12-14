@@ -12,8 +12,9 @@ import de.symeda.sormas.api.i18n.I18nProperties;
 import de.symeda.sormas.api.i18n.Strings;
 import de.symeda.sormas.api.sample.AdditionalTestDto;
 import de.symeda.sormas.api.user.UserRight;
-import de.symeda.sormas.ui.ControllerProvider;
 import de.symeda.sormas.ui.UserProvider;
+import de.symeda.sormas.ui.ControllerProvider;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.utils.PaginationList;
 
 @SuppressWarnings("serial")
@@ -72,9 +73,9 @@ public class AdditionalTestList extends PaginationList<AdditionalTestDto> {
 			}
 //start 1.87.0
 			boolean isEditableAndHasEditRight =
-				UserProvider.getCurrent().hasAllUserRightsWithEditAllowedFlag(isEditable, UserRight.ADDITIONAL_TEST_EDIT);
+				UiUtil.permitted(isEditable, UserRight.ADDITIONAL_TEST_EDIT);
 			boolean isEditableAndHasDeleteRight =
-				UserProvider.getCurrent().hasAllUserRightsWithEditAllowedFlag(isEditable, UserRight.ADDITIONAL_TEST_DELETE);
+				UiUtil.permitted(isEditable, UserRight.ADDITIONAL_TEST_DELETE);
 
 			listEntry.addActionButton(
 				additionalTest.getUuid(),

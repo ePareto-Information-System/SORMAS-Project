@@ -1,6 +1,5 @@
 package de.symeda.sormas.ui.importer;
 
-import de.symeda.sormas.api.Language;
 import de.symeda.sormas.api.caze.CaseMDDataDto;
 import de.symeda.sormas.api.caze.caseimport.CaseDMImportEntities;
 import de.symeda.sormas.api.caze.caseimport.CaseImportFacade;
@@ -31,6 +30,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import javax.ejb.EJBException;
 import javax.validation.ConstraintViolation;
 import javax.validation.Validation;
 import javax.validation.Validator;
@@ -38,6 +38,7 @@ import javax.validation.ValidatorFactory;
 
 import de.symeda.sormas.api.utils.*;
 import org.apache.commons.io.input.BOMInputStream;
+import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -52,6 +53,7 @@ import com.vaadin.ui.Window;
 
 import de.symeda.sormas.api.FacadeProvider;
 import de.symeda.sormas.api.caze.CaseDataDto;
+import de.symeda.sormas.api.customizableenum.CustomizableEnumType;
 import de.symeda.sormas.api.i18n.Captions;
 import de.symeda.sormas.api.i18n.I18nProperties;
 import de.symeda.sormas.api.i18n.Strings;
@@ -67,10 +69,18 @@ import de.symeda.sormas.api.infrastructure.facility.FacilityType;
 import de.symeda.sormas.api.infrastructure.region.RegionDto;
 import de.symeda.sormas.api.infrastructure.region.RegionReferenceDto;
 import de.symeda.sormas.api.infrastructure.subcontinent.SubcontinentReferenceDto;
+import de.symeda.sormas.api.person.OccupationType;
 import de.symeda.sormas.api.person.PersonDto;
 import de.symeda.sormas.api.person.SimilarPersonDto;
 import de.symeda.sormas.api.user.UserDto;
 import de.symeda.sormas.api.user.UserReferenceDto;
+import de.symeda.sormas.api.utils.CSVCommentLineValidator;
+import de.symeda.sormas.api.utils.CSVUtils;
+import de.symeda.sormas.api.utils.CharsetHelper;
+import de.symeda.sormas.api.utils.ConstraintValidationHelper;
+import de.symeda.sormas.api.utils.DataHelper;
+import de.symeda.sormas.api.utils.DateHelper;
+import de.symeda.sormas.api.utils.LegacyEnumHelper;
 import de.symeda.sormas.ui.person.PersonSelectionField;
 import de.symeda.sormas.ui.utils.CommitDiscardWrapperComponent;
 import de.symeda.sormas.ui.utils.DownloadUtil;
@@ -127,6 +137,7 @@ public abstract class DataImporter {
     private CSVWriter errorReportCsvWriter;
 
     private final EnumCaptionCache enumCaptionCache;
+    private final boolean singleColumnImport;
 
     protected ArrayList<ImportLineResult> lineResultList;
     protected Consumer<ImportResultStatus> onRunImportComplete;
@@ -138,10 +149,15 @@ public abstract class DataImporter {
 
 
     public DataImporter(File inputFile, boolean hasEntityClassRow, UserDto currentUser, ValueSeparator csvSeparator) throws IOException {
+        this(inputFile, hasEntityClassRow, currentUser, csvSeparator, false);
+    }
+
+    public DataImporter(File inputFile, boolean hasEntityClassRow, UserDto currentUser, ValueSeparator csvSeparator, boolean singleColumnImport) throws IOException {
         this.inputFile = inputFile;
         this.hasEntityClassRow = hasEntityClassRow;
         this.currentUser = currentUser;
         this.enumCaptionCache = new EnumCaptionCache(currentUser.getLanguage());
+        this.singleColumnImport = singleColumnImport;
         this.caseImportFacade = FacadeProvider.getCaseImportFacade();
         Path exportDirectory = getErrorReportFolderPath();
         if (!exportDirectory.toFile().exists() || !exportDirectory.toFile().canWrite()) {
@@ -180,20 +196,22 @@ public abstract class DataImporter {
                 I18nProperties.setUserLanguage(currentUser.getLanguage());
                 FacadeProvider.getI18nFacade().setUserLanguage(currentUser.getLanguage());
 
-                ImportResultStatus importResult = runImport();
+                ImportResult importResult = runImport();
+                ImportResultStatus importStatus = importResult.getStatus();
+                boolean hasSkips = importResult.isHasSkips();
 
                 // Display a window presenting the import result
                 currentUI.access(() -> {
                     window.setClosable(true);
                     progressLayout.makeClosable(window::close);
 
-                    if (importResult == ImportResultStatus.COMPLETED) {
+                    if (importStatus == ImportResultStatus.COMPLETED) {
                         progressLayout.displaySuccessIcon();
-                        progressLayout.setInfoLabelText(I18nProperties.getString(Strings.messageImportSuccessful));
-                    } else if (importResult == ImportResultStatus.COMPLETED_WITH_ERRORS) {
+                        progressLayout.setInfoLabelText(I18nProperties.getString(hasSkips ? Strings.messageImportSuccessfulWithSkips : Strings.messageImportSuccessful));
+                    } else if (importStatus == ImportResultStatus.COMPLETED_WITH_ERRORS) {
                         progressLayout.displayWarningIcon();
-                        progressLayout.setInfoLabelText(I18nProperties.getString(Strings.messageImportPartiallySuccessful));
-                    } else if (importResult == ImportResultStatus.CANCELED) {
+                        progressLayout.setInfoLabelText(I18nProperties.getString(hasSkips ? Strings.messageImportPartiallySuccessfulWithSkips : Strings.messageImportPartiallySuccessful));
+                    } else if (importStatus == ImportResultStatus.CANCELED) {
                         progressLayout.displaySuccessIcon();
                         progressLayout.setInfoLabelText(I18nProperties.getString(Strings.messageImportCanceled));
                     } else {
@@ -202,13 +220,13 @@ public abstract class DataImporter {
                     }
 
                     window.addCloseListener(e -> {
-                        if (importResult == ImportResultStatus.COMPLETED_WITH_ERRORS || importResult == ImportResultStatus.CANCELED_WITH_ERRORS) {
+                        if (importStatus == ImportResultStatus.COMPLETED_WITH_ERRORS || importStatus == ImportResultStatus.CANCELED_WITH_ERRORS) {
                             StreamResource streamResource = createErrorReportStreamResource();
                             errorReportConsumer.accept(streamResource);
                         }
 
                         if (onRunImportComplete != null) {
-                            onRunImportComplete.accept(importResult);
+                            onRunImportComplete.accept(importStatus);
                         }
                     });
 
@@ -252,7 +270,7 @@ public abstract class DataImporter {
     /**
      * To be called by async import thread or unit test
      */
-    public ImportResultStatus runImport() throws IOException, InvalidColumnException, InterruptedException, CsvValidationException {
+    public ImportResult runImport() throws IOException, InvalidColumnException, InterruptedException, CsvValidationException {
         logger.debug("runImport - {}", inputFile.getAbsolutePath());
 
         long t0 = System.currentTimeMillis();
@@ -264,6 +282,7 @@ public abstract class DataImporter {
             String[] entityClasses;
             if (hasEntityClassRow) {
                 entityClasses = readNextValidLine(csvReader);
+                errorReportCsvWriter.writeNext(ArrayUtils.insert(0, entityClasses, ""));
             } else {
                 entityClasses = null;
             }
@@ -285,9 +304,9 @@ public abstract class DataImporter {
             errorReportCsvWriter.writeNext(columnNames);
 
             // validate headers
-            if (entityClasses != null && entityClasses.length <= 1 || entityProperties.length <= 1) {
+            if (!singleColumnImport && (entityClasses != null && entityClasses.length <= 1 || entityProperties.length <= 1)) {
                 writeImportError(new String[0], I18nProperties.getValidationError(Validations.importProbablyInvalidSeparator));
-                return ImportResultStatus.CANCELED_WITH_ERRORS;
+                return ImportResult.withStatus(ImportResultStatus.CANCELED_WITH_ERRORS, false);
             }
 
             // Read and import all lines from the import file
@@ -295,12 +314,14 @@ public abstract class DataImporter {
 
             if (nextLine == null) {
                 writeImportError(new String[0], I18nProperties.getValidationError(Validations.importIncompleteContent));
-                return ImportResultStatus.CANCELED_WITH_ERRORS;
+                return ImportResult.withStatus(ImportResultStatus.CANCELED_WITH_ERRORS, false);
             }
 
             int lineCounter = 0;
+            boolean hasSkips = false;
             while (nextLine != null) {
                 ImportLineResult lineResult = importDataFromCsvLine(nextLine, entityClasses, entityProperties, entityPropertyPaths, lineCounter == 0);
+                hasSkips = hasSkips || lineResult == ImportLineResult.SKIPPED;
                 logger.debug("runImport - line {}", lineCounter);
                 if (importedLineCallback != null) {
                     importedLineCallback.accept(lineResult);
@@ -320,14 +341,14 @@ public abstract class DataImporter {
 
             if (cancelAfterCurrent) {
                 if (!hasImportError) {
-                    return ImportResultStatus.CANCELED;
+                    return ImportResult.withStatus(ImportResultStatus.CANCELED, hasSkips);
                 } else {
-                    return ImportResultStatus.CANCELED_WITH_ERRORS;
+                    return ImportResult.withStatus(ImportResultStatus.CANCELED_WITH_ERRORS, hasSkips);
                 }
             } else if (hasImportError) {
-                return ImportResultStatus.COMPLETED_WITH_ERRORS;
+                return ImportResult.withStatus(ImportResultStatus.COMPLETED_WITH_ERRORS, hasSkips);
             } else {
-                return ImportResultStatus.COMPLETED;
+                return ImportResult.withStatus(ImportResultStatus.COMPLETED, hasSkips);
             }
         } finally {
             if (errorReportCsvWriter != null) {
@@ -368,7 +389,7 @@ public abstract class DataImporter {
             errorReportCsvWriter.writeNext(columnNames);
 
             // validate headers
-            if (entityClasses != null && entityClasses.length <= 1 || entityProperties.length <= 1) {
+            if (!singleColumnImport && (entityClasses != null && entityClasses.length <= 1 || entityProperties.length <= 1)) {
                 writeImportError(new String[0], I18nProperties.getValidationError(Validations.importProbablyInvalidSeparator));
                 return ImportResultStatus.CANCELED_WITH_ERRORS;
             }
@@ -615,13 +636,8 @@ public abstract class DataImporter {
         Class<?> propertyType = pd.getPropertyType();
 
         if (propertyType.isEnum()) {
-            Enum enumValue = null;
             Class<Enum> enumType = (Class<Enum>) propertyType;
-            try {
-                enumValue = Enum.valueOf(enumType, entry.toUpperCase());
-            } catch (IllegalArgumentException e) {
-                // ignore
-            }
+            Enum enumValue = LegacyEnumHelper.resolveOrNull(enumType, entry.toUpperCase());
 
             if (enumValue == null) {
                 enumValue = enumCaptionCache.getEnumByCaption(enumType, entry);
@@ -631,10 +647,24 @@ public abstract class DataImporter {
 
             return true;
         }
+        if (OccupationType.class.isAssignableFrom(propertyType)) {
+            OccupationType occupationType = null;
+            try {
+                occupationType = FacadeProvider.getCustomizableEnumFacade().getEnumValue(CustomizableEnumType.OCCUPATION_TYPE, null, entry);
+            } catch (EJBException e) {
+                // Keep the existing invalid-entry path when the value cannot be resolved.
+            }
+
+            if (occupationType == null) {
+                throw new IllegalArgumentException();
+            }
+            pd.getWriteMethod().invoke(element, occupationType);
+            return true;
+        }
         if (propertyType.isAssignableFrom(Date.class)) {
             String dateFormat = I18nProperties.getUserLanguage().getDateFormat();
             try {
-                pd.getWriteMethod().invoke(element, DateHelper.parseDateWithException(entry, Language.valueOf(dateFormat)));
+                pd.getWriteMethod().invoke(element, DateHelper.parseDateWithException(entry, I18nProperties.getUserLanguage()));
                 return true;
             } catch (ParseException e) {
                 throw new ImportErrorException(

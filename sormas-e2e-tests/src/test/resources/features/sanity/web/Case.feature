@@ -363,9 +363,9 @@ Feature: Case end to end tests
     And I click on Link to Event from Bulk Actions combobox on Case Directory Page
     And I click on New Event option in Link to Event Form
     And I click on SAVE button in Link Event to group form
-    And I create a new event with status CLUSTER
+    And I create a new linked event with status CLUSTER for cases
     And I navigate to the last created Event page via URL
-    And I check that number of displayed Event Participants is 1
+    And I check that number of displayed Event Participants is 2
 
   @tmsLink=SORDEV-7452 @env_main
   Scenario: Bulk mode for linking/adding case to existing Event
@@ -391,8 +391,9 @@ Feature: Case end to end tests
     And I fill Event Id filter in Link to Event form with last created via API Event uuid
     And I click first result in grid on Link to Event form
     And I click on SAVE button in Link Event to group form
+    And I click on success popup message for cases that linked to selected event
     And I navigate to the last created through API Event page via URL
-    And I check that number of displayed Event Participants is 1
+    And I check that number of displayed Event Participants is 2
 
   @tmsLink=SORDEV-6843 @env_main
   Scenario: Refine the update mechanism between case outcome and case filters
@@ -1833,3 +1834,227 @@ Feature: Case end to end tests
     And I click on Create button in Document Templates box in Edit Case directory
     Then I select "ExampleDocumentTemplateCases.docx" Quarantine Order in Create Quarantine Order form in Edit Case directory
     And Sample name timestamp is correct in Create Quarantine Order form from Edit Case directory
+
+  @tmsLink=SORQA-1062 @env_main
+  Scenario: Sormas - Progress window for bulk delete and restore
+    Given I log in as a Admin User
+    Then I click on the Cases button from navbar
+    And I check that Relevance Status Filter is set to "Active cases" on Case Directory page
+    And I click on the More button on Case directory page
+    And I click Enter Bulk Edit Mode on Case directory page
+    And I click on "Yes" option in Enter bulk edit mode window
+    And I click on Bulk Actions combobox on Case Directory Page
+    Then I click on Delete button from Bulk Actions Combobox in Case Directory
+    And I check that warning message appears that no cases are selected
+    And I click checkboxes to choose first 2 cases from Case Directory page
+    And I click on Bulk Actions combobox on Case Directory Page
+    Then I click on Delete button from Bulk Actions Combobox in Case Directory
+    When I set Reason for deletion as "Deletion request by another authority"
+    And I click on Yes option in Confirm deletion popup
+    And I check if popup deletion message appeared for "en"
+    And I click checkboxes to choose first 41 cases from Case Directory page
+    And I click on Bulk Actions combobox on Case Directory Page
+    Then I click on Delete button from Bulk Actions Combobox in Case Directory
+    When I set Reason for deletion as "Deletion request by another authority"
+    And I click on Yes option in Confirm deletion popup
+    And I check that a bulk progress operation window appears on Case Directory page
+    And I wait until the bulk progress operation is done and check numbers of 41 successful and 0 skipped cases
+    And I check that total number of cases for bulk operation is 41
+    And I click on close progress operation window
+    And I set the Relevance Status Filter to "Deleted cases" on Case Directory page
+    And I check that Relevance Status Filter is set to "Deleted cases" on Case Directory page
+    And I click checkboxes to choose first 41 cases from Case Directory page
+    And I click on Bulk Actions combobox on Case Directory Page
+    Then I click on Restore button from Bulk Actions Combobox in Case Directory
+    And I check that Confirm Restoration popup appears and confirm popup
+    And I check that a bulk progress operation window appears on Case Directory page
+    And I wait until the bulk progress operation is done and check numbers of 41 successful and 0 skipped cases
+    And I check that total number of cases for bulk operation is 41
+    And I click on close progress operation window
+
+  @tmsLink=HSP-6240 @env_main
+  Scenario: Sormas - Progress window for bulk archive
+    Given I log in as a Admin User
+    Then I click on the Cases button from navbar
+    And I set the Relevance Status Filter to "Active cases" on Case Directory page
+    And I check that Relevance Status Filter is set to "Active cases" on Case Directory page
+    And I click on the More button on Case directory page
+    And I click Enter Bulk Edit Mode on Case directory page
+    And I click on "Yes" option in Enter bulk edit mode window
+    Then I click on Bulk Actions combobox on Case Directory Page
+    And I click on the Archive bulk cases on Case Directory page
+    And I check that warning message appears that no cases are selected
+    And I click checkboxes to choose first 2 cases from Case Directory page
+    Then I click on Bulk Actions combobox on Case Directory Page
+    And I click on the Archive bulk cases on Case Directory page
+    And I click on "Yes" option in Enter bulk edit mode window
+    Then I check if popup message for archive is "All selected entries have been archived" in Case Directory page
+    And I click checkboxes to choose first 41 cases from Case Directory page
+    And I click on Bulk Actions combobox on Case Directory Page
+    And I click on the Archive bulk cases on Case Directory page
+    And I click on "Yes" option in Enter bulk edit mode window
+    And I check that a bulk progress operation window appears on Case Directory page
+    And I wait until the bulk progress operation is done and check numbers of 41 successful and 0 skipped cases
+    And I click on close progress operation window
+    And I set the Relevance Status Filter to "Archived cases" on Case Directory page
+    And I check that Relevance Status Filter is set to "Archived cases" on Case Directory page
+    And I click checkboxes to choose first 51 cases from Case Directory page
+    And I click on Bulk Actions combobox on Case Directory Page
+    Then I click on the De-Archive bulk cases on Case Directory page
+    And I fill De-Archive case popup with test automation
+    And I wait until the bulk progress operation is done and check numbers of 51 successful and 0 skipped cases
+    And I click on close progress operation window
+
+  @tmsLink=SOR-4713 @env_de
+  Scenario: Test Extend the follow-up until date calculation for Cases
+    Given API: I create a new person
+    And API: I check that POST call status code is 200
+    Given API: I create a new case
+    And API: I check that POST call status code is 200
+    Given I log in as a National User
+    Then I navigate to the last created case via the url
+    And I check if Follow up until date is 14 days after last created API case report date
+
+  @tmsLink=HSP-6293 @env_main
+  Scenario: Surveillance Officer - Check Cases displayed depending of the jurisdiction
+    When API: I create 2 new cases for Berlin region
+    And API: I check that POST call status code is 200
+    Given I log in as a Admin User
+    And I click on the Cases button from navbar
+    And I open the first Case result in Case Directory
+    Then I click on the Archive case button and confirm popup
+    And I click on the Cases button from navbar
+    And I click on the NEW CASE button
+    When I create a new case with specific data and Baden-Württemberg region
+    And I get the case person UUID displayed on Edit case page
+    And I click on the Users from navbar
+    And I click on the NEW USER button
+    And I create new Surveillance Officer with region set to Berlin
+    Then I click on logout button from navbar
+    And I login with new created user with chosen new role
+    And I navigate to the last created case by ui via the url
+    And Total number of read only fields should be 12
+    And I click on the Cases button from navbar
+    And I apply "Active cases" to combobox on Case Directory Page
+    And I open the first Case result in Case Directory
+    Then I check that the region of the case is set to Berlin and district is set to SK Berlin Charlottenburg-Wilmersdorf
+    And I check that the Delete button is not available
+    And I check that the Archive case button is not available
+    Then I back to Case Directory using case list button
+    And I apply "Archived cases" to combobox on Case Directory Page
+    And I open the first Case result in Case Directory
+
+  @tmsLink=HSP-6417 @env_main
+  Scenario: User can view and edit Sample card from Person view
+    Given I log in as a Admin User
+    And I click on the Cases button from navbar
+    And I click on the NEW CASE button
+    And I create a new case with specific data and new person
+    And I collect uuid of the case
+    And I navigate to case person tab
+    Then I collect person UUID from Edit Case Person page
+    And I click on the Persons button from navbar
+    And I open the last new created person by UI in person directory
+    And I check if Sample card has empty and no buttons are available on Edit Case Page
+    Then I click on See Cases for this Person button from Edit Person page
+    And I open the first Case result in Case Directory
+    And I click on New Sample
+    And I create new sample with pathogen test with "COVID-19" as disease and "PCR / RT-PCR" as type of test
+    And I set Final Laboratory Result to "Positive" on Create new Sample page
+    And I save the created sample with pathogen test
+    And I confirm update case result
+    Then I click on the Persons button from navbar
+    And I click on first person in person directory
+    And I check if Sample card has available "see sample for this person" button on Edit Case Page
+    And I click on edit sample icon of the 1 displayed sample on Edit Case page
+    And I check that all editable fields are enabled for a sample
+    Then I navigate to case tab
+    And I check that number of displayed samples with "pencil" icon is 1 for Samples Side Card
+    And I navigate to case person tab
+    Then I click on New Contact button in Case Person Tab
+    And I click CHOOSE CASE button
+    Then I search for the last created case uuid by UI in the CHOOSE SOURCE Contact window
+    And I open the first found result in the CHOOSE SOURCE Contact window
+    And I click on SAVE new contact button in the CHOOSE SOURCE popup of Create Contact window
+    And I click on New Sample
+    And I create new sample with pathogen test with "COVID-19" as disease and "PCR / RT-PCR" as type of test
+    And I set Final Laboratory Result to "Positive" on Create new Sample page
+    And I save the created sample with pathogen test
+    And I confirm update case result
+    And I click on pick an existing case popup button option
+    Then I click on the Persons button from navbar
+    And I click on first person in person directory
+    And I check that number of displayed samples with "pencil" icon is 2 for Samples Side Card
+    And I check if Sample card has available "see samples for this person" button on Edit Case Page
+    And I click on edit sample icon of the 2 displayed sample on Edit Case page
+    And I check that all editable fields are enabled for a sample
+    And I navigate to case tab
+    Then I click on the "See samples for this case" button on Edit Case Page
+    And I check that number of displayed sample results is 2
+
+  @tmsLink=HSP-6420 @env_main
+  Scenario: User cannot edit Sample card from Person view if the edit Rights for sample are missing
+    Given I log in as a Admin User
+    And I click on the Users from navbar
+    And I check if there is any user with the "SampleMissingUserRights" role and change his role
+    And I click on User roles tab from Users Page
+    And I check if the "SampleMissingUserRights" user role exist and delete it
+    And I click on New user role button on User Roles Page
+    And I choose "National User" as the user role template
+    And I fill caption input as "SampleMissingUserRights" on Create New User Role form
+    And I click SAVE button on User Role Page
+    Then I click checkbox to uncheck "Edit existing samples"
+    Then I click checkbox to uncheck "Edit existing pathogen tests"
+    Then I click checkbox to uncheck "Transfer samples to another lab"
+    Then I click checkbox to uncheck "Work with messages"
+    And I click SAVE button on User Role Page
+    And I back to the User role list
+    Then I click on User Management tab from Users directory Page
+    And I click on the NEW USER button
+    And I create new "SampleMissingUserRights" with english language for test
+    And I click on the Cases button from navbar
+    And I click on the NEW CASE button
+    And I create a new case with specific data and new person
+    And I collect uuid of the case
+    And I click on New Sample
+    And I create new sample with pathogen test with "COVID-19" as disease and "PCR / RT-PCR" as type of test and default test result
+    And I save the created sample with pathogen test
+    And I check that number of displayed samples with "pencil" icon is 1 for Samples Side Card
+    And I navigate to case person tab
+    Then I collect person UUID from Edit Case Person page
+    Then I click on New Contact button in Case Person Tab
+    And I click CHOOSE CASE button
+    Then I search for the last created case uuid by UI in the CHOOSE SOURCE Contact window
+    And I open the first found result in the CHOOSE SOURCE Contact window
+    And I click on SAVE new contact button in the CHOOSE SOURCE popup of Create Contact window
+    And I click on New Sample
+    And I create new sample with pathogen test with "COVID-19" as disease and "PCR / RT-PCR" as type of test and default test result
+    And I set Final Laboratory Result to "Positive" on Create new Sample page
+    And I save the created sample with pathogen test
+    And I check that number of displayed samples with "pencil" icon is 1 for Samples Side Card
+    Then I click on logout button from navbar
+    And I login with new created user with chosen new role
+    And I click on the Cases button from navbar
+    Then I filter with last created case using case UUID
+    When I open last created case
+    Then I click on eye sample icon of the 1 displayed sample on Edit Case Page
+    And I check if editable fields are read only for a sample
+    Then I click on the Persons button from navbar
+    And I open the last new created person by UI in person directory
+    And I check that number of displayed samples with "eye" icon is 2 for Samples Side Card
+    And I check if Sample card has available "see samples for this person" button on Edit Case Page
+    Then I click on eye sample icon of the 2 displayed sample on Edit Case Page
+    And I check if editable fields are read only for a sample
+    Then I click on the Persons button from navbar
+    And I click on the RESET FILTERS button for Person
+    And I open the last new created person by UI in person directory
+    Then I click on the "See samples for this person" button on Edit Case Page
+    And I check that number of displayed sample results is 2
+    Then I click on the Persons button from navbar
+    And I click on the RESET FILTERS button for Person
+    And I open the last new created person by UI in person directory
+    Then I click on the "See contacts for this person" button on Edit Case Page
+    And I open the first contact from contacts list
+    Then I check that all editable fields are active for an contact
+    Then I click on eye sample icon of the 1 displayed sample on Edit Case Page
+    And I check if editable fields are read only for a sample

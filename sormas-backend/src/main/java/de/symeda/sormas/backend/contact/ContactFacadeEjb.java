@@ -31,6 +31,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -41,6 +42,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import javax.annotation.Resource;
 import javax.annotation.security.PermitAll;
@@ -68,9 +70,11 @@ import javax.validation.Valid;
 import javax.validation.constraints.Min;
 import javax.validation.constraints.NotNull;
 
+import de.symeda.sormas.api.CountryHelper;
 import de.symeda.sormas.api.externalsurveillancetool.ExternalSurveillanceToolException;
-import org.apache.commons.collections.CollectionUtils;
+import org.apache.commons.collections4.CollectionUtils;
 import org.hibernate.annotations.SourceType;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -82,10 +86,14 @@ import de.symeda.sormas.api.caze.CaseClassification;
 import de.symeda.sormas.api.caze.AgeAndBirthDateDto;
 import de.symeda.sormas.api.caze.CaseReferenceDto;
 import de.symeda.sormas.api.caze.CoreAndPersonDto;
-import de.symeda.sormas.api.common.CoreEntityType;
+import de.symeda.sormas.api.caze.VaccinationStatus;
+import de.symeda.sormas.api.common.DeletableEntityType;
+import de.symeda.sormas.api.deletionconfiguration.DeletionReference;
 import de.symeda.sormas.api.common.DeletionDetails;
 import de.symeda.sormas.api.common.DeletionReason;
 import de.symeda.sormas.api.common.Page;
+import de.symeda.sormas.api.common.progress.ProcessedEntity;
+import de.symeda.sormas.api.common.progress.ProcessedEntityStatus;
 import de.symeda.sormas.api.contact.ContactBulkEditData;
 import de.symeda.sormas.api.contact.ContactClassification;
 import de.symeda.sormas.api.contact.ContactCriteria;
@@ -98,15 +106,16 @@ import de.symeda.sormas.api.contact.ContactIndexDto;
 import de.symeda.sormas.api.contact.ContactJurisdictionFlagsDto;
 import de.symeda.sormas.api.contact.ContactListEntryDto;
 import de.symeda.sormas.api.contact.ContactLogic;
+import de.symeda.sormas.api.contact.ContactProximity;
 import de.symeda.sormas.api.contact.ContactReferenceDto;
 import de.symeda.sormas.api.contact.ContactSimilarityCriteria;
 import de.symeda.sormas.api.contact.ContactStatus;
 import de.symeda.sormas.api.contact.FollowUpStatus;
+import de.symeda.sormas.api.contact.IsContact;
 import de.symeda.sormas.api.contact.MapContactDto;
 import de.symeda.sormas.api.contact.MergeContactIndexDto;
 import de.symeda.sormas.api.contact.SimilarContactDto;
 import de.symeda.sormas.api.dashboard.DashboardContactDto;
-import de.symeda.sormas.api.deletionconfiguration.DeletionReference;
 import de.symeda.sormas.api.document.DocumentRelatedEntityType;
 import de.symeda.sormas.api.epidata.EpiDataDto;
 import de.symeda.sormas.api.epidata.EpiDataHelper;
@@ -114,20 +123,20 @@ import de.symeda.sormas.api.exposure.ExposureDto;
 import de.symeda.sormas.api.exposure.ExposureType;
 import de.symeda.sormas.api.externaldata.ExternalDataDto;
 import de.symeda.sormas.api.externaldata.ExternalDataUpdateException;
+import de.symeda.sormas.api.externalsurveillancetool.ExternalSurveillanceToolRuntimeException;
 import de.symeda.sormas.api.feature.FeatureType;
 import de.symeda.sormas.api.feature.FeatureTypeProperty;
 import de.symeda.sormas.api.followup.FollowUpDto;
 import de.symeda.sormas.api.followup.FollowUpLogic;
 import de.symeda.sormas.api.followup.FollowUpPeriodDto;
-import de.symeda.sormas.api.i18n.Captions;
 import de.symeda.sormas.api.i18n.I18nProperties;
 import de.symeda.sormas.api.i18n.Strings;
 import de.symeda.sormas.api.i18n.Validations;
+import de.symeda.sormas.api.immunization.ImmunizationReferenceDto;
 import de.symeda.sormas.api.immunization.MeansOfImmunization;
 import de.symeda.sormas.api.importexport.ExportConfigurationDto;
 import de.symeda.sormas.api.infrastructure.district.DistrictReferenceDto;
 import de.symeda.sormas.api.infrastructure.region.RegionReferenceDto;
-import de.symeda.sormas.api.location.LocationDto;
 import de.symeda.sormas.api.person.PersonDto;
 import de.symeda.sormas.api.person.PersonReferenceDto;
 import de.symeda.sormas.api.sample.SampleCriteria;
@@ -145,10 +154,13 @@ import de.symeda.sormas.api.user.UserRight;
 import de.symeda.sormas.api.utils.AccessDeniedException;
 import de.symeda.sormas.api.utils.DataHelper;
 import de.symeda.sormas.api.utils.DateHelper;
+import de.symeda.sormas.api.utils.DtoCopyHelper;
 import de.symeda.sormas.api.utils.SortProperty;
 import de.symeda.sormas.api.utils.UtilDate;
 import de.symeda.sormas.api.utils.ValidationRuntimeException;
 import de.symeda.sormas.api.utils.YesNoUnknown;
+import de.symeda.sormas.api.utils.fieldaccess.checkers.AnnotationBasedFieldAccessChecker.SpecialAccessCheck;
+import de.symeda.sormas.api.uuid.AbstractUuidDto;
 import de.symeda.sormas.api.visit.VisitDto;
 import de.symeda.sormas.api.visit.VisitResultDto;
 import de.symeda.sormas.api.visit.VisitStatus;
@@ -162,10 +174,12 @@ import de.symeda.sormas.backend.caze.CaseService;
 import de.symeda.sormas.backend.clinicalcourse.HealthConditionsMapper;
 import de.symeda.sormas.backend.common.AbstractCoreFacadeEjb;
 import de.symeda.sormas.backend.common.AbstractDomainObject;
+import de.symeda.sormas.backend.common.ConfigFacadeEjb.ConfigFacadeEjbLocal;
 import de.symeda.sormas.backend.common.CriteriaBuilderHelper;
 import de.symeda.sormas.backend.common.TaskCreationException;
 import de.symeda.sormas.backend.disease.DiseaseConfigurationFacadeEjb.DiseaseConfigurationFacadeEjbLocal;
 import de.symeda.sormas.backend.document.Document;
+import de.symeda.sormas.backend.document.DocumentRelatedEntityService;
 import de.symeda.sormas.backend.document.DocumentService;
 import de.symeda.sormas.backend.epidata.EpiData;
 import de.symeda.sormas.backend.epidata.EpiDataFacadeEjb;
@@ -202,6 +216,7 @@ import de.symeda.sormas.backend.sormastosormas.origin.SormasToSormasOriginInfoFa
 import de.symeda.sormas.backend.sormastosormas.origin.SormasToSormasOriginInfoFacadeEjb.SormasToSormasOriginInfoFacadeEjbLocal;
 import de.symeda.sormas.backend.sormastosormas.origin.SormasToSormasOriginInfoService;
 import de.symeda.sormas.backend.sormastosormas.share.outgoing.ShareInfoHelper;
+import de.symeda.sormas.backend.specialcaseaccess.SpecialCaseAccessService;
 import de.symeda.sormas.backend.symptoms.Symptoms;
 import de.symeda.sormas.backend.symptoms.SymptomsFacadeEjb;
 import de.symeda.sormas.backend.task.Task;
@@ -274,6 +289,8 @@ public class ContactFacadeEjb
 	@EJB
 	private DocumentService documentService;
 	@EJB
+	private DocumentRelatedEntityService documentRelatedEntityService;
+	@EJB
 	private SormasToSormasFacadeEjbLocal sormasToSormasFacade;
 	@EJB
 	private SormasToSormasContactFacadeEjbLocal sormasToSormasContactFacade;
@@ -287,9 +304,13 @@ public class ContactFacadeEjb
 	private ContactService contactService;
 	@EJB
 	private UserRoleFacadeEjb.UserRoleFacadeEjbLocal userRoleFacadeEjb;
+	@EJB
+	private SpecialCaseAccessService specialCaseAccessService;
+	@EJB
+	private ConfigFacadeEjbLocal configFacade;
 
-//	@Resource
-//	private ManagedScheduledExecutorService executorService;
+	@Resource
+	private ManagedScheduledExecutorService executorService;
 
 	public ContactFacadeEjb() {
 	}
@@ -309,6 +330,15 @@ public class ContactFacadeEjb
 		}
 
 		return service.getAllActiveUuids(user);
+	}
+
+	@Override
+	public ContactDto getContactByUuid(String uuid) {
+		if (isArchived(uuid) && !userService.hasRight(UserRight.CONTACT_VIEW_ARCHIVED)) {
+			throw new AccessDeniedException(I18nProperties.getString(Strings.errorAccessDenied));
+		}
+
+		return convertToDto(contactService.getByUuid(uuid), Pseudonymizer.getDefault(userService::hasRight));
 	}
 
 	@Override
@@ -341,11 +371,6 @@ public class ContactFacadeEjb
 		UserRight._CONTACT_EDIT })
 	public ContactDto save(@Valid ContactDto dto, boolean handleChanges, boolean handleCaseChanges) {
 		return save(dto, handleChanges, handleCaseChanges, true, true);
-	}
-
-	@Override
-	public ContactDto getContactByUuid(String uuid) {
-		return convertToDto(contactService.getByUuid(uuid), Pseudonymizer.getDefault(userService::hasRight));
 	}
 
 	@RightsAllowed({
@@ -404,6 +429,10 @@ public class ContactFacadeEjb
 
 		Contact entity = fillOrBuildEntity(dto, existingContact, checkChangeDate);
 		service.ensurePersisted(entity);
+		epiDataFacade.ensureDefaultCustomizableFieldValues(
+			entity.getEpiData(),
+			existingContactDto != null ? existingContactDto.getEpiData() : null,
+			entity.getDisease());
 
 		if (existingContact == null && featureConfigurationFacade.isTaskGenerationFeatureEnabled(TaskType.CONTACT_INVESTIGATION)) {
 			createInvestigationTask(entity);
@@ -452,7 +481,7 @@ public class ContactFacadeEjb
 	@PermitAll
 	public void onContactChanged(ContactDto existingContact, Contact contact, boolean syncShares) {
 
-		if (existingContact == null) {
+		if (existingContact == null || hasVaccinationReferenceChanged(existingContact, contact)) {
 			vaccinationFacade.updateVaccinationStatuses(contact);
 		}
 
@@ -472,6 +501,23 @@ public class ContactFacadeEjb
 //			sormasToSormasContactFacade.syncShares(criteria);
 //		}, 5, TimeUnit.SECONDS);
 //	}
+	private boolean hasVaccinationReferenceChanged(ContactDto existingContact, Contact contact) {
+		return existingContact != null
+			&& (existingContact.getDisease() != contact.getDisease()
+				|| !Objects.equals(existingContact.getFirstContactDate(), contact.getFirstContactDate())
+				|| !Objects.equals(existingContact.getLastContactDate(), contact.getLastContactDate())
+				|| !Objects.equals(existingContact.getReportDateTime(), contact.getReportDateTime())
+				|| !Objects.equals(
+					existingContact.getPerson() != null ? existingContact.getPerson().getUuid() : null,
+					contact.getPerson() != null ? contact.getPerson().getUuid() : null));
+	}
+
+	@RightsAllowed(UserRight._CONTACT_EDIT)
+	public void syncSharesAsync(ShareTreeCriteria criteria) {
+		executorService.schedule(() -> {
+			sormasToSormasContactFacade.syncShares(criteria);
+		}, 5, TimeUnit.SECONDS);
+	}
 
 	private void createInvestigationTask(Contact entity) {
 		LocalDate now = LocalDate.now();
@@ -568,22 +614,42 @@ public class ContactFacadeEjb
 
 	@Override
 	@RightsAllowed(UserRight._CONTACT_DELETE)
-	public List<String> delete(List<String> uuids, DeletionDetails deletionDetails) {
-		List<String> deletedContactUuids = new ArrayList<>();
+	public List<ProcessedEntity> delete(List<String> uuids, DeletionDetails deletionDetails) {
+		List<ProcessedEntity> processedContacts = new ArrayList<>();
 		List<Contact> contactsToBeDeleted = service.getByUuids(uuids);
+
 		if (contactsToBeDeleted != null) {
 			contactsToBeDeleted.forEach(contactToBeDeleted -> {
-				if (!contactToBeDeleted.isDeleted()) {
-					try {
+				try {
+					if (!contactToBeDeleted.isDeleted()) {
 						deleteContact(contactToBeDeleted, deletionDetails);
-						deletedContactUuids.add(contactToBeDeleted.getUuid());
-					} catch (AccessDeniedException e) {
-						logger.error("The contact with uuid {} could not be deleted", contactToBeDeleted.getUuid(), e);
+						processedContacts.add(new ProcessedEntity(contactToBeDeleted.getUuid(), ProcessedEntityStatus.SUCCESS));
+					} else {
+						processedContacts.add(new ProcessedEntity(contactToBeDeleted.getUuid(), ProcessedEntityStatus.NOT_ELIGIBLE));
 					}
+				} catch (ExternalSurveillanceToolRuntimeException e) {
+					processedContacts.add(new ProcessedEntity(contactToBeDeleted.getUuid(), ProcessedEntityStatus.EXTERNAL_SURVEILLANCE_FAILURE));
+					logger.error(
+						"The contact with uuid {} could not be deleted due to a ExternalSurveillanceToolRuntimeException",
+						contactToBeDeleted.getUuid(),
+						e);
+				} catch (SormasToSormasRuntimeException e) {
+					processedContacts.add(new ProcessedEntity(contactToBeDeleted.getUuid(), ProcessedEntityStatus.SORMAS_TO_SORMAS_FAILURE));
+					logger.error(
+						"The contact with uuid {} could not be deleted due to a SormasToSormasRuntimeException",
+						contactToBeDeleted.getUuid(),
+						e);
+				} catch (AccessDeniedException e) {
+					processedContacts.add(new ProcessedEntity(contactToBeDeleted.getUuid(), ProcessedEntityStatus.ACCESS_DENIED_FAILURE));
+					logger.error("The contact with uuid {} could not be deleted due to a AccessDeniedException", contactToBeDeleted.getUuid(), e);
+				} catch (Exception e) {
+					processedContacts.add(new ProcessedEntity(contactToBeDeleted.getUuid(), ProcessedEntityStatus.INTERNAL_FAILURE));
+					logger.error("The contact with uuid {} could not be deleted", contactToBeDeleted.getUuid(), e);
 				}
 			});
 		}
-		return deletedContactUuids;
+
+		return processedContacts;
 	}
 
 	@Override
@@ -599,22 +665,23 @@ public class ContactFacadeEjb
 
 	@Override
 	@RightsAllowed(UserRight._CONTACT_DELETE)
-	public List<String> restore(List<String> uuids) {
-		List<String> restoredContactUuids = new ArrayList<>();
+	public List<ProcessedEntity> restore(List<String> uuids) {
+		List<ProcessedEntity> processedContacts = new ArrayList<>();
 		List<Contact> contactsToBeRestored = contactService.getByUuids(uuids);
 
 		if (contactsToBeRestored != null) {
 			contactsToBeRestored.forEach(contactToBeRestored -> {
 				try {
 					restore(contactToBeRestored.getUuid());
-					restoredContactUuids.add(contactToBeRestored.getUuid());
+					processedContacts.add(new ProcessedEntity(contactToBeRestored.getUuid(), ProcessedEntityStatus.SUCCESS));
 				} catch (Exception e) {
-					logger.error("The contact with uuid:" + contactToBeRestored.getUuid() + "could not be restored");
+					processedContacts.add(new ProcessedEntity(contactToBeRestored.getUuid(), ProcessedEntityStatus.INTERNAL_FAILURE));
+					logger.error("The contact with uuid {} could not be restored due to an Exception", contactToBeRestored.getUuid(), e);
 				}
 			});
 		}
 
-		return restoredContactUuids;
+		return processedContacts;
 	}
 
 	private void deleteContact(Contact contact, DeletionDetails deletionDetails) {
@@ -630,6 +697,7 @@ public class ContactFacadeEjb
 		}
 
 		service.delete(contact, deletionDetails);
+		epiDataFacade.softDeleteCustomizableFieldValues(contact.getEpiData(), deletionDetails);
 		if (contact.getCaze() != null) {
 			caseFacade.onCaseChanged(caseFacade.toDto(contact.getCaze()), contact.getCaze());
 		}
@@ -637,20 +705,27 @@ public class ContactFacadeEjb
 
 	@Override
 	@RightsAllowed(UserRight._CONTACT_ARCHIVE)
-	public void archive(String entityUuid, Date endOfProcessingDate) {
-		super.archive(entityUuid, endOfProcessingDate);
+	public ProcessedEntity archive(String entityUuid, Date endOfProcessingDate) {
+		return super.archive(entityUuid, endOfProcessingDate);
 	}
 
 	@Override
 	@RightsAllowed(UserRight._CONTACT_ARCHIVE)
-	public void archive(List<String> entityUuids) {
-		super.archive(entityUuids);
+	public List<ProcessedEntity> archive(List<String> entityUuids) {
+		return super.archive(entityUuids);
 	}
 
 	@Override
 	@RightsAllowed(UserRight._CONTACT_ARCHIVE)
-	public void dearchive(List<String> entityUuids, String dearchiveReason) {
-		super.dearchive(entityUuids, dearchiveReason);
+	public List<ProcessedEntity> dearchive(List<String> entityUuids, String dearchiveReason) {
+		List<ProcessedEntity> processedEntities;
+		if (userService.hasRight(UserRight.CONTACT_VIEW_ARCHIVED)) {
+			processedEntities = super.dearchive(entityUuids, dearchiveReason);
+		} else {
+			processedEntities = service.buildProcessedEntities(entityUuids, ProcessedEntityStatus.ACCESS_DENIED_FAILURE);
+		}
+
+		return processedEntities;
 	}
 
 	@Override
@@ -687,6 +762,7 @@ public class ContactFacadeEjb
 			joins.getPerson().get(Person.FIRST_NAME),
 			joins.getPerson().get(Person.LAST_NAME),
 			joins.getPerson().get(Person.OTHER_NAME),
+			joins.getPerson().get(Person.NATIONAL_HEALTH_ID),
 			joins.getPerson().get(Person.SALUTATION),
 			joins.getPerson().get(Person.OTHER_SALUTATION),
 			joins.getPerson().get(Person.SEX),
@@ -700,7 +776,7 @@ public class ContactFacadeEjb
 			contact.get(Contact.CONTACT_IDENTIFICATION_SOURCE_DETAILS),
 			contact.get(Contact.TRACING_APP),
 			contact.get(Contact.TRACING_APP_DETAILS),
-			contact.get(Contact.CONTACT_PROXIMITY),
+			contact.get(Contact.ID),
 			contact.get(Contact.CONTACT_STATUS),
 			contact.get(Contact.COMPLETENESS),
 			contact.get(Contact.FOLLOW_UP_STATUS),
@@ -738,7 +814,7 @@ public class ContactFacadeEjb
 			contactQueryContext.getSubqueryExpression(ContactQueryContext.PERSON_PHONE_OWNER_SUBQUERY),
 			contactQueryContext.getSubqueryExpression(ContactQueryContext.PERSON_EMAIL_SUBQUERY),
 			contactQueryContext.getSubqueryExpression(ContactQueryContext.PERSON_OTHER_CONTACT_DETAILS_SUBQUERY),
-			joins.getPerson().get(Person.OCCUPATION_TYPE),
+			joins.getPerson().get(Person.OCCUPATION_TYPE_VALUE),
 			joins.getPerson().get(Person.OCCUPATION_DETAILS),
 			joins.getPerson().get(Person.ARMED_FORCES_RELATION_TYPE),
 			joins.getRegion().get(Region.NAME),
@@ -751,6 +827,7 @@ public class ContactFacadeEjb
 			contact.get(Contact.EXTERNAL_ID),
 			contact.get(Contact.EXTERNAL_TOKEN),
 			contact.get(Contact.INTERNAL_TOKEN),
+			contact.get(Contact.CASE_REFERENCE_NUMBER),
 			joins.getPerson().get(Person.BIRTH_NAME),
 			joins.getPersonBirthCountry().get(Country.ISO_CODE),
 			joins.getPersonBirthCountry().get(Country.DEFAULT_NAME),
@@ -779,7 +856,12 @@ public class ContactFacadeEjb
 		List<String> resultContactsUuids = exportContacts.stream().map(ContactExportDto::getUuid).collect(Collectors.toList());
 
 		if (!exportContacts.isEmpty()) {
-			List<Long> exportContactIds = exportContacts.stream().map(e -> e.getId()).collect(Collectors.toList());
+			List<Long> exportContactIds = exportContacts.stream().map(ContactExportDto::getId).collect(Collectors.toList());
+
+			// Populate contactProximities separately (ElementCollection cannot be selected in multiselect)
+			Map<Long, Set<ContactProximity>> contactProximitiesMap = service.getContactProximitiesByContactIds(exportContactIds);
+			exportContacts.forEach(
+				exportContact -> exportContact.setContactProximities(contactProximitiesMap.getOrDefault(exportContact.getId(), new HashSet<>())));
 
 			List<VisitSummaryExportDetails> visitSummaries = null;
 			if (ExportHelper.shouldExportFields(
@@ -862,7 +944,7 @@ public class ContactFacadeEjb
 
 			// Adding a second query here is not perfect, but selecting the last cooperative visit with a criteria query
 			// doesn't seem to be possible and using a native query is not an option because of user filters
-			Pseudonymizer pseudonymizer = Pseudonymizer.getDefault(userService::hasRight, I18nProperties.getCaption(Captions.inaccessibleValue));
+			Pseudonymizer<ContactExportDto> pseudonymizer = createGenericPlaceholderPseudonymizer(createSpecialAccessChecker(exportContacts));
 			for (ContactExportDto exportContact : exportContacts) {
 				boolean inJurisdiction = exportContact.getInJurisdiction();
 
@@ -879,7 +961,7 @@ public class ContactFacadeEjb
 
 					if (lastCooperativeVisit != null) {
 						SymptomsDto symptoms = SymptomsFacadeEjb.toSymptomsDto(lastCooperativeVisit.getSymptoms());
-						pseudonymizer.pseudonymizeDto(SymptomsDto.class, symptoms, inJurisdiction, null);
+						pseudonymizer.pseudonymizeEmbeddedDto(SymptomsDto.class, symptoms, inJurisdiction, exportContact);
 
 						exportContact.setLastCooperativeVisitDate(lastCooperativeVisit.getVisitDateTime());
 						exportContact.setLastCooperativeVisitSymptoms(SymptomsHelper.buildSymptomsHumanString(symptoms, true, userLanguage));
@@ -1022,6 +1104,7 @@ public class ContactFacadeEjb
 		cq.multiselect(
 			contactRoot.get(Contact.UUID),
 			contactRoot.get(Contact.ID),
+			contactJoins.getCaze().get(Case.UUID),
 			contactPerson.get(Person.FIRST_NAME),
 			contactPerson.get(Person.LAST_NAME),
 			contactPerson.get(Person.OTHER_NAME),
@@ -1039,7 +1122,7 @@ public class ContactFacadeEjb
 		List<VisitSummaryExportDto> visitSummaries = QueryHelper.getResultList(em, cq, first, max);
 
 		if (!visitSummaries.isEmpty()) {
-			List<String> visitSummaryUuids = visitSummaries.stream().map(e -> e.getUuid()).collect(Collectors.toList());
+			List<String> visitSummaryUuids = visitSummaries.stream().map(AbstractUuidDto::getUuid).collect(Collectors.toList());
 
 			CriteriaQuery<VisitSummaryExportDetails> visitsCq = cb.createQuery(VisitSummaryExportDetails.class);
 			Root<Contact> visitsCqRoot = visitsCq.from(Contact.class);
@@ -1063,10 +1146,10 @@ public class ContactFacadeEjb
 			Map<Long, VisitSummaryExportDto> visitSummaryMap =
 				visitSummaries.stream().collect(Collectors.toMap(VisitSummaryExportDto::getContactId, Function.identity()));
 
-			Pseudonymizer pseudonymizer = Pseudonymizer.getDefault(userService::hasRight, I18nProperties.getCaption(Captions.inaccessibleValue));
+			Pseudonymizer<VisitSummaryExportDto> pseudonymizer = createGenericPlaceholderPseudonymizer(createSpecialAccessChecker(visitSummaries));
 			visitSummaryDetails.forEach(v -> {
 				SymptomsDto symptoms = SymptomsFacadeEjb.toSymptomsDto(v.getSymptoms());
-				pseudonymizer.pseudonymizeDto(SymptomsDto.class, symptoms, v.getInJurisdiction(), null);
+				pseudonymizer.pseudonymizeEmbeddedDto(SymptomsDto.class, symptoms, v.getInJurisdiction(), null);
 
 				visitSummaryMap.get(v.getContactId())
 					.getVisitDetails()
@@ -1146,27 +1229,35 @@ public class ContactFacadeEjb
 		Date start = DateHelper.getStartOfDay(DateHelper.subtractDays(end, interval));
 
 		CriteriaBuilder cb = em.getCriteriaBuilder();
-		CriteriaQuery<ContactFollowUpDto> cq = cb.createQuery(ContactFollowUpDto.class);
+		CriteriaQuery<Tuple> cq = cb.createQuery(Tuple.class);
 		Root<Contact> contact = cq.from(Contact.class);
 
 		final ContactQueryContext contactQueryContext = new ContactQueryContext(cb, cq, contact);
 		final ContactJoins joins = contactQueryContext.getJoins();
 
+		List<Order> orderList = getFollowupOrderList(sortProperties, contact, joins, cb);
+
 		cq.multiselect(
-			contact.get(Contact.UUID),
-			contact.get(Contact.CHANGE_DATE),
-			joins.getPerson().get(Person.FIRST_NAME),
-			joins.getPerson().get(Person.LAST_NAME),
-			joins.getPerson().get(Person.OTHER_NAME),
-			joins.getContactOfficer().get(User.UUID),
-			joins.getContactOfficer().get(User.FIRST_NAME),
-			joins.getContactOfficer().get(User.LAST_NAME),
-			contact.get(Contact.LAST_CONTACT_DATE),
-			contact.get(Contact.REPORT_DATE_TIME),
-			contact.get(Contact.FOLLOW_UP_UNTIL),
-			joins.getPerson().get(Person.SYMPTOM_JOURNAL_STATUS),
-			contact.get(Contact.DISEASE),
-			jurisdictionSelector(contactQueryContext));
+			Stream
+				.concat(
+					Stream.of(
+						contact.get(Contact.UUID),
+						joins.getCasePerson().get(Case.UUID),
+						contact.get(Contact.CHANGE_DATE),
+						joins.getPerson().get(Person.FIRST_NAME),
+						joins.getPerson().get(Person.LAST_NAME),
+						joins.getPerson().get(Person.OTHER_NAME),
+						joins.getContactOfficer().get(User.UUID),
+						joins.getContactOfficer().get(User.FIRST_NAME),
+						joins.getContactOfficer().get(User.LAST_NAME),
+						contact.get(Contact.LAST_CONTACT_DATE),
+						contact.get(Contact.REPORT_DATE_TIME),
+						contact.get(Contact.FOLLOW_UP_UNTIL),
+						joins.getPerson().get(Person.SYMPTOM_JOURNAL_STATUS),
+						contact.get(Contact.DISEASE),
+						jurisdictionSelector(contactQueryContext)),
+					orderList.stream().map(Order::getExpression))
+				.collect(Collectors.toList()));
 
 		// Only use user filter if no restricting case is specified
 		Predicate filter = listCriteriaBuilder.buildContactFilter(contactCriteria, contactQueryContext);
@@ -1176,45 +1267,9 @@ public class ContactFacadeEjb
 		}
 
 		cq.distinct(true);
+		cq.orderBy(orderList);
 
-		if (sortProperties != null && sortProperties.size() > 0) {
-			List<Order> order = new ArrayList<Order>(sortProperties.size());
-			for (SortProperty sortProperty : sortProperties) {
-				Expression<?> expression;
-				switch (sortProperty.propertyName) {
-				case FollowUpDto.UUID:
-				case ContactFollowUpDto.LAST_CONTACT_DATE:
-				case FollowUpDto.FOLLOW_UP_UNTIL:
-					expression = contact.get(sortProperty.propertyName);
-					break;
-				case FollowUpDto.REPORT_DATE:
-					expression = contact.get(Contact.REPORT_DATE_TIME);
-					break;
-				case FollowUpDto.SYMPTOM_JOURNAL_STATUS:
-					expression = joins.getPerson().get(Person.SYMPTOM_JOURNAL_STATUS);
-					break;
-				case FollowUpDto.FIRST_NAME:
-					expression = joins.getPerson().get(Person.FIRST_NAME);
-					break;
-				case FollowUpDto.LAST_NAME:
-					expression = joins.getPerson().get(Person.LAST_NAME);
-					break;
-				case ContactFollowUpDto.CONTACT_OFFICER:
-					expression = joins.getContactOfficer().get(User.FIRST_NAME);
-					order.add(sortProperty.ascending ? cb.asc(expression) : cb.desc(expression));
-					expression = joins.getContactOfficer().get(User.LAST_NAME);
-					break;
-				default:
-					throw new IllegalArgumentException(sortProperty.propertyName);
-				}
-				order.add(sortProperty.ascending ? cb.asc(expression) : cb.desc(expression));
-			}
-			cq.orderBy(order);
-		} else {
-			cq.orderBy(cb.desc(contact.get(Contact.CHANGE_DATE)));
-		}
-
-		List<ContactFollowUpDto> resultList = QueryHelper.getResultList(em, cq, first, max);
+		List<ContactFollowUpDto> resultList = QueryHelper.getResultList(em, cq, new ContactFollowUpDtoResultTransformer(), first, max);
 
 		if (!resultList.isEmpty()) {
 
@@ -1244,7 +1299,7 @@ public class ContactFacadeEjb
 			Map<String, ContactFollowUpDto> resultMap =
 				resultList.stream().collect(Collectors.toMap(ContactFollowUpDto::getUuid, Function.identity()));
 
-			Pseudonymizer pseudonymizer = Pseudonymizer.getDefault(userService::hasRight, I18nProperties.getCaption(Captions.inaccessibleValue));
+			Pseudonymizer<ContactFollowUpDto> pseudonymizer = createGenericPlaceholderPseudonymizer(createSpecialAccessChecker(resultMap.values()));
 
 			for (ContactFollowUpDto contactFollowUpDto : resultMap.values()) {
 				contactFollowUpDto.initVisitSize(interval + 1);
@@ -1263,7 +1318,52 @@ public class ContactFacadeEjb
 		return resultList;
 	}
 
-	private Expression<Object> jurisdictionSelector(ContactQueryContext qc) {
+	private static List<Order> getFollowupOrderList(
+		List<SortProperty> sortProperties,
+		Root<Contact> contact,
+		ContactJoins joins,
+		CriteriaBuilder cb) {
+		List<Order> orderList = new ArrayList<>();
+
+		if (sortProperties != null && !sortProperties.isEmpty()) {
+			for (SortProperty sortProperty : sortProperties) {
+				CriteriaBuilderHelper.OrderBuilder orderBuilder = CriteriaBuilderHelper.createOrderBuilder(cb, sortProperty.ascending);
+				final List<Order> order;
+				switch (sortProperty.propertyName) {
+				case FollowUpDto.UUID:
+				case ContactFollowUpDto.LAST_CONTACT_DATE:
+				case FollowUpDto.FOLLOW_UP_UNTIL:
+					order = orderBuilder.build(contact.get(sortProperty.propertyName));
+					break;
+				case FollowUpDto.REPORT_DATE:
+					order = orderBuilder.build(contact.get(Contact.REPORT_DATE_TIME));
+					break;
+				case FollowUpDto.SYMPTOM_JOURNAL_STATUS:
+					order = orderBuilder.build(joins.getPerson().get(Person.SYMPTOM_JOURNAL_STATUS));
+					break;
+				case FollowUpDto.FIRST_NAME:
+					order = orderBuilder.build(cb.lower(joins.getPerson().get(Person.FIRST_NAME)));
+					break;
+				case FollowUpDto.LAST_NAME:
+					order = orderBuilder.build(cb.lower(joins.getPerson().get(Person.LAST_NAME)));
+					break;
+				case ContactFollowUpDto.CONTACT_OFFICER:
+					order = orderBuilder
+						.build(cb.lower(joins.getContactOfficer().get(User.FIRST_NAME)), cb.lower(joins.getContactOfficer().get(User.LAST_NAME)));
+					break;
+				default:
+					throw new IllegalArgumentException(sortProperty.propertyName);
+				}
+				orderList.addAll(order);
+			}
+		} else {
+			orderList.add(cb.desc(contact.get(Contact.CHANGE_DATE)));
+		}
+
+		return orderList;
+	}
+
+	private Expression<Boolean> jurisdictionSelector(ContactQueryContext qc) {
 		return JurisdictionHelper.booleanSelector(qc.getCriteriaBuilder(), service.inJurisdictionOrOwned(qc));
 	}
 
@@ -1287,14 +1387,21 @@ public class ContactFacadeEjb
 
 		List<ContactIndexDto> dtos = new ArrayList<>();
 		IterableHelper.executeBatched(indexListIds, ModelConstants.PARAMETER_LIMIT, batchedIds -> {
-			CriteriaQuery<ContactIndexDto> query = listCriteriaBuilder.buildIndexCriteria(contactCriteria, sortProperties, batchedIds);
-			dtos.addAll(QueryHelper.getResultList(em, query, null, null));
+			CriteriaQuery<Tuple> cq = listCriteriaBuilder.buildIndexCriteria(contactCriteria, sortProperties, batchedIds);
+			dtos.addAll(QueryHelper.getResultList(em, cq, new ContactIndexDtoResultTransformer(), null, null));
 		});
 
-		Pseudonymizer pseudonymizer = Pseudonymizer.getDefault(userService::hasRight, I18nProperties.getCaption(Captions.inaccessibleValue));
+		// Populate contactProximities separately (ElementCollection cannot be selected in multiselect)
+		if (!dtos.isEmpty()) {
+			List<Long> contactIds = dtos.stream().map(ContactIndexDto::getId).collect(Collectors.toList());
+			Map<Long, Set<ContactProximity>> contactProximitiesMap = service.getContactProximitiesByContactIds(contactIds);
+			dtos.forEach(dto -> dto.setContactProximities(contactProximitiesMap.getOrDefault(dto.getId(), new HashSet<>())));
+		}
+
+		Pseudonymizer<ContactIndexDto> pseudonymizer = createGenericPlaceholderPseudonymizer(createSpecialAccessChecker(dtos));
 		pseudonymizer.pseudonymizeDtoCollection(ContactIndexDto.class, dtos, ContactIndexDto::getInJurisdiction, (c, isInJurisdiction) -> {
 			if (c.getCaze() != null) {
-				pseudonymizer.pseudonymizeDto(CaseReferenceDto.class, c.getCaze(), c.getCaseInJurisdiction(), null);
+				pseudonymizer.pseudonymizeEmbeddedDto(CaseReferenceDto.class, c.getCaze(), c.getCaseInJurisdiction(), c);
 			}
 		});
 		dtos.forEach(contact -> {
@@ -1341,7 +1448,7 @@ public class ContactFacadeEjb
 				joins.getAddressDistrict().get(District.NAME),
 				contact.get(Contact.LAST_CONTACT_DATE),
 				contact.get(Contact.CONTACT_CATEGORY),
-				contact.get(Contact.CONTACT_PROXIMITY),
+				contact.get(Contact.ID),
 				contact.get(Contact.CONTACT_CLASSIFICATION),
 				contact.get(Contact.CONTACT_STATUS),
 				contact.get(Contact.COMPLETENESS),
@@ -1374,7 +1481,7 @@ public class ContactFacadeEjb
 		Long personId = personFacade.getPersonIdByUuid(personUuid);
 		List<ContactListEntryDto> entries = service.getEntriesList(personId, first, max);
 
-		Pseudonymizer pseudonymizer = Pseudonymizer.getDefault(userService::hasRight, I18nProperties.getCaption(Captions.inaccessibleValue));
+		Pseudonymizer<ContactListEntryDto> pseudonymizer = createGenericPlaceholderPseudonymizer(createSpecialAccessChecker(entries));
 		pseudonymizer.pseudonymizeDtoCollection(ContactListEntryDto.class, entries, ContactListEntryDto::isInJurisdiction, null);
 
 		return entries;
@@ -1393,10 +1500,16 @@ public class ContactFacadeEjb
 
 		List<ContactIndexDetailedDto> dtos = new ArrayList<>();
 		IterableHelper.executeBatched(indexListIds, ModelConstants.PARAMETER_LIMIT, batchedIds -> {
-			CriteriaQuery<ContactIndexDetailedDto> query =
-				listCriteriaBuilder.buildIndexDetailedCriteria(contactCriteria, sortProperties, batchedIds);
-			dtos.addAll(QueryHelper.getResultList(em, query, null, null));
+			CriteriaQuery<Tuple> cq = listCriteriaBuilder.buildIndexDetailedCriteria(contactCriteria, sortProperties, batchedIds);
+			dtos.addAll(QueryHelper.getResultList(em, cq, new ContactIndexDetailedDtoResultTransformer(), null, null));
 		});
+
+		// Populate contactProximities separately (ElementCollection cannot be selected in multiselect)
+		if (!dtos.isEmpty()) {
+			List<Long> contactIds = dtos.stream().map(ContactIndexDetailedDto::getId).collect(Collectors.toList());
+			Map<Long, Set<ContactProximity>> contactProximitiesMap = service.getContactProximitiesByContactIds(contactIds);
+			dtos.forEach(dto -> dto.setContactProximities(contactProximitiesMap.getOrDefault(dto.getId(), new HashSet<>())));
+		}
 
 		if (userService.hasRight(UserRight.EVENT_VIEW)) {
 			// Load event count and latest events info per contact
@@ -1416,12 +1529,12 @@ public class ContactFacadeEjb
 			}
 		}
 
-		Pseudonymizer pseudonymizer = Pseudonymizer.getDefault(userService::hasRight, I18nProperties.getCaption(Captions.inaccessibleValue));
+		Pseudonymizer<ContactIndexDetailedDto> pseudonymizer = createGenericPlaceholderPseudonymizer(createSpecialAccessChecker(dtos));
 		User currentUser = userService.getCurrentUser();
 		pseudonymizer.pseudonymizeDtoCollection(ContactIndexDetailedDto.class, dtos, c -> c.getInJurisdiction(), (c, isInJurisdiction) -> {
-			pseudonymizer.pseudonymizeUser(userService.getByUuid(c.getReportingUser().getUuid()), currentUser, c::setReportingUser);
+			pseudonymizer.pseudonymizeUser(userService.getByUuid(c.getReportingUser().getUuid()), currentUser, c::setReportingUser, c);
 			if (c.getCaze() != null) {
-				pseudonymizer.pseudonymizeDto(CaseReferenceDto.class, c.getCaze(), c.getCaseInJurisdiction(), null);
+				pseudonymizer.pseudonymizeEmbeddedDto(CaseReferenceDto.class, c.getCaze(), c.getCaseInJurisdiction(), c);
 			}
 		});
 
@@ -1519,6 +1632,8 @@ public class ContactFacadeEjb
 		}
 
 		boolean targetWasNull = isNull(target);
+		VaccinationStatus previousVaccinationStatus = target != null ? target.getVaccinationStatus() : null;
+		String previousVaccinationStatusDetails = target != null ? target.getVaccinationStatusDetails() : null;
 
 		target = DtoHelper.fillOrBuildEntity(source, target, Contact::build, checkChangeDate);
 
@@ -1553,7 +1668,7 @@ public class ContactFacadeEjb
 		target.setContactIdentificationSourceDetails(source.getContactIdentificationSourceDetails());
 		target.setTracingApp(source.getTracingApp());
 		target.setTracingAppDetails(source.getTracingAppDetails());
-		target.setContactProximity(source.getContactProximity());
+		target.setContactProximities(source.getContactProximities());
 		if (source.getContactClassification() != null) {
 			target.setContactClassification(source.getContactClassification());
 		}
@@ -1576,6 +1691,7 @@ public class ContactFacadeEjb
 		target.setExternalID(source.getExternalID());
 		target.setExternalToken(source.getExternalToken());
 		target.setInternalToken(source.getInternalToken());
+		target.setCaseReferenceNumber(source.getCaseReferenceNumber());
 
 		target.setRegion(regionService.getByReferenceDto(source.getRegion()));
 		target.setDistrict(districtService.getByReferenceDto(source.getDistrict()));
@@ -1625,6 +1741,17 @@ public class ContactFacadeEjb
 
 		target.setReportingDistrict(districtService.getByReferenceDto(source.getReportingDistrict()));
 		target.setVaccinationStatus(source.getVaccinationStatus());
+		target.setVaccinationStatusDetails(source.getVaccinationStatusDetails());
+		boolean vaccinationStatusManuallyUpdated = targetWasNull
+			? source.getVaccinationStatus() != null || source.getVaccinationStatusDetails() != null
+			: !Objects.equals(previousVaccinationStatus, source.getVaccinationStatus())
+				|| !Objects.equals(previousVaccinationStatusDetails, source.getVaccinationStatusDetails());
+		if (vaccinationStatusManuallyUpdated) {
+			// Clear server-derived metadata when client manually updates vaccination status
+			target.setVaccinationStatusLastUpdated(null);
+			target.setNumberOfDoses(null);
+			target.setInformationReliability(null);
+		}
 
 		if (source.getSormasToSormasOriginInfo() != null) {
 			target.setSormasToSormasOriginInfo(originInfoService.getByUuid(source.getSormasToSormasOriginInfo().getUuid()));
@@ -1637,6 +1764,13 @@ public class ContactFacadeEjb
 		target.setDeletionReason(source.getDeletionReason());
 		target.setOtherDeletionReason(source.getOtherDeletionReason());
 		target.setContactTransmissionClassification(source.getContactTransmissionClassification());
+		target.setProphylaxisPrescribed(source.getProphylaxisPrescribed());
+		target.setPrescribedDrug(source.getPrescribedDrug());
+		target.setPrescribedDrugText(source.getPrescribedDrugText());
+		target.setVaccinationDoseOneDate(source.getVaccinationDoseOneDate());
+		target.setVaccinationDoseTwoDate(source.getVaccinationDoseTwoDate());
+		target.setVaccinationProposed(source.isVaccinationProposed());
+		target.setImmuneGlobulinProposed(source.isImmuneGlobulinProposed());
 
 		return target;
 	}
@@ -1650,14 +1784,12 @@ public class ContactFacadeEjb
 		return service.getArchivedUuidsSince(since);
 	}
 
-	@Override
 	public void setArchiveInExternalSurveillanceToolForEntity(String uuid, boolean archived) throws ExternalSurveillanceToolException {
-		super.setArchiveInExternalSurveillanceToolForEntity(uuid, archived);
+		// Ghana's CoreFacade default did not send contacts to external surveillance.
 	}
 
-	@Override
 	public void setArchiveInExternalSurveillanceToolForEntities(List<String> uuid, boolean archived) throws ExternalSurveillanceToolException {
-		super.setArchiveInExternalSurveillanceToolForEntities(uuid, archived);
+		// Preserve the Ghana contact-specific behavior without changing other facades.
 	}
 
 	@Override
@@ -1755,14 +1887,28 @@ public class ContactFacadeEjb
 
 	@Override
 	protected List<ContactDto> toPseudonymizedDtos(List<Contact> adoList) {
+		if (adoList == null) {
+			return Collections.emptyList();
+		}
 
 		Map<Long, ContactJurisdictionFlagsDto> jurisdictionsFlags = service.getJurisdictionsFlags(adoList);
-		Pseudonymizer pseudonymizer = createPseudonymizer();
+		Pseudonymizer<ContactDto> pseudonymizer = createPseudonymizer(adoList);
 		return adoList.stream().map(p -> toPseudonymizedDto(p, pseudonymizer, jurisdictionsFlags.get(p.getId()))).collect(Collectors.toList());
 	}
 
 	@Override
-	public ContactDto toPseudonymizedDto(Contact source, Pseudonymizer pseudonymizer) {
+	protected Pseudonymizer<ContactDto> createPseudonymizer(List<Contact> contacts) {
+		return Pseudonymizer.getDefault(userService, createSpecialAccessChecker(contacts), configFacade.getCountryCode());
+	}
+
+	private <T extends IsContact> SpecialAccessCheck<T> createSpecialAccessChecker(Collection<? extends IsContact> contacts) {
+		List<String> withSpecialAccess = specialCaseAccessService.getContactUuidsWithSpecialAccess(contacts);
+
+		return c -> withSpecialAccess.contains(c.getUuid());
+	}
+
+	@Override
+	public ContactDto toPseudonymizedDto(Contact source, Pseudonymizer<ContactDto> pseudonymizer) {
 
 		if (source == null) {
 			return null;
@@ -1774,12 +1920,12 @@ public class ContactFacadeEjb
 
 	@Deprecated
 	@Override
-	public ContactDto toPseudonymizedDto(Contact source, Pseudonymizer pseudonymizer, boolean inJurisdiction) {
+	public ContactDto toPseudonymizedDto(Contact source, Pseudonymizer<ContactDto> pseudonymizer, boolean inJurisdiction) {
 
 		throw new UnsupportedOperationException("Use variant with jurisdictionFlags parameter");
 	}
 
-	protected ContactDto toPseudonymizedDto(Contact source, Pseudonymizer pseudonymizer, ContactJurisdictionFlagsDto jurisdictionFlags) {
+	private ContactDto toPseudonymizedDto(Contact source, Pseudonymizer<ContactDto> pseudonymizer, ContactJurisdictionFlagsDto jurisdictionFlags) {
 
 		ContactDto dto = toDto(source);
 		pseudonymizeDto(source, dto, pseudonymizer, jurisdictionFlags);
@@ -1788,45 +1934,51 @@ public class ContactFacadeEjb
 
 	@Deprecated
 	@Override
-	protected void pseudonymizeDto(Contact source, ContactDto dto, Pseudonymizer pseudonymizer, boolean inJurisdiction) {
+	protected void pseudonymizeDto(Contact source, ContactDto dto, Pseudonymizer<ContactDto> pseudonymizer, boolean inJurisdiction) {
 
 		throw new UnsupportedOperationException("Use variant with jurisdictionFlags parameter");
 	}
 
-	protected void pseudonymizeDto(Contact source, ContactDto dto, Pseudonymizer pseudonymizer, ContactJurisdictionFlagsDto jurisdictionFlags) {
+	private void pseudonymizeDto(
+		Contact source,
+		ContactDto dto,
+		Pseudonymizer<ContactDto> pseudonymizer,
+		ContactJurisdictionFlagsDto jurisdictionFlags) {
 
 		boolean inJurisdiction = jurisdictionFlags.getInJurisdiction();
 		if (dto != null) {
 			User currentUser = userService.getCurrentUser();
 
-			pseudonymizer.pseudonymizeDto(ContactDto.class, dto, inJurisdiction, (c) -> {
-				pseudonymizer.pseudonymizeUser(source.getReportingUser(), currentUser, dto::setReportingUser);
+			pseudonymizer.pseudonymizeDto(ContactDto.class, dto, inJurisdiction, c -> {
+				pseudonymizer.pseudonymizeUser(source.getReportingUser(), currentUser, dto::setReportingUser, c);
 
 				if (c.getCaze() != null) {
-					pseudonymizer.pseudonymizeDto(CaseReferenceDto.class, c.getCaze(), jurisdictionFlags.getCaseInJurisdiction(), null);
+					pseudonymizer.pseudonymizeEmbeddedDto(CaseReferenceDto.class, c.getCaze(), jurisdictionFlags.getCaseInJurisdiction(), c);
 				}
 
-				pseudonymizer.pseudonymizeDto(
+				pseudonymizer.pseudonymizeEmbeddedDto(
 					EpiDataDto.class,
 					dto.getEpiData(),
 					inJurisdiction,
-					e -> pseudonymizer
-						.pseudonymizeDtoCollection(ExposureDto.class, e.getExposures(), exp -> inJurisdiction, (exp, expInJurisdiction) -> {
-							pseudonymizer.pseudonymizeDto(LocationDto.class, exp.getLocation(), expInJurisdiction, null);
-						}));
+					c,
+					e -> pseudonymizer.pseudonymizeEmbeddedDtoCollection(ExposureDto.class, e.getExposures(), inJurisdiction, c));
 			});
 		}
 	}
 
 	@Override
-	protected void restorePseudonymizedDto(ContactDto dto, ContactDto existingContactDto, Contact existingContact, Pseudonymizer pseudonymizer) {
+	protected void restorePseudonymizedDto(
+		ContactDto dto,
+		ContactDto existingContactDto,
+		Contact existingContact,
+		Pseudonymizer<ContactDto> pseudonymizer) {
 
 		if (existingContactDto != null) {
 			boolean isInJurisdiction = service.inJurisdictionOrOwned(existingContact);
 			User currentUser = userService.getCurrentUser();
 
 			String followUpComment = null;
-			if (dto.isPseudonymized() || !pseudonymizer.isAccessible(ContactDto.class, ContactDto.FOLLOW_UP_COMMENT, isInJurisdiction)) {
+			if (dto.isPseudonymized() || !pseudonymizer.isAccessible(ContactDto.class, ContactDto.FOLLOW_UP_COMMENT, dto, isInJurisdiction)) {
 				/**
 				 * Usually, pseudonymized values are not edited, so the pseudonymizer can just overwrite them in the dto when restoring.
 				 * One exception is the followUpComment, which can be pseudonymized, but still be edited by automatic system messages,
@@ -1838,7 +1990,8 @@ public class ContactFacadeEjb
 
 			pseudonymizer.restoreUser(existingContact.getReportingUser(), currentUser, dto, dto::setReportingUser);
 			pseudonymizer.restorePseudonymizedValues(ContactDto.class, dto, existingContactDto, isInJurisdiction);
-			pseudonymizer.restorePseudonymizedValues(EpiDataDto.class, dto.getEpiData(), existingContactDto.getEpiData(), isInJurisdiction);
+			pseudonymizer
+				.restoreEmbeddedPseudonymizedValues(EpiDataDto.class, dto.getEpiData(), existingContactDto.getEpiData(), dto, isInJurisdiction);
 
 			if (followUpComment != null) {
 				dto.addToFollowUpComment(followUpComment);
@@ -1852,19 +2005,10 @@ public class ContactFacadeEjb
 		if (source != null && dto != null) {
 			final ContactJurisdictionFlagsDto contactJurisdictionFlagsDto = service.getJurisdictionFlags(source);
 			boolean inJurisdiction = contactJurisdictionFlagsDto.getInJurisdiction();
-			Pseudonymizer pseudonymizer = Pseudonymizer.getDefault(userService::hasRight);
+			Pseudonymizer<ContactReferenceDto> pseudonymizer =
+				createGenericPseudonymizer(createSpecialAccessChecker(Collections.singletonList(source)));
 
-			pseudonymizer.pseudonymizeDto(ContactReferenceDto.class, dto, inJurisdiction, (c) -> {
-				if (source.getCaze() != null) {
-					pseudonymizer.pseudonymizeDto(
-						ContactReferenceDto.PersonName.class,
-						c.getCaseName(),
-						contactJurisdictionFlagsDto.getCaseInJurisdiction(),
-						null);
-				}
-
-				pseudonymizer.pseudonymizeDto(ContactReferenceDto.PersonName.class, c.getContactName(), inJurisdiction, null);
-			});
+			pseudonymizer.pseudonymizeDto(ContactReferenceDto.class, dto, inJurisdiction, null);
 		}
 
 		return dto;
@@ -1912,7 +2056,7 @@ public class ContactFacadeEjb
 		target.setContactIdentificationSourceDetails(source.getContactIdentificationSourceDetails());
 		target.setTracingApp(source.getTracingApp());
 		target.setTracingAppDetails(source.getTracingAppDetails());
-		target.setContactProximity(source.getContactProximity());
+		target.setContactProximities(source.getContactProximities() != null ? new HashSet<>(source.getContactProximities()) : null);
 		target.setContactClassification(source.getContactClassification());
 		target.setContactStatus(source.getContactStatus());
 		target.setFollowUpStatus(source.getFollowUpStatus());
@@ -1931,6 +2075,7 @@ public class ContactFacadeEjb
 		target.setExternalID(source.getExternalID());
 		target.setExternalToken(source.getExternalToken());
 		target.setInternalToken(source.getInternalToken());
+		target.setCaseReferenceNumber(source.getCaseReferenceNumber());
 
 		target.setRegion(RegionFacadeEjb.toReferenceDto(source.getRegion()));
 		target.setDistrict(DistrictFacadeEjb.toReferenceDto(source.getDistrict()));
@@ -1985,6 +2130,10 @@ public class ContactFacadeEjb
 		target.setOwnershipHandedOver(source.getSormasToSormasShares().stream().anyMatch(ShareInfoHelper::isOwnerShipHandedOver));
 
 		target.setVaccinationStatus(source.getVaccinationStatus());
+		target.setVaccinationStatusDetails(source.getVaccinationStatusDetails());
+		target.setVaccinationStatusLastUpdated(source.getVaccinationStatusLastUpdated());
+		target.setNumberOfDoses(source.getNumberOfDoses());
+		target.setInformationReliability(source.getInformationReliability());
 		target.setFollowUpStatusChangeDate(source.getFollowUpStatusChangeDate());
 		if (source.getFollowUpStatusChangeUser() != null) {
 			target.setFollowUpStatusChangeUser(source.getFollowUpStatusChangeUser().toReference());
@@ -1997,6 +2146,14 @@ public class ContactFacadeEjb
 		target.setOtherDeletionReason(source.getOtherDeletionReason());
 		target.setContactTransmissionClassification(source.getContactTransmissionClassification());
 
+		target.setProphylaxisPrescribed(source.getProphylaxisPrescribed());
+		target.setPrescribedDrug(source.getPrescribedDrug());
+		target.setPrescribedDrugText(source.getPrescribedDrugText());
+
+		target.setVaccinationDoseOneDate(source.getVaccinationDoseOneDate());
+		target.setVaccinationDoseTwoDate(source.getVaccinationDoseTwoDate());
+		target.setVaccinationProposed(source.isVaccinationProposed());
+		target.setImmuneGlobulinProposed(source.isImmuneGlobulinProposed());
 		return target;
 	}
 
@@ -2134,7 +2291,7 @@ public class ContactFacadeEjb
 				joins.getCasePerson().get(Person.OTHER_NAME),
 				contactRoot.get(Contact.CASE_ID_EXTERNAL_SYSTEM),
 				contactRoot.get(Contact.LAST_CONTACT_DATE),
-				contactRoot.get(Contact.CONTACT_PROXIMITY),
+				contactRoot.get(Contact.ID),
 				contactRoot.get(Contact.CONTACT_CLASSIFICATION),
 				contactRoot.get(Contact.CONTACT_STATUS),
 				contactRoot.get(Contact.FOLLOW_UP_STATUS)));
@@ -2146,23 +2303,21 @@ public class ContactFacadeEjb
 
 		List<SimilarContactDto> contacts = em.createQuery(cq).getResultList();
 
-		Pseudonymizer pseudonymizer = createPseudonymizer();
-		pseudonymizer.pseudonymizeDtoCollection(SimilarContactDto.class, contacts, SimilarContactDto::getInJurisdiction, (c, isInJurisdiction) -> {
-			CaseReferenceDto contactCase = c.getCaze();
-			if (contactCase != null) {
-				pseudonymizer.pseudonymizeDto(CaseReferenceDto.class, contactCase, c.getCaseInJurisdiction(), null);
-			}
-		});
+		// Populate contactProximities separately (ElementCollection cannot be selected in multiselect)
+		if (!contacts.isEmpty()) {
+			Map<Long, Set<ContactProximity>> contactProximitiesMap =
+				service.getContactProximitiesByContactIds(contacts.stream().map(c -> c.getId()).collect(Collectors.toList()));
+			contacts.forEach(contact -> contact.setContactProximities(contactProximitiesMap.getOrDefault(contact.getId(), new HashSet<>())));
+		}
+
+		Pseudonymizer<SimilarContactDto> pseudonymizer = createGenericPseudonymizer(createSpecialAccessChecker(contacts));
+		pseudonymizer.pseudonymizeDtoCollection(SimilarContactDto.class, contacts, SimilarContactDto::getInJurisdiction, null, false);
 
 		if (Boolean.TRUE.equals(criteria.getExcludePseudonymized())) {
 			contacts = contacts.stream().filter(c -> !c.isPseudonymized()).collect(Collectors.toList());
 		}
 
 		return contacts;
-	}
-
-	public boolean hasSimilarContacts(ContactSimilarityCriteria criteria) {
-		return service.exists((cb, root, cq) -> getSimilarityFilters(criteria, cb, root, new ContactQueryContext(cb, cq, root)));
 	}
 
 	private Predicate getSimilarityFilters(
@@ -2310,15 +2465,17 @@ public class ContactFacadeEjb
 		// 4 Documents
 		List<Document> documents = documentService.getRelatedToEntity(DocumentRelatedEntityType.CONTACT, otherContact.getUuid());
 		for (Document document : documents) {
-			document.setRelatedEntityUuid(leadContact.getUuid());
-
+			document.getRelatedEntities()
+				.stream()
+				.filter(documentRelatedEntity -> documentRelatedEntity.getRelatedEntityUuid().equals(otherContact.getUuid()))
+				.forEach(a -> a.setRelatedEntityUuid(leadContact.getUuid()));
 			documentService.ensurePersisted(document);
 		}
 	}
 
 	private void copyDtoValues(ContactDto leadContactDto, ContactDto otherContactDto) {
 
-		DtoHelper.copyDtoValues(leadContactDto, otherContactDto, false);
+		DtoCopyHelper.copyDtoValues(leadContactDto, otherContactDto, false);
 
 		final String leadAdditionalDetails = leadContactDto.getAdditionalDetails();
 		final String leadFollowUpComment = leadContactDto.getFollowUpComment();
@@ -2354,25 +2511,15 @@ public class ContactFacadeEjb
 	public List<MergeContactIndexDto[]> getContactsForDuplicateMerging(ContactCriteria criteria, @Min(1) Integer limit, boolean ignoreRegion) {
 		List<MergeContactIndexDto[]> contacts = service.getContactsForDuplicateMerging(criteria, limit, ignoreRegion);
 
-		for (MergeContactIndexDto[] contact : contacts) {
-			pseudonymizeContactPairs(contact);
+		List<MergeContactIndexDto> flatContactList = contacts.stream().flatMap(Stream::of).collect(Collectors.toList());
+		Pseudonymizer<MergeContactIndexDto> pseudonymizer = createGenericPlaceholderPseudonymizer(createSpecialAccessChecker(flatContactList));
+
+		for (MergeContactIndexDto contact : flatContactList) {
+			Boolean isInJurisdiction = contact.getInJurisdiction();
+			pseudonymizer.pseudonymizeDto(MergeContactIndexDto.class, contact, isInJurisdiction, null);
 		}
 
 		return contacts;
-	}
-
-	public void pseudonymizeContactPairs(MergeContactIndexDto[] contactPair) {
-		Pseudonymizer pseudonymizer = Pseudonymizer.getDefault(userService::hasRight, I18nProperties.getCaption(Captions.inaccessibleValue));
-
-		Arrays.stream(contactPair).forEach(contact -> {
-			Boolean isInJurisdiction = contact.getInJurisdiction();
-			pseudonymizer.pseudonymizeDto(MergeContactIndexDto.class, contact, isInJurisdiction, c -> {
-				pseudonymizer.pseudonymizeDto(AgeAndBirthDateDto.class, contact.getAgeAndBirthDate(), isInJurisdiction, null);
-				if (contact.getCaze() != null) {
-					pseudonymizer.pseudonymizeDto(CaseReferenceDto.class, contact.getCaze(), contact.getCaseInJurisdiction(), null);
-				}
-			});
-		});
 	}
 
 	@Override
@@ -2384,6 +2531,23 @@ public class ContactFacadeEjb
 	}
 
 	@Override
+	@RightsAllowed({
+		UserRight._CONTACT_EDIT,
+		UserRight._IMMUNIZATION_EDIT })
+	public void updateVaccinationStatuses(ContactReferenceDto contactRef) {
+		Contact contact = service.getByReferenceDto(contactRef);
+		vaccinationFacade.updateVaccinationStatuses(contact);
+		service.ensurePersisted(contact);
+		onContactChanged(toDto(contact), true);
+	}
+
+	@Override
+	@RightsAllowed(UserRight._CONTACT_EDIT)
+	public void deleteVaccinationStatuses(ImmunizationReferenceDto immunizationRef) {
+		service.clearVaccinationStatuses(immunizationRef);
+	}
+
+	@Override
 	@RightsAllowed(UserRight._CONTACT_EDIT)
 	public void updateExternalData(@Valid List<ExternalDataDto> externalData) throws ExternalDataUpdateException {
 		service.updateExternalData(externalData);
@@ -2391,32 +2555,42 @@ public class ContactFacadeEjb
 
 	@Override
 	@RightsAllowed(UserRight._CONTACT_EDIT)
-	public Integer saveBulkContacts(
+	public List<ProcessedEntity> saveBulkContacts(
 		List<String> contactUuidList,
 		ContactBulkEditData updatedContactBulkEditData,
 		boolean classificationChange,
 		boolean contactOfficerChange)
 		throws ValidationRuntimeException {
 
-		int changedContacts = 0;
+		List<ProcessedEntity> processedEntities = new ArrayList();
 		for (String contactUuid : contactUuidList) {
 			Contact contact = service.getByUuid(contactUuid);
 
-			if (service.isEditAllowed(contact)) {
-				ContactDto existingContactDto = toDto(contact);
-				if (classificationChange) {
-					existingContactDto.setContactClassification(updatedContactBulkEditData.getContactClassification());
-				}
-				// Setting the contact officer is only allowed if all selected contacts are in the same district
-				if (contactOfficerChange) {
-					existingContactDto.setContactOfficer(updatedContactBulkEditData.getContactOfficer());
-				}
+			try {
+				if (service.isEditAllowed(contact)) {
+					ContactDto existingContactDto = toDto(contact);
+					if (classificationChange) {
+						existingContactDto.setContactClassification(updatedContactBulkEditData.getContactClassification());
+					}
+					// Setting the contact officer is only allowed if all selected contacts are in the same district
+					if (contactOfficerChange) {
+						existingContactDto.setContactOfficer(updatedContactBulkEditData.getContactOfficer());
+					}
 
-				save(existingContactDto);
-				changedContacts++;
+					save(existingContactDto);
+					processedEntities.add(new ProcessedEntity(contactUuid, ProcessedEntityStatus.SUCCESS));
+				} else {
+					processedEntities.add(new ProcessedEntity(contactUuid, ProcessedEntityStatus.NOT_ELIGIBLE));
+				}
+			} catch (AccessDeniedException e) {
+				processedEntities.add(new ProcessedEntity(contactUuid, ProcessedEntityStatus.ACCESS_DENIED_FAILURE));
+				logger.error("The contact with uuid {} could not be saved due to an AccessDeniedException", contactUuid, e);
+			} catch (Exception e) {
+				processedEntities.add(new ProcessedEntity(contactUuid, ProcessedEntityStatus.INTERNAL_FAILURE));
+				logger.error("The contact with uuid {} could not be saved due to an Exception", contactUuid, e);
 			}
 		}
-		return changedContacts;
+		return processedEntities;
 	}
 
 	@Override
@@ -2425,8 +2599,8 @@ public class ContactFacadeEjb
 	}
 
 	@Override
-	protected CoreEntityType getCoreEntityType() {
-		return CoreEntityType.CONTACT;
+	protected DeletableEntityType getDeletableEntityType() {
+		return DeletableEntityType.CONTACT;
 	}
 
 	private float calculateCompleteness(Contact contact) {
@@ -2445,7 +2619,7 @@ public class ContactFacadeEjb
 		if (contact.getContactCategory() != null) {
 			completeness += 0.1f;
 		}
-		if (contact.getContactProximity() != null) {
+		if (contact.getContactProximities() != null && !contact.getContactProximities().isEmpty()) {
 			completeness += 0.1f;
 		}
 		if (contact.getContactStatus() != null && !ContactStatus.ACTIVE.equals(contact.getContactStatus())) {
@@ -2465,11 +2639,6 @@ public class ContactFacadeEjb
 		return completeness;
 	}
 
-	private User getRandomDistrictContactResponsible(District district) {
-
-		return userService.getRandomDistrictUser(district, UserRight.CONTACT_RESPONSIBLE);
-	}
-
 	private String getNumberOfDosesFromVaccinations(Vaccination vaccination) {
 		return vaccination != null ? vaccination.getVaccineDose() : "";
 	}
@@ -2484,20 +2653,21 @@ public class ContactFacadeEjb
 		if (deletionReference == DeletionReference.REPORT) {
 			return Contact.REPORT_DATE_TIME;
 		}
-
 		return super.getDeleteReferenceField(deletionReference);
 	}
 
-//	@Override
-//	public boolean isEditAllowed(String uuid) {
-//		return false;
-//	}
-
-	@RightsAllowed({
-			UserRight._CONTACT_VIEW,
-			UserRight._EXTERNAL_VISITS })
+	@RightsAllowed({ UserRight._CONTACT_VIEW, UserRight._EXTERNAL_VISITS })
 	public ContactDto toDto(Contact source) {
 		return toContactDto(source);
+	}
+
+	@Override
+	@RightsAllowed(UserRight._CONTACT_EDIT)
+	public void linkContactToCase(ContactReferenceDto contactRef, CaseReferenceDto caseRef) {
+		Contact contact = service.getByUuid(contactRef.getUuid());
+		Case caze = caseService.getByUuid(caseRef.getUuid());
+		contact.setCaze(caze);
+		service.ensurePersisted(contact);
 	}
 
 	@LocalBean
@@ -2557,5 +2727,4 @@ public class ContactFacadeEjb
 		cq.where(cb.greaterThan(from.get(Contact.LAST_CONTACT_DATE), DateHelper.getDateZero(2000, 1, 1)));
 		return em.createQuery(cq).getSingleResult();
 	}
-
 }

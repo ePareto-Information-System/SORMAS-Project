@@ -17,19 +17,22 @@
  *******************************************************************************/
 package de.symeda.sormas.api.contact;
 
-import java.io.Serializable;
-import java.util.Date;
-
 import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.caze.CaseClassification;
 import de.symeda.sormas.api.caze.CaseReferenceDto;
 import de.symeda.sormas.api.caze.VaccinationStatus;
 import de.symeda.sormas.api.common.DeletionReason;
 import de.symeda.sormas.api.person.SymptomJournalStatus;
+import de.symeda.sormas.api.therapy.Drug;
 import de.symeda.sormas.api.utils.PersonalData;
 import de.symeda.sormas.api.utils.pseudonymization.PseudonymizableIndexDto;
+import de.symeda.sormas.api.uuid.HasUuid;
 
-public class ContactIndexDto extends PseudonymizableIndexDto implements Serializable, Cloneable {
+import java.io.Serializable;
+import java.util.Date;
+import java.util.Set;
+
+public class ContactIndexDto extends PseudonymizableIndexDto implements IsContact, HasUuid, Serializable, Cloneable {
 
 	private static final long serialVersionUID = 7511900591141885152L;
 
@@ -38,13 +41,14 @@ public class ContactIndexDto extends PseudonymizableIndexDto implements Serializ
 	public static final String UUID = "uuid";
 	public static final String REPORT_DATE_TIME = "reportDateTime";
 	public static final String PERSON_UUID = "personUuid";
+	public static final String PERSON_NATIONAL_HEALTH_ID = "nationalHealthId";
 	public static final String PERSON_FIRST_NAME = "firstName";
 	public static final String PERSON_LAST_NAME = "lastName";
 	public static final String PERSON_OTHER_NAME = "otherName";
 	public static final String CAZE = "caze";
 	public static final String DISEASE = "disease";
 	public static final String LAST_CONTACT_DATE = "lastContactDate";
-	public static final String CONTACT_PROXIMITY = "contactProximity";
+	public static final String CONTACT_PROXIMITIES = "contactProximities";
 	public static final String CONTACT_CLASSIFICATION = "contactClassification";
 	public static final String CONTACT_STATUS = "contactStatus";
 	public static final String FOLLOW_UP_STATUS = "followUpStatus";
@@ -57,11 +61,16 @@ public class ContactIndexDto extends PseudonymizableIndexDto implements Serializ
 	public static final String EXTERNAL_ID = "externalID";
 	public static final String EXTERNAL_TOKEN = "externalToken";
 	public static final String INTERNAL_TOKEN = "internalToken";
+	public static final String CASE_REFERENCE_NUMBER = "caseReferenceNumber";
 	public static final String COMPLETENESS = "completeness";
 	public static final String REGION_UUID = "regionUuid";
 	public static final String DISTRICT_UUID = "districtUuid";
 	public static final String COMMUNITY_UUID = "communityUuid";
+	public static final String PROPHYLAXIS_PRESCRIBED = "prophylaxisPrescribed";
+	public static final String PRESCRIBED_DRUG = "prescribedDrug";
+	public static final String PRESCRIBED_DRUG_TEXT = "prescribedDrugText";
 	private String personUuid;
+	private String nationalHealthId;
 	@PersonalData
 	private String firstName;
 	@PersonalData
@@ -72,7 +81,7 @@ public class ContactIndexDto extends PseudonymizableIndexDto implements Serializ
 	private Disease disease;
 	private String diseaseDetails;
 	private Date lastContactDate;
-	private ContactProximity contactProximity;
+	private Set<ContactProximity> contactProximities;
 	private ContactClassification contactClassification;
 	private ContactStatus contactStatus;
 	private Float completeness;
@@ -91,19 +100,24 @@ public class ContactIndexDto extends PseudonymizableIndexDto implements Serializ
 	private String externalID;
 	private String externalToken;
 	private String internalToken;
+	private String caseReferenceNumber;
 	private String regionName;
 	private String districtName;
 	private String caseRegionName;
 	private String caseDistrictName;
 	private DeletionReason deletionReason;
 	private String otherDeletionReason;
+	private Boolean prophylaxisPrescribed;
+	private Drug prescribedDrug;
+	private String prescribedDrugText;
 
 	private ContactJurisdictionFlagsDto contactJurisdictionFlagsDto;
+	private Long id;
 
 	public ContactIndexDto(String uuid, String personUuid, String personFirstName, String personLastName, String personOtherName, String cazeUuid,
 						   Disease disease, String diseaseDetails, String caseFirstName, String caseLastName, String caseOtherName, String regionName,
 						   String districtName, Date lastContactDate, ContactCategory contactCategory,
-						   ContactProximity contactProximity, ContactClassification contactClassification, ContactStatus contactStatus, Float completeness,
+						   Long id, ContactClassification contactClassification, ContactStatus contactStatus, Float completeness,
 						   FollowUpStatus followUpStatus, Date followUpUntil, SymptomJournalStatus symptomJournalStatus, VaccinationStatus vaccinationStatus, Date reportDateTime, String externalID, String externalToken, String internalToken,
 						   CaseClassification caseClassification, String caseRegionName, String caseDistrictName)
 
@@ -121,7 +135,7 @@ public class ContactIndexDto extends PseudonymizableIndexDto implements Serializ
 		}
 		this.lastContactDate = lastContactDate;
 		this.contactCategory = contactCategory;
-		this.contactProximity = contactProximity;
+		this.id = id;
 		this.contactClassification = contactClassification;
 		this.contactStatus = contactStatus;
 		this.completeness = completeness;
@@ -141,24 +155,24 @@ public class ContactIndexDto extends PseudonymizableIndexDto implements Serializ
 
 	}
 
-	public ContactIndexDto(String uuid, String personUuid, String personFirstName,String personLastName, String personOtherName, String cazeUuid,
-						   Disease disease, String diseaseDetails, String caseFirstName, String caseLastName, String caseOtherName, String regionName,
+	//@formatter:off
+	public ContactIndexDto(String uuid, String personUuid, String nationalHealthId, String personFirstName, String personLastName, String personOtherName, String cazeUuid,
+					   Disease disease, String diseaseDetails, String caseFirstName, String caseLastName, String caseOtherName, String regionName,
 						   String districtName, Date lastContactDate, ContactCategory contactCategory,
-						   ContactProximity contactProximity, ContactClassification contactClassification, ContactStatus contactStatus, Float completeness,
+						   Long id, ContactClassification contactClassification, ContactStatus contactStatus, Float completeness,
 						   FollowUpStatus followUpStatus, Date followUpUntil, SymptomJournalStatus symptomJournalStatus, VaccinationStatus vaccinationStatus, String contactOfficerUuid,
 						   String reportingUserUuid, Date reportDateTime,
 						   CaseClassification caseClassification, String caseRegionName, String caseDistrictName,
 						   Date changeDate, // XXX: unused, only here for TypedQuery mapping
-						   String externalID, String externalToken, String internalToken, DeletionReason deletionReason, String otherDeletionReason, boolean isInJurisdiction, boolean isCaseInJurisdiction,
-						   int visitCount,
-						   Date latestChangedDate // unused, only here for TypedQuery mapping,
-
-	)
-	{
+						   String externalID, String externalToken, String internalToken, String caseReferenceNumber, DeletionReason deletionReason, String otherDeletionReason, boolean isInJurisdiction, boolean isCaseInJurisdiction,
+						   int visitCount, Boolean prophylaxisPrescribed, Drug prescribedDrug, String prescribedDrugText,
+						   Date latestChangedDate // unused, only here for TypedQuery mapping
+	) {
 		//@formatter:on
 
 		super(uuid);
 		this.personUuid = personUuid;
+		this.nationalHealthId = nationalHealthId;
 		this.firstName = personFirstName;
 		this.lastName = personLastName;
 		this.otherName = personOtherName;
@@ -171,7 +185,7 @@ public class ContactIndexDto extends PseudonymizableIndexDto implements Serializ
 		this.diseaseDetails = diseaseDetails;
 		this.lastContactDate = lastContactDate;
 		this.contactCategory = contactCategory;
-		this.contactProximity = contactProximity;
+		this.id = id;
 		this.contactClassification = contactClassification;
 		this.contactStatus = contactStatus;
 		this.completeness = completeness;
@@ -187,6 +201,7 @@ public class ContactIndexDto extends PseudonymizableIndexDto implements Serializ
 		this.externalID = externalID;
 		this.externalToken = externalToken;
 		this.internalToken = internalToken;
+		this.caseReferenceNumber = caseReferenceNumber;
 		this.regionName = regionName;
 		this.districtName = districtName;
 		this.caseRegionName = caseRegionName;
@@ -196,6 +211,9 @@ public class ContactIndexDto extends PseudonymizableIndexDto implements Serializ
 		this.otherDeletionReason = otherDeletionReason;
 
 		this.contactJurisdictionFlagsDto = new ContactJurisdictionFlagsDto(isInJurisdiction, isCaseInJurisdiction);
+		this.prophylaxisPrescribed = prophylaxisPrescribed;
+		this.prescribedDrug = prescribedDrug;
+		this.prescribedDrugText = prescribedDrugText;
 	}
 
     public ContactIndexDto(String uuid, String personUuid, String personFirstName, String personLastName, String personOtherName, String cazeUuid, Disease disease, String diseaseDetails, String caseFirstName, String caseLastName, String caseOtherName, String regionName, String districtName, Date lastContactDate, ContactCategory contactCategory, ContactProximity contactProximity, ContactClassification contactClassification, ContactStatus contactStatus, Float completeness, FollowUpStatus followUpStatus, Date followUpUntil, SymptomJournalStatus symptomJournalStatus, VaccinationStatus vaccinationStatus, String contactOfficerUuid, String reportingUserUuid, Date reportDateTime, CaseClassification caseClassification, String caseRegionName, String caseDistrictName, Date changeDate, String externalID, String externalToken, String internalToken, boolean isInJurisdiction, boolean isCaseInJurisdiction, int visitCount, Date latestChangedDate) {
@@ -209,6 +227,14 @@ public class ContactIndexDto extends PseudonymizableIndexDto implements Serializ
 
 	public void setPersonUuid(String personUuid) {
 		this.personUuid = personUuid;
+	}
+
+	public String getNationalHealthId() {
+		return nationalHealthId;
+	}
+
+	public void setNationalHealthId(String nationalHealthId) {
+		this.nationalHealthId = nationalHealthId;
 	}
 
 	public String getFirstName() {
@@ -267,12 +293,12 @@ public class ContactIndexDto extends PseudonymizableIndexDto implements Serializ
 		this.lastContactDate = lastContactDate;
 	}
 
-	public ContactProximity getContactProximity() {
-		return contactProximity;
+	public Set<ContactProximity> getContactProximities() {
+		return contactProximities;
 	}
 
-	public void setContactProximity(ContactProximity contactProximity) {
-		this.contactProximity = contactProximity;
+	public void setContactProximities(Set<ContactProximity> contactProximities) {
+		this.contactProximities = contactProximities;
 	}
 
 	public ContactClassification getContactClassification() {
@@ -407,6 +433,14 @@ public class ContactIndexDto extends PseudonymizableIndexDto implements Serializ
 		this.internalToken = internalToken;
 	}
 
+	public String getCaseReferenceNumber() {
+		return caseReferenceNumber;
+	}
+
+	public void setCaseReferenceNumber(String caseReferenceNumber) {
+		this.caseReferenceNumber = caseReferenceNumber;
+	}
+
 	public String getRegionName() {
 		return regionName;
 	}
@@ -473,6 +507,38 @@ public class ContactIndexDto extends PseudonymizableIndexDto implements Serializ
 
 	public void setOtherDeletionReason(String otherDeletionReason) {
 		this.otherDeletionReason = otherDeletionReason;
+	}
+
+	public Boolean getProphylaxisPrescribed() {
+		return prophylaxisPrescribed;
+	}
+
+	public void setProphylaxisPrescribed(Boolean prophylaxisPrescribed) {
+		this.prophylaxisPrescribed = prophylaxisPrescribed;
+	}
+
+	public Drug getPrescribedDrug() {
+		return prescribedDrug;
+	}
+
+	public void setPrescribedDrug(Drug prescribedDrug) {
+		this.prescribedDrug = prescribedDrug;
+	}
+
+	public String getPrescribedDrugText() {
+		return prescribedDrugText;
+	}
+
+	public void setPrescribedDrugText(String prescribedDrugText) {
+		this.prescribedDrugText = prescribedDrugText;
+	}
+
+	public Long getId() {
+		return id;
+	}
+
+	public void setId(Long id) {
+		this.id = id;
 	}
 
 	@Override

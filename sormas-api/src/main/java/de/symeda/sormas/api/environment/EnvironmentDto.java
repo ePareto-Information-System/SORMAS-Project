@@ -1,23 +1,31 @@
 package de.symeda.sormas.api.environment;
 
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import java.util.Map;
 
 import javax.validation.Valid;
+import javax.validation.constraints.NotBlank;
+import javax.validation.constraints.NotNull;
 import javax.validation.constraints.Size;
 
 import de.symeda.sormas.api.caze.InvestigationStatus;
 import de.symeda.sormas.api.common.DeletionReason;
+import de.symeda.sormas.api.event.EventReferenceDto;
+import de.symeda.sormas.api.feature.FeatureType;
 import de.symeda.sormas.api.i18n.Validations;
 import de.symeda.sormas.api.location.LocationDto;
 import de.symeda.sormas.api.user.UserDto;
 import de.symeda.sormas.api.user.UserReferenceDto;
 import de.symeda.sormas.api.utils.DataHelper;
+import de.symeda.sormas.api.utils.DependingOnFeatureType;
 import de.symeda.sormas.api.utils.EmbeddedPersonalData;
 import de.symeda.sormas.api.utils.EmbeddedSensitiveData;
 import de.symeda.sormas.api.utils.FieldConstraints;
 import de.symeda.sormas.api.utils.pseudonymization.PseudonymizableDto;
 
+@DependingOnFeatureType(featureType = FeatureType.ENVIRONMENT_MANAGEMENT)
 public class EnvironmentDto extends PseudonymizableDto {
 
 	public static final long APPROXIMATE_JSON_SIZE_IN_BYTES = 2638;
@@ -41,17 +49,24 @@ public class EnvironmentDto extends PseudonymizableDto {
 	public static final String LOCATION = "location";
 	public static final String DELETION_REASON = "deletionReason";
 	public static final String OTHER_DELETION_REASON = "otherDeletionReason";
+	public static final String VECTOR_TYPE = "vectorType";
+	public static final String EVENTS = "events";
 
+	@NotNull(message = Validations.validReportDateTime)
 	private Date reportDate;
+	@NotNull(message = Validations.validReportingUser)
 	private UserReferenceDto reportingUser;
 	@Size(max = FieldConstraints.CHARACTER_LIMIT_TEXT, message = Validations.textTooLong)
+	@NotBlank(message = Validations.environmentName)
 	private String environmentName;
 	@Size(max = FieldConstraints.CHARACTER_LIMIT_TEXT, message = Validations.textTooLong)
 	private String description;
 	@Size(max = FieldConstraints.CHARACTER_LIMIT_DEFAULT, message = Validations.textTooLong)
 	private String externalId;
 	private UserReferenceDto responsibleUser;
+	@NotNull
 	private InvestigationStatus investigationStatus;
+	@NotNull(message = Validations.environmentMedia)
 	private EnvironmentMedia environmentMedia;
 	private WaterType waterType;
 	@Size(max = FieldConstraints.CHARACTER_LIMIT_TEXT, message = Validations.textTooLong)
@@ -71,10 +86,14 @@ public class EnvironmentDto extends PseudonymizableDto {
 	private DeletionReason deletionReason;
 	@Size(max = FieldConstraints.CHARACTER_LIMIT_TEXT, message = Validations.textTooLong)
 	private String otherDeletionReason;
+	private VectorType vectorType;
+
+	private List<EventReferenceDto> eventReferenceDtos = new ArrayList<>();
 
 	public static EnvironmentDto build() {
 		final EnvironmentDto environment = new EnvironmentDto();
 		environment.setUuid(DataHelper.createUuid());
+		environment.setReportDate(new Date());
 		environment.setLocation(LocationDto.build());
 		environment.setInvestigationStatus(InvestigationStatus.PENDING);
 
@@ -232,5 +251,35 @@ public class EnvironmentDto extends PseudonymizableDto {
 
 	public void setOtherDeletionReason(String otherDeletionReason) {
 		this.otherDeletionReason = otherDeletionReason;
+	}
+
+	public EnvironmentReferenceDto toReference() {
+		return new EnvironmentReferenceDto(getUuid(), getEnvironmentName());
+	}
+
+	public VectorType getVectorType() {
+		return vectorType;
+	}
+
+	public void setVectorType(VectorType vectorType) {
+		this.vectorType = vectorType;
+	}
+
+	public void addEventReference(EventReferenceDto eventReferenceDto) {
+		if (eventReferenceDto == null) {
+			throw new IllegalArgumentException("eventReferenceDto must not be null");
+		}
+		if (eventReferenceDtos.contains(eventReferenceDto)) {
+			throw new IllegalArgumentException("eventReference " + eventReferenceDto.getUuid() + " already exists.");
+		}
+		this.eventReferenceDtos.add(eventReferenceDto);
+	}
+
+	public List<EventReferenceDto> getEventReferenceDtos() {
+		return eventReferenceDtos;
+	}
+
+	public void setEventReferenceDtos(List<EventReferenceDto> eventReferenceDtos) {
+		this.eventReferenceDtos = eventReferenceDtos;
 	}
 }

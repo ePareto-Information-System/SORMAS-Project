@@ -65,10 +65,12 @@ import static org.sormas.e2etests.pages.application.persons.EditPersonPage.IMMUN
 import static org.sormas.e2etests.pages.application.persons.EditPersonPage.IMMUNIZATION_STATUS_LABEL;
 import static org.sormas.e2etests.pages.application.persons.EditPersonPage.INVALID_DATA_ERROR;
 import static org.sormas.e2etests.pages.application.persons.EditPersonPage.LAST_NAME_INPUT;
+import static org.sormas.e2etests.pages.application.persons.EditPersonPage.LINK_EVENT_BUTTON;
 import static org.sormas.e2etests.pages.application.persons.EditPersonPage.MANAGEMENT_STATUS_LABEL;
 import static org.sormas.e2etests.pages.application.persons.EditPersonPage.MAP_CONTAINER_EDIT_PERSON;
 import static org.sormas.e2etests.pages.application.persons.EditPersonPage.MEANS_OF_IMMUNIZATION_LABEL;
 import static org.sormas.e2etests.pages.application.persons.EditPersonPage.NAMES_OF_GUARDIANS_INPUT;
+import static org.sormas.e2etests.pages.application.persons.EditPersonPage.NEW_CASE_BUTTON;
 import static org.sormas.e2etests.pages.application.persons.EditPersonPage.NO_TRAVEL_ENTRY_LABEL_DE;
 import static org.sormas.e2etests.pages.application.persons.EditPersonPage.PERSON_CONTACT_DETAILS_CONTACT_INFORMATION_INPUT;
 import static org.sormas.e2etests.pages.application.persons.EditPersonPage.PERSON_CONTACT_DETAILS_TYPE_OF_DETAILS_INPUT;
@@ -80,8 +82,11 @@ import static org.sormas.e2etests.pages.application.persons.EditPersonPage.REGIO
 import static org.sormas.e2etests.pages.application.persons.EditPersonPage.REGION_INPUT;
 import static org.sormas.e2etests.pages.application.persons.EditPersonPage.SALUTATION_COMBOBOX;
 import static org.sormas.e2etests.pages.application.persons.EditPersonPage.SEE_CASES_FOR_PERSON_BUTTON;
+import static org.sormas.e2etests.pages.application.persons.EditPersonPage.SEE_CASES_FOR_PERSON_BUTTON_DE;
 import static org.sormas.e2etests.pages.application.persons.EditPersonPage.SEE_CONTACTS_FOR_PERSON_BUTTON;
+import static org.sormas.e2etests.pages.application.persons.EditPersonPage.SEE_CONTACTS_FOR_PERSON_BUTTON_DE;
 import static org.sormas.e2etests.pages.application.persons.EditPersonPage.SEE_EVENTS_FOR_PERSON;
+import static org.sormas.e2etests.pages.application.persons.EditPersonPage.SEE_SAMPLES_FOR_PERSON_BUTTON;
 import static org.sormas.e2etests.pages.application.persons.EditPersonPage.SEX_INPUT;
 import static org.sormas.e2etests.pages.application.persons.EditPersonPage.STAFF_OF_ARMED_FORCES_COMBOBOX;
 import static org.sormas.e2etests.pages.application.persons.EditPersonPage.STREET_INPUT;
@@ -130,6 +135,7 @@ public class EditPersonSteps implements En {
   protected Person collectedPerson;
   public static Person newGeneratedPerson;
   private static String personFirstName;
+  public static String personUuid;
   public static List<String> externalPersonUUID = new ArrayList<>();
   public static List<String> personSex = new ArrayList<>();
 
@@ -195,8 +201,8 @@ public class EditPersonSteps implements En {
     When(
         "I check that new edited person is correctly displayed in Edit Person page",
         () -> {
-          TimeUnit.SECONDS.sleep(2); // wait for reaction
           webDriverHelpers.waitForPageLoadingSpinnerToDisappear(40);
+          webDriverHelpers.waitForElementPresent(PRESENT_CONDITION_INPUT, 2);
           webDriverHelpers.waitUntilIdentifiedElementIsPresent(PRESENT_CONDITION_INPUT);
           collectedPerson = collectPersonData();
           TimeUnit.SECONDS.sleep(2); // wait for reaction
@@ -267,8 +273,12 @@ public class EditPersonSteps implements En {
         () -> {
           webDriverHelpers.waitForPageLoadingSpinnerToDisappear(150);
           webDriverHelpers.clickOnWebElementBySelector(SEE_CASES_FOR_PERSON_BUTTON);
-          //          webDriverHelpers.clickOnWebElementBySelector(CONFIRM_NAVIGATION_BUTTON);
-          //          webDriverHelpers.waitForPageLoadingSpinnerToDisappear(150);
+        });
+    Then(
+        "I click on See Samples for this Person button from Edit Person page",
+        () -> {
+          webDriverHelpers.waitForPageLoadingSpinnerToDisappear(150);
+          webDriverHelpers.clickOnWebElementBySelector(SEE_SAMPLES_FOR_PERSON_BUTTON);
         });
     Then(
         "I check if data of created immunization is in Immunization tab on Edit Person Page",
@@ -345,10 +355,24 @@ public class EditPersonSteps implements En {
         });
 
     Then(
+        "I check that SEE CASES FOR THIS PERSON button appears on Edit Person page for DE",
+        () -> {
+          webDriverHelpers.waitForPageLoadingSpinnerToDisappear(150);
+          webDriverHelpers.waitUntilElementIsVisibleAndClickable(SEE_CASES_FOR_PERSON_BUTTON_DE);
+        });
+
+    Then(
         "I check that SEE CONTACTS FOR THIS PERSON button appears on Edit Person page",
         () -> {
           webDriverHelpers.waitForPageLoadingSpinnerToDisappear(150);
           webDriverHelpers.waitUntilElementIsVisibleAndClickable(SEE_CONTACTS_FOR_PERSON_BUTTON);
+        });
+
+    Then(
+        "I check that SEE CONTACTS FOR THIS PERSON button appears on Edit Person page for DE",
+        () -> {
+          webDriverHelpers.waitForPageLoadingSpinnerToDisappear(150);
+          webDriverHelpers.waitUntilElementIsVisibleAndClickable(SEE_CONTACTS_FOR_PERSON_BUTTON_DE);
         });
 
     Then(
@@ -378,6 +402,13 @@ public class EditPersonSteps implements En {
           webDriverHelpers.clickOnWebElementBySelector(SEE_CONTACTS_FOR_PERSON_BUTTON);
           //    webDriverHelpers.clickOnWebElementBySelector(CONFIRM_NAVIGATION_BUTTON);
           //    webDriverHelpers.waitForPageLoadingSpinnerToDisappear(150);
+        });
+
+    Then(
+        "I click on NEW CASE button from Edit Person page",
+        () -> {
+          webDriverHelpers.waitUntilIdentifiedElementIsVisibleAndClickable(NEW_CASE_BUTTON);
+          webDriverHelpers.clickOnWebElementBySelector(NEW_CASE_BUTTON);
         });
 
     Then(
@@ -411,6 +442,13 @@ public class EditPersonSteps implements En {
           webDriverHelpers.waitForPageLoadingSpinnerToDisappear(150);
           webDriverHelpers.clickOnWebElementBySelector(UUID_INPUT);
           previousCreatedPerson = collectedPerson;
+        });
+
+    When(
+        "^I click Link Event button on Edit Person Page for DE$",
+        () -> {
+          webDriverHelpers.waitUntilElementIsVisibleAndClickable(LINK_EVENT_BUTTON);
+          webDriverHelpers.clickOnWebElementBySelector(LINK_EVENT_BUTTON);
         });
 
     When(
@@ -608,6 +646,13 @@ public class EditPersonSteps implements En {
               CreateNewCaseSteps.oneCaseDe.getFirstName(),
               "Names are not equal!!");
           softly.assertAll();
+        });
+
+    And(
+        "^I collect person UUID from Edit Case Person page$",
+        () -> {
+          webDriverHelpers.waitUntilIdentifiedElementIsPresent(FIRST_NAME_INPUT);
+          personUuid = webDriverHelpers.getValueFromWebElement(UUID_INPUT);
         });
 
     And(

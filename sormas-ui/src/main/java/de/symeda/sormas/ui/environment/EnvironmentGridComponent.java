@@ -16,6 +16,7 @@
 package de.symeda.sormas.ui.environment;
 
 import java.util.HashMap;
+import java.util.Set;
 
 import com.vaadin.ui.Alignment;
 import com.vaadin.ui.Button;
@@ -23,8 +24,10 @@ import com.vaadin.ui.HorizontalLayout;
 import com.vaadin.ui.VerticalLayout;
 import com.vaadin.ui.themes.ValoTheme;
 
+import de.symeda.sormas.api.EntityRelevanceStatus;
 import de.symeda.sormas.api.caze.InvestigationStatus;
 import de.symeda.sormas.api.environment.EnvironmentCriteria;
+import de.symeda.sormas.api.environment.EnvironmentIndexDto;
 import de.symeda.sormas.api.i18n.Captions;
 import de.symeda.sormas.api.i18n.I18nProperties;
 import de.symeda.sormas.api.user.UserRight;
@@ -51,14 +54,14 @@ public class EnvironmentGridComponent extends VerticalLayout {
 		setSizeFull();
 		setSpacing(false);
 
+		grid = new EnvironmentGrid(criteria, viewConfiguration);
+		grid.addDataSizeChangeListener(e -> updateStatusButtons(criteria));
+
 		filterForm = new EnvironmentFilterForm();
 		filterForm.addResetHandler(e -> filterResetHandler.run());
 		filterForm.addApplyHandler(e -> filterChangeHandler.run());
 
 		HorizontalLayout statusFilterBar = buildStatusFilterBar(criteria, filterChangeHandler);
-
-		grid = new EnvironmentGrid(criteria, viewConfiguration);
-		grid.addDataSizeChangeListener(e -> updateStatusButtons(criteria));
 
 		addComponents(filterForm, statusFilterBar, grid);
 		setExpandRatio(grid, 1);
@@ -109,6 +112,7 @@ public class EnvironmentGridComponent extends VerticalLayout {
 		statusFilterBar.addComponent(buttonFilterLayout);
 
 		HorizontalLayout actionButtonsLayout = new HorizontalLayout();
+		actionButtonsLayout.setSpacing(true);
 		actionButtonsLayout.addComponent(
 			RelevanceStatusFilter.createRelevanceStatusFilter(
 				Captions.environmentActiveEnvironments,
@@ -118,6 +122,9 @@ public class EnvironmentGridComponent extends VerticalLayout {
 				criteria.getRelevanceStatus(),
 				UserRight.ENVIRONMENT_DELETE,
 				relevanceStatus -> {
+					if (grid.getColumn(grid.DELETE_REASON_COLUMN) != null) {
+						grid.getColumn(grid.DELETE_REASON_COLUMN).setHidden(!relevanceStatus.equals(EntityRelevanceStatus.DELETED));
+					}
 					criteria.setRelevanceStatus(relevanceStatus);
 					filterChangeHandler.run();
 				}));
@@ -142,5 +149,13 @@ public class EnvironmentGridComponent extends VerticalLayout {
 			activeStatusButton
 				.setCaption(statusButtons.get(activeStatusButton) + LayoutUtil.spanCss(CssStyles.BADGE, String.valueOf(grid.getDataSize())));
 		}
+	}
+
+	public EnvironmentGrid getGrid() {
+		return grid;
+	}
+
+	public Set<EnvironmentIndexDto> getSelectedItems() {
+		return grid.asMultiSelect().getSelectedItems();
 	}
 }

@@ -51,7 +51,7 @@ import de.symeda.sormas.api.task.TaskDto;
 import de.symeda.sormas.api.task.TaskIndexDto;
 import de.symeda.sormas.api.user.JurisdictionLevel;
 import de.symeda.sormas.api.user.UserReferenceDto;
-import de.symeda.sormas.ui.UserProvider;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.utils.AbstractEditForm;
 import de.symeda.sormas.ui.utils.CssStyles;
 import de.symeda.sormas.ui.utils.FieldHelper;
@@ -118,8 +118,6 @@ public class BulkTaskDataForm extends AbstractEditForm<TaskDto> {
 		getContent().addComponent(assigneeCheckbox, ASSIGNEE_CHECKBOX);
 		ComboBox assignee = addField(TaskBulkEditData.ASSIGNEE_USER, ComboBox.class);
 		assignee.setEnabled(false);
-		FieldHelper
-			.addSoftRequiredStyleWhen(getFieldGroup(), assigneeCheckbox, Arrays.asList(TaskBulkEditData.ASSIGNEE_USER), Arrays.asList(true), null);
 
 		Label assigneeHint = new Label();
 		getContent().addComponent(assigneeHint, ASSIGNEE_HINT);
@@ -194,12 +192,12 @@ public class BulkTaskDataForm extends AbstractEditForm<TaskDto> {
 		Set<Disease> selectedDiseases = this.selectedTasks.stream().map(TaskIndexDto::getDisease).collect(Collectors.toSet());
 		Disease selectedDisease = selectedDiseases.size() == 1 ? selectedDiseases.iterator().next() : null;
 
-		JurisdictionLevel userJurisdictionLevel = UserProvider.getCurrent().getJurisdictionLevel();
+		JurisdictionLevel userJurisdictionLevel = UiUtil.getJurisdictionLevel();
 		JurisdictionLevel highestAllowedJurisdictionLevel;
 
 		if (userJurisdictionLevel == JurisdictionLevel.NATION || userJurisdictionLevel == JurisdictionLevel.NONE) {
 			highestAllowedJurisdictionLevel = JurisdictionLevel.NATION;
-		} else if (FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.ASSIGN_TASKS_TO_HIGHER_LEVEL)
+		} else if (UiUtil.enabled(FeatureType.ASSIGN_TASKS_TO_HIGHER_LEVEL)
 			&& InfrastructureHelper.getSuperordinateJurisdiction(userJurisdictionLevel).getOrder() <= lowestCommonJurisdictionLevel.getOrder()) {
 			highestAllowedJurisdictionLevel = InfrastructureHelper.getSuperordinateJurisdiction(userJurisdictionLevel);
 		} else {

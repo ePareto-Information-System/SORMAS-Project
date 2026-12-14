@@ -296,7 +296,7 @@ public class ActionService extends AdoServiceWithUserFilterAndJurisdiction<Actio
 		List<EventActionIndexDto> actions = new ArrayList<>();
 		IterableHelper.executeBatched(indexListIds, ModelConstants.PARAMETER_LIMIT, batchedIds -> {
 			final CriteriaBuilder cb = em.getCriteriaBuilder();
-			final CriteriaQuery<Object[]> cq = cb.createQuery(Object[].class);
+			final CriteriaQuery<Tuple> cq = cb.createQuery(Tuple.class);
 			final Root<Action> action = cq.from(getElementClass());
 			final ActionQueryContext queryContext = new ActionQueryContext(cb, cq, action);
 			final ActionJoins actionJoins = queryContext.getJoins();
@@ -312,7 +312,7 @@ public class ActionService extends AdoServiceWithUserFilterAndJurisdiction<Actio
 				event.get(Event.UUID),
 				event.get(Event.EVENT_TITLE),
 				event.get(Event.DISEASE),
-				event.get(Event.DISEASE_VARIANT),
+				event.get(Event.DISEASE_VARIANT_VALUE),
 				event.get(Event.DISEASE_DETAILS),
 				event.get(Event.EVENT_IDENTIFICATION_SOURCE),
 				event.get(Event.START_DATE),
@@ -360,11 +360,7 @@ public class ActionService extends AdoServiceWithUserFilterAndJurisdiction<Actio
 			cq.orderBy(getOrderList(sortProperties, queryContext));
 			cq.distinct(true);
 
-			//noinspection unchecked
-			actions.addAll(
-				createQuery(cq, first, max).unwrap(org.hibernate.query.Query.class)
-					.setResultTransformer(new EventActionIndexDtoReasultTransformer())
-					.getResultList());
+			actions.addAll(QueryHelper.getResultList(em, cq, new EventActionIndexDtoReasultTransformer(), first, max));
 		});
 
 		return actions;
@@ -431,7 +427,7 @@ public class ActionService extends AdoServiceWithUserFilterAndJurisdiction<Actio
 					expression = event.get(Event.DISEASE);
 					break;
 				case EventActionIndexDto.EVENT_DISEASE_VARIANT:
-					expression = event.get(Event.DISEASE_VARIANT);
+					expression = event.get(Event.DISEASE_VARIANT_VALUE);
 					break;
 				case EventActionIndexDto.EVENT_IDENTIFICATION_SOURCE:
 					expression = event.get(Event.EVENT_IDENTIFICATION_SOURCE);
@@ -527,7 +523,7 @@ public class ActionService extends AdoServiceWithUserFilterAndJurisdiction<Actio
 			event.get(Event.UUID),
 			event.get(Event.EVENT_TITLE),
 			event.get(Event.DISEASE),
-			event.get(Event.DISEASE_VARIANT),
+			event.get(Event.DISEASE_VARIANT_VALUE),
 			event.get(Event.DISEASE_DETAILS),
 			event.get(Event.EVENT_DESC),
 			event.get(Event.EVENT_IDENTIFICATION_SOURCE),
@@ -616,11 +612,12 @@ public class ActionService extends AdoServiceWithUserFilterAndJurisdiction<Actio
 	}
 
 	@Override
-	public void deletePermanent(Action action) {
+	public boolean deletePermanent(Action action) {
 
 		documentService.getRelatedToEntity(DocumentRelatedEntityType.ACTION, action.getUuid()).forEach(d -> documentService.markAsDeleted(d));
 
 		super.deletePermanent(action);
+		return false;
 	}
 
 	@Override

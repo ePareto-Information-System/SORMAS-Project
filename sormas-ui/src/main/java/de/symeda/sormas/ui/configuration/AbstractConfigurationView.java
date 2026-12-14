@@ -29,18 +29,36 @@ import de.symeda.sormas.api.infrastructure.country.CountryReferenceDto;
 import de.symeda.sormas.api.infrastructure.region.RegionReferenceDto;
 import de.symeda.sormas.api.user.UserRight;
 import de.symeda.sormas.api.utils.DataHelper;
-import de.symeda.sormas.ui.SubMenu;
 import de.symeda.sormas.ui.UserProvider;
+import de.symeda.sormas.ui.SubMenu;
+import de.symeda.sormas.ui.UiUtil;
+import de.symeda.sormas.ui.configuration.customizableenum.CustomizableEnumValuesView;
+import de.symeda.sormas.ui.configuration.customizablefield.CustomizableFieldsView;
+import de.symeda.sormas.ui.configuration.disease.DiseaseConfigurationView;
 import de.symeda.sormas.ui.configuration.docgeneration.DocumentTemplatesView;
 import de.symeda.sormas.ui.configuration.infrastructure.*;
+import de.symeda.sormas.ui.configuration.docgeneration.emailtemplate.EmailTemplatesView;
+import de.symeda.sormas.ui.configuration.featureconfiguration.FeatureConfigurationView;
+import de.symeda.sormas.ui.configuration.infrastructure.AreasView;
+import de.symeda.sormas.ui.configuration.infrastructure.CommunitiesView;
+import de.symeda.sormas.ui.configuration.infrastructure.ContinentsView;
+import de.symeda.sormas.ui.configuration.infrastructure.CountriesView;
+import de.symeda.sormas.ui.configuration.infrastructure.DistrictsView;
+import de.symeda.sormas.ui.configuration.infrastructure.FacilitiesView;
+import de.symeda.sormas.ui.configuration.infrastructure.PointsOfEntryView;
+import de.symeda.sormas.ui.configuration.infrastructure.PopulationDataView;
+import de.symeda.sormas.ui.configuration.infrastructure.RegionsView;
+import de.symeda.sormas.ui.configuration.infrastructure.SubcontinentsView;
 import de.symeda.sormas.ui.configuration.infrastructure.components.CountryCombo;
 import de.symeda.sormas.ui.configuration.linelisting.LineListingConfigurationView;
 import de.symeda.sormas.ui.configuration.outbreak.OutbreaksView;
+import de.symeda.sormas.ui.configuration.system.SystemConfigurationView;
 import de.symeda.sormas.ui.utils.AbstractSubNavigationView;
 import de.symeda.sormas.ui.utils.ComboBoxHelper;
 import de.symeda.sormas.ui.utils.DirtyStateComponent;
 import de.symeda.sormas.ui.utils.FieldHelper;
 
+@SuppressWarnings("java:S110") // suppress sonar too many parents warning
 public abstract class AbstractConfigurationView extends AbstractSubNavigationView<DirtyStateComponent> {
 
 	private static final long serialVersionUID = 3193505016439327054L;
@@ -51,18 +69,20 @@ public abstract class AbstractConfigurationView extends AbstractSubNavigationVie
 		super(viewName);
 	}
 
-	public static void registerViews(Navigator navigator) {
+	public static Class<? extends AbstractConfigurationView> registerViews(Navigator navigator) {
 
-		if (FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.OUTBREAKS)
-			&& UserProvider.getCurrent().hasUserRight(UserRight.OUTBREAK_VIEW)) {
+		Class<? extends AbstractConfigurationView> firstAccessibleView = null;
+
+		if (UiUtil.permitted(FeatureType.OUTBREAKS, UserRight.OUTBREAK_VIEW)) {
 			navigator.addView(OutbreaksView.VIEW_NAME, OutbreaksView.class);
+			firstAccessibleView = OutbreaksView.class;
 		}
 
-		boolean isCaseSurveillanceEnabled = FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.CASE_SURVEILANCE);
+		boolean isCaseSurveillanceEnabled = UiUtil.enabled(FeatureType.CASE_SURVEILANCE);
 		boolean isAnySurveillanceEnabled = FacadeProvider.getFeatureConfigurationFacade().isAnySurveillanceEnabled();
 
-		if (UserProvider.getCurrent().hasUserRight(UserRight.INFRASTRUCTURE_VIEW)) {
-			if (FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.INFRASTRUCTURE_TYPE_AREA)) {
+		if (UiUtil.permitted(UserRight.INFRASTRUCTURE_VIEW)) {
+			if (UiUtil.enabled(FeatureType.INFRASTRUCTURE_TYPE_AREA)) {
 				navigator.addView(AreasView.VIEW_NAME, AreasView.class);
 			}
 			if (FacadeProvider.getFeatureConfigurationFacade().isCountryEnabled()) {
@@ -71,6 +91,7 @@ public abstract class AbstractConfigurationView extends AbstractSubNavigationVie
 				navigator.addView(CountriesView.VIEW_NAME, CountriesView.class);
 			}
 			navigator.addView(RegionsView.VIEW_NAME, RegionsView.class);
+			firstAccessibleView = firstAccessibleView != null ? firstAccessibleView : RegionsView.class;
 			navigator.addView(DistrictsView.VIEW_NAME, DistrictsView.class);
 			navigator.addView(CommunitiesView.VIEW_NAME, CommunitiesView.class);
 			if (isAnySurveillanceEnabled) {
@@ -82,7 +103,7 @@ public abstract class AbstractConfigurationView extends AbstractSubNavigationVie
 
 			navigator.addView(DiseasesView.VIEW_NAME, DiseasesView.class);
 
-			if (UserProvider.getCurrent().hasUserRight(UserRight.POPULATION_MANAGE)) {
+			if (UiUtil.permitted(UserRight.POPULATION_MANAGE)) {
 				navigator.addView(PopulationDataView.VIEW_NAME, PopulationDataView.class);
 			}
 			navigator.addView(AdditionalView.VIEW_NAME, AdditionalView.class);
@@ -93,38 +114,70 @@ public abstract class AbstractConfigurationView extends AbstractSubNavigationVie
 		//			navigator.addView(UserRightsView.VIEW_NAME, UserRightsView.class);
 		//		}
 
-		if (isCaseSurveillanceEnabled && UserProvider.getCurrent().hasUserRight(UserRight.LINE_LISTING_CONFIGURE)) {
+		if (isCaseSurveillanceEnabled && UiUtil.permitted(UserRight.LINE_LISTING_CONFIGURE)) {
 			navigator.addView(LineListingConfigurationView.VIEW_NAME, LineListingConfigurationView.class);
+			firstAccessibleView = firstAccessibleView != null ? firstAccessibleView : LineListingConfigurationView.class;
 		}
 
-		if (isAnySurveillanceEnabled && UserProvider.getCurrent().hasUserRight(UserRight.DOCUMENT_TEMPLATE_MANAGEMENT)) {
+		if (isAnySurveillanceEnabled && UiUtil.permitted(UserRight.DOCUMENT_TEMPLATE_MANAGEMENT)) {
 			navigator.addView(DocumentTemplatesView.VIEW_NAME, DocumentTemplatesView.class);
+			firstAccessibleView = firstAccessibleView != null ? firstAccessibleView : DocumentTemplatesView.class;
 		}
 		
 		navigator.addView(FormBuildersView.VIEW_NAME, FormBuildersView.class);
 		navigator.addView(FormFieldsView.VIEW_NAME, FormFieldsView.class);
 
-		if (FacadeProvider.getConfigFacade().isDevMode() && UserProvider.getCurrent().hasUserRight(UserRight.DEV_MODE)) {
-			navigator.addView(DevModeView.VIEW_NAME, DevModeView.class);
+		if (UiUtil.permitted(FeatureType.EXTERNAL_EMAILS, UserRight.EMAIL_TEMPLATE_MANAGEMENT)) {
+			navigator.addView(EmailTemplatesView.VIEW_NAME, EmailTemplatesView.class);
+			firstAccessibleView = firstAccessibleView != null ? firstAccessibleView : EmailTemplatesView.class;
 		}
+
+		if (UiUtil.permitted(UserRight.CUSTOMIZABLE_ENUM_MANAGEMENT)) {
+			navigator.addView(CustomizableEnumValuesView.VIEW_NAME, CustomizableEnumValuesView.class);
+			firstAccessibleView = firstAccessibleView != null ? firstAccessibleView : CustomizableEnumValuesView.class;
+		}
+
+		if (UiUtil.permitted(UserRight.CUSTOMIZABLE_FIELD_MANAGEMENT)) {
+			navigator.addView(CustomizableFieldsView.VIEW_NAME, CustomizableFieldsView.class);
+			firstAccessibleView = firstAccessibleView != null ? firstAccessibleView : CustomizableFieldsView.class;
+		}
+
+		if (UiUtil.permitted(UserRight.DISEASE_MANAGEMENT)) {
+			navigator.addView(DiseaseConfigurationView.VIEW_NAME, DiseaseConfigurationView.class);
+			firstAccessibleView = firstAccessibleView != null ? firstAccessibleView : DiseaseConfigurationView.class;
+		}
+
+		if (UiUtil.permitted(UserRight.SYSTEM_CONFIGURATION)) {
+			navigator.addView(SystemConfigurationView.VIEW_NAME, SystemConfigurationView.class);
+			firstAccessibleView = firstAccessibleView != null ? firstAccessibleView : SystemConfigurationView.class;
+
+			navigator.addView(FeatureConfigurationView.VIEW_NAME, FeatureConfigurationView.class);
+			firstAccessibleView = firstAccessibleView != null ? firstAccessibleView : FeatureConfigurationView.class;
+		}
+
+		if (FacadeProvider.getConfigFacade().isDevMode() && UiUtil.permitted(UserRight.DEV_MODE)) {
+			navigator.addView(DevModeView.VIEW_NAME, DevModeView.class);
+			firstAccessibleView = firstAccessibleView != null ? firstAccessibleView : DevModeView.class;
+		}
+
+		return firstAccessibleView;
 	}
 
 	@Override
 	public void refreshMenu(SubMenu menu, String params) {
 		menu.removeAllViews();
 
-		if (UserProvider.getCurrent().hasUserRight(UserRight.OUTBREAK_VIEW)
-				&& FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.OUTBREAKS)) {
+		if (UiUtil.permitted(FeatureType.OUTBREAKS, UserRight.OUTBREAK_VIEW)) {
 			menu.addView(
 					OutbreaksView.VIEW_NAME,
 					I18nProperties.getPrefixCaption("View", OutbreaksView.VIEW_NAME.replaceAll("/", ".") + ".short", ""),
 					params);
 		}
 
-		boolean isCaseSurveillanceEnabled = FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.CASE_SURVEILANCE);
+		boolean isCaseSurveillanceEnabled = UiUtil.enabled(FeatureType.CASE_SURVEILANCE);
 		boolean isAnySurveillanceEnabled = FacadeProvider.getFeatureConfigurationFacade().isAnySurveillanceEnabled();
 
-		if (UserProvider.getCurrent().hasUserRight(UserRight.INFRASTRUCTURE_VIEW)) {
+		if (UiUtil.permitted(UserRight.INFRASTRUCTURE_VIEW)) {
 			if (FacadeProvider.getFeatureConfigurationFacade().isCountryEnabled()) {
 				menu.addView(
 						ContinentsView.VIEW_NAME,
@@ -142,7 +195,7 @@ public abstract class AbstractConfigurationView extends AbstractSubNavigationVie
 						null,
 						false);
 			}
-			if (FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.INFRASTRUCTURE_TYPE_AREA)) {
+			if (UiUtil.enabled(FeatureType.INFRASTRUCTURE_TYPE_AREA)) {
 				menu.addView(
 						AreasView.VIEW_NAME,
 						I18nProperties.getPrefixCaption("View", AreasView.VIEW_NAME.replaceAll("/", ".") + ".short", ""),
@@ -179,7 +232,7 @@ public abstract class AbstractConfigurationView extends AbstractSubNavigationVie
 						false);
 			}
 
-			if (UserProvider.getCurrent().hasUserRight(UserRight.POPULATION_MANAGE)) {
+			if (UiUtil.permitted(UserRight.POPULATION_MANAGE)) {
 				menu.addView(
 						PopulationDataView.VIEW_NAME,
 						I18nProperties.getPrefixCaption("View", PopulationDataView.VIEW_NAME.replaceAll("/", ".") + ".short", ""),
@@ -205,7 +258,7 @@ public abstract class AbstractConfigurationView extends AbstractSubNavigationVie
 				null,
 				false);
 
-		if (isCaseSurveillanceEnabled && UserProvider.getCurrent().hasUserRight(UserRight.LINE_LISTING_CONFIGURE)) {
+		if (isCaseSurveillanceEnabled && UiUtil.permitted(UserRight.LINE_LISTING_CONFIGURE)) {
 			RegionReferenceDto region = UserProvider.getCurrent().getUser().getRegion();
 			menu.addView(
 					LineListingConfigurationView.VIEW_NAME,
@@ -213,14 +266,60 @@ public abstract class AbstractConfigurationView extends AbstractSubNavigationVie
 					region != null ? region.getUuid() : null,
 					false);
 		}
-		if (isAnySurveillanceEnabled && UserProvider.getCurrent().hasUserRight(UserRight.DOCUMENT_TEMPLATE_MANAGEMENT)) {
+		if (isAnySurveillanceEnabled && UiUtil.permitted(UserRight.DOCUMENT_TEMPLATE_MANAGEMENT)) {
 			menu.addView(
 					DocumentTemplatesView.VIEW_NAME,
 					I18nProperties.getPrefixCaption("View", DocumentTemplatesView.VIEW_NAME.replaceAll("/", ".") + ".short", ""),
 					null,
 					false);
 		}
-		if (FacadeProvider.getConfigFacade().isDevMode() && UserProvider.getCurrent().hasUserRight(UserRight.DEV_MODE)) {
+
+		if (UiUtil.permitted(FeatureType.EXTERNAL_EMAILS, UserRight.EMAIL_TEMPLATE_MANAGEMENT)) {
+			menu.addView(
+				EmailTemplatesView.VIEW_NAME,
+				I18nProperties.getPrefixCaption("View", EmailTemplatesView.VIEW_NAME.replaceAll("/", ".") + ".short", ""),
+				null,
+				false);
+		}
+
+		if (UiUtil.permitted(UserRight.CUSTOMIZABLE_ENUM_MANAGEMENT)) {
+			menu.addView(
+				CustomizableEnumValuesView.VIEW_NAME,
+				I18nProperties.getPrefixCaption("View", CustomizableEnumValuesView.VIEW_NAME.replaceAll("/", ".") + ".short", ""),
+				null,
+				false);
+		}
+
+		if (UiUtil.permitted(UserRight.CUSTOMIZABLE_FIELD_MANAGEMENT)) {
+			menu.addView(
+				CustomizableFieldsView.VIEW_NAME,
+				I18nProperties.getPrefixCaption("View", CustomizableFieldsView.VIEW_NAME.replaceAll("/", ".") + ".short", ""),
+				null,
+				false);
+		}
+
+		if (UiUtil.permitted(UserRight.DISEASE_MANAGEMENT)) {
+			menu.addView(
+				DiseaseConfigurationView.VIEW_NAME,
+				I18nProperties.getPrefixCaption("View", DiseaseConfigurationView.VIEW_NAME.replaceAll("/", ".") + ".short", ""),
+				null,
+				false);
+		}
+
+		if (UiUtil.permitted(UserRight.SYSTEM_CONFIGURATION)) {
+			menu.addView(
+				SystemConfigurationView.VIEW_NAME,
+				I18nProperties.getPrefixCaption("View", SystemConfigurationView.VIEW_NAME.replace("/", ".") + ".short", ""),
+				null,
+				false);
+			menu.addView(
+				FeatureConfigurationView.VIEW_NAME,
+				I18nProperties.getPrefixCaption("View", FeatureConfigurationView.VIEW_NAME.replace("/", ".") + ".short", ""),
+				null,
+				false);
+		}
+
+		if (FacadeProvider.getConfigFacade().isDevMode() && UiUtil.permitted(UserRight.DEV_MODE)) {
 			menu.addView(
 					DevModeView.VIEW_NAME,
 					I18nProperties.getPrefixCaption("View", DevModeView.VIEW_NAME.replaceAll("/", ".") + ".short", ""),
@@ -248,7 +347,7 @@ public abstract class AbstractConfigurationView extends AbstractSubNavigationVie
 				changeHandler.accept(country);
 
 				if (regionFilter != null) {
-					if (isServerCountry) {
+					if (Boolean.TRUE.equals(isServerCountry)) {
 						FieldHelper.updateItems(regionFilter, FacadeProvider.getRegionFacade().getAllActiveByServerCountry());
 					} else {
 						FieldHelper.updateItems(regionFilter, FacadeProvider.getRegionFacade().getAllActiveByCountry(country.getUuid()));

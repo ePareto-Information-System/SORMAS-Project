@@ -23,33 +23,49 @@ import static de.symeda.sormas.ui.utils.LayoutUtil.fluidRowLocs;
 import static de.symeda.sormas.ui.utils.LayoutUtil.loc;
 import static de.symeda.sormas.ui.utils.LayoutUtil.oneOfFourCol;
 import static de.symeda.sormas.ui.utils.LayoutUtil.oneOfTwoCol;
-import static de.symeda.sormas.ui.utils.CssStyles.*;
-import static de.symeda.sormas.ui.utils.LayoutUtil.divsCss;
-import static de.symeda.sormas.ui.utils.LayoutUtil.fluidColumnLocCss;
-import static de.symeda.sormas.ui.utils.LayoutUtil.fluidRow;
-import static de.symeda.sormas.ui.utils.LayoutUtil.fluidRowLocs;
-import static de.symeda.sormas.ui.utils.LayoutUtil.loc;
-import static de.symeda.sormas.ui.utils.LayoutUtil.oneOfFourCol;
-import static de.symeda.sormas.ui.utils.LayoutUtil.oneOfTwoCol;
 import static de.symeda.sormas.ui.utils.LayoutUtil.*;
 
 import java.time.Month;
 import java.util.*;
 import java.util.Calendar;
+import java.util.Collections;
+import java.util.Date;
+import java.util.GregorianCalendar;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
+
+
+import java.util.stream.Collectors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import com.vaadin.v7.ui.*;
 import de.symeda.sormas.api.caze.CaseOrigin;
+import de.symeda.sormas.api.customizableenum.CustomizableEnumType;
 import de.symeda.sormas.api.hospitalization.SymptomsList;
 import de.symeda.sormas.api.person.*;
 import de.symeda.sormas.api.utils.*;
+import de.symeda.sormas.ui.UserProvider;
 import de.symeda.sormas.ui.utils.*;
 import org.apache.commons.lang3.StringUtils;
+
+import com.vaadin.shared.ui.ErrorLevel;
 import com.vaadin.ui.CustomLayout;
 import com.vaadin.ui.Label;
+import com.vaadin.ui.Window;
 import com.vaadin.v7.data.Item;
 import com.vaadin.v7.data.Property;
 import com.vaadin.v7.ui.AbstractSelect.ItemCaptionMode;
+import com.vaadin.v7.ui.CheckBox;
+import com.vaadin.v7.ui.ComboBox;
+import com.vaadin.v7.ui.DateField;
+import com.vaadin.v7.ui.Field;
+import com.vaadin.v7.ui.TextArea;
+import com.vaadin.v7.ui.TextField;
+
+import de.symeda.sormas.api.CountryHelper;
 import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.FacadeProvider;
 import de.symeda.sormas.api.caze.CaseDataDto;
@@ -68,12 +84,26 @@ import de.symeda.sormas.api.infrastructure.region.RegionReferenceDto;
 import de.symeda.sormas.api.person.ApproximateAgeType.ApproximateAgeHelper;
 import de.symeda.sormas.api.utils.DataHelper.Pair;
 import de.symeda.sormas.api.utils.fieldaccess.UiFieldAccessCheckers;
+import de.symeda.sormas.api.utils.DateHelper;
 import de.symeda.sormas.api.utils.fieldvisibility.FieldVisibilityCheckers;
 import de.symeda.sormas.api.utils.fieldvisibility.checkers.CountryFieldVisibilityChecker;
+import de.symeda.sormas.api.utils.luxembourg.LuxembourgNationalHealthIdValidator;
 import de.symeda.sormas.ui.ControllerProvider;
-import de.symeda.sormas.ui.UserProvider;
 import de.symeda.sormas.ui.location.LocationEditForm;
 import org.hl7.fhir.r4.model.Person;
+import de.symeda.sormas.ui.utils.AbstractEditForm;
+import de.symeda.sormas.ui.utils.ApproximateAgeValidator;
+import de.symeda.sormas.ui.utils.CssStyles;
+import de.symeda.sormas.ui.utils.DateComparisonValidator;
+import de.symeda.sormas.ui.utils.FieldAccessHelper;
+import de.symeda.sormas.ui.utils.FieldHelper;
+import de.symeda.sormas.ui.utils.LayoutUtil;
+import de.symeda.sormas.ui.utils.OutbreakFieldVisibilityChecker;
+import de.symeda.sormas.ui.utils.ResizableTextAreaWrapper;
+import de.symeda.sormas.ui.utils.SormasFieldGroupFieldFactory;
+import de.symeda.sormas.ui.utils.ValidationUtils;
+import de.symeda.sormas.ui.utils.ViewMode;
+import de.symeda.sormas.ui.utils.components.SormasTextField;
 
 public class PersonEditForm extends AbstractEditForm<PersonDto> {
 	private static final long serialVersionUID = -1L;
@@ -82,6 +112,7 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 	public static final String OCCUPATION_HEADER = "occupationHeader";
 	public static final String OCCUPATION_TITLE = "occupationTitle";
 	private static final String BIRTH_OF_INFANT_HEADING_LOC = "headingBirthOfInfant";
+	private static final String PERINATAL_DETAILS_HEADER = "perinatalDetailsHeader";
 	public static final String ADDRESS_HEADER = "addressHeader";
 	private static final String ADDRESSES_HEADER = "addressesHeader";
 	public static final String CONTACT_INFORMATION_HEADER = "contactInformationHeader";
@@ -90,6 +121,10 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 	public static final String SEEK_HELP_HEADING_LOC = "seekHelpHeadingLoc";
 	private static final String PLACE_STAYED_IN_LAST_10_14_MONTHS = "placeStayedInLast10-14Months";
 	public static final String HEALTH_STAFF_DETAILS_LOC = "healthStaffDetailsLoc";
+	private static final String NATIONAL_HEALTH_ID_WARNING_LABEL = "nationalHealthIdWarningLoc";
+	public static final String HAS_GUARDIAN = "hasGuardian";
+	public static final Set<Disease> PERINATAL_DISEASES =
+		Collections.unmodifiableSet(new HashSet<>(Arrays.asList(Disease.CONGENITAL_RUBELLA, Disease.RESPIRATORY_SYNCYTIAL_VIRUS)));
 	//@formatter:off
 	private static final String HTML_LAYOUT =
 			loc(PERSON_INFORMATION_HEADING_LOC) +
@@ -102,7 +137,7 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 					) +
 					fluidRowLocs(2, PersonDto.SEX, 5, PersonDto.LOCATION_OF_BIRTH, 5, PersonDto.BIRTH_IN_INSTITUTION) +
 					fluidRowLocs(PersonDto.PLACE_OF_BIRTH_REGION, PersonDto.PLACE_OF_BIRTH_DISTRICT, PersonDto.PLACE_OF_BIRTH_COMMUNITY) +
-					fluidRowLocs(PersonDto.PLACE_OF_BIRTH_FACILITY, PersonDto.PLACE_OF_BIRTH_FACILITY_DETAILS) +
+					fluidRowLocs(PersonDto.PLACE_OF_BIRTH_FACILITY_TYPE, PersonDto.PLACE_OF_BIRTH_FACILITY, PersonDto.PLACE_OF_BIRTH_FACILITY_DETAILS) +
 					fluidRowLocs(PersonDto.GESTATION_AGE_AT_BIRTH, PersonDto.BIRTH_WEIGHT) +
 					loc(BIRTH_OF_INFANT_HEADING_LOC) +
 					fluidRowLocs(6, PersonDto.PRESENT_CONDITION) +
@@ -116,6 +151,7 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 					fluidRowLocs(PersonDto.PROFESSION_OF_PATIENT, PersonDto.PROFESSION_OF_PATIENT_OTHER)+
 					loc(HEALTH_STAFF_DETAILS_LOC) +
 					fluidRowLocs(PersonDto.NAME_HEALTH_FACILITY, PersonDto.SERVICE, PersonDto.QUALIFICATION)+
+
 					fluidRow(
 							oneOfFourCol(PersonDto.DEATH_DATE),
 							oneOfFourCol(PersonDto.CAUSE_OF_DEATH),
@@ -132,10 +168,13 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 							oneOfTwoCol(PersonDto.BURIAL_PLACE_DESCRIPTION)
 					) +
 					fluidRowLocs(PersonDto.NATIONAL_HEALTH_ID, PersonDto.GHANA_CARD) +
+					fluidRowLocs("", NATIONAL_HEALTH_ID_WARNING_LABEL) +
 					fluidRowLocs(PersonDto.PASSPORT_NUMBER, PersonDto.OTHER_ID) +
+					fluidRowLocs(PersonDto.LIVING_STATUS, PersonDto.ENTRY_DATE) +
 					fluidRowLocs(PersonDto.NUMBER_OF_PEOPLE, PersonDto.NUMBER_OF_OTHER_CONTACTS) +
 					//fluidRowLocs(PersonDto.EXTERNAL_ID, PersonDto.EXTERNAL_TOKEN) +
 					//fluidRowLocs(PersonDto.INTERNAL_TOKEN, EXTERNAL_TOKEN_WARNING_LOC) +
+
 					fluidRowLocs(PersonDto.HAS_COVID_APP, PersonDto.COVID_CODE_DELIVERED) +
 					loc(OCCUPATION_HEADER) +
 					divsCss(VSPACE_3,
@@ -155,6 +194,9 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 					) +
 //					line and space
 
+					loc(PERINATAL_DETAILS_HEADER) +
+					divsCss(VSPACE_3, fluidRowLocs(PersonDto.GESTATIONAL_AGE_CATEGORY, PersonDto.BIRTH_WEIGHT_CATEGORY) +
+						fluidRowLocs(PersonDto.MULTIPLE_BIRTH, "")) +
 					loc(CONTACT_INFORMATION_HEADER) +
 					divsCss(
 							VSPACE_3,
@@ -162,7 +204,11 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 									fluidRowLocs(PersonDto.NICKNAME, PersonDto.MOTHERS_MAIDEN_NAME) +
 									fluidRowLocs(6,PersonDto.APPLICABLE) +
 									fluidRowLocs(PersonDto.MOTHERS_NAME, PersonDto.FATHERS_NAME) +
-									fluidRowLocs(PersonDto.NAMES_OF_GUARDIANS) +
+									LayoutUtil.fluidRowLocs(PersonDto.IS_EMANCIPATED) +
+									LayoutUtil.fluidRowLocs(PersonDto.IS_INCAPACITATED) +
+									LayoutUtil.fluidRowLocs(HAS_GUARDIAN) +
+									LayoutUtil.fluidRow(
+											LayoutUtil.fluidColumnLocCss(LAYOUT_COL_HIDE_INVSIBLE, 6, 0, PersonDto.NAMES_OF_GUARDIANS)) +
 									fluidRowLocs(PersonDto.BIRTH_COUNTRY, PersonDto.CITIZENSHIP) +
 									fluidRowLocs(PersonDto.PERSON_CONTACT_DETAILS)) +
 					loc(GENERAL_COMMENT_LOC) + fluidRowLocs(CaseDataDto.ADDITIONAL_DETAILS) +
@@ -246,8 +292,10 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 	public final Label addressesHeader = new Label(I18nProperties.getPrefixCaption(PersonDto.I18N_PREFIX, PersonDto.ADDRESSES));
 	final Label contactInformationHeader = new Label(I18nProperties.getString(Strings.headingContactInformation));
 	private Label headingBirthOfInfant = new Label(I18nProperties.getString(Strings.headingBirthOfInfant));
+	private final Label perinatalDetailsHeader = new Label(I18nProperties.getString(Strings.headingPerinatalDetails));
 	public Label personInformationHeadingLabel;
 	public Label occupationTitleHeadingLabel;
+
 	private TextField firstNameField;
 	private TextField lastNameField;
 	private TextField otherNameField;
@@ -288,6 +336,16 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 	public TextField occuDetails;
 
 	private PersonDto person;
+	private SormasTextField nationalHealthIdField;
+	private Window warningSimilarPersons;
+	private CheckBox isEmancipated;
+	private CheckBox isIncapacitated;
+	private CheckBox hasGuardian;
+	private TextField nameOfGuardians;
+	private long minimumAdultAge;
+	private long minimumEmancipatedAge;
+	private TextField approximateAgeField;
+	private ComboBox approximateAgeTypeField;
 	//@formatter:on
 	public PersonEditForm(PersonContext personContext, Disease disease, String diseaseDetails, ViewMode viewMode, boolean isPseudonymized, CaseOrigin caseOrigin) {
 		super(
@@ -303,9 +361,10 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 		this.diseaseDetails = diseaseDetails;
 		this.isPseudonymized = isPseudonymized;
 		this.caseOrigin = caseOrigin;
-		CssStyles.style(CssStyles.H3, occupationHeader, addressHeader, addressesHeader, contactInformationHeader, headingBirthOfInfant);
+		CssStyles.style(CssStyles.H3, occupationHeader, perinatalDetailsHeader, addressHeader, addressesHeader, contactInformationHeader, headingBirthOfInfant);
 		getContent().addComponent(occupationHeader, OCCUPATION_HEADER);
 		getContent().addComponent(headingBirthOfInfant, BIRTH_OF_INFANT_HEADING_LOC);
+		getContent().addComponent(perinatalDetailsHeader, PERINATAL_DETAILS_HEADER);
 		getContent().addComponent(addressHeader, ADDRESS_HEADER);
 		getContent().addComponent(addressesHeader, ADDRESSES_HEADER);
 		getContent().addComponent(contactInformationHeader, CONTACT_INFORMATION_HEADER);
@@ -325,14 +384,15 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 				FieldVisibilityCheckers.withDisease(disease)
 						.add(new OutbreakFieldVisibilityChecker(viewMode))
 						.add(new CountryFieldVisibilityChecker(FacadeProvider.getConfigFacade().getCountryLocale())),
-				UiFieldAccessCheckers.forDataAccessLevel(UserProvider.getCurrent().getPseudonymizableDataAccessLevel(inJurisdiction), isPseudonymized));
+				FieldAccessHelper.getFieldAccessCheckers(inJurisdiction, isPseudonymized));
 		this.personContext = personContext;
 		this.disease = disease;
 		this.diseaseDetails = diseaseDetails;
 		this.isPseudonymized = isPseudonymized;
 		this.caseOrigin = caseOrigin;
-		CssStyles.style(CssStyles.H3, occupationHeader, addressHeader, addressesHeader, contactInformationHeader);
+		CssStyles.style(CssStyles.H3, occupationHeader, perinatalDetailsHeader, addressHeader, addressesHeader, contactInformationHeader);
 		getContent().addComponent(occupationHeader, OCCUPATION_HEADER);
+		getContent().addComponent(perinatalDetailsHeader, PERINATAL_DETAILS_HEADER);
 		getContent().addComponent(addressHeader, ADDRESS_HEADER);
 		getContent().addComponent(addressesHeader, ADDRESSES_HEADER);
 		getContent().addComponent(contactInformationHeader, CONTACT_INFORMATION_HEADER);
@@ -340,15 +400,17 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 	}
 	public PersonEditForm(boolean isEditAllowed, boolean isPseudonymized, boolean inJurisdiction) {
 		super(
-				PersonDto.class,
-				PersonDto.I18N_PREFIX,
-				false,
-				new FieldVisibilityCheckers().add(new OutbreakFieldVisibilityChecker(ViewMode.NORMAL))
-						.add(new CountryFieldVisibilityChecker(FacadeProvider.getConfigFacade().getCountryLocale())),
-				UiFieldAccessCheckers.forDataAccessLevel(UserProvider.getCurrent().getPseudonymizableDataAccessLevel(inJurisdiction), isPseudonymized),
-				isEditAllowed);
-		CssStyles.style(CssStyles.H3, occupationHeader, addressHeader, addressesHeader, contactInformationHeader);
+			PersonDto.class,
+			PersonDto.I18N_PREFIX,
+			false,
+			new FieldVisibilityCheckers().add(new OutbreakFieldVisibilityChecker(ViewMode.NORMAL))
+				.add(new CountryFieldVisibilityChecker(FacadeProvider.getConfigFacade().getCountryLocale())),
+			FieldAccessHelper.getFieldAccessCheckers(inJurisdiction, isPseudonymized),
+			isEditAllowed);
+
+		CssStyles.style(CssStyles.H3, occupationHeader, perinatalDetailsHeader, addressHeader, addressesHeader, contactInformationHeader);
 		getContent().addComponent(occupationHeader, OCCUPATION_HEADER);
+		getContent().addComponent(perinatalDetailsHeader, PERINATAL_DETAILS_HEADER);
 		getContent().addComponent(addressHeader, ADDRESS_HEADER);
 		getContent().addComponent(addressesHeader, ADDRESSES_HEADER);
 		getContent().addComponent(contactInformationHeader, CONTACT_INFORMATION_HEADER);
@@ -375,8 +437,9 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 		this.disease = disease;
 		this.diseaseDetails = diseaseDetails;
 		this.isPseudonymized = isPseudonymized;
-		CssStyles.style(CssStyles.H3, occupationHeader, addressHeader, addressesHeader, contactInformationHeader);
+		CssStyles.style(CssStyles.H3, occupationHeader, perinatalDetailsHeader, addressHeader, addressesHeader, contactInformationHeader);
 		getContent().addComponent(occupationHeader, OCCUPATION_HEADER);
+		getContent().addComponent(perinatalDetailsHeader, PERINATAL_DETAILS_HEADER);
 		getContent().addComponent(addressHeader, ADDRESS_HEADER);
 		getContent().addComponent(addressesHeader, ADDRESSES_HEADER);
 		getContent().addComponent(contactInformationHeader, CONTACT_INFORMATION_HEADER);
@@ -426,7 +489,7 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 		TextField maiden = addField(PersonDto.MOTHERS_MAIDEN_NAME, TextField.class);
 		fathername = addField(PersonDto.FATHERS_NAME);
 		mothername = addField(PersonDto.MOTHERS_NAME);
-		addFields(PersonDto.NAMES_OF_GUARDIANS);
+		nameOfGuardians = addField(PersonDto.NAMES_OF_GUARDIANS, TextField.class);
 		ComboBox presentCondition = addField(PersonDto.PRESENT_CONDITION, ComboBox.class);
 		ComboBox marriageStatus = addField(PersonDto.MARRIAGE_STATUS, ComboBox.class);
 		nationality = addField(PersonDto.NATIONALITY, TextField.class);
@@ -438,8 +501,6 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 		ComboBox birthDateMonth = addField(PersonDto.BIRTH_DATE_MM, ComboBox.class);
 		// @TODO: Done for nullselection Bug, fixed in Vaadin 7.7.3
 		birthDateMonth.setNullSelectionAllowed(true);
-		birthDateMonth.addItems(DateHelper.getMonthsInYear());
-		birthDateMonth.setPageLength(12);
 		birthDateMonth.setInputPrompt(I18nProperties.getString(Strings.month));
 		birthDateMonth.setCaption("");
 		DateHelper.getMonthsInYear()
@@ -463,22 +524,36 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 						.validateBirthDate((Integer) e, (Integer) birthDateMonth.getValue(), (Integer) birthDateDay.getValue()));
 		homeaddrecreational = addField(CaseDataDto.HOME_ADDRESS_RECREATIONAL, TextField.class);
 		DateField deathDate = addField(PersonDto.DEATH_DATE, DateField.class);
-		TextField approximateAgeField = addField(PersonDto.APPROXIMATE_AGE, TextField.class);
+		approximateAgeField = addField(PersonDto.APPROXIMATE_AGE, TextField.class);
 		approximateAgeField
-				.setConversionError(I18nProperties.getValidationError(Validations.onlyIntegerNumbersAllowed, approximateAgeField.getCaption()));
-		ComboBox approximateAgeTypeField = addField(PersonDto.APPROXIMATE_AGE_TYPE, ComboBox.class);
+			.setConversionError(I18nProperties.getValidationError(Validations.onlyIntegerNumbersAllowed, approximateAgeField.getCaption()));
+		approximateAgeTypeField = addField(PersonDto.APPROXIMATE_AGE_TYPE, ComboBox.class);
 		addField(PersonDto.APPROXIMATE_AGE_REFERENCE_DATE, DateField.class);
 		approximateAgeField.addValidator(
-				new ApproximateAgeValidator(
-						approximateAgeField,
-						approximateAgeTypeField,
-						I18nProperties.getValidationError(Validations.softApproximateAgeTooHigh)));
+			new ApproximateAgeValidator(
+				approximateAgeField,
+				approximateAgeTypeField,
+				I18nProperties.getValidationError(Validations.softApproximateAgeTooHigh)));
+
+		addFieldListeners(PersonDto.APPROXIMATE_AGE, e -> {
+			updateLegalGuardianSection(false);
+		});
+
+		addFieldListeners(PersonDto.APPROXIMATE_AGE_TYPE, e -> {
+			updateLegalGuardianSection(false);
+		});
+
 		TextField tfGestationAgeAtBirth = addField(PersonDto.GESTATION_AGE_AT_BIRTH, TextField.class);
 		tfGestationAgeAtBirth
 				.setConversionError(I18nProperties.getValidationError(Validations.onlyIntegerNumbersAllowed, tfGestationAgeAtBirth.getCaption()));
 		TextField tfBirthWeight = addField(PersonDto.BIRTH_WEIGHT, TextField.class);
 
 		tfBirthWeight.setConversionError(I18nProperties.getValidationError(Validations.onlyIntegerNumbersAllowed, tfBirthWeight.getCaption()));
+		// RSV Perinatal Details
+		ComboBox gestationalAgeCategory = addField(PersonDto.GESTATIONAL_AGE_CATEGORY, ComboBox.class);
+		ComboBox birthWeightCategory = addField(PersonDto.BIRTH_WEIGHT_CATEGORY, ComboBox.class);
+		ComboBox multipleBirth = addField(PersonDto.MULTIPLE_BIRTH, ComboBox.class);
+
 		AbstractSelect deathPlaceType = addField(PersonDto.DEATH_PLACE_TYPE, ComboBox.class);
 		deathPlaceType.setNullSelectionAllowed(true);
 		TextField deathPlaceDesc = addField(PersonDto.DEATH_PLACE_DESCRIPTION, TextField.class);
@@ -534,13 +609,62 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 		ComboBox educationType = addField(PersonDto.EDUCATION_TYPE, ComboBox.class);
 		educationType.removeItem(EducationType.NURSERY);
 		TextField educationDetails = addField(PersonDto.EDUCATION_DETAILS, TextField.class);
+		ComboBox occupationTypeField = addCustomizableEnumField(PersonDto.OCCUPATION_TYPE);
+		TextField occupationTypeDetailsField = addField(PersonDto.OCCUPATION_DETAILS, TextField.class);
+		occupationTypeDetailsField.setVisible(false);
+		FieldHelper.updateItems(
+			occupationTypeField,
+			FacadeProvider.getCustomizableEnumFacade().getEnumValues(CustomizableEnumType.OCCUPATION_TYPE, disease));
+		occupationTypeField.addValueChangeListener(e -> {
+			OccupationType occupationType = (OccupationType) e.getProperty().getValue();
+			occupationTypeDetailsField.setVisible(occupationType != null && occupationType.matchPropertyValue(OccupationType.HAS_DETAILS, true));
+		});
+
+		addField(PersonDto.ARMED_FORCES_RELATION_TYPE);
 
 		List<CountryReferenceDto> countries = FacadeProvider.getCountryFacade().getAllActiveAsReference();
-		addInfrastructureField(PersonDto.BIRTH_COUNTRY).addItems(countries);
+		ComboBox birthCountryCB = addInfrastructureField(PersonDto.BIRTH_COUNTRY);
 		addInfrastructureField(PersonDto.CITIZENSHIP).addItems(countries);
-
 		passport = addField(PersonDto.PASSPORT_NUMBER, TextField.class);
-		nationalHealthId = addField(PersonDto.NATIONAL_HEALTH_ID, TextField.class);
+		birthCountryCB.addItems(countries);
+
+		addField(PersonDto.LIVING_STATUS, ComboBox.class);
+		DateField entryDateDF = addField(PersonDto.ENTRY_DATE, DateField.class);
+		entryDateDF.setVisible(false);
+		// Entry date is only required for foreigners in Luxembourg with the TB+IMI+IPI diseases only.
+		if (isConfiguredServer(CountryHelper.COUNTRY_CODE_LUXEMBOURG)) {
+			boolean isEntryDateAllowedDisease =
+				Arrays
+					.asList(
+						Disease.INVASIVE_PNEUMOCOCCAL_INFECTION,
+						Disease.INVASIVE_MENINGOCOCCAL_INFECTION,
+						Disease.TUBERCULOSIS,
+						Disease.MEASLES,
+						Disease.GIARDIASIS,
+						Disease.CRYPTOSPORIDIOSIS)
+					.contains(disease);
+			birthCountryCB.addValueChangeListener(e -> {
+				CountryReferenceDto countryRef = (CountryReferenceDto) e.getProperty().getValue();
+				boolean isForeigner = false;
+				if (countryRef != null) {
+					isForeigner = FacadeProvider.getConfigFacade().isConfiguredCountry(CountryHelper.COUNTRY_CODE_LUXEMBOURG)
+						&& Arrays.asList(CountryHelper.COUNTRY_CODE_LUXEMBOURG, "LUX")
+							.stream()
+							.filter(Objects::nonNull)
+							.noneMatch(country -> StringUtils.equalsIgnoreCase(country, countryRef.getIsoCode()));
+				}
+				setVisibleClear(isEntryDateAllowedDisease && isForeigner, PersonDto.ENTRY_DATE);
+				setRequired(isEntryDateAllowedDisease && isForeigner, PersonDto.ENTRY_DATE);
+			});
+		}
+
+		nationalHealthIdField = addField(PersonDto.NATIONAL_HEALTH_ID, SormasTextField.class);
+		nationalHealthIdField.setNullRepresentation("");
+		nationalHealthId = nationalHealthIdField;
+		Label nationalHealthIdWarningLabel = new Label(I18nProperties.getString(Strings.messagePersonNationalHealthIdInvalid));
+		nationalHealthIdWarningLabel.addStyleNames(VSPACE_3, LABEL_WHITE_SPACE_NORMAL);
+		nationalHealthIdWarningLabel.setVisible(false);
+		getContent().addComponent(nationalHealthIdWarningLabel, NATIONAL_HEALTH_ID_WARNING_LABEL);
 
 		Field externalId = addField(PersonDto.EXTERNAL_ID);
 		if (FacadeProvider.getExternalSurveillanceToolFacade().isFeatureEnabled()) {
@@ -551,6 +675,20 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 		externalTokenWarningLabel.addStyleNames(VSPACE_3, LABEL_WHITE_SPACE_NORMAL);
 		getContent().addComponent(externalTokenWarningLabel, EXTERNAL_TOKEN_WARNING_LOC);
 		addField(PersonDto.INTERNAL_TOKEN);
+
+		addField(PersonDto.WORK_PLACE);
+		addField(PersonDto.WORK_PLACE_TEXT);
+
+		AtomicBoolean nationalHealthIdFirstLoading = new AtomicBoolean(true);
+		nationalHealthIdField.addTextFieldValueChangeListener(e -> {
+			String currentPersonUuid = this.getValue().getUuid();
+			if (nationalHealthIdFirstLoading.get()) {
+				nationalHealthIdFirstLoading.set(false);
+			} else {
+				warningSimilarPersons =
+					PersonFormHelper.warningSimilarPersons(nationalHealthIdField.getValue(), currentPersonUuid, () -> warningSimilarPersons = null);
+			}
+		});
 
 		addField(PersonDto.HAS_COVID_APP).addStyleName(CssStyles.FORCE_CAPTION_CHECKBOX);
 		addField(PersonDto.COVID_CODE_DELIVERED).addStyleName(CssStyles.FORCE_CAPTION_CHECKBOX);
@@ -574,7 +712,7 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 		locationOfBirthField.setVisible(false);
 
 		causeOfDeathField = addField(PersonDto.CAUSE_OF_DEATH, ComboBox.class);
-		causeOfDeathDiseaseField = addDiseaseField(PersonDto.CAUSE_OF_DEATH_DISEASE, true);
+		causeOfDeathDiseaseField = addDiseaseField(PersonDto.CAUSE_OF_DEATH_DISEASE, true, false);
 		causeOfDeathDetailsField = addField(PersonDto.CAUSE_OF_DEATH_DETAILS, TextField.class);
 		// Set requirements that don't need visibility changes and read only status
 
@@ -654,6 +792,15 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 				burialDate,
 				burialPlaceDesc,
 				burialConductor);
+		// Lu Salmonellosis renders the place-of-work text field unconditionally and hides the WorkPlace enum;
+		// other diseases keep the existing dependent-visibility binding.
+		boolean isLuxSalmonellosis = disease == Disease.SALMONELLOSIS && isConfiguredServer(CountryHelper.COUNTRY_CODE_LUXEMBOURG);
+		if (isLuxSalmonellosis) {
+			setVisibleClear(false, PersonDto.WORK_PLACE);
+			getField(PersonDto.WORK_PLACE_TEXT).setVisible(true);
+		} else {
+			FieldHelper.setVisibleWhen(getFieldGroup(), PersonDto.WORK_PLACE_TEXT, PersonDto.WORK_PLACE, WorkPlace.OTHER, true);
+		}
 
 		// Set initial visibilities
 
@@ -695,6 +842,8 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 		addFieldListeners(PersonDto.BIRTH_DATE_YYYY, e -> {
 			updateApproximateAge();
 			updateReadyOnlyApproximateAge();
+			updateLegalGuardianSection(false);
+			updateLegalGuardianSection(false);
 		});
 
 		addFieldListeners(PersonDto.DEATH_DATE, e -> updateApproximateAge());
@@ -796,6 +945,20 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 					externalTokenWarningLabel,
 					(externalToken) -> FacadeProvider.getPersonFacade().doesExternalTokenExist(externalToken, getValue().getUuid()));*/
 
+			if (FacadeProvider.getConfigFacade().isConfiguredCountry(CountryHelper.COUNTRY_CODE_LUXEMBOURG)) {
+				ValidationUtils.initComponentErrorValidator(
+					nationalHealthId,
+					nationalHealthId.getValue(),
+					Validations.invalidNationalHealthId,
+					nationalHealthIdWarningLabel,
+					nationalHealthIdValue -> !LuxembourgNationalHealthIdValidator.isValid(
+						nationalHealthIdValue,
+						(Integer) birthDateYear.getValue(),
+						(Integer) birthDateMonth.getValue(),
+						(Integer) birthDateDay.getValue()),
+					ErrorLevel.WARNING);
+			}
+
 			personContactDetailsField.setThisPerson((PersonDto) e.getProperty().getValue());
 		});
 
@@ -806,6 +969,11 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 
 		TextArea additionalDetails = addField(PersonDto.ADDITIONAL_DETAILS, TextArea.class);
 		additionalDetails.setRows(6);
+		additionalDetails.setDescription(
+			I18nProperties.getPrefixDescription(PersonDto.I18N_PREFIX, PersonDto.ADDITIONAL_DETAILS, "") + "\n"
+				+ I18nProperties.getDescription(Descriptions.descGdpr));
+		CssStyles.style(additionalDetails, CssStyles.CAPTION_HIDDEN);
+
 
 		occuDetails = addField(PersonDto.OCCUPATION_DETAILS, TextField.class);
 		occuDetails.setCaption("Please Specify Occupation");
@@ -891,6 +1059,125 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 			addFieldListeners(PersonDto.BIRTH_DATE_YYYY, e -> updateBirthDateOrApproximateAgeRequirement());
 			addFieldListeners(PersonDto.APPROXIMATE_AGE, e -> updateBirthDateOrApproximateAgeRequirement());
 			updateBirthDateOrApproximateAgeRequirement();
+		}
+
+		hasGuardian = addCustomField(HAS_GUARDIAN, Boolean.class, CheckBox.class);
+
+		isIncapacitated = addField(PersonDto.IS_INCAPACITATED, CheckBox.class);
+		isIncapacitated.addValueChangeListener(e -> updateLegalGuardianSection(true));
+
+		isEmancipated = addField(PersonDto.IS_EMANCIPATED, CheckBox.class);
+		isEmancipated.addValueChangeListener(e -> onEmancipatedChange());
+		isEmancipated.setVisible(false);
+		hasGuardian.setEnabled(false);
+		hasGuardian.setValue(Boolean.TRUE);
+		nameOfGuardians.setVisible(true);
+		minimumAdultAge = FacadeProvider.getConfigFacade().getMinimumAdultAge();
+		minimumEmancipatedAge = FacadeProvider.getConfigFacade().getMinimumEmancipatedAge();
+
+		if (disease != null && !PERINATAL_DISEASES.contains(disease)) {
+			perinatalDetailsHeader.setVisible(false);
+		}
+	}
+
+	private int getApproximateAgeInYears() {
+		Date birthDate = calcBirthDateValue();
+		if (birthDate != null) {
+			Pair<Integer, ApproximateAgeType> pair =
+				ApproximateAgeHelper.getApproximateAge(birthDate, (Date) getFieldGroup().getField(PersonDto.DEATH_DATE).getValue());
+			if ((pair.getElement0() != null) && (pair.getElement1() == ApproximateAgeType.YEARS)) {
+				return pair.getElement0();
+			}
+		}
+		return -1;
+	}
+
+	private void onEmancipatedChange() {
+		boolean isEmancipatedChecked = (isEmancipated != null) && (isEmancipated.getValue());
+		hasGuardian.setValue(!isEmancipatedChecked);
+		if (isEmancipatedChecked) {
+			nameOfGuardians.setValue("");
+		}
+		updateHasGuardianCheckBox(isEmancipatedChecked);
+	}
+
+	private void updateLegalGuardianSection(boolean isInitialized) {
+		boolean isIncapacitatedChecked = (isIncapacitated == null) || (isIncapacitated.getValue());
+		boolean isEmancipatedChecked = (isEmancipated != null) && (isEmancipated.getValue());
+		int approximateAge = getApproximateAgeInYears();
+		boolean canBeEmancipated = personCanBeEmancipated(approximateAge, isEmancipatedChecked);
+		isEmancipated.setVisible(!isIncapacitatedChecked && canBeEmancipated);
+		hasGuardian.setValue(isIncapacitatedChecked || approximateAge < minimumAdultAge);
+		if (getApproximateAgeInYears() < minimumAdultAge) {
+			nameOfGuardians.setValue(getValue().getNamesOfGuardians());
+		}
+		updateHasGuardianCheckBox(false);
+		hardResetNameOfGuardians(isInitialized);
+	}
+
+	private boolean personCanBeEmancipated(int approximateAge, boolean change) {
+		boolean canBeEmancipated;
+		if (approximateAge == -1 && (approximateAgeField).getValue() != null) {
+			canBeEmancipated = false;
+		} else {
+			canBeEmancipated = approximateAge >= minimumEmancipatedAge && approximateAge < minimumAdultAge;
+		}
+		if (!canBeEmancipated && (approximateAgeField).getValue() != null) {
+			Integer age = parseApproximateAge(approximateAgeField.getValue());
+			if (age != null && approximateAgeTypeField.getValue() == ApproximateAgeType.YEARS) {
+				canBeEmancipated = age >= minimumEmancipatedAge && age < minimumAdultAge;
+				if (change) {
+					isEmancipated.setValue(canBeEmancipated);
+				}
+			}
+		}
+		return canBeEmancipated;
+	}
+
+	private Integer parseApproximateAge(String ageString) {
+		if (ageString == null || ageString.trim().isEmpty()) {
+			return null;
+		}
+		try {
+			// Remove any formatting characters (commas, spaces) and parse only digits
+			String cleanedAge = ageString.replaceAll("[^0-9]", "");
+			return cleanedAge.isEmpty() ? null : Integer.parseInt(cleanedAge);
+		} catch (NumberFormatException e) {
+			return null;
+		}
+	}
+
+	private void hardResetNameOfGuardians(boolean isInitialized) {
+		boolean isIncapacitatedChecked = (isIncapacitated != null) && (isIncapacitated.getValue());
+		if (getApproximateAgeInYears() != -1 && getApproximateAgeInYears() >= minimumAdultAge && !isIncapacitatedChecked && isInitialized) {
+			nameOfGuardians.setValue("");
+		}
+	}
+
+	private void updateHasGuardianCheckBox(boolean onEmancipatedChange) {
+		boolean isIncapacitatedChecked = (isIncapacitated != null) && (isIncapacitated.getValue());
+		boolean isEmancipatedChecked = (isEmancipated != null) && (isEmancipated.getValue());
+		boolean canBe = personCanBeEmancipated(getApproximateAgeInYears(), onEmancipatedChange);
+		if ((!canBe || isIncapacitatedChecked) && isEmancipatedChecked) {
+			isEmancipatedChecked = false;
+			isEmancipated.setValue(Boolean.FALSE);
+			isIncapacitated.setVisible(true);
+		}
+		if (isEmancipatedChecked) {
+			hasGuardian.setVisible(false);
+			nameOfGuardians.setVisible(false);
+			isIncapacitated.setVisible(false);
+			return;
+		} else {
+			isIncapacitated.setVisible(true);
+			hasGuardian.setValue(Boolean.TRUE);
+		}
+		Date birthDate = calcBirthDateValue();
+		boolean isChildOrUnknownDate = getApproximateAgeInYears() < minimumAdultAge;
+		nameOfGuardians.setVisible(isChildOrUnknownDate || isIncapacitatedChecked);
+		hasGuardian.setVisible(isChildOrUnknownDate || isIncapacitatedChecked);
+		if ((birthDate == null) || isChildOrUnknownDate) {
+			hasGuardian.setValue(Boolean.TRUE);
 		}
 	}
 
@@ -1311,6 +1598,11 @@ public class PersonEditForm extends AbstractEditForm<PersonDto> {
 	public void setFieldsEnabled(){
 		setEnabled(true, PersonDto.FIRST_NAME, PersonDto.LAST_NAME, PersonDto.OTHER_NAME, PersonDto.SEX, PersonDto.BIRTH_DATE_DD);
 	}
+
+	public Window getWarningSimilarPersons() {
+		return warningSimilarPersons;
+	}
+
 	@Override
 	protected <F extends Field> F addFieldToLayout(CustomLayout layout, String propertyId, F field) {
 		field.addValueChangeListener(e -> fireValueChange(false));

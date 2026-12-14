@@ -29,6 +29,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import javax.ejb.EJB;
 import javax.ejb.LocalBean;
@@ -36,6 +37,7 @@ import javax.ejb.Stateless;
 import javax.ejb.TransactionAttribute;
 import javax.ejb.TransactionAttributeType;
 import javax.inject.Inject;
+import javax.persistence.Tuple;
 import javax.persistence.criteria.CriteriaBuilder;
 import javax.persistence.criteria.CriteriaQuery;
 import javax.persistence.criteria.Expression;
@@ -53,22 +55,25 @@ import de.symeda.sormas.api.VisitOrigin;
 import de.symeda.sormas.api.caze.CaseDataDto;
 import de.symeda.sormas.api.caze.CaseReferenceDto;
 import de.symeda.sormas.api.common.Page;
+import de.symeda.sormas.api.common.progress.ProcessedEntity;
+import de.symeda.sormas.api.common.progress.ProcessedEntityStatus;
 import de.symeda.sormas.api.contact.ContactReferenceDto;
-import de.symeda.sormas.api.i18n.Captions;
 import de.symeda.sormas.api.i18n.I18nProperties;
 import de.symeda.sormas.api.i18n.Validations;
 import de.symeda.sormas.api.importexport.ExportConfigurationDto;
 import de.symeda.sormas.api.person.PersonReferenceDto;
-import de.symeda.sormas.api.symptoms.SymptomsDto;
 import de.symeda.sormas.api.symptoms.SymptomsHelper;
 import de.symeda.sormas.api.user.NotificationType;
 import de.symeda.sormas.api.user.UserReferenceDto;
 import de.symeda.sormas.api.user.UserRight;
+import de.symeda.sormas.api.utils.AccessDeniedException;
 import de.symeda.sormas.api.utils.DataHelper;
 import de.symeda.sormas.api.utils.DateHelper;
 import de.symeda.sormas.api.utils.SortProperty;
 import de.symeda.sormas.api.utils.ValidationRuntimeException;
+import de.symeda.sormas.api.utils.fieldaccess.checkers.AnnotationBasedFieldAccessChecker.SpecialAccessCheck;
 import de.symeda.sormas.api.visit.ExternalVisitDto;
+import de.symeda.sormas.api.visit.IsVisit;
 import de.symeda.sormas.api.visit.VisitCriteria;
 import de.symeda.sormas.api.visit.VisitDto;
 import de.symeda.sormas.api.visit.VisitExportDto;
@@ -82,6 +87,7 @@ import de.symeda.sormas.backend.caze.Case;
 import de.symeda.sormas.backend.caze.CaseFacadeEjb.CaseFacadeEjbLocal;
 import de.symeda.sormas.backend.caze.CaseService;
 import de.symeda.sormas.backend.common.AbstractBaseEjb;
+import de.symeda.sormas.backend.common.ConfigFacadeEjb;
 import de.symeda.sormas.backend.common.CriteriaBuilderHelper;
 import de.symeda.sormas.backend.common.NotificationService;
 import de.symeda.sormas.backend.common.messaging.MessageContents;
@@ -92,6 +98,7 @@ import de.symeda.sormas.backend.contact.ContactService;
 import de.symeda.sormas.backend.person.Person;
 import de.symeda.sormas.backend.person.PersonFacadeEjb;
 import de.symeda.sormas.backend.person.PersonService;
+import de.symeda.sormas.backend.specialcaseaccess.SpecialCaseAccessService;
 import de.symeda.sormas.backend.symptoms.Symptoms;
 import de.symeda.sormas.backend.symptoms.SymptomsFacadeEjb;
 import de.symeda.sormas.backend.symptoms.SymptomsFacadeEjb.SymptomsFacadeEjbLocal;
@@ -129,6 +136,10 @@ public class VisitFacadeEjb extends AbstractBaseEjb<Visit, VisitDto, VisitIndexD
 	private SymptomsFacadeEjbLocal symptomsFacade;
 	@EJB
 	private NotificationService notificationService;
+	@EJB
+	private SpecialCaseAccessService specialCaseAccessService;
+	@EJB
+	private ConfigFacadeEjb.ConfigFacadeEjbLocal configFacade;
 
 	public VisitFacadeEjb() {
 	}
@@ -278,7 +289,7 @@ public class VisitFacadeEjb extends AbstractBaseEjb<Visit, VisitDto, VisitIndexD
 
 		onVisitChanged(existingDto, entity);
 
-		return toPseudonymizedDto(entity, createPseudonymizer());
+		return toPseudonymizedDto(entity, createPseudonymizer(existingVisit));
 	}
 
 	@Override
@@ -331,28 +342,26 @@ public class VisitFacadeEjb extends AbstractBaseEjb<Visit, VisitDto, VisitIndexD
 
 	@Override
 	@RightsAllowed(UserRight._VISIT_DELETE)
-	public void delete(List<String> uuids) {
-		deleteVisits(uuids);
-	}
-
-	@Override
-	@RightsAllowed(UserRight._VISIT_DELETE)
-	public List<String> deleteVisits(List<String> uuids) {
-		List<String> deletedVisitUuids = new ArrayList<>();
+	public List<ProcessedEntity> delete(List<String> uuids) {
+		List<ProcessedEntity> processedVisits = new ArrayList<>();
 		List<Visit> visitsToBeDeleted = visitService.getByUuids(uuids);
 
 		if (visitsToBeDeleted != null) {
 			visitsToBeDeleted.forEach(visitToBeDeleted -> {
 				try {
 					delete(visitToBeDeleted.getUuid());
-					deletedVisitUuids.add(visitToBeDeleted.getUuid());
+					processedVisits.add(new ProcessedEntity(visitToBeDeleted.getUuid(), ProcessedEntityStatus.SUCCESS));
+				} catch (AccessDeniedException e) {
+					processedVisits.add(new ProcessedEntity(visitToBeDeleted.getUuid(), ProcessedEntityStatus.ACCESS_DENIED_FAILURE));
+					logger.error("The visit with uuid {} could not be deleted due to a AccessDeniedException", visitToBeDeleted.getUuid(), e);
 				} catch (Exception e) {
-					logger.error("The visit with uuid:" + visitToBeDeleted.getUuid() + "could not be deleted");
+					processedVisits.add(new ProcessedEntity(visitToBeDeleted.getUuid(), ProcessedEntityStatus.INTERNAL_FAILURE));
+					logger.error("The visit with uuid {} could not be deleted due to an Exception", visitToBeDeleted.getUuid(), e);
 				}
 			});
 		}
 
-		return deletedVisitUuids;
+		return processedVisits;
 	}
 
 	@Override
@@ -363,66 +372,85 @@ public class VisitFacadeEjb extends AbstractBaseEjb<Visit, VisitDto, VisitIndexD
 		}
 
 		CriteriaBuilder cb = em.getCriteriaBuilder();
-		CriteriaQuery<VisitIndexDto> cq = cb.createQuery(VisitIndexDto.class);
+		CriteriaQuery<Tuple> cq = cb.createQuery(Tuple.class);
 
 		Root<Visit> visit = cq.from(Visit.class);
 		VisitQueryContext queryContext = new VisitQueryContext(cb, cq, visit);
 		Join<Visit, Symptoms> symptoms = queryContext.getJoins().getSymptoms();
 		Join<Visit, User> visitUser = queryContext.getJoins().getUser();
 
+		List<Order> orderList = getOrderList(sortProperties, visit, cb, symptoms, cq);
+
 		cq.multiselect(
-				visit.get(Visit.ID),
-				visit.get(Visit.UUID),
-				visit.get(Visit.VISIT_DATE_TIME),
-				visit.get(Visit.VISIT_STATUS),
-				visit.get(Visit.VISIT_REMARKS),
-				visit.get(Visit.DISEASE),
-				symptoms.get(Symptoms.SYMPTOMATIC),
-				symptoms.get(Symptoms.TEMPERATURE),
-				symptoms.get(Symptoms.TEMPERATURE_SOURCE),
-				visit.get(Visit.ORIGIN),
-				visitUser.get(User.UUID),
-				visitUser.get(User.FIRST_NAME),
-				visitUser.get(User.LAST_NAME),
-				jurisdictionSelector(queryContext));
+			Stream
+				.concat(
+					Stream.of(
+						visit.get(Visit.ID),
+						visit.get(Visit.UUID),
+						visit.get(Visit.VISIT_DATE_TIME),
+						visit.get(Visit.VISIT_STATUS),
+						visit.get(Visit.VISIT_REMARKS),
+						visit.get(Visit.DISEASE),
+						symptoms.get(Symptoms.SYMPTOMATIC),
+						symptoms.get(Symptoms.TEMPERATURE),
+						symptoms.get(Symptoms.TEMPERATURE_SOURCE),
+						visit.get(Visit.ORIGIN),
+						visitUser.get(User.UUID),
+						visitUser.get(User.FIRST_NAME),
+						visitUser.get(User.LAST_NAME),
+						jurisdictionSelector(queryContext)),
+					// add order by expressions to select
+					orderList.stream().map(Order::getExpression))
+				.collect(Collectors.toList()));
 
 		cq.distinct(true);
 		cq.where(service.buildCriteriaFilter(visitCriteria, cb, visit));
+		cq.orderBy(orderList);
 
-		if (sortProperties != null && !sortProperties.isEmpty()) {
-			List<Order> order = new ArrayList<>(sortProperties.size());
-			for (SortProperty sortProperty : sortProperties) {
-				Expression<?> expression;
-				switch (sortProperty.propertyName) {
-					case VisitIndexDto.VISIT_DATE_TIME:
-					case VisitIndexDto.VISIT_STATUS:
-					case VisitIndexDto.VISIT_REMARKS:
-					case VisitIndexDto.DISEASE:
-					case VisitIndexDto.ORIGIN:
-						expression = visit.get(sortProperty.propertyName);
-						break;
-					case VisitIndexDto.SYMPTOMATIC:
-					case VisitIndexDto.TEMPERATURE:
-						expression = symptoms.get(sortProperty.propertyName);
-						break;
-					default:
-						throw new IllegalArgumentException(sortProperty.propertyName);
-				}
-				order.add(sortProperty.ascending ? cb.asc(expression) : cb.desc(expression));
-			}
-			cq.orderBy(order);
-		} else {
-			cq.orderBy(cb.desc(visit.get(Visit.VISIT_DATE_TIME)));
-		}
-
-		List<VisitIndexDto> indexList = QueryHelper.getResultList(em, cq, first, max);
+		List<VisitIndexDto> indexList = QueryHelper.getResultList(em, cq, new VisitIndexDtoResultTransformer(), first, max);
 
 		if (!indexList.isEmpty()) {
-			Pseudonymizer pseudonymizer = Pseudonymizer.getDefault(userService::hasRight, I18nProperties.getCaption(Captions.inaccessibleValue));
-			indexList.forEach(visitIndex -> pseudonymizer.pseudonymizeDto(VisitIndexDto.class, visitIndex, visitIndex.getInJurisdiction(), null));
+			Pseudonymizer<VisitIndexDto> pseudonymizer = createGenericPlaceholderPseudonymizer(getSpecialAccessChecker(indexList));
+			pseudonymizer.pseudonymizeDtoCollection(VisitIndexDto.class, indexList, VisitIndexDto::getInJurisdiction, null);
 		}
 
 		return indexList;
+	}
+
+	private static List<Order> getOrderList(
+		List<SortProperty> sortProperties,
+		Root<Visit> visit,
+		CriteriaBuilder cb,
+		Join<Visit, Symptoms> symptoms,
+		CriteriaQuery<Tuple> cq) {
+		List<Order> order = new ArrayList<>();
+		if (sortProperties != null && !sortProperties.isEmpty()) {
+			for (SortProperty sortProperty : sortProperties) {
+				Expression<?> expression;
+				switch (sortProperty.propertyName) {
+				case VisitIndexDto.VISIT_DATE_TIME:
+				case VisitIndexDto.VISIT_STATUS:
+				case VisitIndexDto.DISEASE:
+				case VisitIndexDto.ORIGIN:
+					expression = visit.get(sortProperty.propertyName);
+					break;
+				case VisitIndexDto.VISIT_REMARKS:
+					expression = cb.lower(visit.get(sortProperty.propertyName));
+					break;
+				case VisitIndexDto.SYMPTOMATIC:
+				case VisitIndexDto.TEMPERATURE:
+					expression = symptoms.get(sortProperty.propertyName);
+					break;
+				default:
+					throw new IllegalArgumentException(sortProperty.propertyName);
+				}
+				order.add(sortProperty.ascending ? cb.asc(expression) : cb.desc(expression));
+			}
+		} else {
+			order.add(cb.desc(visit.get(Visit.VISIT_DATE_TIME)));
+		}
+
+		return order;
 	}
 
 	public Page<VisitIndexDto> getIndexPage(VisitCriteria visitCriteria, Integer offset, Integer size, List<SortProperty> sortProperties) {
@@ -507,7 +535,8 @@ public class VisitFacadeEjb extends AbstractBaseEjb<Visit, VisitDto, VisitIndexD
 
 			if (!resultList.isEmpty()) {
 
-				Pseudonymizer pseudonymizer = createPseudonymizer();
+				Pseudonymizer<VisitExportDto> pseudonymizer =
+					Pseudonymizer.getDefault(userService, getSpecialAccessChecker(resultList), configFacade.getCountryCode());
 				Set<Long> userIds = resultList.stream().map(VisitExportDto::getVisitUserId).filter(Objects::nonNull).collect(Collectors.toSet());
 				Map<Long, UserReference> visitUsers = userIds.isEmpty()
 						? null
@@ -522,11 +551,7 @@ public class VisitFacadeEjb extends AbstractBaseEjb<Visit, VisitDto, VisitIndexD
 						exportDto.setVisitUserRoles(user.getUserRoles().stream().map(UserRoleFacadeEjb::toReferenceDto).collect(Collectors.toSet()));
 					}
 
-					pseudonymizer.pseudonymizeDto(VisitExportDto.class, exportDto, inJurisdiction, v -> {
-						if (v.getSymptoms() != null) {
-							pseudonymizer.pseudonymizeDto(SymptomsDto.class, v.getSymptoms(), inJurisdiction, null);
-						}
-					});
+					pseudonymizer.pseudonymizeDto(VisitExportDto.class, exportDto, inJurisdiction, null);
 
 					if (symptoms != null) {
 						Optional.ofNullable(symptoms.get(exportDto.getSymptomsId()))
@@ -539,7 +564,7 @@ public class VisitFacadeEjb extends AbstractBaseEjb<Visit, VisitDto, VisitIndexD
 		return resultList;
 	}
 
-	private Expression<Object> jurisdictionSelector(VisitQueryContext queryContext) {
+	private Expression<Boolean> jurisdictionSelector(VisitQueryContext queryContext) {
 		return JurisdictionHelper.booleanSelector(queryContext.getCriteriaBuilder(), service.inJurisdictionOrOwned(queryContext));
 	}
 
@@ -569,24 +594,31 @@ public class VisitFacadeEjb extends AbstractBaseEjb<Visit, VisitDto, VisitIndexD
 	}
 
 	@Override
-	protected void pseudonymizeDto(Visit source, VisitDto visitDto, Pseudonymizer pseudonymizer, boolean inJurisdiction) {
+	protected Pseudonymizer<VisitDto> createPseudonymizer(List<Visit> visits) {
+		return Pseudonymizer.getDefault(userService, getSpecialAccessChecker(visits), configFacade.getCountryCode());
+	}
+
+	private <T extends IsVisit> SpecialAccessCheck<T> getSpecialAccessChecker(Collection<? extends IsVisit> visits) {
+		List<String> specialAccessUuids = specialCaseAccessService.getVisitUuidsWithSpecialAccess(visits);
+
+		return t -> specialAccessUuids.contains(t.getUuid());
+	}
+
+	@Override
+	protected void pseudonymizeDto(Visit source, VisitDto visitDto, Pseudonymizer<VisitDto> pseudonymizer, boolean inJurisdiction) {
 
 		if (visitDto != null) {
-			pseudonymizer.pseudonymizeDto(VisitDto.class, visitDto, inJurisdiction, v -> {
-				pseudonymizer.pseudonymizeDto(PersonReferenceDto.class, visitDto.getPerson(), inJurisdiction, null);
-				pseudonymizer.pseudonymizeDto(SymptomsDto.class, visitDto.getSymptoms(), inJurisdiction, null);
-			});
+			pseudonymizer.pseudonymizeDto(VisitDto.class, visitDto, inJurisdiction, null);
 		}
 	}
 
 	@Override
-	protected void restorePseudonymizedDto(VisitDto dto, VisitDto existingDto, Visit existingVisit, Pseudonymizer pseudonymizer) {
+	protected void restorePseudonymizedDto(VisitDto dto, VisitDto existingDto, Visit existingVisit, Pseudonymizer<VisitDto> pseudonymizer) {
 
 		if (existingDto != null) {
 			boolean isInJurisdiction = service.inJurisdictionOrOwned(existingVisit);
 
 			pseudonymizer.restorePseudonymizedValues(VisitDto.class, dto, existingDto, isInJurisdiction);
-			pseudonymizer.restorePseudonymizedValues(SymptomsDto.class, dto.getSymptoms(), existingDto.getSymptoms(), isInJurisdiction);
 		}
 	}
 

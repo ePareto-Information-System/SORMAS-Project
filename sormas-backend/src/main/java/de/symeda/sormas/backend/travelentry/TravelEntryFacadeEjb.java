@@ -3,6 +3,7 @@ package de.symeda.sormas.backend.travelentry;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Date;
 import java.util.List;
 
@@ -23,15 +24,16 @@ import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import de.symeda.sormas.api.common.CoreEntityType;
+import de.symeda.sormas.api.common.DeletableEntityType;
 import de.symeda.sormas.api.common.DeletionDetails;
 import de.symeda.sormas.api.common.Page;
-import de.symeda.sormas.api.deletionconfiguration.DeletionReference;
-import de.symeda.sormas.api.i18n.Captions;
+import de.symeda.sormas.api.common.progress.ProcessedEntity;
+import de.symeda.sormas.api.common.progress.ProcessedEntityStatus;
 import de.symeda.sormas.api.i18n.I18nProperties;
 import de.symeda.sormas.api.i18n.Strings;
 import de.symeda.sormas.api.i18n.Validations;
 import de.symeda.sormas.api.travelentry.DeaContentEntry;
+import de.symeda.sormas.api.travelentry.IsTravelEntry;
 import de.symeda.sormas.api.travelentry.TravelEntryCriteria;
 import de.symeda.sormas.api.travelentry.TravelEntryDto;
 import de.symeda.sormas.api.travelentry.TravelEntryFacade;
@@ -43,10 +45,12 @@ import de.symeda.sormas.api.user.UserRight;
 import de.symeda.sormas.api.utils.AccessDeniedException;
 import de.symeda.sormas.api.utils.SortProperty;
 import de.symeda.sormas.api.utils.ValidationRuntimeException;
+import de.symeda.sormas.api.utils.fieldaccess.checkers.AnnotationBasedFieldAccessChecker.SpecialAccessCheck;
 import de.symeda.sormas.backend.FacadeHelper;
 import de.symeda.sormas.backend.caze.CaseFacadeEjb;
 import de.symeda.sormas.backend.caze.CaseService;
 import de.symeda.sormas.backend.common.AbstractCoreFacadeEjb;
+import de.symeda.sormas.backend.common.ConfigFacadeEjb;
 import de.symeda.sormas.backend.infrastructure.community.CommunityFacadeEjb;
 import de.symeda.sormas.backend.infrastructure.community.CommunityService;
 import de.symeda.sormas.backend.infrastructure.district.DistrictFacadeEjb;
@@ -57,6 +61,7 @@ import de.symeda.sormas.backend.infrastructure.region.RegionFacadeEjb;
 import de.symeda.sormas.backend.infrastructure.region.RegionService;
 import de.symeda.sormas.backend.person.PersonFacadeEjb;
 import de.symeda.sormas.backend.person.PersonService;
+import de.symeda.sormas.backend.specialcaseaccess.SpecialCaseAccessService;
 import de.symeda.sormas.backend.travelentry.services.TravelEntryListService;
 import de.symeda.sormas.backend.travelentry.services.TravelEntryService;
 import de.symeda.sormas.backend.user.User;
@@ -90,6 +95,10 @@ public class TravelEntryFacadeEjb
 	private CaseFacadeEjb.CaseFacadeEjbLocal caseFacade;
 	@EJB
 	private TravelEntryService travelEntryService;
+	@EJB
+	private SpecialCaseAccessService specialCaseAccessService;
+	@EJB
+	private ConfigFacadeEjb.ConfigFacadeEjbLocal configFacade;
 
 	public TravelEntryFacadeEjb() {
 	}
@@ -114,6 +123,15 @@ public class TravelEntryFacadeEjb
 	}
 
 	@Override
+	public TravelEntryDto getTravelEntryByUuid(String uuid) {
+		if (isArchived(uuid) && !userService.hasRight(UserRight.TRAVEL_ENTRY_VIEW_ARCHIVED)) {
+			throw new AccessDeniedException(I18nProperties.getString(Strings.errorAccessDenied));
+		}
+
+		return getByUuid(uuid);
+	}
+
+	@Override
 	@RightsAllowed(UserRight._TRAVEL_ENTRY_DELETE)
 	public void delete(String travelEntryUuid, DeletionDetails deletionDetails) {
 		TravelEntry travelEntry = service.getByUuid(travelEntryUuid);
@@ -131,8 +149,8 @@ public class TravelEntryFacadeEjb
 
 	@Override
 	@RightsAllowed(UserRight._TRAVEL_ENTRY_DELETE)
-	public List<String> delete(List<String> uuids, DeletionDetails deletionDetails) {
-		List<String> deletedTravelEntryUuids = new ArrayList<>();
+	public List<ProcessedEntity> delete(List<String> uuids, DeletionDetails deletionDetails) {
+		List<ProcessedEntity> processedTravelEntries = new ArrayList<>();
 		List<TravelEntry> travelEntriesToBeDeleted = travelEntryService.getByUuids(uuids);
 
 		if (travelEntriesToBeDeleted != null) {
@@ -140,15 +158,23 @@ public class TravelEntryFacadeEjb
 				if (!travelEntryToBeDeleted.isDeleted()) {
 					try {
 						delete(travelEntryToBeDeleted.getUuid(), deletionDetails);
-						deletedTravelEntryUuids.add(travelEntryToBeDeleted.getUuid());
+						processedTravelEntries.add(new ProcessedEntity(travelEntryToBeDeleted.getUuid(), ProcessedEntityStatus.SUCCESS));
+					} catch (AccessDeniedException e) {
+						processedTravelEntries
+							.add(new ProcessedEntity(travelEntryToBeDeleted.getUuid(), ProcessedEntityStatus.ACCESS_DENIED_FAILURE));
+						logger.error(
+							"The travel entry with uuid {} could not be deleted due to an AccessDeniedException",
+							travelEntryToBeDeleted.getUuid(),
+							e);
 					} catch (Exception e) {
+						processedTravelEntries.add(new ProcessedEntity(travelEntryToBeDeleted.getUuid(), ProcessedEntityStatus.INTERNAL_FAILURE));
 						logger.error("The travel entry with uuid:" + travelEntryToBeDeleted.getUuid() + "could not be deleted");
 					}
 				}
 			});
 		}
 
-		return deletedTravelEntryUuids;
+		return processedTravelEntries;
 	}
 
 	@Override
@@ -164,22 +190,23 @@ public class TravelEntryFacadeEjb
 
 	@Override
 	@RightsAllowed(UserRight._TRAVEL_ENTRY_DELETE)
-	public List<String> restore(List<String> uuids) {
-		List<String> restoredTravelEntryUuids = new ArrayList<>();
+	public List<ProcessedEntity> restore(List<String> uuids) {
+		List<ProcessedEntity> processedTravelEntries = new ArrayList<>();
 		List<TravelEntry> travelEntriesToBeRestored = travelEntryService.getByUuids(uuids);
 
 		if (travelEntriesToBeRestored != null) {
 			travelEntriesToBeRestored.forEach(travelEntryToBeRestored -> {
 				try {
 					restore(travelEntryToBeRestored.getUuid());
-					restoredTravelEntryUuids.add(travelEntryToBeRestored.getUuid());
+					processedTravelEntries.add(new ProcessedEntity(travelEntryToBeRestored.getUuid(), ProcessedEntityStatus.SUCCESS));
 				} catch (Exception e) {
-					logger.error("The travel entry with uuid:" + travelEntryToBeRestored.getUuid() + "could not be restored");
+					processedTravelEntries.add(new ProcessedEntity(travelEntryToBeRestored.getUuid(), ProcessedEntityStatus.INTERNAL_FAILURE));
+					logger.error("The travel entry with uuid {} could not be restored due to an Exception", travelEntryToBeRestored.getUuid(), e);
 				}
 			});
 		}
 
-		return restoredTravelEntryUuids;
+		return processedTravelEntries;
 	}
 
 	@Override
@@ -205,18 +232,33 @@ public class TravelEntryFacadeEjb
 	}
 
 	@Override
-	protected void pseudonymizeDto(TravelEntry source, TravelEntryDto dto, Pseudonymizer pseudonymizer, boolean inJurisdiction) {
+	protected Pseudonymizer<TravelEntryDto> createPseudonymizer(List<TravelEntry> travelEntries) {
+		return Pseudonymizer.getDefault(userService, getSpecialAccessChecker(travelEntries), configFacade.getCountryCode());
+	}
+
+	private <T extends IsTravelEntry> SpecialAccessCheck<T> getSpecialAccessChecker(Collection<? extends IsTravelEntry> entries) {
+		List<String> specialAccessUuids = specialCaseAccessService.getTravelEntryUuidsWithSpecialAccess(entries);
+
+		return t -> specialAccessUuids.contains(t.getUuid());
+	}
+
+	@Override
+	protected void pseudonymizeDto(TravelEntry source, TravelEntryDto dto, Pseudonymizer<TravelEntryDto> pseudonymizer, boolean inJurisdiction) {
 
 		if (dto != null) {
 			pseudonymizer.pseudonymizeDto(TravelEntryDto.class, dto, inJurisdiction, c -> {
 				User currentUser = userService.getCurrentUser();
-				pseudonymizer.pseudonymizeUser(source.getReportingUser(), currentUser, dto::setReportingUser);
+				pseudonymizer.pseudonymizeUser(source.getReportingUser(), currentUser, dto::setReportingUser, dto);
 			});
 		}
 	}
 
 	@Override
-	protected void restorePseudonymizedDto(TravelEntryDto dto, TravelEntryDto existingDto, TravelEntry entity, Pseudonymizer pseudonymizer) {
+	protected void restorePseudonymizedDto(
+		TravelEntryDto dto,
+		TravelEntryDto existingDto,
+		TravelEntry entity,
+		Pseudonymizer<TravelEntryDto> pseudonymizer) {
 		if (existingDto != null) {
 			final boolean inJurisdiction = service.inJurisdictionOrOwned(entity);
 			final User currentUser = userService.getCurrentUser();
@@ -229,7 +271,7 @@ public class TravelEntryFacadeEjb
 	public List<TravelEntryIndexDto> getIndexList(TravelEntryCriteria criteria, Integer first, Integer max, List<SortProperty> sortProperties) {
 		List<TravelEntryIndexDto> resultList = service.getIndexList(criteria, first, max, sortProperties);
 
-		Pseudonymizer pseudonymizer = Pseudonymizer.getDefault(userService::hasRight, I18nProperties.getCaption(Captions.inaccessibleValue));
+		Pseudonymizer<TravelEntryIndexDto> pseudonymizer = createGenericPlaceholderPseudonymizer(getSpecialAccessChecker(resultList));
 		pseudonymizer.pseudonymizeDtoCollection(TravelEntryIndexDto.class, resultList, TravelEntryIndexDto::isInJurisdiction, null);
 
 		return resultList;
@@ -285,15 +327,15 @@ public class TravelEntryFacadeEjb
 		}
 		List<TravelEntryListEntryDto> entries = travelEntryListService.getEntriesList(personId, caseId, first, max);
 
-		Pseudonymizer pseudonymizer = Pseudonymizer.getDefault(userService::hasRight, I18nProperties.getCaption(Captions.inaccessibleValue));
+		Pseudonymizer<TravelEntryListEntryDto> pseudonymizer = createGenericPlaceholderPseudonymizer(getSpecialAccessChecker(entries));
 		pseudonymizer.pseudonymizeDtoCollection(TravelEntryListEntryDto.class, entries, TravelEntryListEntryDto::isInJurisdiction, null);
 
 		return entries;
 	}
 
 	@Override
-	protected CoreEntityType getCoreEntityType() {
-		return CoreEntityType.TRAVEL_ENTRY;
+	protected DeletableEntityType getDeletableEntityType() {
+		return DeletableEntityType.TRAVEL_ENTRY;
 	}
 
 	@Override
@@ -450,32 +492,29 @@ public class TravelEntryFacadeEjb
 	}
 
 	@Override
-	protected String getDeleteReferenceField(DeletionReference deletionReference) {
-		if (deletionReference.equals(DeletionReference.ORIGIN)) {
-			return TravelEntry.DATE_OF_ARRIVAL;
-		} else if (deletionReference == DeletionReference.REPORT) {
-			return TravelEntry.REPORT_DATE;
+	@RightsAllowed(UserRight._TRAVEL_ENTRY_ARCHIVE)
+	public ProcessedEntity archive(String entityUuid, Date endOfProcessingDate) {
+		return super.archive(entityUuid, endOfProcessingDate);
+	}
+
+	@Override
+	@RightsAllowed(UserRight._TRAVEL_ENTRY_ARCHIVE)
+	public List<ProcessedEntity> archive(List<String> entityUuids) {
+		return super.archive(entityUuids);
+	}
+
+	@Override
+	@RightsAllowed(UserRight._TRAVEL_ENTRY_ARCHIVE)
+	public List<ProcessedEntity> dearchive(List<String> entityUuids, String dearchiveReason) {
+		List<ProcessedEntity> processedEntities;
+
+		if (userService.hasRight(UserRight.TRAVEL_ENTRY_VIEW_ARCHIVED)) {
+			processedEntities = super.dearchive(entityUuids, dearchiveReason);
+		} else {
+			processedEntities = service.buildProcessedEntities(entityUuids, ProcessedEntityStatus.ACCESS_DENIED_FAILURE);
 		}
 
-		return super.getDeleteReferenceField(deletionReference);
-	}
-
-	@Override
-	@RightsAllowed(UserRight._TRAVEL_ENTRY_ARCHIVE)
-	public void archive(String entityUuid, Date endOfProcessingDate) {
-		super.archive(entityUuid, endOfProcessingDate);
-	}
-
-	@Override
-	@RightsAllowed(UserRight._TRAVEL_ENTRY_ARCHIVE)
-	public void archive(List<String> entityUuids) {
-		super.archive(entityUuids);
-	}
-
-	@Override
-	@RightsAllowed(UserRight._TRAVEL_ENTRY_ARCHIVE)
-	public void dearchive(List<String> entityUuids, String dearchiveReason) {
-		super.dearchive(entityUuids, dearchiveReason);
+		return processedEntities;
 	}
 
 	@Override

@@ -7,6 +7,27 @@
 		<!-- <provider>org.eclipse.persistence.jpa.PersistenceProvider</provider> -->
 		<provider>org.hibernate.jpa.HibernatePersistenceProvider</provider>
         
+		<class>de.symeda.sormas.backend.riskfactor.RiskFactor</class>
+		<class>de.symeda.sormas.backend.sixtyday.SixtyDay</class>
+		<class>de.symeda.sormas.backend.investigationnotes.InvestigationNotes</class>
+		<class>de.symeda.sormas.backend.afpimmunization.AfpImmunization</class>
+		<class>de.symeda.sormas.backend.ebs.Ebs</class>
+		<class>de.symeda.sormas.backend.ebs.Triaging</class>
+		<class>de.symeda.sormas.backend.ebs.SignalVerification</class>
+		<class>de.symeda.sormas.backend.ebs.RiskAssessment</class>
+		<class>de.symeda.sormas.backend.ebs.EbsAlert</class>
+		<class>de.symeda.sormas.backend.foodhistory.FoodHistory</class>
+		<class>de.symeda.sormas.backend.affectedperson.AffectedPerson</class>
+		<class>de.symeda.sormas.backend.patientsymptomsprecedence.PatientSymptomsPrecedence</class>
+		<class>de.symeda.sormas.backend.patienttraveldetailsprior.PatientTravelDetailsPrior</class>
+		<class>de.symeda.sormas.backend.patienttraveldetailsduring.PatientTravelDetailsDuring</class>
+		<class>de.symeda.sormas.backend.cadre.Cadre</class>
+		<class>de.symeda.sormas.backend.persontravelhistory.PersonTravelHistory</class>
+		<class>de.symeda.sormas.backend.contaminationsource.ContaminationSource</class>
+		<class>de.symeda.sormas.backend.containmentmeasure.ContainmentMeasure</class>
+		<class>de.symeda.sormas.backend.infrastructure.formbuilder.FormBuilder</class>
+		<class>de.symeda.sormas.backend.infrastructure.formfiield.FormField</class>
+		<class>de.symeda.sormas.backend.auditlog.AuditLogEntry</class>
 		<class>de.symeda.sormas.backend.action.Action</class>
 		<class>de.symeda.sormas.backend.caze.Case</class>
 		<class>de.symeda.sormas.backend.caze.samplesexport.CaseSamplesDetailedExport</class>
@@ -17,6 +38,7 @@
 		<class>de.symeda.sormas.backend.contact.Contact</class>
 		<class>de.symeda.sormas.backend.epidata.EpiData</class>
 		<class>de.symeda.sormas.backend.environment.SignalVerification</class>
+		<class>de.symeda.sormas.backend.environment.environmentsample.EnvironmentSample</class>
 		<class>de.symeda.sormas.backend.event.Event</class>
 		<class>de.symeda.sormas.backend.event.EventParticipant</class>
 		<class>de.symeda.sormas.backend.event.EventGroup</class>
@@ -64,8 +86,9 @@
 		<class>de.symeda.sormas.backend.sormastosormas.share.outgoing.SormasToSormasShareInfo</class>
 		<class>de.symeda.sormas.backend.sormastosormas.share.outgoing.ShareRequestInfo</class>
 		<class>de.symeda.sormas.backend.document.Document</class>
+		<class>de.symeda.sormas.backend.document.DocumentRelatedEntity</class>
 		<class>de.symeda.sormas.backend.exposure.Exposure</class>
-		<class>de.symeda.sormas.backend.common.messaging.ManualMessageLog</class>
+		<class>de.symeda.sormas.backend.manualmessagelog.ManualMessageLog</class>
 		<class>de.symeda.sormas.backend.systemevent.SystemEvent</class>
 		<class>de.symeda.sormas.backend.externalmessage.ExternalMessage</class>
 		<class>de.symeda.sormas.backend.caze.surveillancereport.SurveillanceReport</class>
@@ -76,6 +99,8 @@
 		<class>de.symeda.sormas.backend.infrastructure.subcontinent.Subcontinent</class>
 		<class>de.symeda.sormas.backend.sormastosormas.share.incoming.SormasToSormasShareRequest</class>
 		<class>de.symeda.sormas.backend.customizableenum.CustomizableEnumValue</class>
+		<class>de.symeda.sormas.backend.customizablefield.CustomizableFieldMetadata</class>
+		<class>de.symeda.sormas.backend.customizablefield.CustomizableFieldValue</class>
 		<class>de.symeda.sormas.backend.immunization.entity.BaseImmunization</class>
 		<class>de.symeda.sormas.backend.immunization.entity.Immunization</class>
 		<class>de.symeda.sormas.backend.immunization.entity.DirectoryImmunization</class>
@@ -87,7 +112,15 @@
 		<class>de.symeda.sormas.backend.externalmessage.labmessage.TestReport</class>
 		<class>de.symeda.sormas.backend.deletionconfiguration.DeletionConfiguration</class>
 		<class>de.symeda.sormas.backend.externalmessage.labmessage.SampleReport</class>
-
+		<class>de.symeda.sormas.backend.specialcaseaccess.SpecialCaseAccess</class>
+		<class>de.symeda.sormas.backend.selfreport.SelfReport</class>
+		<class>de.symeda.sormas.backend.docgeneration.DocumentTemplate</class>
+		<class>de.symeda.sormas.backend.survey.Survey</class>
+		<class>de.symeda.sormas.backend.survey.SurveyToken</class>
+		<class>de.symeda.sormas.backend.systemconfiguration.SystemConfigurationValue</class>
+		<class>de.symeda.sormas.backend.systemconfiguration.SystemConfigurationCategory</class>
+		<class>de.symeda.sormas.backend.person.notifier.Notifier</class>
+		<class>de.symeda.sormas.backend.therapy.DrugSusceptibility</class>
 
 		<exclude-unlisted-classes>true</exclude-unlisted-classes>
 
@@ -107,7 +140,7 @@
 
 			<!-- No need for hibernate.hbm2ddl.auto - database schema is created before each test by TestDatabaseCleaner class -->
 			<property name="hibernate.temp.use_jdbc_metadata_defaults" value="false"/>
-			<property name="hibernate.show_sql" value="false" />
+			<property name="hibernate.show_sql" value="false"/>
 			<property name="hibernate.format_sql" value="false" />
 
 			<property name="hibernate.cache.use_second_level_cache" value="true"/>

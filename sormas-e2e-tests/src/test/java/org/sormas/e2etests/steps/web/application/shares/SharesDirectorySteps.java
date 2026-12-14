@@ -18,6 +18,7 @@
 
 package org.sormas.e2etests.steps.web.application.shares;
 
+import static org.sormas.e2etests.pages.application.aCommonComponents.SideCards.SURVEILLANCE_REPORT_NOTIFICATION_DETAILS;
 import static org.sormas.e2etests.pages.application.cases.CaseDirectoryPage.*;
 import static org.sormas.e2etests.pages.application.cases.CaseDirectoryPage.ACTION_OKAY;
 import static org.sormas.e2etests.pages.application.shares.EditSharesPage.*;
@@ -108,6 +109,14 @@ public class SharesDirectorySteps implements En {
           webDriverHelpers.fillInWebElement(EXTRA_COMMENT_INPUT_SHARE_POPUP, comment);
         });
 
+    And(
+        "I fill comment in surveillance report notification details with random string",
+        () -> {
+          generatedRandomStringCase = faker.animal().name();
+          webDriverHelpers.fillInWebElement(
+              SURVEILLANCE_REPORT_NOTIFICATION_DETAILS, generatedRandomStringCase);
+        });
+
     When(
         "I check if accept button does not appear in Shares Page",
         () -> {
@@ -136,7 +145,7 @@ public class SharesDirectorySteps implements En {
     When(
         "I click on the The Eye Icon located in the Shares Page",
         () -> {
-          TimeUnit.SECONDS.sleep(2); // wait for the page to load all records
+          TimeUnit.SECONDS.sleep(3); // wait for the page to load all records
           webDriverHelpers.waitUntilIdentifiedElementIsPresent(SHARE_FIRST_EYE_ICON);
           webDriverHelpers.clickOnWebElementBySelector(SHARE_FIRST_EYE_ICON);
         });
@@ -166,7 +175,102 @@ public class SharesDirectorySteps implements En {
         () -> {
           webDriverHelpers.waitUntilIdentifiedElementIsVisibleAndClickable(SHARE_UUID_CASE_TITLE);
           webDriverHelpers.clickOnWebElementBySelector(SHARE_UUID_CASE_TITLE);
-          webDriverHelpers.waitForPageLoadingSpinnerToDisappear(30);
+          webDriverHelpers.waitForPageLoadingSpinnerToDisappear(50);
+        });
+
+    And(
+        "^I check that message popup about Request in not yet accepted is appear$",
+        () -> {
+          webDriverHelpers.waitUntilElementIsVisibleAndClickable(SHARE_REQUEST_POPUP);
+          webDriverHelpers.clickOnWebElementBySelector(SHARE_REQUEST_POPUP);
+        });
+
+    And(
+        "^I close share request details window$",
+        () -> {
+          webDriverHelpers.clickOnWebElementBySelector(CLOSE_SHARE_REQUEST_DETAILS);
+        });
+
+    When(
+        "I select German Status Dropdown to ([^\"]*)",
+        (String status) -> {
+          switch (status) {
+            case "Accepted":
+              webDriverHelpers.waitUntilElementIsVisibleAndClickable(STATUS_COMBOBOX);
+              webDriverHelpers.selectFromCombobox(STATUS_COMBOBOX, "Ausstehend");
+              webDriverHelpers.clickOnWebElementBySelector(
+                  SHARE_DIRECTORY_PAGE_APPLY_FILTER_BUTTON);
+              break;
+            case "Pending":
+              webDriverHelpers.waitUntilElementIsVisibleAndClickable(STATUS_COMBOBOX);
+              webDriverHelpers.selectFromCombobox(STATUS_COMBOBOX, "\u00DCbernommen");
+              webDriverHelpers.clickOnWebElementBySelector(
+                  SHARE_DIRECTORY_PAGE_APPLY_FILTER_BUTTON);
+              break;
+            case "Rejected":
+              webDriverHelpers.waitUntilElementIsVisibleAndClickable(STATUS_COMBOBOX);
+              webDriverHelpers.selectFromCombobox(STATUS_COMBOBOX, "Abgelehnt");
+              webDriverHelpers.clickOnWebElementBySelector(
+                  SHARE_DIRECTORY_PAGE_APPLY_FILTER_BUTTON);
+              break;
+            case "Revoked":
+              webDriverHelpers.waitUntilElementIsVisibleAndClickable(STATUS_COMBOBOX);
+              webDriverHelpers.selectFromCombobox(STATUS_COMBOBOX, "Widerrufen");
+              webDriverHelpers.clickOnWebElementBySelector(
+                  SHARE_DIRECTORY_PAGE_APPLY_FILTER_BUTTON);
+              break;
+          }
+        });
+
+    When(
+        "I check that ([^\"]*) status value is corresponding with entities",
+        (String status) -> {
+          TimeUnit.SECONDS.sleep(3); // waiting for page loaded
+          switch (status) {
+            case "Accepted":
+              softly.assertEquals(
+                  webDriverHelpers.getTextFromWebElement(STATUS_HEADER),
+                  "Ausstehend",
+                  "The corresponding entity has incorrect status");
+              softly.assertAll();
+              break;
+            case "Pending":
+              softly.assertEquals(
+                  webDriverHelpers.getTextFromWebElement(STATUS_HEADER),
+                  "\u00DCbernommen",
+                  "The corresponding entity has incorrect status");
+              softly.assertAll();
+              break;
+            case "Rejected":
+              softly.assertEquals(
+                  webDriverHelpers.getTextFromWebElement(STATUS_HEADER),
+                  "Abgelehnt",
+                  "The corresponding entity has incorrect status");
+              softly.assertAll();
+              break;
+            case "Revoked":
+              softly.assertEquals(
+                  webDriverHelpers.getTextFromWebElement(STATUS_HEADER),
+                  "Widerrufen",
+                  "The corresponding entity has incorrect status");
+              softly.assertAll();
+              break;
+          }
+        });
+
+    When(
+        "I pick ([^\"]*) tab on Share Directory page",
+        (String status) -> {
+          switch (status) {
+            case "OUTGOING":
+              webDriverHelpers.waitUntilElementIsVisibleAndClickable(OUTGOING_OPTION);
+              webDriverHelpers.clickOnWebElementBySelector(OUTGOING_OPTION);
+              break;
+            case "INCOMING":
+              webDriverHelpers.waitUntilElementIsVisibleAndClickable(INCOMING_OPTION);
+              webDriverHelpers.clickOnWebElementBySelector(INCOMING_OPTION);
+              break;
+          }
         });
 
     And(

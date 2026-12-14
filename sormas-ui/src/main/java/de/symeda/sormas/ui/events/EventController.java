@@ -29,8 +29,10 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
-import org.apache.commons.collections.CollectionUtils;
+import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import com.google.common.base.Functions;
 import com.vaadin.navigator.Navigator;
@@ -39,11 +41,11 @@ import com.vaadin.server.Sizeable;
 import com.vaadin.shared.ui.ContentMode;
 import com.vaadin.ui.Label;
 import com.vaadin.ui.Notification;
-import com.vaadin.ui.Notification.Type;
 import com.vaadin.ui.TextArea;
 import com.vaadin.ui.UI;
 import com.vaadin.ui.VerticalLayout;
 import com.vaadin.ui.Window;
+import com.vaadin.ui.Notification.Type;
 
 import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.EntityDto;
@@ -52,9 +54,13 @@ import de.symeda.sormas.api.ReferenceDto;
 import de.symeda.sormas.api.caze.CaseDataDto;
 import de.symeda.sormas.api.caze.CaseReferenceDto;
 import de.symeda.sormas.api.common.DeletionReason;
+import de.symeda.sormas.api.common.progress.ProcessedEntity;
+import de.symeda.sormas.api.common.progress.ProcessedEntityStatus;
 import de.symeda.sormas.api.contact.ContactDto;
 import de.symeda.sormas.api.contact.ContactReferenceDto;
 import de.symeda.sormas.api.deletionconfiguration.DeletionInfoDto;
+import de.symeda.sormas.api.environment.EnvironmentDto;
+import de.symeda.sormas.api.environment.EnvironmentReferenceDto;
 import de.symeda.sormas.api.event.EventCriteria;
 import de.symeda.sormas.api.event.EventDto;
 import de.symeda.sormas.api.event.EventFacade;
@@ -73,13 +79,13 @@ import de.symeda.sormas.api.infrastructure.region.RegionReferenceDto;
 import de.symeda.sormas.api.person.PersonDto;
 import de.symeda.sormas.api.person.PersonReferenceDto;
 import de.symeda.sormas.api.user.UserDto;
-import de.symeda.sormas.api.user.UserReferenceDto;
 import de.symeda.sormas.api.user.UserRight;
+import de.symeda.sormas.api.utils.AccessDeniedException;
 import de.symeda.sormas.api.utils.DataHelper;
 import de.symeda.sormas.api.uuid.HasUuid;
 import de.symeda.sormas.ui.ControllerProvider;
 import de.symeda.sormas.ui.SormasUI;
-import de.symeda.sormas.ui.UserProvider;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.ViewModelProviders;
 import de.symeda.sormas.ui.events.eventLink.EventSelectionField;
 import de.symeda.sormas.ui.externalsurveillanceservice.ExternalSurveillanceServiceGateway;
@@ -90,17 +96,18 @@ import de.symeda.sormas.ui.utils.CommitDiscardWrapperComponent;
 import de.symeda.sormas.ui.utils.CssStyles;
 import de.symeda.sormas.ui.utils.DateFormatHelper;
 import de.symeda.sormas.ui.utils.DeleteRestoreHandlers;
-import de.symeda.sormas.ui.utils.NotificationHelper;
 import de.symeda.sormas.ui.utils.VaadinUiUtil;
 import de.symeda.sormas.ui.utils.components.automaticdeletion.DeletionLabel;
 import de.symeda.sormas.ui.utils.components.page.title.TitleLayout;
 
 public class EventController {
 
+	protected final Logger logger = LoggerFactory.getLogger(getClass());
+
 	public void registerViews(Navigator navigator) {
 		navigator.addView(EventsView.VIEW_NAME, EventsView.class);
 		navigator.addView(EventDataView.VIEW_NAME, EventDataView.class);
-		if (UserProvider.getCurrent().hasUserRight(UserRight.EVENTPARTICIPANT_VIEW)) {
+		if (UiUtil.permitted(UserRight.EVENTPARTICIPANT_VIEW)) {
 			navigator.addView(EventParticipantsView.VIEW_NAME, EventParticipantsView.class);
 		}
 		navigator.addView(EventActionsView.VIEW_NAME, EventActionsView.class);
@@ -113,8 +120,8 @@ public class EventController {
 		return eventDto;
 	}
 
-	public EventDto createFromCaseList(List<CaseReferenceDto> caseRefs) {
-		CommitDiscardWrapperComponent<EventDataForm> eventCreateComponent = getEventCreateComponentForCaseList(caseRefs);
+	public EventDto createFromCaseList(List<CaseReferenceDto> caseRefs, Consumer<List<CaseReferenceDto>> callback) {
+		CommitDiscardWrapperComponent<EventDataForm> eventCreateComponent = getEventCreateComponentForCaseList(caseRefs, callback);
 		EventDto eventDto = eventCreateComponent.getWrappedComponent().getValue();
 		VaadinUiUtil.showModalPopupWindow(eventCreateComponent, I18nProperties.getString(Strings.headingCreateNewEvent));
 		return eventDto;
@@ -122,6 +129,13 @@ public class EventController {
 
 	public EventDto create(ContactDto contact) {
 		CommitDiscardWrapperComponent<EventDataForm> eventCreateComponent = getEventCreateComponent(contact);
+		EventDto eventDto = eventCreateComponent.getWrappedComponent().getValue();
+		VaadinUiUtil.showModalPopupWindow(eventCreateComponent, I18nProperties.getString(Strings.headingCreateNewEvent));
+		return eventDto;
+	}
+
+	public EventDto create(EnvironmentDto environment) {
+		CommitDiscardWrapperComponent<EventDataForm> eventCreateComponent = getEventCreateComponent(environment);
 		EventDto eventDto = eventCreateComponent.getWrappedComponent().getValue();
 		VaadinUiUtil.showModalPopupWindow(eventCreateComponent, I18nProperties.getString(Strings.headingCreateNewEvent));
 		return eventDto;
@@ -197,7 +211,7 @@ public class EventController {
 		VaadinUiUtil.showModalPopupWindow(component, I18nProperties.getString(Strings.headingPickOrCreateEvent));
 	}
 
-	public void selectOrCreateEventForCaseList(List<CaseReferenceDto> caseRefs) {
+	public void selectOrCreateEventForCaseList(List<CaseReferenceDto> caseRefs, Consumer<List<CaseReferenceDto>> callback) {
 
 		if (caseRefs == null || caseRefs.isEmpty()) {
 			return;
@@ -217,9 +231,12 @@ public class EventController {
 			EventIndexDto selectedEvent = eventSelect.getValue();
 			if (selectedEvent != null) {
 				EventReferenceDto eventReferenceDto = new EventReferenceDto(selectedEvent.getUuid());
-				linkCasesToEvent(eventReferenceDto, caseDataDtos);
+				linkCasesToEvent(
+					eventReferenceDto,
+					caseDataDtos,
+					remaining -> callback.accept(remaining.stream().map(CaseDataDto::toReference).collect(Collectors.toList())));
 			} else {
-				createFromCaseList(caseRefs);
+				createFromCaseList(caseRefs, callback);
 				SormasUI.refreshView();
 			}
 		});
@@ -264,61 +281,83 @@ public class EventController {
 		VaadinUiUtil.showModalPopupWindow(component, I18nProperties.getString(Strings.headingPickOrCreateEvent));
 	}
 
-	private void linkCasesToEvent(EventReferenceDto eventReferenceDto, List<CaseDataDto> cases) {
+	private void linkCasesToEvent(EventReferenceDto eventReferenceDto, List<CaseDataDto> cases, Consumer<List<CaseDataDto>> callback) {
 
-		Map<String, CaseDataDto> caseByPersonUuid = new HashMap<>();
+		Map<String, CaseDataDto> casesByPersonUuids = new HashMap<>();
 
 		List<String> personUuids = cases.stream().map(caseDataDto -> {
 			String personUuid = caseDataDto.getPerson().getUuid();
-			if (!caseByPersonUuid.containsKey(personUuid)) {
-				caseByPersonUuid.put(personUuid, caseDataDto);
+			if (!casesByPersonUuids.containsKey(personUuid)) {
+				casesByPersonUuids.put(personUuid, caseDataDto);
 			}
 			return personUuid;
 		}).collect(Collectors.toList());
 
-		// Set the resulting case for persons already enlisted as EventParticipants
-		List<EventParticipantDto> eventParticipantDtos =
+		List<String> alreadyLinkedCaseUuids = new ArrayList<>();
+
+		// Set the resulting case for persons already enlisted as event participants
+		List<EventParticipantDto> eventParticipants =
 			FacadeProvider.getEventParticipantFacade().getByEventAndPersons(eventReferenceDto.getUuid(), personUuids);
-		for (EventParticipantDto eventParticipantDto : eventParticipantDtos) {
-			String personUuid = eventParticipantDto.getPerson().getUuid();
-			if (eventParticipantDto.getResultingCase() != null) {
-				CaseReferenceDto resultingCase = caseByPersonUuid.get(personUuid).toReference();
-				if (resultingCase != null) {
-					eventParticipantDto.setResultingCase(resultingCase);
-				}
-			}
-			caseByPersonUuid.remove(personUuid);
-		}
 
-		Collection<CaseDataDto> remainingCases = caseByPersonUuid.values();
-		int casesAlreadyLinkedToEvent = cases.size() - remainingCases.size();
-
-		//Create EventParticipants for the remaining cases
-		if (!remainingCases.isEmpty()) {
-			List<String> remainingPersonUuids =
-				remainingCases.stream().map(caseDataDto -> caseDataDto.getPerson().getUuid()).collect(Collectors.toList());
-			List<PersonDto> remainingPersons = FacadeProvider.getPersonFacade().getByUuids(remainingPersonUuids);
-			HashMap<String, PersonDto> personByUuid = new HashMap<>();
-			remainingPersons.stream().forEach(personDto -> personByUuid.put(personDto.getUuid(), personDto));
-
-			remainingCases.stream().forEach(caseDataDto -> {
-				EventParticipantDto ep = EventParticipantDto.buildFromCase(
-					caseDataDto.toReference(),
-					personByUuid.get(caseDataDto.getPerson().getUuid()),
-					eventReferenceDto,
-					UserProvider.getCurrent().getUserReference());
+		eventParticipants.forEach(ep -> {
+			String personUuid = ep.getPerson().getUuid();
+			if (ep.getResultingCase() == null) {
+				CaseDataDto resultingCase = casesByPersonUuids.get(personUuid);
+				ep.setResultingCase(resultingCase.toReference());
 				FacadeProvider.getEventParticipantFacade().save(ep);
-			});
-		}
+				alreadyLinkedCaseUuids.add(resultingCase.getUuid());
+			}
+			alreadyLinkedCaseUuids.add(ep.getResultingCase().getUuid());
+			casesByPersonUuids.remove(personUuid);
+		});
 
-		String message = remainingCases.isEmpty()
-			? I18nProperties.getString(Strings.messageAllCasesAlreadyInEvent)
-			: casesAlreadyLinkedToEvent == 0
-				? I18nProperties.getString(Strings.messageAllCasesLinkedToEvent)
-				: String.format(I18nProperties.getString(Strings.messageCountCasesAlreadyInEvent), casesAlreadyLinkedToEvent);
+		List<String> remainingPersonUuids =
+			casesByPersonUuids.values().stream().map(caseDataDto -> caseDataDto.getPerson().getUuid()).collect(Collectors.toList());
+		List<PersonDto> remainingPersons = FacadeProvider.getPersonFacade().getByUuids(remainingPersonUuids);
+		Map<String, PersonDto> personByUuid = remainingPersons.stream().collect(Collectors.toMap(EntityDto::getUuid, Functions.identity()));
 
-		SormasUI.refreshView();
-		NotificationHelper.showNotification(message, Type.HUMANIZED_MESSAGE, 10000);
+		// Create event participants for the remaining cases
+		new BulkOperationHandler<CaseDataDto>(
+			Strings.messageAllCasesLinkedToEvent,
+			null,
+			Strings.headingSomeCasesAlreadyInEvent,
+			Strings.headingCasesNotLinked,
+			Strings.messageCountCasesAlreadyInEvent,
+			null,
+			null,
+			Strings.messageCountCasesNotLinkableAccessDeniedReason,
+			Strings.messageAllCasesAlreadyInEvent,
+			Strings.infoBulkProcessFinishedWithSkipsOutsideJurisdictionOrNotEligible,
+			Strings.infoBulkProcessFinishedWithoutSuccess).doBulkOperation(batch -> {
+				List<ProcessedEntity> processedCases = new ArrayList<>();
+
+				batch.forEach(caseDataDto -> {
+					try {
+						if (!alreadyLinkedCaseUuids.contains(caseDataDto.getUuid())) {
+							EventParticipantDto ep = EventParticipantDto.buildFromCase(
+								caseDataDto.toReference(),
+								personByUuid.get(caseDataDto.getPerson().getUuid()),
+								eventReferenceDto,
+								UiUtil.getUserReference());
+							FacadeProvider.getEventParticipantFacade().save(ep);
+							processedCases.add(new ProcessedEntity(caseDataDto.getUuid(), ProcessedEntityStatus.SUCCESS));
+						} else {
+							processedCases.add(new ProcessedEntity(caseDataDto.getUuid(), ProcessedEntityStatus.NOT_ELIGIBLE));
+						}
+					} catch (AccessDeniedException e) {
+						processedCases.add(new ProcessedEntity(caseDataDto.getUuid(), ProcessedEntityStatus.ACCESS_DENIED_FAILURE));
+						logger.error(
+							"The event participant for case with uuid {} could not be linked due to an AccessDeniedException",
+							caseDataDto.getUuid(),
+							e);
+					} catch (Exception e) {
+						processedCases.add(new ProcessedEntity(caseDataDto.getUuid(), ProcessedEntityStatus.INTERNAL_FAILURE));
+						logger.error("The event participant for case with uuid {} could not be linked due to an Exception", caseDataDto.getUuid(), e);
+					}
+				});
+
+				return processedCases;
+			}, new ArrayList<>(cases), callback);
 	}
 
 	private void linkContactsToEvent(EventReferenceDto eventReferenceDto, List<ContactDto> contacts, Consumer<List<ContactDto>> callback) {
@@ -343,24 +382,51 @@ public class EventController {
 		List<PersonDto> remainingPersons = FacadeProvider.getPersonFacade().getByUuids(new ArrayList<>(contactByPersonUuid.keySet()));
 		Map<String, PersonDto> personByUuid = remainingPersons.stream().collect(Collectors.toMap(EntityDto::getUuid, Functions.identity()));
 
-		UserReferenceDto currentUser = UserProvider.getCurrent().getUserReference();
-
 		new BulkOperationHandler<ContactDto>(
 			Strings.messageAllContactsLinkedToEvent,
 			null,
 			Strings.headingSomeContactsAlreadyInEvent,
+			Strings.headingContactsNotLinked,
 			Strings.messageCountContactsAlreadyInEvent,
-			Strings.messageSomeContactsLinkedToEvent,
+			null,
+			null,
+			Strings.messageCountContactsNotLinkableAccessDeniedReason,
 			Strings.messageAllContactsAlreadyInEvent,
-			null).doBulkOperation(batch -> {
+			Strings.infoBulkProcessFinishedWithSkipsOutsideJurisdictionOrNotEligible,
+			Strings.infoBulkProcessFinishedWithoutSuccess).doBulkOperation(batch -> {
+				List<ProcessedEntity> processedContacts = new ArrayList<>();
+
 				batch.forEach(contactDataDto -> {
-					EventParticipantDto ep =
-						EventParticipantDto.buildFromPerson(personByUuid.get(contactDataDto.getPerson().getUuid()), eventReferenceDto, currentUser);
-					FacadeProvider.getEventParticipantFacade().save(ep);
+					try {
+						if (!alreadyLinkedContacts.contains(contactDataDto)) {
+
+							EventParticipantDto ep = EventParticipantDto.buildFromPerson(
+								personByUuid.get(contactDataDto.getPerson().getUuid()),
+								eventReferenceDto,
+								UiUtil.getUserReference());
+
+							FacadeProvider.getEventParticipantFacade().save(ep);
+							processedContacts.add(new ProcessedEntity(contactDataDto.getUuid(), ProcessedEntityStatus.SUCCESS));
+						} else {
+							processedContacts.add(new ProcessedEntity(contactDataDto.getUuid(), ProcessedEntityStatus.NOT_ELIGIBLE));
+						}
+					} catch (AccessDeniedException e) {
+						processedContacts.add(new ProcessedEntity(contactDataDto.getUuid(), ProcessedEntityStatus.ACCESS_DENIED_FAILURE));
+						logger.error(
+							"The event participant for contact with uuid {} could not be linked due to an AccessDeniedException",
+							contactDataDto.getUuid(),
+							e);
+					} catch (Exception e) {
+						processedContacts.add(new ProcessedEntity(contactDataDto.getUuid(), ProcessedEntityStatus.INTERNAL_FAILURE));
+						logger.error(
+							"The event participant for contact with uuid {} could not be linked due to an Exception",
+							contactDataDto.getUuid(),
+							e);
+					}
 				});
 
-				return batch.size();
-			}, new ArrayList<>(contacts), new ArrayList<>(contactByPersonUuid.values()), alreadyLinkedContacts, callback);
+				return processedContacts;
+			}, new ArrayList<>(contacts), callback);
 	}
 
 	public void selectEvent(EventGroupReferenceDto eventGroupReference) {
@@ -380,6 +446,45 @@ public class EventController {
 				Notification.show(I18nProperties.getString(Strings.messageEventLinkedToGroup), Type.TRAY_NOTIFICATION);
 				SormasUI.refreshView();
 			}
+		});
+
+		eventSelect.setSelectionChangeCallback((commitAllowed) -> {
+			component.getCommitButton().setEnabled(commitAllowed);
+		});
+
+		VaadinUiUtil.showModalPopupWindow(component, I18nProperties.getString(Strings.headingPickOrCreateEvent));
+	}
+
+	public void selectOrCreateEvent(EnvironmentDto environment) {
+
+		EventSelectionField eventSelect = new EventSelectionField(null, I18nProperties.getString(Strings.infoPickOrCreateEventForContact), null);
+		eventSelect.setWidth(1100, Sizeable.Unit.PIXELS);
+
+		final CommitDiscardWrapperComponent<EventSelectionField> component = new CommitDiscardWrapperComponent<>(eventSelect);
+		component.addCommitListener(() -> {
+			EventIndexDto selectedEvent = eventSelect.getValue();
+			if (selectedEvent != null) {
+
+				EventCriteria eventCriteria = new EventCriteria();
+				eventCriteria.setEnvironment(environment.toReference());
+				eventCriteria.setUserFilterIncluded(false);
+				List<EventIndexDto> environmentEvents = FacadeProvider.getEventFacade().getIndexList(eventCriteria, null, null, null);
+
+				EventReferenceDto eventReferenceDto = new EventReferenceDto(selectedEvent.getUuid());
+				if (!environmentEvents.contains(selectedEvent)) {
+					EnvironmentDto environmentDto = FacadeProvider.getEnvironmentFacade().getEnvironmentByUuid(environment.getUuid());
+					environmentDto.addEventReference(eventReferenceDto);
+					FacadeProvider.getEnvironmentFacade().save(environmentDto);
+				} else {
+					Notification notification =
+						new Notification(I18nProperties.getString(Strings.messageThisEventAlreadyLinkedToEnvironment), "", Type.HUMANIZED_MESSAGE);
+					notification.setDelayMsec(10000);
+					notification.show(Page.getCurrent());
+				}
+			} else {
+				create(environment);
+			}
+			SormasUI.refreshView();
 		});
 
 		eventSelect.setSelectionChangeCallback((commitAllowed) -> {
@@ -533,6 +638,11 @@ public class EventController {
 		Notification.show(notificationMessage, Type.TRAY_NOTIFICATION);
 	}
 
+	public void removeLinkEnvironmentEvent(EventDto event, EnvironmentReferenceDto environmentReference, String notificationMessage) {
+		FacadeProvider.getEventFacade().unlinkEnvironment(environmentReference, event);
+		Notification.show(notificationMessage, Type.TRAY_NOTIFICATION);
+	}
+
 	public void removeSuperordinateEvent(EventDto subordinateEvent, boolean reloadPage, String notificationMessage) {
 		subordinateEvent.setSuperordinateEvent(null);
 		FacadeProvider.getEventFacade().save(subordinateEvent);
@@ -565,7 +675,7 @@ public class EventController {
 		// Create new EventParticipant for this Person
 		final PersonDto personDto = FacadeProvider.getPersonFacade().getByUuid(caseDataDto.getPerson().getUuid());
 		final EventParticipantDto eventParticipantDto =
-			new EventParticipantDto().buildFromCase(caseRef, personDto, eventReferenceDto, UserProvider.getCurrent().getUserReference());
+			new EventParticipantDto().buildFromCase(caseRef, personDto, eventReferenceDto, UiUtil.getUserReference());
 		ControllerProvider.getEventParticipantController().createEventParticipant(eventReferenceDto, r -> {
 		}, eventParticipantDto);
 		return false;
@@ -574,7 +684,7 @@ public class EventController {
 	public void createEventParticipantWithContact(EventReferenceDto eventReferenceDto, ContactDto contact) {
 		final PersonDto personDto = FacadeProvider.getPersonFacade().getByUuid(contact.getPerson().getUuid());
 		final EventParticipantDto eventParticipantDto =
-			new EventParticipantDto().buildFromPerson(personDto, eventReferenceDto, UserProvider.getCurrent().getUserReference());
+			new EventParticipantDto().buildFromPerson(personDto, eventReferenceDto, UiUtil.getUserReference());
 		ControllerProvider.getEventParticipantController().createEventParticipant(eventReferenceDto, r -> {
 		}, eventParticipantDto);
 	}
@@ -582,7 +692,7 @@ public class EventController {
 	public void createEventParticipantWithPerson(EventReferenceDto eventReferenceDto, PersonReferenceDto personReference) {
 		final PersonDto personDto = FacadeProvider.getPersonFacade().getByUuid(personReference.getUuid());
 		final EventParticipantDto eventParticipantDto =
-			new EventParticipantDto().buildFromPerson(personDto, eventReferenceDto, UserProvider.getCurrent().getUserReference());
+			new EventParticipantDto().buildFromPerson(personDto, eventReferenceDto, UiUtil.getUserReference());
 		ControllerProvider.getEventParticipantController().createEventParticipant(eventReferenceDto, r -> {
 		}, eventParticipantDto);
 	}
@@ -658,7 +768,7 @@ public class EventController {
 		}
 		final CommitDiscardWrapperComponent<EventDataForm> editView = new CommitDiscardWrapperComponent<EventDataForm>(
 			eventCreateForm,
-			UserProvider.getCurrent().hasUserRight(UserRight.EVENT_CREATE),
+			UiUtil.permitted(UserRight.EVENT_CREATE),
 			eventCreateForm.getFieldGroup());
 
 		CaseDataDto finalCaseDataDto = caseDataDto;
@@ -673,7 +783,7 @@ public class EventController {
 
 					linkCaseToEvent(createdEvent, finalCaseDataDto, caseRef);
 					SormasUI.refreshView();
-				} else if (UserProvider.getCurrent().hasUserRight(UserRight.EVENTPARTICIPANT_VIEW)) {
+				} else if (UiUtil.permitted(UserRight.EVENTPARTICIPANT_VIEW)) {
 					navigateToParticipants(dto.getUuid());
 				} else {
 					navigateToData(dto.getUuid());
@@ -684,7 +794,9 @@ public class EventController {
 		return editView;
 	}
 
-	public CommitDiscardWrapperComponent<EventDataForm> getEventCreateComponentForCaseList(List<CaseReferenceDto> caseRefs) {
+	public CommitDiscardWrapperComponent<EventDataForm> getEventCreateComponentForCaseList(
+		List<CaseReferenceDto> caseRefs,
+		Consumer<List<CaseReferenceDto>> callback) {
 
 		List<CaseDataDto> caseDataDtos =
 			FacadeProvider.getCaseFacade().getByUuids(caseRefs.stream().map(c -> c.getUuid()).collect(Collectors.toList()));
@@ -692,10 +804,8 @@ public class EventController {
 		EventDataForm eventCreateForm = new EventDataForm(true, false, true); // Valid because jurisdiction doesn't matter for entities that are about to be created
 		eventCreateForm.setValue(createNewEvent(caseDataDtos.stream().findFirst().get().getDisease()));
 		eventCreateForm.getField(EventDto.DISEASE).setReadOnly(true);
-		final CommitDiscardWrapperComponent<EventDataForm> editView = new CommitDiscardWrapperComponent<>(
-			eventCreateForm,
-			UserProvider.getCurrent().hasUserRight(UserRight.EVENT_CREATE),
-			eventCreateForm.getFieldGroup());
+		final CommitDiscardWrapperComponent<EventDataForm> editView =
+			new CommitDiscardWrapperComponent<>(eventCreateForm, UiUtil.permitted(UserRight.EVENT_CREATE), eventCreateForm.getFieldGroup());
 
 		List<CaseDataDto> finalCaseDataDtos = caseDataDtos;
 		editView.addCommitListener(() -> {
@@ -704,7 +814,10 @@ public class EventController {
 				FacadeProvider.getEventFacade().save(dto);
 				Notification.show(I18nProperties.getString(Strings.messageEventCreated), Type.WARNING_MESSAGE);
 
-				linkCasesToEvent(new EventReferenceDto(dto.getUuid()), finalCaseDataDtos);
+				linkCasesToEvent(
+					new EventReferenceDto(dto.getUuid()),
+					finalCaseDataDtos,
+					remaining -> callback.accept(remaining.stream().map(CaseDataDto::toReference).collect(Collectors.toList())));
 			}
 		});
 
@@ -723,7 +836,7 @@ public class EventController {
 		eventCreateForm.getField(EventDto.DISEASE).setReadOnly(true);
 		final CommitDiscardWrapperComponent<EventDataForm> editView = new CommitDiscardWrapperComponent<EventDataForm>(
 			eventCreateForm,
-			UserProvider.getCurrent().hasUserRight(UserRight.EVENT_CREATE),
+			UiUtil.permitted(UserRight.EVENT_CREATE),
 			eventCreateForm.getFieldGroup());
 
 		editView.addCommitListener(() -> {
@@ -747,10 +860,8 @@ public class EventController {
 		EventDataForm eventCreateForm = new EventDataForm(true, false, true); // Valid because jurisdiction doesn't matter for entities that are about to be created
 		eventCreateForm.setValue(createNewEvent());
 
-		final CommitDiscardWrapperComponent<EventDataForm> editView = new CommitDiscardWrapperComponent<>(
-			eventCreateForm,
-			UserProvider.getCurrent().hasUserRight(UserRight.EVENT_CREATE),
-			eventCreateForm.getFieldGroup());
+		final CommitDiscardWrapperComponent<EventDataForm> editView =
+			new CommitDiscardWrapperComponent<>(eventCreateForm, UiUtil.permitted(UserRight.EVENT_CREATE), eventCreateForm.getFieldGroup());
 
 		editView.addCommitListener(() -> {
 			if (!eventCreateForm.getFieldGroup().isModified()) {
@@ -774,10 +885,8 @@ public class EventController {
 		eventCreateForm.setValue(createNewEvent(contact.getDisease()));
 		eventCreateForm.getField(EventDto.DISEASE).setReadOnly(true);
 
-		final CommitDiscardWrapperComponent<EventDataForm> editView = new CommitDiscardWrapperComponent<>(
-			eventCreateForm,
-			UserProvider.getCurrent().hasUserRight(UserRight.EVENT_CREATE),
-			eventCreateForm.getFieldGroup());
+		final CommitDiscardWrapperComponent<EventDataForm> editView =
+			new CommitDiscardWrapperComponent<>(eventCreateForm, UiUtil.permitted(UserRight.EVENT_CREATE), eventCreateForm.getFieldGroup());
 
 		editView.addCommitListener(() -> {
 			if (!eventCreateForm.getFieldGroup().isModified()) {
@@ -795,6 +904,34 @@ public class EventController {
 		return editView;
 	}
 
+	public CommitDiscardWrapperComponent<EventDataForm> getEventCreateComponent(EnvironmentDto environment) {
+
+		EventDataForm eventCreateForm = new EventDataForm(true, false, true); // Valid because jurisdiction doesn't matter for entities that are about to be created
+		eventCreateForm.setValue(createNewEvent(null));
+		eventCreateForm.getField(EventDto.DISEASE).setReadOnly(true);
+
+		final CommitDiscardWrapperComponent<EventDataForm> editView =
+			new CommitDiscardWrapperComponent<>(eventCreateForm, UiUtil.permitted(UserRight.EVENT_CREATE), eventCreateForm.getFieldGroup());
+
+		editView.addCommitListener(() -> {
+			if (!eventCreateForm.getFieldGroup().isModified()) {
+				EventDto eventDto = eventCreateForm.getValue();
+				EnvironmentReferenceDto referenceDto = new EnvironmentReferenceDto(environment.getUuid());
+				eventDto.getEnvironmentReferenceDtos().add(referenceDto);
+				FacadeProvider.getEventFacade().save(eventDto);
+				Notification.show(I18nProperties.getString(Strings.messageEventCreated), Type.TRAY_NOTIFICATION);
+				// maintining the relation in both sides for event and environment
+				EnvironmentDto environmentDto = FacadeProvider.getEnvironmentFacade().getByUuid(environment.getUuid());
+				EventReferenceDto createdEvent = new EventReferenceDto(eventDto.getUuid());
+				environmentDto.getEventReferenceDtos().add(createdEvent);
+				FacadeProvider.getEnvironmentFacade().save(environmentDto);
+				SormasUI.refreshView();
+			}
+		});
+
+		return editView;
+	}
+
 	public CommitDiscardWrapperComponent<EventDataForm> getEventCreateComponent(
 		EventReferenceDto superOrSubordinateEventRef,
 		boolean createSuperordinateEvent) {
@@ -805,7 +942,7 @@ public class EventController {
 		form.getField(EventDto.DISEASE).setReadOnly(true);
 
 		final CommitDiscardWrapperComponent<EventDataForm> component =
-			new CommitDiscardWrapperComponent<>(form, UserProvider.getCurrent().hasAllUserRights(UserRight.EVENT_CREATE), form.getFieldGroup());
+			new CommitDiscardWrapperComponent<>(form, UiUtil.permitted(UserRight.EVENT_CREATE), form.getFieldGroup());
 
 		component.addCommitListener(() -> {
 			if (!form.getFieldGroup().isModified()) {
@@ -857,7 +994,7 @@ public class EventController {
 			if (!eventEditForm.getFieldGroup().isModified()) {
 				EventDto eventDto = eventEditForm.getValue();
 
-				final UserDto user = UserProvider.getCurrent().getUser();
+				final UserDto user = UiUtil.getUser();
 				final RegionReferenceDto userRegion = user.getRegion();
 				final DistrictReferenceDto userDistrict = user.getDistrict();
 				final RegionReferenceDto epEventRegion = eventDto.getEventLocation().getRegion();
@@ -883,38 +1020,43 @@ public class EventController {
 			}
 		});
 
-		final String uuid = event.getUuid();
-		if (UserProvider.getCurrent().hasUserRight(UserRight.EVENT_DELETE)) {
-			editView.addDeleteWithReasonOrRestoreListener((deleteDetails) -> {
-				if (!existEventParticipantsLinkedToEvent(event)) {
-					try {
-						FacadeProvider.getEventFacade().delete(uuid, deleteDetails);
-					} catch (ExternalSurveillanceToolRuntimeException e) {
-						Notification.show(
-							String.format(
-								I18nProperties.getString(Strings.ExternalSurveillanceToolGateway_notificationEntryNotDeleted),
-								DataHelper.getShortUuid(uuid)),
-							"",
-							Type.ERROR_MESSAGE);
+		if (UiUtil.getUserRoles().stream().anyMatch(userRoleDto -> !userRoleDto.isRestrictAccessToAssignedEntities())
+			|| DataHelper.equal(event.getResponsibleUser(), UiUtil.getUserReference())) {
+			final String uuid = event.getUuid();
+			if (UiUtil.permitted(UserRight.EVENT_DELETE)) {
+				editView.addDeleteWithReasonOrRestoreListener((deleteDetails) -> {
+					if (!existEventParticipantsLinkedToEvent(event)) {
+						try {
+							FacadeProvider.getEventFacade().delete(uuid, deleteDetails);
+						} catch (ExternalSurveillanceToolRuntimeException e) {
+							Notification.show(
+								String.format(
+									I18nProperties.getString(Strings.ExternalSurveillanceToolGateway_notificationEntryNotDeleted),
+									DataHelper.getShortUuid(uuid)),
+								"",
+								Type.ERROR_MESSAGE);
+						}
+					} else {
+						VaadinUiUtil.showSimplePopupWindow(
+							I18nProperties.getString(Strings.headingEventNotDeleted),
+							I18nProperties.getString(Strings.messageEventsNotDeletedLinkedEntitiesReason));
 					}
-				} else {
-					VaadinUiUtil.showSimplePopupWindow(
-						I18nProperties.getString(Strings.headingEventNotDeleted),
-						I18nProperties.getString(Strings.messageEventsNotDeletedLinkedEntitiesReason));
-				}
-				UI.getCurrent().getNavigator().navigateTo(EventsView.VIEW_NAME);
-			}, getDeleteConfirmationDetails(Collections.singletonList(eventUuid)), (deleteDetails) -> {
-				FacadeProvider.getEventFacade().restore(uuid);
-				UI.getCurrent().getNavigator().navigateTo(EventsView.VIEW_NAME);
-			}, I18nProperties.getString(Strings.entityEvent), uuid, FacadeProvider.getEventFacade());
-		}
+					UI.getCurrent().getNavigator().navigateTo(EventsView.VIEW_NAME);
+				}, getDeleteConfirmationDetails(Collections.singletonList(eventUuid)), (deleteDetails) -> {
+					FacadeProvider.getEventFacade().restore(uuid);
+					UI.getCurrent().getNavigator().navigateTo(EventsView.VIEW_NAME);
+				}, I18nProperties.getString(Strings.entityEvent), uuid, FacadeProvider.getEventFacade());
+			}
 
-		// Initialize 'Archive' button
-		if (UserProvider.getCurrent().hasUserRight(UserRight.EVENT_ARCHIVE)) {
-			ControllerProvider.getArchiveController().addArchivingButton(event, ArchiveHandlers.forEvent(), editView, () -> {
-				ViewModelProviders.of(EventParticipantsView.class).get(EventParticipantsViewConfiguration.class).setRelevanceStatusChangedEvent(null);
-				navigateToData(uuid);
-			});
+			// Initialize 'Archive' button
+			if (UiUtil.permitted(UserRight.EVENT_ARCHIVE)) {
+				ControllerProvider.getArchiveController().addArchivingButton(event, ArchiveHandlers.forEvent(), editView, () -> {
+					ViewModelProviders.of(EventParticipantsView.class)
+						.get(EventParticipantsViewConfiguration.class)
+						.setRelevanceStatusChangedEvent(null);
+					navigateToData(uuid);
+				});
+			}
 		}
 
 		editView.restrictEditableComponentsOnEditView(
@@ -971,6 +1113,7 @@ public class EventController {
 			boolean eventManagementStatusChange = form.getEventManagementStatusCheckbox().getValue();
 
 			List<EventIndexDto> selectedEventsCpy = new ArrayList<>(selectedEvents);
+
 			BulkOperationHandler.<EventIndexDto> forBulkEdit()
 				.doBulkOperation(
 					selectedEntries -> eventFacade.saveBulkEvents(
@@ -980,8 +1123,6 @@ public class EventController {
 						eventInvestigationStatusChange,
 						eventManagementStatusChange),
 					selectedEventsCpy,
-					null,
-					null,
 					bulkOperationCallback(eventGrid, popupWindow));
 		});
 
@@ -1004,35 +1145,16 @@ public class EventController {
 	}
 
 	public EventDto createNewEvent() {
-		return EventDto.build(FacadeProvider.getCountryFacade().getServerCountry(), UserProvider.getCurrent().getUser());
+		return EventDto.build(FacadeProvider.getCountryFacade().getServerCountry(), UiUtil.getUser());
 	}
 
 	public EventDto createNewEvent(Disease disease) {
-		return EventDto.build(FacadeProvider.getCountryFacade().getServerCountry(), UserProvider.getCurrent().getUser(), disease);
+		return EventDto.build(FacadeProvider.getCountryFacade().getServerCountry(), UiUtil.getUser(), disease);
 	}
 
 	public void deleteAllSelectedItems(Collection<EventIndexDto> selectedRows, EventGrid eventGrid) {
-
-		Collection<EventIndexDto> ineligibleEvents = new ArrayList<>();
-		selectedRows.stream().forEach(row -> {
-			List<EventParticipantDto> eventParticipantList =
-				FacadeProvider.getEventParticipantFacade().getAllActiveEventParticipantsByEvent(row.getUuid());
-			if (eventParticipantList.size() > 0) {
-				ineligibleEvents.add(row);
-			}
-		});
-
-		Collection<EventIndexDto> eligibleEvents = ineligibleEvents.size() > 0
-			? selectedRows.stream().filter(row -> !ineligibleEvents.contains(row)).collect(Collectors.toCollection(ArrayList::new))
-			: selectedRows;
-
 		ControllerProvider.getDeleteRestoreController()
-			.deleteAllSelectedItems(
-				selectedRows,
-				eligibleEvents,
-				ineligibleEvents,
-				DeleteRestoreHandlers.forEvent(),
-				bulkOperationCallback(eventGrid, null));
+			.deleteAllSelectedItems(selectedRows, DeleteRestoreHandlers.forEvent(), bulkOperationCallback(eventGrid, null));
 	}
 
 	public void restoreSelectedEvents(Collection<EventIndexDto> selectedRows, EventGrid eventGrid) {

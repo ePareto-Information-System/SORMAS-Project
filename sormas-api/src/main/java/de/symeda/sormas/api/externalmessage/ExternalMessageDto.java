@@ -1,6 +1,6 @@
 /*
  * SORMAS® - Surveillance Outbreak Response Management & Analysis System
- * Copyright © 2016-2022 Helmholtz-Zentrum für Infektionsforschung GmbH (HZI)
+ * Copyright © 2016-2026 SORMAS Foundation gGmbH
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
@@ -19,27 +19,39 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
+import javax.annotation.Nullable;
 import javax.validation.constraints.Size;
 
 import de.symeda.sormas.api.CountryHelper;
 import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.audit.AuditIncludeProperty;
 import de.symeda.sormas.api.audit.AuditedClass;
+import de.symeda.sormas.api.caze.CaseClassification;
+import de.symeda.sormas.api.caze.RadiographyCompatibility;
+import de.symeda.sormas.api.caze.VaccinationStatus;
 import de.symeda.sormas.api.caze.surveillancereport.SurveillanceReportReferenceDto;
+import de.symeda.sormas.api.clinicalcourse.ComplianceWithTreatment;
 import de.symeda.sormas.api.disease.DiseaseVariant;
+import de.symeda.sormas.api.exposure.ModeOfTransmission;
 import de.symeda.sormas.api.externalmessage.labmessage.SampleReportDto;
+import de.symeda.sormas.api.externalmessage.survey.ExternalSurveyResponseData;
 import de.symeda.sormas.api.feature.FeatureType;
 import de.symeda.sormas.api.i18n.Validations;
 import de.symeda.sormas.api.infrastructure.country.CountryReferenceDto;
+import de.symeda.sormas.api.infrastructure.facility.FacilityReferenceDto;
+import de.symeda.sormas.api.person.CauseOfDeath;
 import de.symeda.sormas.api.person.PhoneNumberType;
 import de.symeda.sormas.api.person.PresentCondition;
 import de.symeda.sormas.api.person.Sex;
 import de.symeda.sormas.api.sormastosormas.SormasToSormasShareableDto;
+import de.symeda.sormas.api.symptoms.SymptomsDto;
 import de.symeda.sormas.api.user.UserReferenceDto;
 import de.symeda.sormas.api.utils.DataHelper;
 import de.symeda.sormas.api.utils.DependingOnFeatureType;
 import de.symeda.sormas.api.utils.FieldConstraints;
 import de.symeda.sormas.api.utils.HideForCountriesExcept;
+import de.symeda.sormas.api.utils.SensitiveData;
+import de.symeda.sormas.api.utils.YesNoUnknown;
 
 @AuditedClass
 @DependingOnFeatureType(featureType = FeatureType.EXTERNAL_MESSAGES)
@@ -52,7 +64,9 @@ public class ExternalMessageDto extends SormasToSormasShareableDto {
 	public static final String DISEASE_VARIANT = "diseaseVariant";
 	public static final String DISEASE_VARIANT_DETAILS = "diseaseVariantDetails";
 	public static final String MESSAGE_DATE_TIME = "messageDateTime";
+	public static final String CASE_CLASSIFICATION = "caseClassification";
 	public static final String CASE_REPORT_DATE = "caseReportDate";
+	public static final String CASE_SYMPTOMS = "caseSymptoms";
 	public static final String REPORTER_NAME = "reporterName";
 	public static final String REPORTER_EXTERNAL_ID = "reporterExternalId";
 	public static final String REPORTER_POSTAL_CODE = "reporterPostalCode";
@@ -73,6 +87,13 @@ public class ExternalMessageDto extends SormasToSormasShareableDto {
 	public static final String PERSON_STREET = "personStreet";
 	public static final String PERSON_HOUSE_NUMBER = "personHouseNumber";
 	public static final String PERSON_COUNTRY = "personCountry";
+	public static final String PERSON_FACILITY = "personFacility";
+	public static final String PERSON_GUARDIAN_FIRST_NAME = "personGuardianFirstName";
+	public static final String PERSON_GUARDIAN_LAST_NAME = "personGuardianLastName";
+	public static final String PERSON_GUARDIAN_RELATIONSHIP = "personGuardianRelationship";
+	public static final String PERSON_GUARDIAN_PHONE = "personGuardianPhone";
+	public static final String PERSON_GUARDIAN_EMAIL = "personGuardianEmail";
+	public static final String PERSON_OCCUPATION = "personOccupation";
 	public static final String EXTERNAL_MESSAGE_DETAILS = "externalMessageDetails";
 	public static final String PROCESSED = "processed";
 	public static final String REPORT_ID = "reportId";
@@ -80,6 +101,33 @@ public class ExternalMessageDto extends SormasToSormasShareableDto {
 	public static final String STATUS = "status";
 	public static final String ASSIGNEE = "assignee";
 	public static final String SURVEILLANCE_REPORT = "surveillanceReport";
+	public static final String AUTOMATIC_PROCESSING_POSSIBLE = "automaticProcessingPossible";
+	public static final String NOTIFIER_FIRST_NAME = "notifierFirstName";
+	public static final String NOTIFIER_LAST_NAME = "notifierLastName";
+	public static final String NOTIFIER_REGISTRATION_NUMBER = "notifierRegistrationNumber";
+	public static final String NOTIFIER_ADDRESS = "notifierAddress";
+	public static final String NOTIFIER_EMAIL = "notifierEmail";
+	public static final String NOTIFIER_PHONE = "notifierPhone";
+	public static final String TREATMENT_STARTED = "treatmentStarted";
+	public static final String TREATMENT_NOT_APPLICABLE = "treatmentNotApplicable";
+	public static final String TREATMENT_STARTED_DATE = "treatmentStartedDate";
+	public static final String DIAGNOSTIC_DATE = "diagnosticDate";
+	public static final String ACTIVITIES_AS_CASE = "activitiesAsCase";
+	public static final String EXPOSURES = "exposures";
+	public static final String ADDITIONAL_PERSON_CONTACT_DETAILS = "additionalPersonContactDetails";
+	public static final String ADDITIONAL_PERSON_ADDRESSES = "additionalPersonAddresses";
+	public static final String RADIOGRAPHY_COMPATIBILITY = "radiographyCompatibility";
+	public static final String OTHER_DIAGNOSTIC_CRITERIA = "otherDiagnosticCriteria";
+	public static final String TUBERCULOSIS = "tuberculosis";
+	public static final String HIV = "hiv";
+	public static final String HIV_ART = "hivArt";
+	public static final String TUBERCULOSIS_INFECTION_YEAR = "tuberculosisInfectionYear";
+	public static final String PREVIOUS_TUBERCULOSIS_TREATMENT = "previousTuberculosisTreatment";
+	public static final String COMPLIANCE_WITH_TREATMENT = "complianceWithTreatment";
+	public static final String MALARIA = "malaria";
+	public static final String MALARIA_INFECTED_YEAR = "malariaInfectedYear";
+	public static final String AIRPORT_WORKER = "airportWorker";
+	public static final String HEALTHCARE_PROFESSIONAL = "healthcareProfessional";
 
 
 	@AuditIncludeProperty
@@ -90,7 +138,10 @@ public class ExternalMessageDto extends SormasToSormasShareableDto {
 	private String diseaseVariantDetails;
 	@AuditIncludeProperty
 	private Date messageDateTime;
+
+	private CaseClassification caseClassification;
 	private Date caseReportDate;
+	private SymptomsDto caseSymptoms;
 
 	@Size(max = FieldConstraints.CHARACTER_LIMIT_SMALL, message = Validations.textTooLong)
 	private String reporterName;
@@ -127,12 +178,37 @@ public class ExternalMessageDto extends SormasToSormasShareableDto {
 	private String personHouseNumber;
 	@HideForCountriesExcept(countries = CountryHelper.COUNTRY_CODE_LUXEMBOURG)
 	private CountryReferenceDto personCountry;
+	@HideForCountriesExcept(countries = CountryHelper.COUNTRY_CODE_LUXEMBOURG)
+	private FacilityReferenceDto personFacility;
 	@Size(max = FieldConstraints.CHARACTER_LIMIT_SMALL, message = Validations.textTooLong)
 	private String personPhone;
 	@HideForCountriesExcept(countries = CountryHelper.COUNTRY_CODE_LUXEMBOURG)
 	private PhoneNumberType personPhoneNumberType;
 	@Size(max = FieldConstraints.CHARACTER_LIMIT_SMALL, message = Validations.textTooLong)
 	private String personEmail;
+	@Size(max = FieldConstraints.CHARACTER_LIMIT_SMALL, message = Validations.textTooLong)
+	private String personGuardianFirstName;
+	@Size(max = FieldConstraints.CHARACTER_LIMIT_SMALL, message = Validations.textTooLong)
+	private String personGuardianLastName;
+	@Size(max = FieldConstraints.CHARACTER_LIMIT_SMALL, message = Validations.textTooLong)
+	private String personGuardianRelationship;
+	@Size(max = FieldConstraints.CHARACTER_LIMIT_SMALL, message = Validations.textTooLong)
+	private String personGuardianPhone;
+	@Size(max = FieldConstraints.CHARACTER_LIMIT_SMALL, message = Validations.textTooLong)
+	private String personGuardianEmail;
+	@Size(max = FieldConstraints.CHARACTER_LIMIT_DEFAULT, message = Validations.textTooLong)
+	private String personOccupation;
+	private YesNoUnknown treatmentStarted;
+	private Boolean treatmentNotApplicable;
+	private Date treatmentStartedDate;
+	private Date diagnosticDate;
+	private Date deceasedDate;
+	private CauseOfDeath causeOfDeath;
+	private Disease causeOfDeathDisease;
+	@SensitiveData
+	@Size(max = FieldConstraints.CHARACTER_LIMIT_DEFAULT, message = Validations.textTooLong)
+	private String causeOfDeathDetails;
+
 	@AuditIncludeProperty
 	private List<SampleReportDto> sampleReports;
 	@AuditIncludeProperty
@@ -140,6 +216,12 @@ public class ExternalMessageDto extends SormasToSormasShareableDto {
 
 	@Size(max = FieldConstraints.CHARACTER_LIMIT_TEXT, message = Validations.textTooLong)
 	private String externalMessageDetails;
+	@Size(max = FieldConstraints.CHARACTER_LIMIT_TEXT, message = Validations.textTooLong)
+	private String caseComments;
+
+	/**
+	 * Used as deduplication key for {@link ExternalMessageType#SURVEY_RESPONSE}.
+	 */
 	@Size(max = FieldConstraints.CHARACTER_LIMIT_DEFAULT, message = Validations.textTooLong)
 	private String reportId;
 
@@ -152,6 +234,71 @@ public class ExternalMessageDto extends SormasToSormasShareableDto {
 	 * Used in S2S context
 	 */
 	private UserReferenceDto reportingUser;
+
+	private boolean automaticProcessingPossible;
+
+	@Size(max = FieldConstraints.CHARACTER_LIMIT_TEXT, message = Validations.textTooLong)
+	private String personAdditionalDetails;
+
+	private VaccinationStatus vaccinationStatus;
+
+	private YesNoUnknown admittedToHealthFacility;
+
+	@Size(max = FieldConstraints.CHARACTER_LIMIT_DEFAULT, message = Validations.textTooLong)
+	private String hospitalizationFacilityName;
+	@Size(max = FieldConstraints.CHARACTER_LIMIT_DEFAULT, message = Validations.textTooLong)
+	private String hospitalizationFacilityExternalId;
+	@Size(max = FieldConstraints.CHARACTER_LIMIT_DEFAULT, message = Validations.textTooLong)
+	private String hospitalizationFacilityDepartment;
+	private Date hospitalizationAdmissionDate;
+	private Date hospitalizationDischargeDate;
+
+	@Size(max = FieldConstraints.CHARACTER_LIMIT_SMALL, message = Validations.textTooLong)
+	private String notifierFirstName;
+	@Size(max = FieldConstraints.CHARACTER_LIMIT_SMALL, message = Validations.textTooLong)
+	private String notifierLastName;
+	@Size(max = FieldConstraints.CHARACTER_LIMIT_SMALL, message = Validations.textTooLong)
+	private String notifierRegistrationNumber;
+	@Size(max = FieldConstraints.CHARACTER_LIMIT_TEXT, message = Validations.textTooLong)
+	private String notifierAddress;
+	@Size(max = FieldConstraints.CHARACTER_LIMIT_SMALL, message = Validations.textTooLong)
+	private String notifierEmail;
+	@Size(max = FieldConstraints.CHARACTER_LIMIT_SMALL, message = Validations.textTooLong)
+	private String notifierPhone;
+
+	private String activitiesAsCase;
+	private String exposures;
+	private String additionalPersonContactDetails;
+	private String additionalPersonAddresses;
+
+	private RadiographyCompatibility radiographyCompatibility;
+	@Size(max = FieldConstraints.CHARACTER_LIMIT_DEFAULT, message = Validations.textTooLong)
+	private String otherDiagnosticCriteria;
+
+	private YesNoUnknown tuberculosis;
+	private YesNoUnknown hiv;
+	private YesNoUnknown hivArt;
+
+	private Integer tuberculosisInfectionYear;
+	private YesNoUnknown previousTuberculosisTreatment;
+	private ComplianceWithTreatment complianceWithTreatment;
+	private Boolean tuberculosisDirectlyObservedTreatment;
+	private Boolean tuberculosisMdrXdrTuberculosis;
+	private Boolean tuberculosisBeijingLineage;
+
+	// Malaria and Dengue changes
+	private YesNoUnknown malaria;
+	private Integer malariaInfectedYear;
+	private YesNoUnknown airportWorker;
+	private YesNoUnknown healthcareProfessional;
+	private ModeOfTransmission modeOfTransmission;
+	private String modeOfTransmissionType;
+
+	/**
+	 * Will only be present for: {@link ExternalMessageType#SURVEY_RESPONSE} to represent the pair.
+	 */
+	@Nullable
+	private ExternalSurveyResponseData surveyResponseData;
 
 	public ExternalMessageType getType() {
 		return type;
@@ -193,12 +340,28 @@ public class ExternalMessageDto extends SormasToSormasShareableDto {
 		this.messageDateTime = messageDateTime;
 	}
 
+	public CaseClassification getCaseClassification() {
+		return caseClassification;
+	}
+
+	public void setCaseClassification(CaseClassification caseClassification) {
+		this.caseClassification = caseClassification;
+	}
+
 	public Date getCaseReportDate() {
 		return caseReportDate;
 	}
 
 	public void setCaseReportDate(Date caseReportDate) {
 		this.caseReportDate = caseReportDate;
+	}
+
+	public void setCaseSymptoms(SymptomsDto caseSymptoms) {
+		this.caseSymptoms = caseSymptoms;
+	}
+
+	public SymptomsDto getCaseSymptoms() {
+		return caseSymptoms;
 	}
 
 	public String getReporterName() {
@@ -353,6 +516,14 @@ public class ExternalMessageDto extends SormasToSormasShareableDto {
 		this.personCountry = personCountry;
 	}
 
+	public FacilityReferenceDto getPersonFacility() {
+		return personFacility;
+	}
+
+	public void setPersonFacility(FacilityReferenceDto personFacility) {
+		this.personFacility = personFacility;
+	}
+
 	public String getPersonPhone() {
 		return personPhone;
 	}
@@ -377,12 +548,68 @@ public class ExternalMessageDto extends SormasToSormasShareableDto {
 		this.personEmail = personEmail;
 	}
 
+	public String getPersonGuardianFirstName() {
+		return personGuardianFirstName;
+	}
+
+	public void setPersonGuardianFirstName(String personGuardianFirstName) {
+		this.personGuardianFirstName = personGuardianFirstName;
+	}
+
+	public String getPersonGuardianLastName() {
+		return personGuardianLastName;
+	}
+
+	public void setPersonGuardianLastName(String personGuardianLastName) {
+		this.personGuardianLastName = personGuardianLastName;
+	}
+
+	public String getPersonGuardianRelationship() {
+		return personGuardianRelationship;
+	}
+
+	public void setPersonGuardianRelationship(String personGuardianRelationship) {
+		this.personGuardianRelationship = personGuardianRelationship;
+	}
+
+	public String getPersonGuardianPhone() {
+		return personGuardianPhone;
+	}
+
+	public void setPersonGuardianPhone(String personGuardianPhone) {
+		this.personGuardianPhone = personGuardianPhone;
+	}
+
+	public String getPersonGuardianEmail() {
+		return personGuardianEmail;
+	}
+
+	public void setPersonGuardianEmail(String personGuardianEmail) {
+		this.personGuardianEmail = personGuardianEmail;
+	}
+
+	public String getPersonOccupation() {
+		return personOccupation;
+	}
+
+	public void setPersonOccupation(String personOccupation) {
+		this.personOccupation = personOccupation;
+	}
+
 	public String getExternalMessageDetails() {
 		return externalMessageDetails;
 	}
 
 	public void setExternalMessageDetails(String externalMessageDetails) {
 		this.externalMessageDetails = externalMessageDetails;
+	}
+
+	public String getCaseComments() {
+		return caseComments;
+	}
+
+	public void setCaseComments(String caseComments) {
+		this.caseComments = caseComments;
 	}
 
 	public ExternalMessageStatus getStatus() {
@@ -423,6 +650,142 @@ public class ExternalMessageDto extends SormasToSormasShareableDto {
 
 	public void setSurveillanceReport(SurveillanceReportReferenceDto surveillanceReport) {
 		this.surveillanceReport = surveillanceReport;
+	}
+
+	public VaccinationStatus getVaccinationStatus() {
+		return vaccinationStatus;
+	}
+
+	public void setVaccinationStatus(VaccinationStatus vaccinationStatus) {
+		this.vaccinationStatus = vaccinationStatus;
+	}
+
+	public YesNoUnknown getAdmittedToHealthFacility() {
+		return admittedToHealthFacility;
+	}
+
+	public void setAdmittedToHealthFacility(YesNoUnknown admittedToHealthFacility) {
+		this.admittedToHealthFacility = admittedToHealthFacility;
+	}
+
+	public String getHospitalizationFacilityName() {
+		return hospitalizationFacilityName;
+	}
+
+	public void setHospitalizationFacilityName(String hospitalizationFacilityName) {
+		this.hospitalizationFacilityName = hospitalizationFacilityName;
+	}
+
+	public String getHospitalizationFacilityExternalId() {
+		return hospitalizationFacilityExternalId;
+	}
+
+	public void setHospitalizationFacilityExternalId(String hospitalizationFacilityExternalId) {
+		this.hospitalizationFacilityExternalId = hospitalizationFacilityExternalId;
+	}
+
+	public String getHospitalizationFacilityDepartment() {
+		return hospitalizationFacilityDepartment;
+	}
+
+	public void setHospitalizationFacilityDepartment(String hospitalizationFacilityDepartment) {
+		this.hospitalizationFacilityDepartment = hospitalizationFacilityDepartment;
+	}
+
+	public Date getHospitalizationAdmissionDate() {
+		return hospitalizationAdmissionDate;
+	}
+
+	public void setHospitalizationAdmissionDate(Date hospitalizationAdmissionDate) {
+		this.hospitalizationAdmissionDate = hospitalizationAdmissionDate;
+	}
+
+	public Date getHospitalizationDischargeDate() {
+		return hospitalizationDischargeDate;
+	}
+
+	public void setHospitalizationDischargeDate(Date hospitalizationDischargeDate) {
+		this.hospitalizationDischargeDate = hospitalizationDischargeDate;
+	}
+
+	public String getNotifierFirstName() {
+		return notifierFirstName;
+	}
+
+	public void setNotifierFirstName(String notifierFirstName) {
+		this.notifierFirstName = notifierFirstName;
+	}
+
+	public String getNotifierLastName() {
+		return notifierLastName;
+	}
+
+	public void setNotifierLastName(String notifierLastName) {
+		this.notifierLastName = notifierLastName;
+	}
+
+	public String getNotifierRegistrationNumber() {
+		return notifierRegistrationNumber;
+	}
+
+	public void setNotifierRegistrationNumber(String notifierRegistrationNumber) {
+		this.notifierRegistrationNumber = notifierRegistrationNumber;
+	}
+
+	public String getNotifierAddress() {
+		return notifierAddress;
+	}
+
+	public void setNotifierAddress(String notifierAddress) {
+		this.notifierAddress = notifierAddress;
+	}
+
+	public String getNotifierEmail() {
+		return notifierEmail;
+	}
+
+	public void setNotifierEmail(String notifierEmail) {
+		this.notifierEmail = notifierEmail;
+	}
+
+	public String getNotifierPhone() {
+		return notifierPhone;
+	}
+
+	public void setNotifierPhone(String notifierPhone) {
+		this.notifierPhone = notifierPhone;
+	}
+
+	public YesNoUnknown getTreatmentStarted() {
+		return treatmentStarted;
+	}
+
+	public void setTreatmentStarted(YesNoUnknown treatmentStarted) {
+		this.treatmentStarted = treatmentStarted;
+	}
+
+	public Boolean getTreatmentNotApplicable() {
+		return treatmentNotApplicable;
+	}
+
+	public void setTreatmentNotApplicable(Boolean treatmentNotApplicable) {
+		this.treatmentNotApplicable = treatmentNotApplicable;
+	}
+
+	public Date getTreatmentStartedDate() {
+		return treatmentStartedDate;
+	}
+
+	public void setTreatmentStartedDate(Date treatmentStartedDate) {
+		this.treatmentStartedDate = treatmentStartedDate;
+	}
+
+	public Date getDiagnosticDate() {
+		return diagnosticDate;
+	}
+
+	public void setDiagnosticDate(Date diagnosticDate) {
+		this.diagnosticDate = diagnosticDate;
 	}
 
 	public static ExternalMessageDto build() {
@@ -495,4 +858,229 @@ public class ExternalMessageDto extends SormasToSormasShareableDto {
 		this.reportingUser = reportingUser;
 	}
 
+	public boolean isAutomaticProcessingPossible() {
+		return automaticProcessingPossible;
+	}
+
+	public void setAutomaticProcessingPossible(boolean automaticProcessingPossible) {
+		this.automaticProcessingPossible = automaticProcessingPossible;
+	}
+
+	public String getPersonAdditionalDetails() {
+		return personAdditionalDetails;
+	}
+
+	public void setPersonAdditionalDetails(String personAdditionalDetails) {
+		this.personAdditionalDetails = personAdditionalDetails;
+	}
+
+	public String getActivitiesAsCase() {
+		return activitiesAsCase;
+	}
+
+	public void setActivitiesAsCase(String activitiesAsCase) {
+		this.activitiesAsCase = activitiesAsCase;
+	}
+
+	public String getAdditionalPersonContactDetails() {
+		return additionalPersonContactDetails;
+	}
+
+	public void setAdditionalPersonContactDetails(String additionalPersonContactDetails) {
+		this.additionalPersonContactDetails = additionalPersonContactDetails;
+	}
+
+	public String getAdditionalPersonAddresses() {
+		return additionalPersonAddresses;
+	}
+
+	public void setAdditionalPersonAddresses(String additionalPersonAddresses) {
+		this.additionalPersonAddresses = additionalPersonAddresses;
+	}
+
+	public String getExposures() {
+		return exposures;
+	}
+
+	public void setExposures(String exposures) {
+		this.exposures = exposures;
+	}
+
+	public Date getDeceasedDate() {
+		return deceasedDate;
+	}
+
+	public void setDeceasedDate(Date deceasedDate) {
+		this.deceasedDate = deceasedDate;
+	}
+
+	public CauseOfDeath getCauseOfDeath() {
+		return causeOfDeath;
+	}
+
+	public void setCauseOfDeath(CauseOfDeath causeOfDeath) {
+		this.causeOfDeath = causeOfDeath;
+	}
+
+	public String getCauseOfDeathDetails() {
+		return causeOfDeathDetails;
+	}
+
+	public void setCauseOfDeathDetails(String causeOfDeathDetails) {
+		this.causeOfDeathDetails = causeOfDeathDetails;
+	}
+
+	public Disease getCauseOfDeathDisease() {
+		return causeOfDeathDisease;
+	}
+
+	public void setCauseOfDeathDisease(Disease causeOfDeathDisease) {
+		this.causeOfDeathDisease = causeOfDeathDisease;
+	}
+
+	public RadiographyCompatibility getRadiographyCompatibility() {
+		return radiographyCompatibility;
+	}
+
+	public void setRadiographyCompatibility(RadiographyCompatibility radiographyCompatibility) {
+		this.radiographyCompatibility = radiographyCompatibility;
+	}
+
+	public String getOtherDiagnosticCriteria() {
+		return otherDiagnosticCriteria;
+	}
+
+	public void setOtherDiagnosticCriteria(String otherDiagnosticCriteria) {
+		this.otherDiagnosticCriteria = otherDiagnosticCriteria;
+	}
+
+	public YesNoUnknown getTuberculosis() {
+		return tuberculosis;
+	}
+
+	public void setTuberculosis(YesNoUnknown tuberculosis) {
+		this.tuberculosis = tuberculosis;
+	}
+
+	public YesNoUnknown getHiv() {
+		return hiv;
+	}
+
+	public void setHiv(YesNoUnknown hiv) {
+		this.hiv = hiv;
+	}
+
+	public YesNoUnknown getHivArt() {
+		return hivArt;
+	}
+
+	public void setHivArt(YesNoUnknown hivArt) {
+		this.hivArt = hivArt;
+	}
+
+	public Integer getTuberculosisInfectionYear() {
+		return tuberculosisInfectionYear;
+	}
+
+	public void setTuberculosisInfectionYear(Integer tuberculosisInfectionYear) {
+		this.tuberculosisInfectionYear = tuberculosisInfectionYear;
+	}
+
+	public YesNoUnknown getPreviousTuberculosisTreatment() {
+		return previousTuberculosisTreatment;
+	}
+
+	public void setPreviousTuberculosisTreatment(YesNoUnknown previousTuberculosisTreatment) {
+		this.previousTuberculosisTreatment = previousTuberculosisTreatment;
+	}
+
+	public ComplianceWithTreatment getComplianceWithTreatment() {
+		return complianceWithTreatment;
+	}
+
+	public void setComplianceWithTreatment(ComplianceWithTreatment complianceWithTreatment) {
+		this.complianceWithTreatment = complianceWithTreatment;
+	}
+
+	public Boolean getTuberculosisDirectlyObservedTreatment() {
+		return tuberculosisDirectlyObservedTreatment;
+	}
+
+	public void setTuberculosisDirectlyObservedTreatment(Boolean tuberculosisDirectlyObservedTreatment) {
+		this.tuberculosisDirectlyObservedTreatment = tuberculosisDirectlyObservedTreatment;
+	}
+
+	public Boolean getTuberculosisMdrXdrTuberculosis() {
+		return tuberculosisMdrXdrTuberculosis;
+	}
+
+	public void setTuberculosisMdrXdrTuberculosis(Boolean tuberculosisMdrXdrTuberculosis) {
+		this.tuberculosisMdrXdrTuberculosis = tuberculosisMdrXdrTuberculosis;
+	}
+
+	public Boolean getTuberculosisBeijingLineage() {
+		return tuberculosisBeijingLineage;
+	}
+
+	public void setTuberculosisBeijingLineage(Boolean tuberculosisBeijingLineage) {
+		this.tuberculosisBeijingLineage = tuberculosisBeijingLineage;
+	}
+
+	public YesNoUnknown getMalaria() {
+		return malaria;
+	}
+
+	public void setMalaria(YesNoUnknown malaria) {
+		this.malaria = malaria;
+	}
+
+	public Integer getMalariaInfectedYear() {
+		return malariaInfectedYear;
+	}
+
+	public void setMalariaInfectedYear(Integer malariaInfectedYear) {
+		this.malariaInfectedYear = malariaInfectedYear;
+	}
+
+	public YesNoUnknown getAirportWorker() {
+		return airportWorker;
+	}
+
+	public void setAirportWorker(YesNoUnknown airportWorker) {
+		this.airportWorker = airportWorker;
+	}
+
+	public YesNoUnknown getHealthcareProfessional() {
+		return healthcareProfessional;
+	}
+
+	public void setHealthcareProfessional(YesNoUnknown healthcareProfessional) {
+		this.healthcareProfessional = healthcareProfessional;
+	}
+
+	public ModeOfTransmission getModeOfTransmission() {
+		return modeOfTransmission;
+	}
+
+	public void setModeOfTransmission(ModeOfTransmission modeOfTransmission) {
+		this.modeOfTransmission = modeOfTransmission;
+	}
+
+	public String getModeOfTransmissionType() {
+		return modeOfTransmissionType;
+	}
+
+	public void setModeOfTransmissionType(String modeOfTransmissionType) {
+		this.modeOfTransmissionType = modeOfTransmissionType;
+	}
+
+	@Nullable
+	public ExternalSurveyResponseData getSurveyResponseData() {
+		return surveyResponseData;
+	}
+
+	public ExternalMessageDto setSurveyResponseData(@Nullable ExternalSurveyResponseData surveyResponseData) {
+		this.surveyResponseData = surveyResponseData;
+		return this;
+	}
 }

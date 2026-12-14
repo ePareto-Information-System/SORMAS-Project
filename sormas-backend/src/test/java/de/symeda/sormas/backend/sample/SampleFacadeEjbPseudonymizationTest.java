@@ -19,16 +19,19 @@ package de.symeda.sormas.backend.sample;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.emptyString;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.isEmptyString;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -36,7 +39,10 @@ import org.junit.jupiter.api.Test;
 import de.symeda.sormas.api.Disease;
 import de.symeda.sormas.api.caze.CaseDataDto;
 import de.symeda.sormas.api.contact.ContactDto;
+import de.symeda.sormas.api.feature.FeatureType;
+import de.symeda.sormas.api.feature.FeatureTypeProperty;
 import de.symeda.sormas.api.infrastructure.facility.FacilityReferenceDto;
+import de.symeda.sormas.api.person.Sex;
 import de.symeda.sormas.api.sample.PathogenTestResultType;
 import de.symeda.sormas.api.sample.PathogenTestType;
 import de.symeda.sormas.api.sample.SampleCriteria;
@@ -47,6 +53,7 @@ import de.symeda.sormas.api.sample.SampleMaterial;
 import de.symeda.sormas.api.user.DefaultUserRole;
 import de.symeda.sormas.api.user.UserDto;
 import de.symeda.sormas.api.utils.DataHelper;
+import de.symeda.sormas.api.utils.DateHelper;
 import de.symeda.sormas.backend.AbstractBeanTest;
 import de.symeda.sormas.backend.TestDataCreator;
 import de.symeda.sormas.backend.infrastructure.facility.Facility;
@@ -93,7 +100,7 @@ public class SampleFacadeEjbPseudonymizationTest extends AbstractBeanTest {
 
 	@Test
 	public void testGetSampleWithCaseInJurisdiction() {
-		CaseDataDto caze = creator.createCase(user2.toReference(), creator.createPerson("John", "Smith").toReference(), rdcf2);
+		CaseDataDto caze = creator.createCase(user2.toReference(), creator.createPerson("John", "Smith", Sex.UNKNOWN, 1990, 1, 1).toReference(), rdcf2);
 		SampleDto sample = createCaseSample(caze, user2);
 
 		assertNotPseudonymized(getSampleFacade().getSampleByUuid(sample.getUuid()), user2.getUuid());
@@ -101,16 +108,83 @@ public class SampleFacadeEjbPseudonymizationTest extends AbstractBeanTest {
 
 	@Test
 	public void testGetSampleWithCaseOutsideJurisdiction() {
-		CaseDataDto caze = creator.createCase(user1.toReference(), creator.createPerson("John", "Smith").toReference(), rdcf1);
+		CaseDataDto caze = creator.createCase(user1.toReference(), creator.createPerson("John", "Smith", Sex.UNKNOWN, 1990, 1, 1).toReference(), rdcf1);
 		SampleDto sample = createCaseSample(caze, user1);
 
 		assertPseudonymized(getSampleFacade().getSampleByUuid(sample.getUuid()), "Lab");
 	}
 
 	@Test
+	public void testPseudonymizedGetByUuidWithLimitedUser() throws InterruptedException {
+
+		// deactivate AUTOMATIC_RESPONSIBILITY_ASSIGNMENT in order to assign the limited user to a case from outside jurisdiction
+		createFeatureConfiguration(FeatureType.CASE_SURVEILANCE, true, Map.of(FeatureTypeProperty.AUTOMATIC_RESPONSIBILITY_ASSIGNMENT, false));
+
+		// case and sample within limited user's jurisdiction
+		CaseDataDto caze1 = creator.createCase(user1.toReference(), creator.createPerson("John", "Smith", Sex.UNKNOWN, 1990, 1, 1).toReference(), rdcf1);
+		SampleDto sample1 = createCaseSample(caze1, user1);
+
+		// case and sample outside limited user's jurisdiction
+		CaseDataDto caze2 = creator.createCase(user2.toReference(), creator.createPerson("Max", "Mustermann", Sex.UNKNOWN, 1990, 1, 1).toReference(), rdcf2);
+		SampleDto sample2 = createCaseSample(caze2, user2);
+
+		loginWith(nationalAdmin);
+		UserDto surveillanceOfficerWithRestrictedAccessToAssignedEntities =
+			creator.createSurveillanceOfficerWithRestrictedAccessToAssignedEntities(rdcf1);
+
+		//case and sample created by limited user within limited user's  jurisdiction
+		CaseDataDto caze3 = creator.createCase(
+			surveillanceOfficerWithRestrictedAccessToAssignedEntities.toReference(),
+			creator.createPerson("Max", "Mustermann", Sex.UNKNOWN, 1990, 1, 1).toReference(),
+			rdcf2);
+		SampleDto sample3 = createCaseSample(caze3, surveillanceOfficerWithRestrictedAccessToAssignedEntities);
+
+		//case and sample created by limited user outside limited user's jurisdiction
+		CaseDataDto caze4 = creator.createCase(
+			surveillanceOfficerWithRestrictedAccessToAssignedEntities.toReference(),
+			creator.createPerson("Max", "Mustermann", Sex.UNKNOWN, 1990, 1, 1).toReference(),
+			rdcf2);
+		SampleDto sample4 = createCaseSample(caze4, surveillanceOfficerWithRestrictedAccessToAssignedEntities);
+
+		loginWith(surveillanceOfficerWithRestrictedAccessToAssignedEntities);
+		assertTrue(getCurrentUserService().isRestrictedToAssignedEntities());
+		final SampleDto testSample1 = getSampleFacade().getSampleByUuid(sample1.getUuid());
+		final SampleDto testSample2 = getSampleFacade().getSampleByUuid(sample2.getUuid());
+		assertThat(testSample1.isPseudonymized(), is(true));
+		assertThat(testSample1.getComment(), is(emptyString()));
+		assertThat(testSample2.isPseudonymized(), is(true));
+		assertThat(testSample2.getComment(), is(emptyString()));
+
+		loginWith(nationalAdmin);
+		final CaseDataDto testCase1 = getCaseFacade().getCaseDataByUuid(caze1.getUuid());
+		testCase1.setSurveillanceOfficer(surveillanceOfficerWithRestrictedAccessToAssignedEntities.toReference());
+		getCaseFacade().save(testCase1);
+		final CaseDataDto testCase2 = getCaseFacade().getCaseDataByUuid(caze2.getUuid());
+		testCase2.setSurveillanceOfficer(surveillanceOfficerWithRestrictedAccessToAssignedEntities.toReference());
+		getCaseFacade().save(testCase2);
+
+		loginWith(surveillanceOfficerWithRestrictedAccessToAssignedEntities);
+		final SampleDto returnedTestSample1 = getSampleFacade().getSampleByUuid(sample1.getUuid());
+		assertThat(returnedTestSample1.isPseudonymized(), is(false));
+		assertThat(returnedTestSample1.getComment(), is("Test comment"));
+
+		final SampleDto returnedTestSample2 = getSampleFacade().getSampleByUuid(sample2.getUuid());
+		assertThat(returnedTestSample2.isPseudonymized(), is(false));
+		assertThat(returnedTestSample2.getComment(), is("Test comment"));
+
+		final SampleDto returnedTestSample3 = getSampleFacade().getSampleByUuid(sample3.getUuid());
+		assertThat(returnedTestSample3.isPseudonymized(), is(false));
+		assertThat(returnedTestSample3.getComment(), is("Test comment"));
+
+		final SampleDto returnedTestSample4 = getSampleFacade().getSampleByUuid(sample4.getUuid());
+		assertThat(returnedTestSample4.isPseudonymized(), is(false));
+		assertThat(returnedTestSample4.getComment(), is("Test comment"));
+	}
+
+	@Test
 	public void testGetSampleWithLabUserOfSampleLab() {
 		loginWith(user1);
-		CaseDataDto caze = creator.createCase(user1.toReference(), creator.createPerson("John", "Smith").toReference(), rdcf1);
+		CaseDataDto caze = creator.createCase(user1.toReference(), creator.createPerson("John", "Smith", Sex.UNKNOWN, 1990, 1, 1).toReference(), rdcf1);
 		SampleDto sample = createCaseSample(caze, user1, rdcf1.facility);
 		loginWith(labUser);
 
@@ -130,7 +204,7 @@ public class SampleFacadeEjbPseudonymizationTest extends AbstractBeanTest {
 	@Test
 	public void testGetSampleWithLabUserNotOfSampleLab() {
 		loginWith(user2);
-		CaseDataDto caze = creator.createCase(user2.toReference(), creator.createPerson("John", "Smith").toReference(), rdcf2);
+		CaseDataDto caze = creator.createCase(user2.toReference(), creator.createPerson("John", "Smith", Sex.UNKNOWN, 1990, 1, 1).toReference(), rdcf2);
 		SampleDto sample = createCaseSample(caze, user2, rdcf2.facility);
 		loginWith(labUser);
 		assertPseudonymized(getSampleFacade().getSampleByUuid(sample.getUuid()), rdcf2.facility.getCaption());
@@ -139,7 +213,7 @@ public class SampleFacadeEjbPseudonymizationTest extends AbstractBeanTest {
 	@Test
 	public void testGetSampleWithLabUserCreatedBySameLabUser() {
 		loginWith(user2);
-		CaseDataDto caze = creator.createCase(user2.toReference(), creator.createPerson("John", "Smith").toReference(), rdcf2);
+		CaseDataDto caze = creator.createCase(user2.toReference(), creator.createPerson("John", "Smith", Sex.UNKNOWN, 1990, 1, 1).toReference(), rdcf2);
 		loginWith(labUser);
 		SampleDto sample = createCaseSample(caze, labUser, rdcf1.facility);
 		assertNotPseudonymized(getSampleFacade().getSampleByUuid(sample.getUuid()), labUser.getUuid());
@@ -147,11 +221,11 @@ public class SampleFacadeEjbPseudonymizationTest extends AbstractBeanTest {
 
 	@Test
 	public void testGetSampleWithContactInJurisdiction() {
-		CaseDataDto caze = creator.createCase(user2.toReference(), creator.createPerson("John", "Doe").toReference(), rdcf2);
+		CaseDataDto caze = creator.createCase(user2.toReference(), creator.createPerson("John", "Doe", Sex.UNKNOWN, 1990, 1, 1).toReference(), rdcf2);
 		ContactDto contact = creator.createContact(
 			user2.toReference(),
 			null,
-			creator.createPerson("James", "Smith").toReference(),
+			creator.createPerson("James", "Smith", Sex.UNKNOWN, 1990, 1, 1).toReference(),
 			caze,
 			new Date(),
 			new Date(),
@@ -160,16 +234,16 @@ public class SampleFacadeEjbPseudonymizationTest extends AbstractBeanTest {
 		SampleDto sample = createContactSample(contact);
 
 		SampleDto savedSample = getSampleFacade().getSampleByUuid(sample.getUuid());
-		assertThat(savedSample.getAssociatedContact().getCaption(), containsString("James SMITH to case John Doe"));
+		assertThat(savedSample.getAssociatedContact().getCaption().replaceAll("\\s+", " "), containsString("James SMITH to case John Doe"));
 	}
 
 	@Test
 	public void testGetSampleWithContactOutsideJurisdiction() {
-		CaseDataDto caze = creator.createCase(user1.toReference(), creator.createPerson("John", "Doe").toReference(), rdcf1);
+		CaseDataDto caze = creator.createCase(user1.toReference(), creator.createPerson("John", "Doe", Sex.UNKNOWN, 1990, 1, 1).toReference(), rdcf1);
 		ContactDto contact = creator.createContact(
 			user1.toReference(),
 			null,
-			creator.createPerson("James", "Smith").toReference(),
+			creator.createPerson("James", "Smith", Sex.UNKNOWN, 1990, 1, 1).toReference(),
 			caze,
 			new Date(),
 			new Date(),
@@ -183,14 +257,14 @@ public class SampleFacadeEjbPseudonymizationTest extends AbstractBeanTest {
 
 	@Test
 	public void testPseudonymizeIndexList() {
-		CaseDataDto caze1 = creator.createCase(user2.toReference(), creator.createPerson("John", "Smith").toReference(), rdcf2);
+		CaseDataDto caze1 = creator.createCase(user2.toReference(), creator.createPerson("John", "Smith", Sex.UNKNOWN, 1990, 1, 1).toReference(), rdcf2);
 		SampleDto sample1 = createCaseSample(caze1, user2);
 
-		CaseDataDto caze2 = creator.createCase(user1.toReference(), creator.createPerson("John", "Smith").toReference(), rdcf1);
+		CaseDataDto caze2 = creator.createCase(user1.toReference(), creator.createPerson("John", "Smith", Sex.UNKNOWN, 1990, 1, 1).toReference(), rdcf1);
 		ContactDto contact1 = creator.createContact(
 			user2.toReference(),
 			null,
-			creator.createPerson("John", "Smith").toReference(),
+			creator.createPerson("John", "Smith", Sex.UNKNOWN, 1990, 1, 1).toReference(),
 			caze2,
 			new Date(),
 			new Date(),
@@ -202,7 +276,7 @@ public class SampleFacadeEjbPseudonymizationTest extends AbstractBeanTest {
 		ContactDto contact2 = creator.createContact(
 			user1.toReference(),
 			null,
-			creator.createPerson("John", "Smith").toReference(),
+			creator.createPerson("John", "Smith", Sex.UNKNOWN, 1990, 1, 1).toReference(),
 			caze2,
 			new Date(),
 			new Date(),
@@ -228,15 +302,15 @@ public class SampleFacadeEjbPseudonymizationTest extends AbstractBeanTest {
 
 	@Test
 	public void testPseudonymizeExportList() {
-		CaseDataDto caze1 = creator.createCase(user2.toReference(), creator.createPerson("John", "Smith").toReference(), rdcf2);
+		CaseDataDto caze1 = creator.createCase(user2.toReference(), creator.createPerson("John", "Smith", Sex.UNKNOWN, 1990, 1, 1).toReference(), rdcf2);
 		SampleDto sample1 = createCaseSample(caze1, user2);
 		createPathogenTest(sample1, user2);
 
-		CaseDataDto caze2 = creator.createCase(user1.toReference(), creator.createPerson("John", "Smith").toReference(), rdcf1);
+		CaseDataDto caze2 = creator.createCase(user1.toReference(), creator.createPerson("John", "Smith", Sex.UNKNOWN, 1990, 1, 1).toReference(), rdcf1);
 		ContactDto contact1 = creator.createContact(
 			user2.toReference(),
 			null,
-			creator.createPerson("John", "Smith").toReference(),
+			creator.createPerson("John", "Smith", Sex.UNKNOWN, 1990, 1, 1).toReference(),
 			caze2,
 			new Date(),
 			new Date(),
@@ -253,7 +327,7 @@ public class SampleFacadeEjbPseudonymizationTest extends AbstractBeanTest {
 		ContactDto contact2 = creator.createContact(
 			user1.toReference(),
 			null,
-			creator.createPerson("John", "Smith").toReference(),
+			creator.createPerson("John", "Smith", Sex.UNKNOWN, 1990, 1, 1).toReference(),
 			caze2,
 			new Date(),
 			new Date(),
@@ -292,6 +366,21 @@ public class SampleFacadeEjbPseudonymizationTest extends AbstractBeanTest {
 		assertThat(export4.getLab(), is("Lab"));
 	}
 
+	@Test
+	public void testGetSampleOfCaseWithSpecialAccess() {
+		CaseDataDto caze = creator.createCase(user1.toReference(), creator.createPerson("John", "Smith", Sex.UNKNOWN, 1990, 1, 1).toReference(), rdcf1);
+		creator.createSpecialCaseAccess(caze.toReference(), user1.toReference(), user2.toReference(), DateHelper.addDays(new Date(), 1));
+		SampleDto sample = createCaseSample(caze, user1);
+
+		SampleDto sampleByUuid = getSampleFacade().getSampleByUuid(sample.getUuid());
+		assertNotPseudonymized(sampleByUuid, user1.getUuid());
+		assertNotPseudonymized(getSampleFacade().getByUuids(Collections.singletonList(sample.getUuid())).get(0), user1.getUuid());
+		assertThat(getSampleFacade().getIndexList(new SampleCriteria(), null, null, null).get(0).isPseudonymized(), is(false));
+		assertThat(
+			getSampleFacade().getExportList(new SampleCriteria(), null, 0, Integer.MAX_VALUE).get(0).getShipmentDetails(),
+			is("Test shipment details"));
+	}
+
 	private void createPathogenTest(SampleDto sample, UserDto user) {
 		Date testDateTime = new Date(1591747200000L);//2020-06-10
 		creator.createPathogenTest(
@@ -313,14 +402,14 @@ public class SampleFacadeEjbPseudonymizationTest extends AbstractBeanTest {
 
 	@Test
 	public void testPseudonymizeGetAllAfter() {
-		CaseDataDto caze1 = creator.createCase(user2.toReference(), creator.createPerson("John", "Smith").toReference(), rdcf2);
+		CaseDataDto caze1 = creator.createCase(user2.toReference(), creator.createPerson("John", "Smith", Sex.UNKNOWN, 1990, 1, 1).toReference(), rdcf2);
 		SampleDto sample1 = createCaseSample(caze1, user2);
 
-		CaseDataDto caze2 = creator.createCase(user1.toReference(), creator.createPerson("John", "Smith").toReference(), rdcf1);
+		CaseDataDto caze2 = creator.createCase(user1.toReference(), creator.createPerson("John", "Smith", Sex.UNKNOWN, 1990, 1, 1).toReference(), rdcf1);
 		ContactDto contact1 = creator.createContact(
 			user2.toReference(),
 			null,
-			creator.createPerson("John", "Smith").toReference(),
+			creator.createPerson("John", "Smith", Sex.UNKNOWN, 1990, 1, 1).toReference(),
 			caze2,
 			new Date(),
 			new Date(),
@@ -332,7 +421,7 @@ public class SampleFacadeEjbPseudonymizationTest extends AbstractBeanTest {
 		ContactDto contact2 = creator.createContact(
 			user1.toReference(),
 			null,
-			creator.createPerson("John", "Smith").toReference(),
+			creator.createPerson("John", "Smith", Sex.UNKNOWN, 1990, 1, 1).toReference(),
 			caze2,
 			new Date(),
 			new Date(),
@@ -360,7 +449,7 @@ public class SampleFacadeEjbPseudonymizationTest extends AbstractBeanTest {
 
 	@Test
 	public void testUpdatePseudonymizedSample() {
-		CaseDataDto caze = creator.createCase(user1.toReference(), creator.createPerson("John", "Smith").toReference(), rdcf1);
+		CaseDataDto caze = creator.createCase(user1.toReference(), creator.createPerson("John", "Smith", Sex.UNKNOWN, 1990, 1, 1).toReference(), rdcf1);
 		SampleDto sample = createCaseSample(caze, user1);
 
 		loginWith(nationalClinician);
@@ -382,7 +471,7 @@ public class SampleFacadeEjbPseudonymizationTest extends AbstractBeanTest {
 
 	@Test
 	public void testUpdateSampleInJurisdictionWithPseudonymizedDto() {
-		CaseDataDto caze = creator.createCase(user2.toReference(), creator.createPerson("John", "Smith").toReference(), rdcf2);
+		CaseDataDto caze = creator.createCase(user2.toReference(), creator.createPerson("John", "Smith", Sex.UNKNOWN, 1990, 1, 1).toReference(), rdcf2);
 		SampleDto sample = createCaseSample(caze, user2);
 
 		sample.setPseudonymized(true);

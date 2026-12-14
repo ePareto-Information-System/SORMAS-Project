@@ -36,7 +36,6 @@ import de.symeda.sormas.api.caze.CaseOrigin;
 import de.symeda.sormas.api.contact.ContactIndexDto;
 import de.symeda.sormas.api.contact.FollowUpStatus;
 import de.symeda.sormas.api.feature.FeatureType;
-import de.symeda.sormas.api.followup.FollowUpLogic;
 import de.symeda.sormas.api.i18n.Captions;
 import de.symeda.sormas.api.i18n.I18nProperties;
 import de.symeda.sormas.api.location.LocationDto;
@@ -45,7 +44,7 @@ import de.symeda.sormas.api.user.UserRight;
 import de.symeda.sormas.api.utils.DateHelper;
 import de.symeda.sormas.api.utils.SortProperty;
 import de.symeda.sormas.ui.ControllerProvider;
-import de.symeda.sormas.ui.UserProvider;
+import de.symeda.sormas.ui.UiUtil;
 import de.symeda.sormas.ui.ViewModelProviders;
 import de.symeda.sormas.ui.utils.CssStyles;
 import de.symeda.sormas.ui.utils.DateFormatHelper;
@@ -69,13 +68,13 @@ public abstract class AbstractCaseGrid<IndexDto extends CaseIndexDto> extends Fi
 
 		super(beanType);
 		setSizeFull();
-		caseFollowUpEnabled = FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.CASE_FOLLOWUP);
+		caseFollowUpEnabled = UiUtil.enabled(FeatureType.CASE_FOLLOWUP);
 		externalSurveillanceToolShareEnabled = FacadeProvider.getExternalSurveillanceToolFacade().isFeatureEnabled();
 
 		ViewConfiguration viewConfiguration = ViewModelProviders.of(CasesView.class).get(CasesViewConfiguration.class);
 		setInEagerMode(viewConfiguration.isInEagerMode());
 
-		if (isInEagerMode() && UserProvider.getCurrent().hasUserRight(UserRight.PERFORM_BULK_OPERATIONS)) {
+		if (isInEagerMode() && UiUtil.permitted(UserRight.PERFORM_BULK_OPERATIONS)) {
 			setCriteria(criteria);
 			setEagerDataProvider();
 		} else {
@@ -86,7 +85,7 @@ public abstract class AbstractCaseGrid<IndexDto extends CaseIndexDto> extends Fi
 		initColumns();
 
 		addItemClickListener(new ShowDetailsListener<>(CaseIndexDto.PERSON_UUID, e -> {
-			if (FacadeProvider.getFeatureConfigurationFacade().isFeatureEnabled(FeatureType.PERSON_MANAGEMENT)) {
+			if (UiUtil.enabled(FeatureType.PERSON_MANAGEMENT)) {
 				ControllerProvider.getPersonController().navigateToPerson(e.getPersonUuid());
 			} else {
 				ControllerProvider.getCaseController().navigateToView(CasePersonView.VIEW_NAME, e.getUuid(), null);
@@ -105,7 +104,7 @@ public abstract class AbstractCaseGrid<IndexDto extends CaseIndexDto> extends Fi
 		Column<IndexDto, String> visitsColumn = addColumn(entry -> {
 			Integer numberOfVisits = entry.getVisitCount();
 			Integer numberOfMissedVisits = entry.getMissedVisitsCount();
-			if (numberOfVisits != null && numberOfMissedVisits != null ) {
+			if (numberOfVisits != null && numberOfMissedVisits != null) {
 				return String.format(I18nProperties.getCaption(Captions.formatNumberOfVisitsFormat), numberOfVisits, numberOfMissedVisits);
 			} else {
 				return "-";
@@ -179,15 +178,19 @@ public abstract class AbstractCaseGrid<IndexDto extends CaseIndexDto> extends Fi
 				.setRenderer(new DateRenderer(DateHelper.getLocalDateFormat(userLanguage)));
 		}
 
-		if (UserProvider.getCurrent().hasUserRight(UserRight.CASE_IMPORT)) {
+		if (UiUtil.permitted(UserRight.CASE_IMPORT)) {
 			((Column<CaseIndexDto, Date>) getColumn(CaseIndexDto.CREATION_DATE))
 				.setRenderer(new DateRenderer(DateHelper.getLocalDateTimeFormat(userLanguage)));
 		} else {
 			removeColumn(CaseIndexDto.CREATION_DATE);
 		}
 
-		if (!UserProvider.getCurrent().hasUserRight(UserRight.CASE_DELETE)) {
+		if (!UiUtil.permitted(UserRight.CASE_DELETE)) {
 			removeColumn(DELETE_REASON_COLUMN);
+		}
+
+		if (!UiUtil.enabled(FeatureType.SELF_REPORTING)) {
+			removeColumn(CaseIndexDto.CASE_REFERENCE_NUMBER);
 		}
 
 		for (Column<IndexDto, ?> column : getColumns()) {
@@ -199,6 +202,10 @@ public abstract class AbstractCaseGrid<IndexDto extends CaseIndexDto> extends Fi
 					PersonDto.I18N_PREFIX,
 					LocationDto.I18N_PREFIX));
 			column.setStyleGenerator(FieldAccessColumnStyleGenerator.getDefault(getBeanType(), column.getId()));
+		}
+
+		if (UiUtil.enabled(FeatureType.HIDE_JURISDICTION_FIELDS)) {
+			getColumn(CaseIndexDto.RESPONSIBLE_DISTRICT_NAME).setHidden(true);
 		}
 	}
 
@@ -212,6 +219,7 @@ public abstract class AbstractCaseGrid<IndexDto extends CaseIndexDto> extends Fi
 								CaseIndexDto.EXTERNAL_ID,
 								CaseIndexDto.EXTERNAL_TOKEN,
 								CaseIndexDto.INTERNAL_TOKEN,
+								CaseIndexDto.CASE_REFERENCE_NUMBER,
 								DISEASE_SHORT,
 								CaseIndexDto.DISEASE_VARIANT,
 								CaseIndexDto.CASE_CLASSIFICATION,
@@ -247,7 +255,8 @@ public abstract class AbstractCaseGrid<IndexDto extends CaseIndexDto> extends Fi
 	}
 
 	protected Stream<String> getPersonColumns() {
-		return Stream.of(CaseIndexDto.PERSON_UUID, CaseIndexDto.PERSON_FIRST_NAME, CaseIndexDto.PERSON_LAST_NAME);
+		return Stream
+			.of(CaseIndexDto.PERSON_UUID, CaseIndexDto.PERSON_NATIONAL_HEALTH_ID, CaseIndexDto.PERSON_FIRST_NAME, CaseIndexDto.PERSON_LAST_NAME);
 	}
 
 	protected Stream<String> getEventColumns() {
@@ -279,7 +288,7 @@ public abstract class AbstractCaseGrid<IndexDto extends CaseIndexDto> extends Fi
 			this.getColumn(NUMBER_OF_VISITS).setHidden(hidden);
 		}
 
-		if (UserProvider.getCurrent().isPortHealthUser() && getColumn(CaseIndexDto.HEALTH_FACILITY_NAME) != null) {
+		if (UiUtil.isPortHealthUser() && getColumn(CaseIndexDto.HEALTH_FACILITY_NAME) != null) {
 			removeColumn(CaseIndexDto.HEALTH_FACILITY_NAME);
 		} else {
 			if (getCriteria().getCaseOrigin() == CaseOrigin.IN_COUNTRY && getColumn(CaseIndexDto.POINT_OF_ENTRY_NAME) != null) {
