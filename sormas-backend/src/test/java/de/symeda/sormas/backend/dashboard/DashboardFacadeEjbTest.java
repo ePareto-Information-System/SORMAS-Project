@@ -48,7 +48,7 @@ public class DashboardFacadeEjbTest extends AbstractBeanTest {
 
 		UserDto user = creator.createSurveillanceSupervisor(rdcf);
 
-		PersonDto cazePerson = creator.createPerson("Case", "Person");
+		PersonDto cazePerson = createDashboardPerson("Case", "Person");
 		CaseDataDto caze = creator.createCase(
 			user.toReference(),
 			cazePerson.toReference(),
@@ -86,8 +86,8 @@ public class DashboardFacadeEjbTest extends AbstractBeanTest {
 		RDCF rdcf = creator.createRDCF();
 		UserDto user = creator.createSurveillanceOfficer(rdcf);
 
-		PersonReferenceDto person1 = creator.createPerson("Heinz", "First").toReference();
-		PersonReferenceDto person2 = creator.createPerson("Heinz", "Second").toReference();
+		PersonReferenceDto person1 = createDashboardPerson("Heinz", "First").toReference();
+		PersonReferenceDto person2 = createDashboardPerson("Heinz", "Second").toReference();
 		CaseDataDto case1 = creator.createCase(user.toReference(), person1, rdcf);
 		CaseDataDto case2 = creator.createCase(user.toReference(), person2, rdcf);
 
@@ -195,41 +195,41 @@ public class DashboardFacadeEjbTest extends AbstractBeanTest {
 			"Sup",
 			creator.getUserRoleReference(DefaultUserRole.SURVEILLANCE_SUPERVISOR));
 
-		PersonDto cazePerson = creator.createPerson("Case", "Person");
+		PersonDto cazePerson = createDashboardPerson("Case", "Person");
 		CaseDataDto caze = creator.createCase(
 			user.toReference(),
 			cazePerson.toReference(),
-			Disease.EVD,
+			Disease.CHOLERA,
 			CaseClassification.PROBABLE,
 			InvestigationStatus.PENDING,
 			DateHelper.subtractDays(referenceDate, 2),
 			rdcf);
 
-		PersonDto cazePerson2 = creator.createPerson("Case", "Person2");
+		PersonDto cazePerson2 = createDashboardPerson("Case", "Person2");
 		CaseDataDto caze2 = creator.createCase(
 			user.toReference(),
 			cazePerson2.toReference(),
-			Disease.EVD,
+			Disease.CHOLERA,
 			CaseClassification.PROBABLE,
 			InvestigationStatus.PENDING,
 			DateHelper.addDays(referenceDate, 1),
 			rdcf2);
 
-		PersonDto cazePerson3 = creator.createPerson("Case", "Person3");
+		PersonDto cazePerson3 = createDashboardPerson("Case", "Person3");
 		CaseDataDto caze3 = creator.createCase(
 			user.toReference(),
 			cazePerson3.toReference(),
-			Disease.EVD,
+			Disease.CHOLERA,
 			CaseClassification.PROBABLE,
 			InvestigationStatus.PENDING,
 			DateHelper.addDays(referenceDate, 2),
 			rdcf);
 
-		PersonDto cazePerson4 = creator.createPerson("Case", "Person4");
+		PersonDto cazePerson4 = createDashboardPerson("Case", "Person4");
 		CaseDataDto caze4 = creator.createCase(
 			user.toReference(),
 			cazePerson4.toReference(),
-			Disease.EVD,
+			Disease.CHOLERA,
 			CaseClassification.PROBABLE,
 			InvestigationStatus.PENDING,
 			referenceDate,
@@ -245,10 +245,10 @@ public class DashboardFacadeEjbTest extends AbstractBeanTest {
 			NewCaseDateType.MOST_RELEVANT,
 			CaseClassification.PROBABLE);
 
-		DiseaseBurdenDto evdBurden = diseaseBurdenForDashboard.stream().filter(dto -> dto.getDisease() == Disease.EVD).findFirst().get();
-		assertEquals(new Long(3), evdBurden.getCaseCount());
-		assertEquals(new Long(1), evdBurden.getPreviousCaseCount());
-		assertEquals(rdcf.district.getCaption(), evdBurden.getLastReportedDistrictName());
+		DiseaseBurdenDto choleraBurden = diseaseBurdenForDashboard.stream().filter(dto -> dto.getDisease() == Disease.CHOLERA).findFirst().get();
+		assertEquals(new Long(3), choleraBurden.getCaseCount());
+		assertEquals(new Long(1), choleraBurden.getPreviousCaseCount());
+		assertEquals(rdcf.district.getCaption(), choleraBurden.getLastReportedDistrictName());
 	}
 
 	@Test
@@ -257,7 +257,7 @@ public class DashboardFacadeEjbTest extends AbstractBeanTest {
 		RDCF rdcf = creator.createRDCF();
 		UserDto user = creator.createNationalUser();
 
-		PersonDto undefinedPerson = creator.createPerson();
+		PersonDto undefinedPerson = createDashboardPerson("FirstName", "LastName");
 		CaseDataDto caze = creator.createCase(
 			user.toReference(),
 			undefinedPerson.toReference(),
@@ -296,6 +296,7 @@ public class DashboardFacadeEjbTest extends AbstractBeanTest {
 
 	private void createCasesForPersonWithCondition(PresentCondition presentCondition, UserReferenceDto userReferenceDto, RDCF rdcf, int nrOfCases) {
 		PersonDto personDto = creator.createPerson("James Smith", presentCondition.name(), p -> {
+			p.setBirthdateYYYY(1990);
 			p.setPresentCondition(presentCondition);
 		});
 
@@ -309,5 +310,9 @@ public class DashboardFacadeEjbTest extends AbstractBeanTest {
 				new Date(),
 				rdcf);
 		}
+	}
+
+	private PersonDto createDashboardPerson(String firstName, String lastName) {
+		return creator.createPerson(firstName, lastName, p -> p.setBirthdateYYYY(1990));
 	}
 }
