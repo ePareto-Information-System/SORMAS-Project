@@ -33,12 +33,13 @@ import javax.persistence.criteria.Root;
 import de.symeda.sormas.api.person.notifier.NotifierCriteria;
 import de.symeda.sormas.api.person.notifier.NotifierReferenceDto;
 import de.symeda.sormas.backend.common.AdoServiceWithUserFilterAndJurisdiction;
+import de.symeda.sormas.backend.util.ModelConstants;
 
 @Stateless
 @LocalBean
 public class NotifierService extends AdoServiceWithUserFilterAndJurisdiction<Notifier> {
 
-    @PersistenceContext
+    @PersistenceContext(unitName = ModelConstants.PERSISTENCE_UNIT_NAME)
     private EntityManager em;
 
     public NotifierService() {

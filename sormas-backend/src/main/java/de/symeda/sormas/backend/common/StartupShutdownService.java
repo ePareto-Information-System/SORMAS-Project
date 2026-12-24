@@ -774,6 +774,8 @@ public class StartupShutdownService {
 					continue;
 				}
 
+				// Escape the JSONB existence operator for both Hibernate and the PostgreSQL JDBC driver.
+				nextLine = nextLine.replace("::jsonb ? ", "::jsonb \\?\\? ");
 				// escape for hibernate
 				// note: This will also escape ':' in pure strings, where a replacement may cause problems
 				nextLine = nextLine.replaceAll(":", "\\\\:");
